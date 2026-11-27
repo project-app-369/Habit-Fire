@@ -1,171 +1,348 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  calculateCompletionReward,
-  calculateFlameStage,
-  calculateLevelFromXp,
-  type AttributeTag,
-  type DifficultyTier,
-} from "@habit-fire/core";
-import { Check, Eye, EyeOff, Flame, Shield, Sparkles, Zap } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { FlameStage } from "@habit-fire/core";
+import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Plus, Shield, Sparkles, Star, Swords, Zap } from "lucide-react";
+import { AppShell } from "./AppShell";
+import { Flame } from "./Flame";
+import { useToast } from "./Toasts";
+import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 
-interface QueueItem {
-  id: string;
-  title: string;
-  kind: "habit" | "task";
-  tier: DifficultyTier;
-  attribute: AttributeTag;
-  done: boolean;
-}
-
-const INITIAL_QUEUE: QueueItem[] = [
-  { id: "1", title: "Ship Habit Fire MVP Spec", kind: "task", tier: "flame", attribute: "focus", done: false },
-  { id: "2", title: "25m Deep Work Sprint", kind: "habit", tier: "ember", attribute: "focus", done: false },
-  { id: "3", title: "Morning Mobility (10m)", kind: "habit", tier: "spark", attribute: "vitality", done: false },
-  { id: "4", title: "Read 15 pages", kind: "habit", tier: "ember", attribute: "mind", done: false },
+const BUCKETS: { key: string; label: string }[] = [
+  { key: "morning", label: "Morning" },
+  { key: "afternoon", label: "Afternoon" },
+  { key: "evening", label: "Evening" },
+  { key: "anytime", label: "Anytime" },
 ];
 
+const COMBO_LABEL = (n: number) => (n >= 4 ? "Unstoppable x1.5" : n >= 2 ? "Hot Streak x1.25" : null);
+
 export function IgnitionHub() {
-  const [items, setItems] = useState<QueueItem[]>(INITIAL_QUEUE);
-  const [totalXp, setTotalXp] = useState(120);
-  const [sparks, setSparks] = useState(45);
-  const [minimalistMode, setMinimalistMode] = useState(false);
+  const [state, setState] = useState<TodayState | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [floaters, setFloaters] = useState<{ id: number; itemId: string; text: string }[]>([]);
+  const [quickTitle, setQuickTitle] = useState("");
+  const toast = useToast();
 
-  const completedCount = items.filter((i) => i.done).length;
-  const ratio = items.length > 0 ? completedCount / items.length : 0;
-  const flame = useMemo(() => calculateFlameStage(ratio), [ratio]);
-  const levelInfo = useMemo(() => calculateLevelFromXp(totalXp), [totalXp]);
+  const load = useCallback(async () => {
+    try {
+      setState(await api<TodayState>("/api/state"));
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }, [toast]);
 
-  function toggleItem(id: string) {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const nextDone = !item.done;
-        if (nextDone) {
-          const reward = calculateCompletionReward({
-            tier: item.tier,
-            dailyCompletionRatio: (completedCount + 1) / prev.length,
-            recentCompletionsInWindow: completedCount,
-          });
-          setTotalXp((xp) => xp + reward.xpAwarded);
-          setSparks((s) => s + reward.sparksAwarded);
-        }
-        return { ...item, done: nextDone };
-      }),
+  useEffect(() => {
+    void load();
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [load]);
+
+  function celebrate(itemId: string, res: CompletionResult) {
+    const id = Date.now();
+    setFloaters((f) => [...f, { id, itemId, text: `+${res.xpAwarded} XP · +${res.sparksAwarded} ✦` }]);
+    setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 1400);
+    if (res.comboMultiplier > 1) toast("xp", res.comboMultiplier >= 1.5 ? "Unstoppable! x1.5 combo" : "Hot Streak! x1.25 combo");
+    for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title} (+${q.rewardXp} XP)`);
+    for (const a of res.achievementsUnlocked) toast("achievement", `Achievement: ${a.name} (+${a.rewardSparks} ✦)`);
+    if (res.leveledUp) toast("level", `Level up! You are now level ${res.level}`);
+  }
+
+  async function toggle(item: QueueItem, stoke = false) {
+    if (busyId) return;
+    setBusyId(item.id);
+    try {
+      if (item.done) {
+        await api("/api/completions", { method: "DELETE", body: { entityType: item.kind, entityId: item.id } });
+      } else {
+        const res = await api<CompletionResult>("/api/completions", {
+          body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey(), isStokeFallback: stoke },
+        });
+        celebrate(item.id, res);
+      }
+      await load();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function progress(item: QueueItem, delta: number) {
+    if (busyId) return;
+    setBusyId(item.id);
+    try {
+      const res = await api<ProgressResult>(`/api/habits/${item.id}/progress`, { body: { delta } });
+      if (res.completion) celebrate(item.id, res.completion);
+      await load();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function quickAdd(e: FormEvent) {
+    e.preventDefault();
+    const title = quickTitle.trim();
+    if (!title) return;
+    setQuickTitle("");
+    try {
+      await api("/api/tasks", { body: { title, status: "today" } });
+      await load();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  async function toggleMinimalist() {
+    if (!state) return;
+    const minimalistMode = !state.user.minimalistMode;
+    setState({ ...state, user: { ...state.user, minimalistMode } });
+    await api("/api/settings", { method: "PATCH", body: { minimalistMode } }).catch(() => {});
+  }
+
+  if (!state) {
+    return (
+      <AppShell title="Today">
+        <div className="card h-40 animate-pulse" />
+        <div className="card h-64 animate-pulse" />
+      </AppShell>
     );
   }
 
+  const minimal = state.user.minimalistMode;
+  const { flame, profile } = state;
+  const combo = COMBO_LABEL(state.comboCount);
+  const habitsByBucket = BUCKETS.map((b) => ({
+    ...b,
+    items: state.queue.filter((q) => q.kind === "habit" && q.timeBucket === b.key),
+  })).filter((b) => b.items.length > 0);
+  const taskItems = state.queue.filter((q) => q.kind === "task");
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between border-b border-[#262936] pb-4">
-        <div className="flex items-center gap-3">
-          <div className="pixel-badge flex h-10 w-10 items-center justify-center rounded bg-[#14161d] text-[#ff6b2c]">
-            <Flame className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-zinc-100">Habit Fire</h1>
-            <p className="text-xs text-zinc-400">Today&apos;s Ignition Queue</p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMinimalistMode((m) => !m)}
-          className="flex items-center gap-2 rounded-lg border border-[#262936] bg-[#14161d] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-500"
-        >
-          {minimalistMode ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-          {minimalistMode ? "RPG HUD On" : "Minimalist Mode"}
+    <AppShell
+      title="Today"
+      actions={
+        <button type="button" onClick={toggleMinimalist} className="btn btn-ghost px-3 py-1.5 text-xs">
+          {minimal ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+          {minimal ? "RPG HUD" : "Minimal"}
         </button>
-      </header>
-
-      {!minimalistMode && (
-        <section className="grid grid-cols-1 gap-4 rounded-xl border border-[#262936] bg-[#14161d] p-5 sm:grid-cols-3">
-          <div className="flex items-center gap-3">
-            <div className="pixel-badge flex h-12 w-12 items-center justify-center rounded bg-[#0b0c10] text-[#ffb84d]">
-              <Flame className="h-7 w-7" />
+      }
+    >
+      {minimal ? (
+        <section className="card flex items-center justify-between p-4 text-sm text-zinc-300">
+          <span>
+            {flame.completedCount} / {flame.dueCount} done
+          </span>
+          <span>{state.streakIncludingToday} day streak</span>
+        </section>
+      ) : (
+        <section className="card grid grid-cols-[auto_1fr] gap-5 p-5">
+          <Flame stage={flame.stage as FlameStage} colors={profile.flameSkin.colors} size={96} />
+          <div className="flex flex-col justify-center gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-zinc-500">Flame stage</p>
+                <p className={`text-lg font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
+              </div>
+              <p className="text-xs text-zinc-400">
+                {flame.completedCount}/{flame.dueCount} · {Math.round(flame.ratio * 100)}% ignited
+                {flame.xpMultiplier > 1 && <span className="ml-1 text-gold">· XP x{flame.xpMultiplier}</span>}
+              </p>
             </div>
             <div>
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Flame Stage</p>
-              <p className="text-lg font-bold text-[#ff6b2c]">{flame.label}</p>
-              <p className="text-xs text-zinc-400">{Math.round(ratio * 100)}% Ignited</p>
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span className="flex items-center gap-1 font-semibold text-zinc-200">
+                  <Zap className="h-3.5 w-3.5 text-gold" /> LVL {profile.level.level}
+                </span>
+                <span>
+                  {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
+                </span>
+              </div>
+              <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-obsidian">
+                <div
+                  className="h-full bg-gradient-to-r from-ember to-gold transition-all duration-700"
+                  style={{ width: `${Math.round(profile.level.progress * 100)}%` }}
+                />
+              </div>
             </div>
-          </div>
-
-          <div className="flex flex-col justify-center">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="flex items-center gap-1 font-semibold text-zinc-200">
-                <Zap className="h-3.5 w-3.5 text-[#ffb84d]" /> LVL {levelInfo.level}
-              </span>
-              <span>
-                {levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP
-              </span>
-            </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#0b0c10]">
-              <div
-                className="h-full bg-gradient-to-r from-[#ff6b2c] to-[#ffb84d] transition-all"
-                style={{ width: `${Math.round(levelInfo.progress * 100)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end sm:gap-5">
-            <div className="text-right">
-              <p className="flex items-center justify-end gap-1 text-xs text-zinc-400">
-                <Sparkles className="h-3.5 w-3.5 text-[#ffb84d]" /> Sparks
-              </p>
-              <p className="text-lg font-bold text-zinc-100">{sparks}</p>
-            </div>
-            <div className="text-right">
-              <p className="flex items-center justify-end gap-1 text-xs text-zinc-400">
-                <Shield className="h-3.5 w-3.5 text-sky-400" /> Shields
-              </p>
-              <p className="text-lg font-bold text-zinc-100">1</p>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <Stat icon={<FlameIcon className="h-4 w-4 text-ember" />} label="Streak" value={`${state.streakIncludingToday}d`} />
+              <Stat icon={<Sparkles className="h-4 w-4 text-gold" />} label="Sparks" value={profile.sparksBalance} />
+              <Stat icon={<Shield className="h-4 w-4 text-inferno" />} label="Shields" value={profile.streakShields} />
+              {combo && <span className="animate-pop rounded bg-gold/10 px-2 py-0.5 text-xs font-bold text-gold">{combo}</span>}
             </div>
           </div>
         </section>
       )}
 
-      <section className="flex flex-col gap-2.5">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => toggleItem(item.id)}
-            className={`flex items-center justify-between rounded-xl border px-4 py-3.5 text-left transition ${
-              item.done
-                ? "border-[#262936]/60 bg-[#14161d]/40 text-zinc-500"
-                : "border-[#262936] bg-[#14161d] text-zinc-100 hover:border-[#ff6b2c]/60"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded border ${
-                  item.done
-                    ? "border-[#ff6b2c] bg-[#ff6b2c] text-black"
-                    : "border-zinc-600 bg-[#0b0c10]"
-                }`}
-              >
-                {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-              </span>
-              <div>
-                <p className={`text-sm font-medium ${item.done ? "line-through" : ""}`}>
-                  {item.title}
-                </p>
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-                  {item.kind} • {item.attribute}
-                </p>
+      {!minimal && state.quests.length > 0 && (
+        <section className="card flex flex-col gap-2 p-4">
+          <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <Swords className="h-3.5 w-3.5" /> Quests
+          </h2>
+          {state.quests.map((q) => (
+            <div key={q.id} className={`flex flex-col gap-1 ${q.completed ? "opacity-60" : ""}`}>
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className={q.questType === "weekly_boss" ? "font-semibold text-ember" : "text-zinc-200"}>
+                  {q.completed && <Check className="mr-1 inline h-3.5 w-3.5 text-gold" />}
+                  {q.title}
+                </span>
+                <span className="shrink-0 text-xs text-zinc-500">
+                  {q.progressCount}/{q.targetCount} · +{q.rewardXp} XP
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-obsidian">
+                <div
+                  className={`h-full transition-all ${q.questType === "weekly_boss" ? "bg-red-500" : "bg-gold"}`}
+                  style={{ width: `${(q.progressCount / q.targetCount) * 100}%` }}
+                />
               </div>
             </div>
+          ))}
+        </section>
+      )}
 
-            {!minimalistMode && (
-              <span className="rounded bg-[#0b0c10] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#ffb84d]">
-                {item.tier}
-              </span>
-            )}
-          </button>
+      {state.queue.length === 0 && (
+        <section className="card p-6 text-center text-sm text-zinc-400">
+          Nothing planned today. Add a habit on the Habits tab, or a task below.
+        </section>
+      )}
+
+      {habitsByBucket.map((bucket) => (
+        <section key={bucket.key} className="flex flex-col gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{bucket.label}</h2>
+          {bucket.items.map((item) => (
+            <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
+          ))}
+        </section>
+      ))}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Tasks</h2>
+        {taskItems.map((item) => (
+          <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
         ))}
+        <form onSubmit={quickAdd} className="flex gap-2">
+          <input className="input" placeholder="Add a task for today…" value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)} maxLength={200} />
+          <button className="btn btn-ghost" aria-label="Add task">
+            <Plus className="h-4 w-4" />
+          </button>
+        </form>
+        {state.inboxCount > 0 && (
+          <a href="/tasks" className="text-xs text-zinc-500 hover:text-zinc-300">
+            {state.inboxCount} task{state.inboxCount > 1 ? "s" : ""} waiting in your inbox →
+          </a>
+        )}
       </section>
-    </main>
+    </AppShell>
+  );
+}
+
+function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+  return (
+    <span className="flex items-center gap-1.5" title={label}>
+      {icon}
+      <span className="font-bold text-zinc-100">{value}</span>
+      <span className="text-xs text-zinc-500">{label}</span>
+    </span>
+  );
+}
+
+function QueueRow({
+  item,
+  minimal,
+  busy,
+  floater,
+  onToggle,
+  onProgress,
+}: {
+  item: QueueItem;
+  minimal: boolean;
+  busy: boolean;
+  floater?: string;
+  onToggle: (item: QueueItem, stoke?: boolean) => void;
+  onProgress: (item: QueueItem, delta: number) => void;
+}) {
+  const measured = item.kind === "habit" && item.trackingType !== "binary";
+  const unit = item.trackingType === "duration" ? "min" : "";
+  const step = item.trackingType === "duration" ? 5 : 1;
+
+  return (
+    <div
+      className={`relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border px-4 py-3 transition ${
+        item.done ? "border-slag/60 bg-forge/40 text-zinc-500" : "border-slag bg-forge text-zinc-100"
+      }`}
+    >
+      {floater && <span className="animate-float-up pointer-events-none absolute right-4 top-0 text-sm font-bold text-gold">{floater}</span>}
+      <button
+        type="button"
+        onClick={() => onToggle(item)}
+        disabled={busy}
+        className="flex min-w-[60%] flex-1 items-center gap-3 text-left"
+        aria-label={item.done ? `Undo ${item.title}` : `Complete ${item.title}`}
+      >
+        <span
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+            item.done ? "border-ember bg-ember text-black" : "border-zinc-600 bg-obsidian"
+          }`}
+        >
+          {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+        </span>
+        <span className="min-w-0">
+          <span className={`block truncate text-sm font-medium ${item.done ? "line-through" : ""}`}>
+            {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}
+            {item.title}
+          </span>
+          <span className="block text-[11px] uppercase tracking-wider text-zinc-500">
+            {item.attribute}
+            {item.kind === "habit" && item.habitStreak > 0 && ` · ${item.habitStreak}d streak`}
+            {item.stoked && " · stoked"}
+            {item.done && item.xpAwarded != null && !minimal && ` · +${item.xpAwarded} XP`}
+          </span>
+          {measured && (
+            <span className="mt-1.5 block h-1 w-40 max-w-full overflow-hidden rounded-full bg-obsidian">
+              <span
+                className="block h-full bg-ember"
+                style={{ width: `${Math.min(100, (item.progressValue / item.targetValue) * 100)}%` }}
+              />
+            </span>
+          )}
+        </span>
+      </button>
+
+      <div className={`flex shrink-0 items-center gap-1.5 ${measured && !item.done ? "w-full justify-end sm:w-auto" : ""}`}>
+        {measured && !item.done && (
+          <>
+            <button type="button" className="btn btn-ghost px-2 py-1" disabled={busy || item.progressValue <= 0} onClick={() => onProgress(item, -step)} aria-label="Decrease">
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-16 text-center text-xs text-zinc-400">
+              {item.progressValue}/{item.targetValue}
+              {unit}
+            </span>
+            <button type="button" className="btn btn-ghost px-2 py-1" disabled={busy} onClick={() => onProgress(item, step)} aria-label="Increase">
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
+        {item.kind === "habit" && item.stokeValue != null && !item.done && (
+          <button
+            type="button"
+            className="btn btn-ghost px-2 py-1 text-[11px]"
+            disabled={busy}
+            onClick={() => onToggle(item, true)}
+            title={`Do the small version (${item.stokeValue}${unit}) for half reward and keep the streak`}
+          >
+            Stoke
+          </button>
+        )}
+        {!minimal && (
+          <span className="rounded bg-obsidian px-2 py-0.5 text-[11px] font-semibold uppercase text-gold">{item.tier}</span>
+        )}
+      </div>
+    </div>
   );
 }

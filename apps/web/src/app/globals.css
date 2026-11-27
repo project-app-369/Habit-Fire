@@ -9,6 +9,54 @@
   --inferno-blue: #38bdf8;
 }
 
+@theme {
+  --color-obsidian: #0b0c10;
+  --color-forge: #14161d;
+  --color-slag: #262936;
+  --color-ember: #ff6b2c;
+  --color-gold: #ffb84d;
+  --color-inferno: #38bdf8;
+  --animate-flicker: flicker 1.6s ease-in-out infinite;
+  --animate-float-up: float-up 1.4s ease-out forwards;
+  --animate-pop: pop 0.35s ease-out;
+}
+
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scaleY(1) translateY(0);
+  }
+  50% {
+    transform: scaleY(1.06) translateY(-1px);
+  }
+}
+
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 body {
   background-color: var(--bg-obsidian);
   color: #f4f4f5;
@@ -17,5 +65,66 @@ body {
 
 .pixel-badge {
   image-rendering: pixelated;
-  box-shadow: 0 0 0 2px #262936, 3px 3px 0 0 #000000;
+  box-shadow:
+    0 0 0 2px #262936,
+    3px 3px 0 0 #000000;
+}
+
+.card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-forge);
+}
+
+.input {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-obsidian);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #f4f4f5;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--ember-orange);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: all 0.15s;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--ember-orange);
+  color: #0b0c10;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #ff8450;
+}
+.btn-ghost {
+  border: 1px solid var(--border-slag);
+  background: var(--bg-forge);
+  color: #d4d4d8;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: #52525b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flicker,
+  .animate-float-up,
+  .animate-pop {
+    animation: none !important;
+  }
 }

@@ -1,0 +1,242 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Award, Flame as FlameIcon, Lock, LogOut, Shield, Sparkles, Zap } from "lucide-react";
+import type { FlameStage } from "@habit-fire/core";
+import { AppShell } from "@/components/AppShell";
+import { Flame } from "@/components/Flame";
+import { useToast } from "@/components/Toasts";
+import { api, type ProfileData } from "@/lib/api";
+
+const STAGE_COLOR: Record<string, string> = {
+  cold_ash: "#26272f",
+  spark: "#7c2d12",
+  ember: "#c2410c",
+  blaze: "#ff6b2c",
+  inferno: "#38bdf8",
+};
+
+export default function ProfilePage() {
+  const [data, setData] = useState<ProfileData | null>(null);
+  const toast = useToast();
+
+  useEffect(() => {
+    api<ProfileData>("/api/profile").then(setData).catch((e) => toast("error", e.message));
+  }, [toast]);
+
+  async function logout() {
+    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    window.location.href = "/login";
+  }
+
+  if (!data) {
+    return (
+      <AppShell title="Profile">
+        <div className="card h-48 animate-pulse" />
+      </AppShell>
+    );
+  }
+
+  const { profile, stats } = data;
+  const lastStage = (data.heatmap.at(-1)?.stage ?? "cold_ash") as FlameStage;
+  // Today already has a completion → the streak includes today (same as the Today screen).
+  const streak = profile.currentStreak + ((data.heatmap.at(-1)?.ratio ?? 0) > 0 ? 1 : 0);
+
+  return (
+    <AppShell
+      title={data.user.displayName}
+      actions={
+        <button className="btn btn-ghost px-3 py-1.5 text-xs" onClick={logout}>
+          <LogOut className="h-3.5 w-3.5" /> Sign out
+        </button>
+      }
+    >
+      <section className="card grid grid-cols-[auto_1fr] items-center gap-5 p-5">
+        <Flame stage={lastStage} colors={profile.flameSkin.colors} size={88} />
+        <div className="flex flex-col gap-2">
+          <p className="flex items-center gap-1.5 text-lg font-bold">
+            <Zap className="h-5 w-5 text-gold" /> Level {profile.level.level}
+          </p>
+          <div className="h-2 overflow-hidden rounded-full bg-obsidian">
+            <div className="h-full bg-gradient-to-r from-ember to-gold" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
+          </div>
+          <p className="text-xs text-zinc-400">
+            {profile.totalXp} XP total · {profile.level.nextLevelXp - profile.level.currentLevelXp} XP to next level
+          </p>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <span className="flex items-center gap-1">
+              <FlameIcon className="h-4 w-4 text-ember" /> {streak}d <span className="text-xs text-zinc-500">(best {Math.max(profile.longestStreak, streak)}d)</span>
+            </span>
+            <span className="flex items-center gap-1">
+              <Sparkles className="h-4 w-4 text-gold" /> {profile.sparksBalance}
+            </span>
+            <span className="flex items-center gap-1">
+              <Shield className="h-4 w-4 text-inferno" /> {profile.streakShields}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-5 sm:grid-cols-2">
+        <div className="card flex flex-col items-center gap-2 p-4">
+          <h2 className="self-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Attributes</h2>
+          <Radar values={profile.attributeXp} />
+        </div>
+        <div className="card grid grid-cols-2 gap-3 p-4 text-sm">
+          <h2 className="col-span-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">Lifetime</h2>
+          <Metric label="Habit completions" value={stats.totalHabitCompletions} />
+          <Metric label="Tasks completed" value={stats.totalTasksCompleted} />
+          <Metric label="Perfect days" value={stats.infernoDays} />
+          <Metric label="Quests completed" value={stats.questsCompleted} />
+        </div>
+      </section>
+
+      <section className="card flex flex-col gap-3 p-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Flame history · last 12 weeks</h2>
+        <Heatmap days={data.heatmap} />
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+          {Object.entries(STAGE_COLOR).map(([stage, color]) => (
+            <span key={stage} className="flex items-center gap-1 capitalize">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} /> {stage.replace("_", " ")}
+            </span>
+          ))}
+          <span className="flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-sm border border-inferno" /> shield used
+          </span>
+        </div>
+      </section>
+
+      <section className="card flex flex-col gap-3 p-4">
+        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <Award className="h-3.5 w-3.5" /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
+        </h2>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {data.achievements.map((a) => (
+            <li key={a.key} className={`flex items-center gap-3 rounded-lg border border-slag p-3 ${a.unlockedAt ? "" : "opacity-45"}`}>
+              <span className={`pixel-badge flex h-9 w-9 shrink-0 items-center justify-center rounded ${a.unlockedAt ? "bg-gold/15 text-gold" : "bg-obsidian text-zinc-600"}`}>
+                {a.unlockedAt ? <Award className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{a.name}</span>
+                <span className="block text-xs text-zinc-500">
+                  {a.description} · +{a.rewardSparks} ✦
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Settings data={data} onSaved={(user) => setData({ ...data, user })} />
+    </AppShell>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <p className="text-xl font-bold">{value}</p>
+      <p className="text-xs text-zinc-500">{label}</p>
+    </div>
+  );
+}
+
+function Radar({ values }: { values: Record<"vitality" | "focus" | "craft" | "mind", number> }) {
+  const keys = ["vitality", "focus", "craft", "mind"] as const;
+  const max = Math.max(100, ...keys.map((k) => values[k]));
+  const c = 80;
+  const r = 60;
+  const point = (i: number, scale: number) => {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 2;
+    return [c + Math.cos(angle) * r * scale, c + Math.sin(angle) * r * scale] as const;
+  };
+  const poly = keys.map((k, i) => point(i, values[k] / max).join(",")).join(" ");
+  return (
+    <svg viewBox="-30 -10 220 180" className="h-48 w-56" role="img" aria-label="Attribute radar">
+      {[0.33, 0.66, 1].map((s) => (
+        <polygon key={s} points={keys.map((_, i) => point(i, s).join(",")).join(" ")} fill="none" stroke="#262936" />
+      ))}
+      <polygon points={poly} fill="#ff6b2c33" stroke="#ff6b2c" strokeWidth={2} />
+      {keys.map((k, i) => {
+        const [x, y] = point(i, 1.28);
+        return (
+          <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize={9} fill="#a1a1aa" className="capitalize">
+            {k} {values[k]}
+          </text>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
+  // Pad the start so columns are calendar weeks (Mon..Sun).
+  const first = new Date(`${days[0]!.date}T00:00:00Z`).getUTCDay();
+  const pad = (first + 6) % 7;
+  const cells = [...Array.from({ length: pad }, () => null), ...days];
+  const weeks: (typeof cells)[] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return (
+    <div className="flex gap-1 overflow-x-auto pb-1">
+      {weeks.map((week, wi) => (
+        <div key={wi} className="flex flex-col gap-1">
+          {week.map((d, di) =>
+            d ? (
+              <span
+                key={d.date}
+                title={`${d.date}: ${d.stage ? d.stage.replace("_", " ") : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
+                className={`h-3.5 w-3.5 rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
+                style={{ background: d.stage ? STAGE_COLOR[d.stage] : "#16171d" }}
+              />
+            ) : (
+              <span key={`pad-${di}`} className="h-3.5 w-3.5" />
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Settings({ data, onSaved }: { data: ProfileData; onSaved: (u: ProfileData["user"]) => void }) {
+  const [displayName, setDisplayName] = useState(data.user.displayName);
+  const [timezone, setTimezone] = useState(data.user.timezone);
+  const [dayResetHour, setDayResetHour] = useState(data.user.dayResetHour);
+  const toast = useToast();
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    try {
+      const res = await api<{ user: ProfileData["user"] }>("/api/settings", { method: "PATCH", body: { displayName, timezone, dayResetHour } });
+      onSaved(res.user);
+      toast("info", "Settings saved");
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-3">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 sm:col-span-3">Settings</h2>
+      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+        Name
+        <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+        Timezone
+        <input className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Saigon" />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+        New day starts at
+        <select className="input" value={dayResetHour} onChange={(e) => setDayResetHour(Number(e.target.value))}>
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>
+              {String(h).padStart(2, "0")}:00
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">Save settings</button>
+    </form>
+  );
+}

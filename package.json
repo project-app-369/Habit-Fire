@@ -9,9 +9,10 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
-    "db:generate": "pnpm --filter @habit-fire/db drizzle-kit generate",
-    "db:push": "pnpm --filter @habit-fire/db drizzle-kit push",
-    "db:studio": "pnpm --filter @habit-fire/db drizzle-kit studio"
+    "db:generate": "pnpm --filter @habit-fire/db exec drizzle-kit generate",
+    "db:studio": "pnpm --filter @habit-fire/db exec drizzle-kit studio",
+    "db:migrate": "pnpm --filter @habit-fire/core build && pnpm --filter @habit-fire/db build && pnpm --filter @habit-fire/db db:migrate",
+    "db:seed": "pnpm --filter @habit-fire/db db:seed"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

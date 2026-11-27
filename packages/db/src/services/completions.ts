@@ -1,0 +1,323 @@
+import { and, count, eq, gte, sql } from "drizzle-orm";
+import {
+  addDays,
+  calculateCompletionReward,
+  isHabitDueOn,
+  type AttributeTag,
+  type DifficultyTier,
+  type RecordCompletionInput,
+} from "@habit-fire/core";
+import type { Db, Tx } from "../client.js";
+import { completionLogs, habitDayProgress, habits, tasks } from "../schema.js";
+import { ServiceError } from "./errors.js";
+import {
+  computeTodayCounts,
+  ensureDayReady,
+  loadUser,
+  lockProfile,
+  logicalToday,
+  refreshTodayFlame,
+  type UserRow,
+} from "./day.js";
+import { applyQuestProgress } from "./quests.js";
+import { applyRewards, unlockAchievements } from "./progression.js";
+
+const COMBO_WINDOW_MS = 60 * 60 * 1000;
+
+interface Entity {
+  entityType: "habit" | "task";
+  id: string;
+  tier: DifficultyTier;
+  attribute: AttributeTag;
+  isMit: boolean;
+  stokeValue: number | null;
+}
+
+async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", id: string) {
+  if (entityType === "habit") {
+    const h = await tx.query.habits.findFirst({ where: and(eq(habits.id, id), eq(habits.userId, userId)) });
+    if (!h) throw new ServiceError("not_found", "Habit not found");
+    if (h.isArchived) throw new ServiceError("bad_request", "Habit is archived");
+    return {
+      entity: {
+        entityType,
+        id,
+        tier: h.difficultyTier as DifficultyTier,
+        attribute: h.attributeTag as AttributeTag,
+        isMit: false,
+        stokeValue: h.stokeValue,
+      } satisfies Entity,
+      habit: h,
+    };
+  }
+  const t = await tx.query.tasks.findFirst({ where: and(eq(tasks.id, id), eq(tasks.userId, userId)) });
+  if (!t) throw new ServiceError("not_found", "Task not found");
+  return {
+    entity: {
+      entityType,
+      id,
+      tier: t.difficultyTier as DifficultyTier,
+      attribute: t.attributeTag as AttributeTag,
+      isMit: t.isMit,
+      stokeValue: null,
+    } satisfies Entity,
+    task: t,
+  };
+}
+
+/** Per-habit streak: consecutive scheduled days with a completion. */
+async function nextHabitStreak(tx: Tx, habit: typeof habits.$inferSelect, today: string) {
+  let prev = addDays(today, -1);
+  for (let i = 0; i < 7 && !isHabitDueOn(habit.frequencyRule, prev); i++) prev = addDays(prev, -1);
+  const done = await tx.query.completionLogs.findFirst({
+    where: and(
+      eq(completionLogs.entityType, "habit"),
+      eq(completionLogs.entityId, habit.id),
+      eq(completionLogs.logicalDate, prev),
+    ),
+  });
+  return done ? habit.currentHabitStreak + 1 : 1;
+}
+
+export interface CompletionResult {
+  duplicate: boolean;
+  xpAwarded: number;
+  sparksAwarded: number;
+  comboMultiplier: number;
+  stageMultiplier: number;
+  leveledUp: boolean;
+  level: number;
+  questsCompleted: { id: string; title: string; rewardXp: number; rewardSparks: number }[];
+  achievementsUnlocked: { key: string; name: string; rewardSparks: number }[];
+}
+
+async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput, now: Date): Promise<CompletionResult> {
+  const today = logicalToday(user, now);
+  let profile = await lockProfile(tx, user.id);
+
+  const previous = await tx.query.completionLogs.findFirst({
+    where: and(eq(completionLogs.userId, user.id), eq(completionLogs.idempotencyKey, input.idempotencyKey)),
+  });
+  if (previous) {
+    return {
+      duplicate: true,
+      xpAwarded: previous.xpAwarded,
+      sparksAwarded: previous.sparksAwarded,
+      comboMultiplier: 1,
+      stageMultiplier: previous.multiplierApplied,
+      leveledUp: false,
+      level: profile.level,
+      questsCompleted: [],
+      achievementsUnlocked: [],
+    };
+  }
+
+  const loaded = await loadEntity(tx, user.id, input.entityType, input.entityId);
+  const { entity } = loaded;
+
+  if (loaded.task && (loaded.task.status === "completed" || loaded.task.status === "extinguished")) {
+    throw new ServiceError("conflict", loaded.task.status === "completed" ? "Task already completed" : "Rekindle the task first");
+  }
+  if (loaded.habit) {
+    const doneToday = await tx.query.completionLogs.findFirst({
+      where: and(
+        eq(completionLogs.entityType, "habit"),
+        eq(completionLogs.entityId, entity.id),
+        eq(completionLogs.logicalDate, today),
+      ),
+    });
+    if (doneToday) throw new ServiceError("conflict", "Habit already completed today");
+  }
+
+  // Mark task done first so today's ratio counts it as due.
+  if (loaded.task) {
+    await tx
+      .update(tasks)
+      .set({ status: "completed", completedAt: now, completedOn: today, lastTouchedAt: now })
+      .where(eq(tasks.id, entity.id));
+  }
+
+  const [recent] = await tx
+    .select({ n: count() })
+    .from(completionLogs)
+    .where(and(eq(completionLogs.userId, user.id), gte(completionLogs.createdAt, new Date(now.getTime() - COMBO_WINDOW_MS))));
+  const counts = await computeTodayCounts(tx, user, today);
+  const ratioAfter = counts.dueCount > 0 ? (counts.completedCount + 1) / counts.dueCount : 1;
+
+  const reward = calculateCompletionReward({
+    tier: entity.tier,
+    dailyCompletionRatio: ratioAfter,
+    recentCompletionsInWindow: Number(recent?.n ?? 0),
+    isStokeFallback: input.isStokeFallback,
+  });
+
+  await tx.insert(completionLogs).values({
+    userId: user.id,
+    entityType: entity.entityType,
+    entityId: entity.id,
+    attributeTag: entity.attribute,
+    isMit: entity.isMit,
+    logicalDate: today,
+    idempotencyKey: input.idempotencyKey,
+    xpAwarded: reward.xpAwarded,
+    sparksAwarded: reward.sparksAwarded,
+    multiplierApplied: reward.stageMultiplier * reward.comboMultiplier * reward.stokeMultiplier,
+    isStokeFallback: input.isStokeFallback,
+    createdAt: now,
+  });
+
+  if (loaded.habit) {
+    const streak = await nextHabitStreak(tx, loaded.habit, today);
+    await tx.update(habits).set({ currentHabitStreak: streak }).where(eq(habits.id, entity.id));
+  }
+
+  const startLevel = profile.level;
+  ({ profile } = await applyRewards(tx, profile, {
+    xp: reward.xpAwarded,
+    sparks: reward.sparksAwarded,
+    attribute: entity.attribute,
+  }));
+
+  const finishedQuests = await applyQuestProgress(
+    tx,
+    user.id,
+    today,
+    { entityType: entity.entityType, attribute: entity.attribute, isMit: entity.isMit },
+    1,
+    now,
+  );
+  for (const q of finishedQuests) {
+    ({ profile } = await applyRewards(tx, profile, { xp: q.rewardXp, sparks: q.rewardSparks }));
+  }
+
+  await refreshTodayFlame(tx, user, today);
+  const unlocked = await unlockAchievements(tx, profile, now);
+  profile = unlocked.profile;
+
+  return {
+    duplicate: false,
+    xpAwarded: reward.xpAwarded,
+    sparksAwarded: reward.sparksAwarded,
+    comboMultiplier: reward.comboMultiplier,
+    stageMultiplier: reward.stageMultiplier,
+    leveledUp: profile.level > startLevel,
+    level: profile.level,
+    questsCompleted: finishedQuests.map((q) => ({ id: q.id, title: q.title, rewardXp: q.rewardXp, rewardSparks: q.rewardSparks })),
+    achievementsUnlocked: unlocked.unlocked.map((a) => ({ key: a.key, name: a.name, rewardSparks: a.rewardSparks })),
+  };
+}
+
+/** Records a habit or task completion and pays out XP, Sparks, quests and achievements atomically. */
+export async function recordCompletion(db: Db, userId: string, input: RecordCompletionInput, now = new Date()) {
+  await ensureDayReady(db, userId, now);
+  try {
+    return await db.transaction(async (tx) => {
+      const user = await loadUser(tx, userId);
+      return completeInTx(tx, user, input, now);
+    });
+  } catch (err) {
+    // A concurrent duplicate can still race past the check; the unique indexes make it a conflict.
+    if (err instanceof Error && /unique|duplicate key/i.test(err.message)) {
+      throw new ServiceError("conflict", "Already completed");
+    }
+    throw err;
+  }
+}
+
+/** Reverts today's completion of a habit or task, taking back its XP and Sparks. */
+export async function undoCompletion(db: Db, userId: string, entityType: "habit" | "task", entityId: string, now = new Date()) {
+  await ensureDayReady(db, userId, now);
+  return db.transaction(async (tx) => {
+    const user = await loadUser(tx, userId);
+    const today = logicalToday(user, now);
+    let profile = await lockProfile(tx, userId);
+    const log = await tx.query.completionLogs.findFirst({
+      where: and(
+        eq(completionLogs.userId, userId),
+        eq(completionLogs.entityType, entityType),
+        eq(completionLogs.entityId, entityId),
+        eq(completionLogs.logicalDate, today),
+      ),
+    });
+    if (!log) throw new ServiceError("not_found", "Nothing to undo today");
+
+    await tx.delete(completionLogs).where(eq(completionLogs.id, log.id));
+    ({ profile } = await applyRewards(tx, profile, {
+      xp: -log.xpAwarded,
+      sparks: -log.sparksAwarded,
+      attribute: log.attributeTag as AttributeTag,
+    }));
+
+    if (entityType === "task") {
+      await tx
+        .update(tasks)
+        .set({ status: "today", completedAt: null, completedOn: null, lastTouchedAt: now })
+        .where(eq(tasks.id, entityId));
+    } else {
+      await tx
+        .update(habits)
+        .set({ currentHabitStreak: sql`greatest(${habits.currentHabitStreak} - 1, 0)` })
+        .where(eq(habits.id, entityId));
+    }
+
+    await applyQuestProgress(
+      tx,
+      userId,
+      today,
+      { entityType, attribute: log.attributeTag as AttributeTag, isMit: log.isMit },
+      -1,
+      now,
+    );
+    await refreshTodayFlame(tx, user, today);
+    return { xpRemoved: log.xpAwarded, sparksRemoved: log.sparksAwarded, level: profile.level };
+  });
+}
+
+/**
+ * Adds to a counter/duration habit's value for today. Reaching the target completes the habit
+ * automatically (full reward).
+ */
+export async function recordHabitProgress(db: Db, userId: string, habitId: string, delta: number, now = new Date()) {
+  await ensureDayReady(db, userId, now);
+  const { value, target, shouldComplete, today } = await db.transaction(async (tx) => {
+    const user = await loadUser(tx, userId);
+    const today = logicalToday(user, now);
+    await lockProfile(tx, userId);
+    const habit = await tx.query.habits.findFirst({ where: and(eq(habits.id, habitId), eq(habits.userId, userId)) });
+    if (!habit) throw new ServiceError("not_found", "Habit not found");
+    if (habit.trackingType === "binary") throw new ServiceError("bad_request", "Binary habits are completed directly");
+
+    const [row] = await tx
+      .insert(habitDayProgress)
+      .values({ habitId, logicalDate: today, value: Math.max(0, delta), updatedAt: now })
+      .onConflictDoUpdate({
+        target: [habitDayProgress.habitId, habitDayProgress.logicalDate],
+        set: { value: sql`greatest(${habitDayProgress.value} + ${delta}, 0)`, updatedAt: now },
+      })
+      .returning();
+    const done = await tx.query.completionLogs.findFirst({
+      where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
+    });
+    return { value: row!.value, target: habit.targetValue, shouldComplete: !done && row!.value >= habit.targetValue, today };
+  });
+
+  let completion: CompletionResult | null = null;
+  if (shouldComplete) {
+    completion = await recordCompletion(
+      db,
+      userId,
+      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today), isStokeFallback: false },
+      now,
+    );
+  }
+  return { value, target, completion };
+}
+
+/** Deterministic UUID-shaped key so an auto-completion from progress can only happen once per day. */
+function progressKey(habitId: string, day: string): string {
+  const hex = (habitId.replace(/-/g, "") + day.replace(/-/g, "")).slice(0, 32).padEnd(32, "0");
+  // Mix the date into the tail so different days give different keys.
+  const tail = day.replace(/-/g, "").padStart(12, "0").slice(-12);
+  const h = hex.slice(0, 20) + tail;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}

@@ -10,10 +10,13 @@
   },
   "dependencies": {
     "@habit-fire/core": "workspace:*",
+    "@habit-fire/db": "workspace:^",
     "lucide-react": "^0.483.0",
     "next": "^15.2.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.15",

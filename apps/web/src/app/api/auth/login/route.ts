@@ -1,0 +1,14 @@
+import { NextResponse } from "next/server";
+import { loginSchema } from "@habit-fire/core";
+import { loginUser } from "@habit-fire/db";
+import { getDb } from "@/server/db";
+import { parseBody, route } from "@/server/http";
+import { setSessionCookie } from "@/server/session";
+
+export const POST = route(async (req) => {
+  const input = await parseBody(req, loginSchema);
+  const { user, token, expiresAt } = await loginUser(getDb(), input);
+  const res = NextResponse.json({ user, token, expiresAt });
+  setSessionCookie(res, token, expiresAt);
+  return res;
+});

@@ -60,6 +60,9 @@ importers:
       '@habit-fire/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@habit-fire/db':
+        specifier: workspace:^
+        version: link:../../packages/db
       lucide-react:
         specifier: ^0.483.0
         version: 0.483.0(react@19.3.1)
@@ -72,6 +75,12 @@ importers:
       react-dom:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.0.15
@@ -117,12 +126,18 @@ importers:
         specifier: ^3.4.5
         version: 3.4.9
     devDependencies:
+      '@types/node':
+        specifier: '22'
+        version: 22.20.7
       drizzle-kit:
         specifier: ^0.30.5
         version: 0.30.6
       typescript:
         specifier: ^5.8.2
         version: 5.9.3
+      vitest:
+        specifier: '3'
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)
 
 packages:
 

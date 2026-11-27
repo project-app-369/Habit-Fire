@@ -13,7 +13,10 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "db:migrate": "node dist/scripts/migrate.js",
+    "db:seed": "node dist/scripts/seed.js"
   },
   "dependencies": {
     "@habit-fire/core": "workspace:*",
@@ -21,7 +24,9 @@
     "postgres": "^3.4.5"
   },
   "devDependencies": {
+    "@types/node": "22",
     "drizzle-kit": "^0.30.5",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "3"
   }
 }

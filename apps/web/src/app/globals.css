@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+:root {
+  --bg-obsidian: #0b0c10;
+  --bg-forge: #14161d;
+  --border-slag: #262936;
+  --ember-orange: #ff6b2c;
+  --blaze-gold: #ffb84d;
+  --inferno-blue: #38bdf8;
+}
+
+body {
+  background-color: var(--bg-obsidian);
+  color: #f4f4f5;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.pixel-badge {
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 2px #262936, 3px 3px 0 0 #000000;
+}

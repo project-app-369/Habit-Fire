@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Link, Stack } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "../lib/api";
 import { colors } from "../lib/theme";
@@ -92,18 +91,9 @@ export default function TodayScreen() {
     await load();
   }
 
-  const headerRight = () => (
-    <Link href="/profile" asChild>
-      <Pressable hitSlop={10}>
-        <Text style={{ color: colors.text, fontSize: 18 }}>👤</Text>
-      </Pressable>
-    </Link>
-  );
-
   if (!state) {
     return (
       <View style={styles.screen}>
-        <Stack.Screen options={{ headerRight }} />
         <Text style={styles.muted}>Lighting the forge…</Text>
       </View>
     );
@@ -114,7 +104,6 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.obsidian }}>
-      <Stack.Screen options={{ headerRight }} />
       {banner && (
         <View style={styles.banner}>
           <Text style={styles.bannerText}>{banner}</Text>

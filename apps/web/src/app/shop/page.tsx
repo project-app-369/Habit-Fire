@@ -41,13 +41,13 @@ export default function ShopPage() {
     >
       <p className="text-sm text-zinc-400">Earn Sparks by completing habits, tasks, quests and achievements. Spend them here.</p>
       {!shop ? (
-        <div className="card h-48 animate-pulse" />
+        <div className="skeleton h-48" />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="stagger grid gap-3 sm:grid-cols-2">
           {shop.items.map((item) => {
             const affordable = shop.sparksBalance >= item.price;
             return (
-              <li key={item.key} className={`card flex flex-col gap-3 p-4 ${item.equipped ? "border-ember" : ""}`}>
+              <li key={item.key} className={`card lift flex flex-col gap-3 p-4 ${item.equipped ? "border-ember" : ""}`}>
                 <div className="flex items-center gap-3">
                   <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-obsidian">
                     {item.category === "flame_skin" && item.colors ? (

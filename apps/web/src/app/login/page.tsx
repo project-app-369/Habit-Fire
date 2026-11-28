@@ -40,7 +40,7 @@ export default function LoginPage() {
         <p className="text-sm text-zinc-400">Every completion feeds the flame.</p>
       </div>
 
-      <form onSubmit={submit} className="card flex flex-col gap-3 p-5">
+      <form onSubmit={submit} className="card animate-rise flex flex-col gap-3 p-5">
         {mode === "register" && (
           <label className="flex flex-col gap-1 text-xs text-zinc-400">
             Name

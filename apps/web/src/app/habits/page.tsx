@@ -139,7 +139,7 @@ export default function HabitsPage() {
                   type="button"
                   key={d}
                   onClick={() => setForm({ ...form, days: on ? form.days.filter((x) => x !== d) : [...form.days, d] })}
-                  className={`rounded-md border px-2.5 py-1 text-xs capitalize ${on ? "border-ember bg-ember/15 text-ember" : "border-slag text-zinc-500"}`}
+                  className={`tap-chip rounded-md border px-2.5 py-1 text-xs capitalize ${on ? "border-ember bg-ember/15 text-ember" : "border-slag text-zinc-500"}`}
                 >
                   {d}
                 </button>
@@ -181,24 +181,24 @@ export default function HabitsPage() {
       )}
 
       <div className="flex gap-2 text-xs">
-        <button className={`rounded-md px-2.5 py-1 ${!showArchived ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setShowArchived(false)}>
+        <button className={`tap-chip rounded-md px-2.5 py-1 ${!showArchived ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setShowArchived(false)}>
           Active
         </button>
-        <button className={`rounded-md px-2.5 py-1 ${showArchived ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setShowArchived(true)}>
+        <button className={`tap-chip rounded-md px-2.5 py-1 ${showArchived ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setShowArchived(true)}>
           Archived
         </button>
       </div>
 
       {habits === null ? (
-        <div className="card h-40 animate-pulse" />
+        <div className="skeleton h-40" />
       ) : visible.length === 0 ? (
         <p className="card p-6 text-center text-sm text-zinc-400">
           {showArchived ? "No archived habits." : "No habits yet. Start with one small daily habit."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="stagger flex flex-col gap-2">
           {visible.map((h) => (
-            <li key={h.id} className="card flex items-center justify-between gap-3 px-4 py-3">
+            <li key={h.id} className="card lift flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{h.title}</p>
                 <p className="text-[11px] uppercase tracking-wider text-zinc-500">
@@ -251,7 +251,7 @@ function Select<T extends string>({ label, value, options, onChange }: { label: 
 
 function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className="rounded-md p-1.5 text-zinc-400 hover:bg-obsidian hover:text-zinc-100">
+    <button type="button" onClick={onClick} title={label} aria-label={label} className="tap rounded-md p-1.5 text-zinc-400 hover:bg-obsidian hover:text-zinc-100">
       {children}
     </button>
   );

@@ -21,6 +21,9 @@
       ]
     ],
     "backgroundColor": "#0B0C10",
+    "experiments": {
+      "tsconfigPaths": false
+    },
     "ios": {
       "bundleIdentifier": "dev.habitfire.app",
       "supportsTablet": false

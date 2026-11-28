@@ -147,53 +147,76 @@ export function ShellStat({ children, label }: { children: ReactNode; label?: st
   );
 }
 
+/** Desktop: number keys 1–6 jump straight to a tab (ignored while typing). */
+function useTabHotkeys() {
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= NAV.length) router.push(NAV[n - 1].href);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+}
+
+/** Embers drifting up from the forge mouth at the foot of the sidebar. Pure CSS; hidden for reduced motion. */
+function ForgeEmbers() {
+  return (
+    <div className="forge-embers" aria-hidden>
+      {Array.from({ length: 9 }, (_, i) => (
+        <span key={i} style={{ ["--i" as string]: i }} />
+      ))}
+    </div>
+  );
+}
+
 /**
- * The same chrome on every tab: one sticky bar (logo, tab title, one action slot, and on wider
- * screens a full-width tab row underneath), plus the fixed bottom tab bar on phones.
+ * The same chrome on every tab. Phones: sticky top bar (logo, tab title, one action slot) and a
+ * fixed bottom tab bar. Tablets and up: a fixed sidebar on the left (icon rail on tablets, full
+ * labels from 1024px) and the top bar keeps only the title and actions.
  * The title always comes from the tab itself so every tab reads the same way.
  */
 export function AppShell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   const pathname = usePathname();
   const dir = useDirection(pathname);
-  const desktop = useIndicator("desktop", pathname);
+  const side = useIndicator("side", pathname);
   const mobile = useIndicator("mobile", pathname);
   const swipe = useSwipeNav(pathname);
+  useTabHotkeys();
   const title = NAV[tabIndex(pathname)]?.label ?? "Habit Fire";
-  // The bar only fades in on the very first load, not on every tab switch.
+  // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
     memory.mounted = true;
   }, []);
 
-  const glide = (on: boolean) => (on ? "transition-[left,top,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" : "");
+  const glide = (on: boolean) => (on ? "nav-glide" : "");
 
   return (
-    <div className="shell-x flex min-h-dvh w-full flex-col pb-nav">
-      <div className={`${firstMount ? "animate-fade" : ""} shell-bar heat-rule sticky top-0 z-30 mb-4 bg-obsidian/90 backdrop-blur sm:mb-5`}>
-        <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="pixel-badge flex h-10 w-10 shrink-0 items-center justify-center rounded bg-forge text-ember">
-              <Flame className="animate-flicker h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase leading-none tracking-wider text-zinc-500">Habit Fire</p>
-              <h1 key={title} className="animate-title font-display mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
-                {title}
-              </h1>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
-        </header>
+    <div className="app-frame">
+      <aside className={`${firstMount ? "animate-side-in" : ""} sidebar`} aria-label="Sidebar">
+        <Link href="/" className="sidebar-brand" aria-label="Habit Fire, Today">
+          <span className="pixel-badge brand-badge flex h-10 w-10 shrink-0 items-center justify-center rounded bg-forge text-ember">
+            <Flame className="animate-flicker h-5 w-5" />
+          </span>
+          <span className="sidebar-label font-display text-lg font-bold leading-none text-zinc-50">
+            Habit <span className="text-ember text-glow">Fire</span>
+          </span>
+        </Link>
 
-        <nav ref={desktop.container} aria-label="Main" className="relative hidden grid-cols-6 gap-1 pb-3 sm:grid">
-          {desktop.box && (
+        <nav ref={side.container} aria-label="Main" className="sidebar-nav">
+          {side.box && (
             <span
-              className={`absolute rounded-lg bg-ember/15 ${glide(desktop.animate)}`}
-              style={{ left: desktop.box.left, top: desktop.box.top, width: desktop.box.width, height: desktop.box.height }}
+              className={`side-indicator ${glide(side.animate)}`}
+              style={{ top: side.box.top, height: side.box.height }}
               aria-hidden
             />
           )}
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {NAV.map(({ href, label, icon: Icon }, i) => {
             const active = isActive(href, pathname);
             return (
               <Link
@@ -201,36 +224,58 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 href={href}
                 data-active={active}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors ${
-                  active ? "text-ember" : "text-zinc-400 hover:bg-forge hover:text-zinc-200"
-                }`}
+                aria-keyshortcuts={String(i + 1)}
+                title={`${label} (${i + 1})`}
+                className={`side-link ${active ? "side-link-active" : ""}`}
               >
-                <Icon className={`h-[18px] w-[18px] transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
-                {label}
+                <Icon className="side-icon" strokeWidth={active ? 2.4 : 2} />
+                <span className="sidebar-label-rail">{label}</span>
+                <kbd className="side-kbd">{i + 1}</kbd>
               </Link>
             );
           })}
         </nav>
-      </div>
 
-      <main
-        key={pathname}
-        className="page-enter stagger flex flex-1 flex-col gap-4 sm:gap-5"
-        style={{ ["--dir" as string]: dir }}
-        onTouchStart={swipe.onTouchStart}
-        onTouchEnd={swipe.onTouchEnd}
-      >
-        {children}
-      </main>
+        <ForgeEmbers />
+      </aside>
+
+      <div className="shell-x flex min-h-dvh w-full min-w-0 flex-col pb-nav">
+        <div className={`${firstMount ? "animate-fade" : ""} shell-bar heat-rule sticky top-0 z-30 mb-4 bg-obsidian/85 backdrop-blur-md sm:mb-6`}>
+          <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="pixel-badge brand-badge flex h-10 w-10 shrink-0 items-center justify-center rounded bg-forge text-ember sm:hidden">
+                <Flame className="animate-flicker h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase leading-none tracking-wider text-zinc-500">Habit Fire</p>
+                <h1 key={title} className="animate-title font-display text-glow-soft mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
+                  {title}
+                </h1>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          </header>
+        </div>
+
+        <main
+          key={pathname}
+          className="page-enter stagger flex flex-1 flex-col gap-4 sm:gap-5"
+          style={{ ["--dir" as string]: dir }}
+          onTouchStart={swipe.onTouchStart}
+          onTouchEnd={swipe.onTouchEnd}
+        >
+          {children}
+        </main>
+      </div>
 
       <nav
         ref={mobile.container}
         aria-label="Main"
-        className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-slag bg-obsidian/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-slag bg-obsidian/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
         {mobile.box && (
           <span
-            className={`absolute h-8 rounded-full bg-ember/15 ${glide(mobile.animate)}`}
+            className={`mobile-indicator ${glide(mobile.animate)}`}
             style={{ left: mobile.box.left + mobile.box.width / 2 - 26, top: mobile.box.top + 6, width: 52 }}
             aria-hidden
           />
@@ -244,11 +289,11 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               data-active={active}
               aria-current={active ? "page" : undefined}
               onClick={active ? undefined : tapFeedback}
-              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:opacity-70 ${
-                active ? "text-ember" : "text-zinc-500"
+              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${
+                active ? "text-ember text-glow" : "text-zinc-500"
               }`}
             >
-              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
+              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110 icon-glow" : ""}`} strokeWidth={active ? 2.4 : 2} />
               {label}
             </Link>
           );

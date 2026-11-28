@@ -129,9 +129,9 @@ export default function TasksPage() {
         <p className="text-xs text-zinc-500">Pick a date to schedule it; it moves into Today on that day. Tasks untouched for 14 days burn out.</p>
       </form>
 
-      <div className="thin-scroll flex gap-1 overflow-x-auto text-xs">
+      <div className="grid grid-cols-3 gap-1 text-xs sm:flex sm:flex-wrap">
         {TABS.map((t) => (
-          <button key={t.key} className={`tap-chip shrink-0 rounded-md px-2.5 py-1 ${tab === t.key ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setTab(t.key)}>
+          <button key={t.key} className={`tap-chip rounded-md px-2.5 py-1 text-center ${tab === t.key ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}
@@ -142,7 +142,7 @@ export default function TasksPage() {
       ) : tasks.length === 0 ? (
         <p className="card p-6 text-center text-sm text-zinc-400">Nothing here.</p>
       ) : (
-        <ul className="stagger flex flex-col gap-2">
+        <ul className="stagger grid gap-2 lg:grid-cols-2">
           {tasks.map((t) => {
             const project = projectName(t.projectId);
             return (

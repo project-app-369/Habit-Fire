@@ -114,7 +114,7 @@ export default function ProfilePage() {
         <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
           <Award className="h-3.5 w-3.5" /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
         </h2>
-        <ul className="stagger grid gap-2 sm:grid-cols-2">
+        <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {data.achievements.map((a) => (
             <li key={a.key} className={`lift flex items-center gap-3 rounded-lg border border-slag p-3 ${a.unlockedAt ? "" : "opacity-45"}`}>
               <span className={`pixel-badge flex h-9 w-9 shrink-0 items-center justify-center rounded ${a.unlockedAt ? "bg-gold/15 text-gold" : "bg-obsidian text-zinc-600"}`}>
@@ -181,19 +181,19 @@ function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
   const weeks: (typeof cells)[] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return (
-    <div className="flex gap-1 overflow-x-auto pb-1">
+    <div className="grid w-full max-w-md gap-1" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
       {weeks.map((week, wi) => (
-        <div key={wi} className="flex flex-col gap-1">
+        <div key={wi} className="grid gap-1">
           {week.map((d, di) =>
             d ? (
               <span
                 key={d.date}
                 style={{ background: d.stage ? STAGE_COLOR[d.stage] : "#16171d", animationDelay: `${wi * 25 + di * 6}ms` }}
                 title={`${d.date}: ${d.stage ? d.stage.replace("_", " ") : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
-                className={`animate-dot-in h-3.5 w-3.5 rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
+                className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
               />
             ) : (
-              <span key={`pad-${di}`} className="h-3.5 w-3.5" />
+              <span key={`pad-${di}`} className="aspect-square w-full" />
             ),
           )}
         </div>

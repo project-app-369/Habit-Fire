@@ -196,7 +196,7 @@ export default function HabitsPage() {
           {showArchived ? "No archived habits." : "No habits yet. Start with one small daily habit."}
         </p>
       ) : (
-        <ul className="stagger flex flex-col gap-2">
+        <ul className="stagger grid gap-2 lg:grid-cols-2">
           {visible.map((h) => (
             <li key={h.id} className="card lift flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">

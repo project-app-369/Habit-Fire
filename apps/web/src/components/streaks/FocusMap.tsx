@@ -14,31 +14,32 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const LABEL_COL = 34;
 
 /**
- * Sizes the day dots to the card: on wide screens the whole year fits without scrolling;
- * on phones the dots stay finger-sized and the map scrolls sideways, starting at today.
+ * Sizes the day dots to the card so the map never scrolls sideways. When the whole year
+ * fits in one band the dots stay at least 9px; otherwise (phones) the year splits into two
+ * equal bands stacked on top of each other, each holding half of the weeks.
  */
-function useCellSize(scroller: RefObject<HTMLDivElement | null>, weekCount: number) {
-  const [size, setSize] = useState({ dot: 12, gap: 3, fits: false });
+function useCellSize(box: RefObject<HTMLDivElement | null>, weekCount: number) {
+  const [size, setSize] = useState({ dot: 12, gap: 3, rows: 1 });
   useLayoutEffect(() => {
-    const el = scroller.current;
+    const el = box.current;
     if (!el || weekCount === 0) return;
     const measure = () => {
       const avail = el.clientWidth - LABEL_COL;
-      const fit = (gap: number) => Math.floor((avail + gap) / weekCount) - gap;
-      let gap = 3;
-      let dot = Math.min(16, fit(3));
-      if (dot < 12) {
-        gap = 2;
-        dot = fit(2);
-      }
-      const next = dot >= 9 ? { dot, gap, fits: true } : { dot: 14, gap: 3, fits: false };
-      setSize((prev) => (prev.dot === next.dot && prev.gap === next.gap && prev.fits === next.fits ? prev : next));
+      const sizeFor = (cols: number) => {
+        const fit = (gap: number) => Math.floor((avail + gap) / cols) - gap;
+        const dot = Math.min(22, fit(3));
+        return dot >= 12 ? { dot, gap: 3 } : { dot: Math.min(22, fit(2)), gap: 2 };
+      };
+      const one = sizeFor(weekCount);
+      const next = one.dot >= 9 ? { ...one, rows: 1 } : { ...sizeFor(Math.ceil(weekCount / 2)), rows: 2 };
+      next.dot = Math.max(5, next.dot);
+      setSize((prev) => (prev.dot === next.dot && prev.gap === next.gap && prev.rows === next.rows ? prev : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [scroller, weekCount]);
+  }, [box, weekCount]);
   return size;
 }
 
@@ -91,7 +92,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
   const [weekday, setWeekday] = useState(0);
   const [runIndex, setRunIndex] = useState<number | null>(null);
   const [hoverMonth, setHoverMonth] = useState<string | null>(null);
-  const [hover, setHover] = useState<{ day: ActivityDay; x: number; y: number; row: number } | null>(null);
+  const [hover, setHover] = useState<{ day: ActivityDay; x: number; y: number; row: number; band: number } | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -109,7 +110,16 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
     return cols;
   }, [data.days]);
 
-  const { dot: DOT, gap: GAP, fits } = useCellSize(scroller, weeks.length);
+  const { dot: DOT, gap: GAP, rows } = useCellSize(scroller, weeks.length);
+  // Week ranges per band: the whole year, or two equal halves on narrow screens.
+  const bands = useMemo((): [number, number][] => {
+    if (rows === 1) return [[0, weeks.length]];
+    const half = Math.ceil(weeks.length / 2);
+    return [
+      [0, half],
+      [half, weeks.length],
+    ];
+  }, [rows, weeks.length]);
 
   const monthLabels = useMemo(
     () =>
@@ -155,20 +165,14 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
   const highlighted = highlight ? data.days.filter((d) => highlight.has(d.date)) : [];
   const highlightedMinutes = highlighted.reduce((a, d) => a + minutesOf(d), 0);
 
-  // Start scrolled to the most recent weeks, like GitHub.
-  useEffect(() => {
-    const el = scroller.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [DOT, fits]);
-
   useEffect(() => setRunIndex(null), [lens]);
 
   const pinnedDay = pinned ? data.days.find((d) => d.date === pinned) : null;
   const pinnedWeek = pinned ? weekStartOf(pinned) : null;
 
-  function showHover(e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>, day: ActivityDay, row: number) {
+  function showHover(e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>, day: ActivityDay, row: number, band: number) {
     const el = e.currentTarget;
-    setHover({ day, x: el.offsetLeft + DOT / 2, y: el.offsetTop, row });
+    setHover({ day, x: el.offsetLeft + DOT / 2, y: el.offsetTop, row, band });
   }
 
   return (
@@ -190,13 +194,10 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
         </label>
       </div>
 
-      <div
-        ref={scroller}
-        className={`thin-scroll pb-2 ${fits ? "overflow-x-visible" : "overflow-x-auto overscroll-x-contain"}`}
-        onMouseLeave={() => setHover(null)}
-      >
-        <div className="relative inline-flex gap-2 pr-1 pt-1">
-          <div className="sticky left-0 z-10 -ml-1 flex flex-col bg-forge pl-1 pr-1 pt-[18px] text-[10px] text-zinc-500" style={{ gap: GAP }}>
+      <div ref={scroller} className="flex flex-col gap-3 pt-1" onMouseLeave={() => setHover(null)}>
+        {bands.map(([from, to], band) => (
+        <div key={band} className="relative flex gap-2">
+          <div className="flex shrink-0 flex-col pt-[18px] text-[10px] text-zinc-500" style={{ gap: GAP, width: LABEL_COL - 8 }}>
             {WEEKDAYS.map((w, i) => (
               <button
                 key={w}
@@ -215,7 +216,14 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
           </div>
           <div className="relative">
             <div className="flex h-[18px] text-[10px] text-zinc-500" style={{ gap: GAP }}>
-              {monthLabels.map((m, i) => (
+              {monthLabels.slice(from, to).map((m, j) => {
+                const i = from + j;
+                // A band that starts mid-month still names that month.
+                if (!m && j === 0 && band > 0 && !monthLabels.slice(i + 1, i + 3).some(Boolean)) {
+                  const d = weeks[i]![0]!;
+                  m = { month: monthStartOf(d.date), label: MONTHS[Number(d.date.slice(5, 7)) - 1]! };
+                }
+                return (
                 <span key={i} className="relative" style={{ width: DOT }}>
                   {m && (
                     <span
@@ -227,10 +235,12 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                     </span>
                   )}
                 </span>
-              ))}
+                );
+              })}
             </div>
             <div className="relative flex" style={{ gap: GAP }} role="grid" aria-label="Focus minutes per day">
-              {weeks.map((col, ci) => {
+              {weeks.slice(from, to).map((col, j) => {
+                const ci = from + j;
                 const colWeek = col[0] ? weekStartOf(col[0].date) : null;
                 return (
                   <div
@@ -254,8 +264,8 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                             role="gridcell"
                             aria-label={`${longDate(day.date)}: ${minutes} focus minutes, ${day.completedCount} completions`}
                             aria-pressed={isPinned}
-                            onMouseEnter={(e) => showHover(e, day, ri)}
-                            onFocus={(e) => showHover(e, day, ri)}
+                            onMouseEnter={(e) => showHover(e, day, ri, band)}
+                            onFocus={(e) => showHover(e, day, ri, band)}
                             onBlur={() => setHover(null)}
                             onClick={() => setPinned(isPinned ? null : day.date)}
                             className={`relative block rounded-[3px] outline-none transition-all duration-300 ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-gold ${
@@ -281,7 +291,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                 );
               })}
             </div>
-            {hover && (
+            {hover && hover.band === band && (
               <div
                 className="animate-fade pointer-events-none absolute z-20 w-max max-w-56 -translate-x-1/2 rounded-lg border border-slag bg-obsidian/95 px-2.5 py-1.5 text-[11px] shadow-xl"
                 style={{
@@ -297,6 +307,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
             )}
           </div>
         </div>
+        ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-zinc-500">

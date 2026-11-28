@@ -130,7 +130,7 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
   const glide = (on: boolean) => (on ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" : "");
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col pb-nav px-4 sm:pt-6">
+    <div className="flex min-h-dvh w-full flex-col pb-nav px-4 sm:px-6 sm:pt-6 lg:px-10 2xl:px-16">
       <header
         className={`${firstMount ? "animate-fade" : ""} heat-rule sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 bg-obsidian/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur sm:static sm:mx-0 sm:mb-5 sm:bg-transparent sm:px-0 sm:pb-4 sm:pt-0 sm:backdrop-blur-none`}
       >

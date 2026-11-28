@@ -129,7 +129,7 @@ export default function TasksPage() {
         <p className="text-xs text-zinc-500">Pick a date to schedule it; it moves into Today on that day. Tasks untouched for 14 days burn out.</p>
       </form>
 
-      <div className="flex gap-1 overflow-x-auto text-xs">
+      <div className="thin-scroll flex gap-1 overflow-x-auto text-xs">
         {TABS.map((t) => (
           <button key={t.key} className={`tap-chip shrink-0 rounded-md px-2.5 py-1 ${tab === t.key ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setTab(t.key)}>
             {t.label}

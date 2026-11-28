@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Compass, Crosshair, X } from "lucide-react";
 import { addDays, monthStartOf, weekStartOf } from "@habit-fire/core";
 import type { ActivityData, ActivityDay } from "@/lib/api";
@@ -10,8 +10,37 @@ import type { StreakLens } from "./StreakCards";
 const LEVEL_COLORS = ["#1a1c24", "#4a1f0e", "#8a3412", "#d9541c", "#ff8a3d"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const DOT = 12;
-const GAP = 3;
+/** Width of the sticky weekday label column, including its gap to the grid. */
+const LABEL_COL = 34;
+
+/**
+ * Sizes the day dots to the card: on wide screens the whole year fits without scrolling;
+ * on phones the dots stay finger-sized and the map scrolls sideways, starting at today.
+ */
+function useCellSize(scroller: RefObject<HTMLDivElement | null>, weekCount: number) {
+  const [size, setSize] = useState({ dot: 12, gap: 3, fits: false });
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || weekCount === 0) return;
+    const measure = () => {
+      const avail = el.clientWidth - LABEL_COL;
+      const fit = (gap: number) => Math.floor((avail + gap) / weekCount) - gap;
+      let gap = 3;
+      let dot = Math.min(16, fit(3));
+      if (dot < 12) {
+        gap = 2;
+        dot = fit(2);
+      }
+      const next = dot >= 9 ? { dot, gap, fits: true } : { dot: 14, gap: 3, fits: false };
+      setSize((prev) => (prev.dot === next.dot && prev.gap === next.gap && prev.fits === next.fits ? prev : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scroller, weekCount]);
+  return size;
+}
 
 export type Lens = "none" | StreakLens | "minutes" | "habit" | "weekday";
 
@@ -80,6 +109,8 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
     return cols;
   }, [data.days]);
 
+  const { dot: DOT, gap: GAP, fits } = useCellSize(scroller, weeks.length);
+
   const monthLabels = useMemo(
     () =>
       weeks.map((col, i) => {
@@ -128,7 +159,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
+  }, [DOT, fits]);
 
   useEffect(() => setRunIndex(null), [lens]);
 
@@ -148,7 +179,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
         </h2>
         <label className="flex items-center gap-2 text-xs text-zinc-400">
           Brightness
-          <select className="input !w-auto !py-1 text-xs" value={source} onChange={(e) => setSource(e.target.value)}>
+          <select className="input w-auto min-h-9 py-1 text-xs" value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="all">All focus habits</option>
             {durationHabits.map((h) => (
               <option key={h.id} value={h.id}>
@@ -159,7 +190,11 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
         </label>
       </div>
 
-      <div ref={scroller} className="overflow-x-auto pb-2" onMouseLeave={() => setHover(null)}>
+      <div
+        ref={scroller}
+        className={`thin-scroll pb-2 ${fits ? "overflow-x-visible" : "overflow-x-auto overscroll-x-contain"}`}
+        onMouseLeave={() => setHover(null)}
+      >
         <div className="relative inline-flex gap-2 pr-1 pt-1">
           <div className="sticky left-0 z-10 -ml-1 flex flex-col bg-forge pl-1 pr-1 pt-[18px] text-[10px] text-zinc-500" style={{ gap: GAP }}>
             {WEEKDAYS.map((w, i) => (

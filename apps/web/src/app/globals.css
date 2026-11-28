@@ -234,6 +234,8 @@ body {
     3px 3px 0 0 #000000;
 }
 
+/* Component classes live in a layer so Tailwind utilities on the same element (text-xs, px-3, ...) can override them. */
+@layer components {
 .card {
   border-radius: 0.75rem;
   border: 1px solid var(--border-slag);
@@ -322,6 +324,20 @@ body {
 }
 .btn-ghost:hover:not(:disabled) {
   border-color: #52525b;
+}
+}
+
+/* Slim dark scrollbar for sideways-scrolling strips (focus map, filter chips). */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3e4f transparent;
+}
+.thin-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: #3a3e4f;
 }
 
 @media (prefers-reduced-motion: reduce) {

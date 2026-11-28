@@ -75,6 +75,7 @@ const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -113,6 +114,39 @@ function newell(pts) {
 /** A mesh: vertices, faces (index lists), a colour, and whether it glows. */
 const mesh = (v, f, color, opts = {}) => ({ v, f, color, emissive: false, opacity: 1, ...opts });
 
+/*
+ * Level of detail. Models are written as chunky low-poly primitives; the primitives then add
+ * polygons until each curved facet is about EDGE_PX on screen, so a head or a boss belly reads as
+ * round at the size it is drawn while tiny parts (eyes, sparks, map props) stay cheap. PXU is the
+ * on-screen pixels per world unit of the asset being built and is set per category before its
+ * scenes are made. Pass `lod: false` to a primitive to keep it exactly as written,
+ * or (spheres) a number to cap how many extra subdivision levels it may get.
+ */
+let PXU = 45;
+const EDGE_PX = 7;
+const MAX_SEG = 24;
+const MAX_ICO_DETAIL = 2;
+
+/** Segment count for a ring of radius r: a multiple of the authored count, so authored vertices stay put. */
+function lodSeg(r, seg, opts = {}) {
+  if (opts.lod === false || seg < 5) return seg; // 3- and 4-sided cones are spikes and arrowheads, not round things
+  const want = (2 * Math.PI * r * PXU) / EDGE_PX;
+  const k = Math.max(1, Math.min(Math.floor(MAX_SEG / seg), Math.ceil(want / seg)));
+  return seg * k;
+}
+
+/** Sorts the vertex indices of a planar convex face into a ring around `n`. */
+function ringAround(v, idx, n) {
+  const c = idx.reduce((acc, i) => add(acc, v[i]), [0, 0, 0]).map((x) => x / idx.length);
+  const u = norm(cross(n, Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const w = cross(n, u);
+  return [...idx].sort((a, b) => {
+    const pa = sub(v[a], c);
+    const pb = sub(v[b], c);
+    return Math.atan2(dot(pa, w), dot(pa, u)) - Math.atan2(dot(pb, w), dot(pb, u));
+  });
+}
+
 /** Makes every face of a (roughly) convex mesh wind outward. */
 function orient(m) {
   const c = m.v.reduce((acc, p) => add(acc, p), [0, 0, 0]).map((x) => x / m.v.length);
@@ -124,25 +158,78 @@ function orient(m) {
   return m;
 }
 
-function box(w, h, d, color, opts) {
+/** Box with softly chamfered edges (26 faces) once it is big enough on screen for the bevel to show. */
+function box(w, h, d, color, opts = {}) {
   const [x, y, z] = [w / 2, h / 2, d / 2];
-  const v = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
-  const f = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]];
-  return orient(mesh(v, f, color, opts));
+  const b = opts.lod === false ? 0 : Math.min(Math.min(w, h, d) * 0.18, 1.6 / PXU);
+  if (b * PXU < 0.6) {
+    const v = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
+    const f = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]];
+    return orient(mesh(v, f, color, { convex: true, ...opts }));
+  }
+  // Each corner splits into three vertices, one pulled in along each pair of the other axes.
+  const half = [x, y, z];
+  const v = [];
+  const at = new Map();
+  for (const sx of [-1, 1])
+    for (const sy of [-1, 1])
+      for (const sz of [-1, 1])
+        for (let a = 0; a < 3; a++) {
+          const s = [sx, sy, sz];
+          at.set(`${sx}${sy}${sz}${a}`, v.length);
+          v.push(s.map((sg, i) => sg * (i === a ? half[i] : half[i] - b)));
+        }
+  const id = (s, a) => at.get(`${s[0]}${s[1]}${s[2]}${a}`);
+  const corners = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [-1, 1].map((sz) => [sx, sy, sz])));
+  const f = [];
+  for (let a = 0; a < 3; a++)
+    for (const sg of [-1, 1]) {
+      const n = [0, 0, 0];
+      n[a] = sg;
+      f.push(ringAround(v, corners.filter((c) => c[a] === sg).map((c) => id(c, a)), n));
+    }
+  for (let a = 0; a < 3; a++) {
+    const [p, q] = [0, 1, 2].filter((i) => i !== a);
+    for (const sp of [-1, 1])
+      for (const sq of [-1, 1]) {
+        const n = [0, 0, 0];
+        n[p] = sp;
+        n[q] = sq;
+        const cs = corners.filter((c) => c[p] === sp && c[q] === sq);
+        f.push(ringAround(v, cs.flatMap((c) => [id(c, p), id(c, q)]), norm(n)));
+      }
+  }
+  for (const c of corners) f.push([id(c, 0), id(c, 1), id(c, 2)]);
+  return orient(mesh(v, f, color, { convex: true, ...opts }));
 }
 
-/** Cylinder / cone / frustum with `seg` sides. rTop = 0 gives a cone. */
+/**
+ * Cylinder / cone / frustum. rTop = 0 gives a cone. `seg` is the authored (low-poly) side count;
+ * the level of detail multiplies it, and the hand-cut jitter is drawn per authored vertex and
+ * blended across the new ones so a rounder shape keeps the same silhouette.
+ */
 function prism(rTop, rBot, h, seg, color, opts = {}) {
   const rand = rng(opts.seed ?? `${rTop}${rBot}${h}${seg}`);
   const j = opts.jitter ?? 0;
   const phase = rad(opts.phase ?? 0);
+  const n = lodSeg(Math.max(rTop, rBot), seg, opts);
+  const k = n / seg;
   const v = [];
   const ring = (r, y) => {
     const start = v.length;
+    const jr = [];
+    const jy = [];
     for (let i = 0; i < seg; i++) {
-      const a = phase + (i / seg) * Math.PI * 2;
-      const rr = r * (1 + (rand() - 0.5) * 2 * j);
-      v.push([Math.cos(a) * rr, y + (rand() - 0.5) * j * h, Math.sin(a) * rr]);
+      jr.push((rand() - 0.5) * 2 * j);
+      jy.push((rand() - 0.5) * j * h);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = phase + (i / n) * Math.PI * 2;
+      const i0 = Math.floor(i / k);
+      const i1 = (i0 + 1) % seg;
+      const t = (i % k) / k;
+      const rr = r * (1 + jr[i0] * (1 - t) + jr[i1] * t);
+      v.push([Math.cos(a) * rr, y + jy[i0] * (1 - t) + jy[i1] * t, Math.sin(a) * rr]);
     }
     return start;
   };
@@ -151,14 +238,14 @@ function prism(rTop, rBot, h, seg, color, opts = {}) {
   if (rTop === 0) {
     const apex = v.length;
     v.push([0, h / 2, 0]);
-    for (let i = 0; i < seg; i++) f.push([b + i, b + ((i + 1) % seg), apex]);
+    for (let i = 0; i < n; i++) f.push([b + i, b + ((i + 1) % n), apex]);
   } else {
     const t = ring(rTop, h / 2);
-    for (let i = 0; i < seg; i++) f.push([b + i, b + ((i + 1) % seg), t + ((i + 1) % seg), t + i]);
-    f.push(Array.from({ length: seg }, (_, i) => t + i));
+    for (let i = 0; i < n; i++) f.push([b + i, b + ((i + 1) % n), t + ((i + 1) % n), t + i]);
+    f.push(Array.from({ length: n }, (_, i) => t + i));
   }
-  if (rBot > 0) f.push(Array.from({ length: seg }, (_, i) => b + i));
-  return orient(mesh(v, f, color, opts));
+  if (rBot > 0) f.push(Array.from({ length: n }, (_, i) => b + i));
+  return orient(mesh(v, f, color, { convex: true, ...opts }));
 }
 
 const ICO_V = (() => {
@@ -167,31 +254,46 @@ const ICO_V = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
 
-/** Low-poly sphere (icosahedron, optionally subdivided once), with radial jitter for a hand-cut look. */
+/** Splits every triangle in four. `place(a, b)` positions the new midpoint vertex. */
+function subdivide(v, f, place) {
+  const cache = new Map();
+  const mid = (a, b) => {
+    const k = a < b ? `${a}-${b}` : `${b}-${a}`;
+    if (!cache.has(k)) {
+      v.push(place(v[a], v[b]));
+      cache.set(k, v.length - 1);
+    }
+    return cache.get(k);
+  };
+  return f.flatMap(([a, b, c]) => {
+    const ab = mid(a, b);
+    const bc = mid(b, c);
+    const ca = mid(c, a);
+    return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]];
+  });
+}
+
+/**
+ * Sphere: an icosahedron (optionally subdivided once) with radial jitter for a hand-cut look.
+ * That jittered shape is the authored cage; the level of detail then subdivides it further,
+ * placing each new vertex on the ray through the edge midpoint at the mean radius of its ends,
+ * which rounds the surface out without adding new lumps.
+ */
 function ico(r, color, opts = {}) {
   let v = ICO_V.map((p) => [...p]);
   let f = ICO_F.map((x) => [...x]);
-  if (opts.detail) {
-    const cache = new Map();
-    const mid = (a, b) => {
-      const k = a < b ? `${a}-${b}` : `${b}-${a}`;
-      if (!cache.has(k)) {
-        v.push(norm(add(v[a], v[b]).map((x) => x / 2)));
-        cache.set(k, v.length - 1);
-      }
-      return cache.get(k);
-    };
-    f = f.flatMap(([a, b, c]) => {
-      const ab = mid(a, b);
-      const bc = mid(b, c);
-      const ca = mid(c, a);
-      return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]];
-    });
-  }
+  const base = opts.detail ? 1 : 0;
+  if (base) f = subdivide(v, f, (a, b) => norm(add(a, b)));
   const rand = rng(opts.seed ?? `ico${r}`);
   const j = opts.jitter ?? 0.08;
   v = v.map((p) => p.map((x) => x * r * (1 + (rand() - 0.5) * 2 * j)));
-  return orient(mesh(v, f, color, opts));
+  if (opts.lod !== false) {
+    const edgePx = (1.05 * r * PXU) / 2 ** base;
+    const cap = typeof opts.lod === "number" ? opts.lod : MAX_ICO_DETAIL - base; // a number caps the extra levels
+    const extra = Math.max(0, Math.min(cap, Math.ceil(Math.log2(edgePx / EDGE_PX))));
+    for (let i = 0; i < extra; i++) f = subdivide(v, f, (a, b) => norm(add(a, b)).map((x) => (x * (len(a) + len(b))) / 2));
+  }
+  return orient(mesh(v, f, color, { convex: true, ...opts }));
 }
 
 /** Bipyramid crystal. */
@@ -207,26 +309,54 @@ function gem(r, hTop, hBot, seg, color, opts = {}) {
     f.push([i, (i + 1) % seg, seg]);
     f.push([i, (i + 1) % seg, seg + 1]);
   }
-  return orient(mesh(v, f, color, opts));
+  return orient(mesh(v, f, color, { convex: true, ...opts }));
 }
 
-/** Extrudes a 2D outline (x, y) along z. Handles concave outlines. */
+/**
+ * Extrudes a 2D outline (x, y) along z. Handles concave outlines. Once it is thick enough on
+ * screen, the front and back edges get a small bevel that catches the light.
+ */
 function extrude(pts, depth, color, opts = {}) {
   let p = pts;
   const area = p.reduce((s, a, i) => s + (a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1]), 0);
   if (area < 0) p = [...p].reverse(); // counter-clockwise
   const n = p.length;
   const d = depth / 2;
-  const v = [...p.map(([x, y]) => [x, y, d]), ...p.map(([x, y]) => [x, y, -d])];
-  const f = [Array.from({ length: n }, (_, i) => i), Array.from({ length: n }, (_, i) => n + (n - 1 - i))];
-  for (let i = 0; i < n; i++) {
-    const k = (i + 1) % n;
-    let face = [i, k, n + k, n + i];
-    const [ax, ay] = p[i];
-    const [bx, by] = p[k];
-    const out = [by - ay, -(bx - ax), 0];
-    if (dot(newell(face.map((q) => v[q])), out) < 0) face = face.reverse();
-    f.push(face);
+  const minEdge = Math.min(...p.map((a, i) => Math.hypot(p[(i + 1) % n][0] - a[0], p[(i + 1) % n][1] - a[1])));
+  const b = opts.lod === false ? 0 : Math.min(depth * 0.25, minEdge * 0.35, 1.6 / PXU);
+  const inward = (i) => {
+    const a = p[i];
+    const c = p[(i + 1) % n];
+    const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    return [-(c[1] - a[1]) / l, (c[0] - a[0]) / l];
+  };
+  const inset = p.map((pt, i) => {
+    const n1 = inward((i - 1 + n) % n);
+    const n2 = inward(i);
+    const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+    let m = [(n1[0] + n2[0]) / Math.max(k, 0.16), (n1[1] + n2[1]) / Math.max(k, 0.16)];
+    const ml = Math.hypot(m[0], m[1]);
+    if (ml > 2.5) m = [(m[0] / ml) * 2.5, (m[1] / ml) * 2.5];
+    return [pt[0] + m[0] * b, pt[1] + m[1] * b];
+  });
+  const bevel = b * PXU >= 0.6;
+  const layers = bevel
+    ? [[inset, d, 1], [p, d - b, 0], [p, -(d - b), 0], [inset, -d, -1]]
+    : [[p, d, 0], [p, -d, 0]];
+  const v = layers.flatMap(([ring, z]) => ring.map(([x, y]) => [x, y, z]));
+  const last = (layers.length - 1) * n;
+  const f = [Array.from({ length: n }, (_, i) => i), Array.from({ length: n }, (_, i) => last + (n - 1 - i))];
+  for (let L = 0; L < layers.length - 1; L++) {
+    const tilt = layers[L][2] + layers[L + 1][2];
+    for (let i = 0; i < n; i++) {
+      const k = (i + 1) % n;
+      let face = [L * n + i, L * n + k, (L + 1) * n + k, (L + 1) * n + i];
+      const [ax, ay] = p[i];
+      const [bx, by] = p[k];
+      const out = [by - ay, -(bx - ax), tilt * Math.hypot(bx - ax, by - ay)];
+      if (dot(newell(face.map((q) => v[q])), out) < 0) face = face.reverse();
+      f.push(face);
+    }
   }
   return mesh(v, f, color, opts);
 }
@@ -264,6 +394,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 /**
  * Renders a scene to SVG.
  * scene = { parts: [{ meshes, anim?: Anim[], pivot?: [x,y,z], z?: number }], root?: Anim[], shadow?: {r, y} }
+ * A mesh's `bias` pushes its faces forward in the depth sort (a belly patch sunk into a body).
  * Anim = { type: "bob"|"sway"|"scale"|"pulse"|"spin"|"fall"|"rise", ... }
  */
 function render(key, scene, { size, yaw = -28, pitch = 16, pad = 0.08, title, unit, anchor = [0, 0, 0], anchorPx }) {
@@ -301,12 +432,14 @@ function render(key, scene, { size, yaw = -28, pitch = 16, pad = 0.08, title, un
         const pts = face.map((i) => cv[i]);
         const n = newell(pts);
         if (n[2] <= 1e-4) continue;
-        const d = dot(n, LIGHT);
+        // Light is quantised into bands: neighbouring facets of a smooth surface then share a
+        // colour and can share one <path>, which keeps the extra polygons cheap to repaint.
+        const d = Math.round(Math.max(0, dot(n, LIGHT)) * (m.emissive ? 10 : 28)) / (m.emissive ? 10 : 28);
         const base = hexRgb(m.color);
         const k = m.emissive ? 0.9 + 0.2 * Math.max(0, d) : 0.34 + 0.78 * Math.max(0, d);
         const lift = m.emissive ? 0 : Math.max(0, d) ** 6 * 40; // a touch of highlight
         const col = rgbHex(base.map((c) => c * k + lift));
-        faces.push({ pts, depth: pts.reduce((s, p) => s + p[2], 0) / pts.length, col, opacity: m.opacity });
+        faces.push({ pts, depth: pts.reduce((s, p) => s + p[2], 0) / pts.length + (m.bias ?? 0), col, opacity: m.opacity, mesh: m.convex ? m : null });
       }
     }
     faces.sort((a, b) => a.depth - b.depth);
@@ -338,6 +471,29 @@ function render(key, scene, { size, yaw = -28, pitch = 16, pad = 0.08, title, un
   }
   const scr = (p) => [r1(p[0] * scale + ox), r1(-p[1] * scale + oy)];
   const pathOf = (pts) => "M" + pts.map((p) => scr(p).join(" ")).join("L") + "Z";
+  // Compact face path: tenths of a pixel, relative moves, no spaces before minus signs.
+  // Returns "" for faces that round away to nothing.
+  const num = (t) => {
+    const a = Math.abs(t);
+    const s = a < 10 ? (a ? `.${a}` : "0") : a % 10 ? `${Math.floor(a / 10)}.${a % 10}` : `${a / 10}`;
+    return t < 0 ? `-${s}` : s;
+  };
+  const seq = (ns) => ns.map((x, i) => (i && !x.startsWith("-") ? " " : "") + x).join("");
+  const facePath = (pts) => {
+    const q = [];
+    for (const p of pts) {
+      const [x, y] = scr(p).map((c) => Math.round(c * 10));
+      const prev = q[q.length - 1];
+      if (!prev || prev[0] !== x || prev[1] !== y) q.push([x, y]);
+    }
+    if (q.length > 1 && q[0][0] === q[q.length - 1][0] && q[0][1] === q[q.length - 1][1]) q.pop();
+    if (q.length < 3) return "";
+    const area = q.reduce((s, a, i) => s + a[0] * q[(i + 1) % q.length][1] - q[(i + 1) % q.length][0] * a[1], 0);
+    if (Math.abs(area) < 4) return ""; // under 0.02 px²
+    const out = [num(q[0][0]), num(q[0][1])];
+    for (let i = 1; i < q.length; i++) out.push(num(q[i][0] - q[i - 1][0]), num(q[i][1] - q[i - 1][1]));
+    return `M${num(q[0][0])}${q[0][1] < 0 ? "" : " "}${num(q[0][1])}l${seq(out.slice(2))}z`;
+  };
 
   // CSS animations.
   const css = [];
@@ -388,8 +544,51 @@ function render(key, scene, { size, yaw = -28, pitch = 16, pad = 0.08, title, un
   const partSvg = [...parts]
     .sort((a, b) => a.depth - b.depth || a.index - b.index)
     .map((p) => {
-      const body = p.faces
-        .map((f) => `<path fill="${f.col}" stroke="${f.col}"${f.opacity < 1 ? ` opacity="${f.opacity}"` : ""} d="${pathOf(f.pts)}"/>`)
+      // One <path> per run of same-coloured opaque faces (all front-facing, so they share a
+      // winding and union cleanly); translucent faces stay separate so they blend as before.
+      // A face may also join an earlier run of its colour when nothing drawn since that run
+      // overlaps it on screen, since moving it down the stack then changes nothing. Front faces
+      // of one convex mesh never overlap each other; anything else gets a bounding-box check and
+      // then a separating-axis test on the projected polygons.
+      const runs = [];
+      const apart = (a, b) => {
+        if (a.bb[0] >= b.bb[2] || b.bb[0] >= a.bb[2] || a.bb[1] >= b.bb[3] || b.bb[1] >= a.bb[3]) return true;
+        for (const poly of [a.sp, b.sp])
+          for (let i = 0; i < poly.length; i++) {
+            const p0 = poly[i];
+            const p1 = poly[(i + 1) % poly.length];
+            const ax = [p0[1] - p1[1], p1[0] - p0[0]];
+            const pa = a.sp.map((q) => q[0] * ax[0] + q[1] * ax[1]);
+            const pb = b.sp.map((q) => q[0] * ax[0] + q[1] * ax[1]);
+            const l = Math.hypot(ax[0], ax[1]) || 1;
+            if (Math.min(...pb) - Math.max(...pa) >= -0.3 * l || Math.min(...pa) - Math.max(...pb) >= -0.3 * l) return true;
+          }
+        return false;
+      };
+      for (const f of p.faces) {
+        const d = facePath(f.pts);
+        if (!d) continue;
+        const sp = f.pts.map(scr);
+        const item = { sp, mesh: f.mesh, bb: [Math.min(...sp.map((q) => q[0])), Math.min(...sp.map((q) => q[1])), Math.max(...sp.map((q) => q[0])), Math.max(...sp.map((q) => q[1]))] };
+        const clear = (o) => (item.mesh && o.mesh === item.mesh) || apart(o, item);
+        let target = null;
+        if (f.opacity === 1) {
+          for (let i = runs.length - 1; i >= 0; i--) {
+            const r = runs[i];
+            if (r.col === f.col && r.opacity === 1) {
+              target = r;
+              break;
+            }
+            if (!r.items.every(clear)) break;
+          }
+        }
+        if (target) {
+          target.d += d;
+          target.items.push(item);
+        } else runs.push({ col: f.col, opacity: f.opacity, d, items: [item] });
+      }
+      const body = runs
+        .map((r) => `<path fill="${r.col}" stroke="${r.col}"${r.opacity < 1 ? ` opacity="${r.opacity}"` : ""} d="${r.d}"/>`)
         .join("");
       return wrap(body, p.anim);
     })
@@ -408,7 +607,7 @@ function render(key, scene, { size, yaw = -28, pitch = 16, pad = 0.08, title, un
   const body = `${glow}${shadow}${wrap(partSvg, scene.root)}`;
   const style = css.length ? `<style>${css.join("")}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>` : "";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" stroke-width=".5" stroke-linejoin="round"><title>${title}</title>${style}${body}</svg>`;
-  return { svg, width: W, height: H, animations: [...animNames], project: (p) => scr(cam(p)) };
+  return { svg, width: W, height: H, animations: [...animNames], project: (p) => scr(cam(p)), scale, faces: parts.reduce((s, p) => s + p.faces.length, 0) };
 }
 
 /* -------------------------------------------------------------- characters */
@@ -462,7 +661,7 @@ const HEROES = [
     name: "Forgewright",
     description: "Craft hero. Hammers raw effort into finished work.",
     attribute: "craft",
-    scene: heroScene({ legs: C.steelDark, feet: C.wood, clothes: C.leather, accent: C.ember }, [
+    scene: () => heroScene({ legs: C.steelDark, feet: C.wood, clothes: C.leather, accent: C.ember }, [
       part([tf(prism(0.2, 0.4, 0.26, 7, C.wood, { seed: "fwhair" }), { t: [0, 2.02, -0.03] }), tf(prism(0.385, 0.385, 0.08, 8, C.ember), { t: [0, 1.9, 0] })]),
       part([tf(box(0.5, 0.62, 0.05, C.wood), { t: [0, 0.86, 0.36] })], { z: 5 }),
       part([tf(prism(0.11, 0.06, 0.25, 6, C.leather), { t: [0, 1.5, 0.32], r: [70, 0, 0] })], { z: 9 }), // beard
@@ -477,7 +676,7 @@ const HEROES = [
     name: "Ironheart",
     description: "Vitality hero. Shield up, never skips a rep.",
     attribute: "vitality",
-    scene: heroScene({ legs: C.steelDark, feet: C.slag, clothes: C.red, accent: C.gold }, [
+    scene: () => heroScene({ legs: C.steelDark, feet: C.slag, clothes: C.red, accent: C.gold }, [
       part([tf(prism(0.3, 0.41, 0.34, 6, C.steel, { phase: 30 }), { t: [0, 2.0, 0] }), tf(prism(0, 0.09, 0.32, 5, C.red), { t: [0, 2.32, -0.05] })]),
       part(
         [
@@ -498,7 +697,7 @@ const HEROES = [
     name: "Ember Ranger",
     description: "Focus hero. One target, one arrow, no distractions.",
     attribute: "focus",
-    scene: heroScene({ legs: C.slag, feet: C.wood, clothes: C.inferno, accent: C.gold, eyes: C.ice }, [
+    scene: () => heroScene({ legs: C.slag, feet: C.wood, clothes: C.inferno, accent: C.gold, eyes: C.ice }, [
       part([tf(prism(0.04, 0.42, 0.6, 6, C.infernoDeep, { seed: "hood", jitter: 0.05 }), { t: [0, 2.08, -0.08] })]),
       part([tf(box(0.62, 0.95, 0.06, C.infernoDeep), { t: [0, 1.0, -0.26], r: [-6, 0, 0] })], { z: -9 }), // cape
       part([tf(prism(0.1, 0.1, 0.6, 6, C.leather), { t: [-0.2, 1.25, -0.3], r: [0, 0, -25] }), ...[0, 1, 2].map((i) => tf(prism(0, 0.05, 0.16, 4, C.ember), { t: [-0.33 + i * 0.05, 1.6 + i * 0.03, -0.3] }))], { z: -10 }),
@@ -519,7 +718,7 @@ const HEROES = [
     name: "Ash Sage",
     description: "Mind hero. Reads the runes, remembers everything.",
     attribute: "mind",
-    scene: (() => {
+    scene: () => {
       const s = heroScene({ legs: C.violetDeep, feet: C.slag, clothes: C.violet, accent: C.goldPale }, [
         part([tf(prism(0, 0.45, 0.95, 6, C.violetDeep, { seed: "sagehat", jitter: 0.06 }), { t: [0, 2.2, -0.03], r: [-6, 0, 0] }), tf(prism(0.6, 0.6, 0.05, 8, C.violetDeep), { t: [0, 1.88, 0] })]),
         part([tf(prism(0.42, 0.55, 0.62, 7, C.violetDeep, { seed: "robe" }), { t: [0, 0.32, 0] })], { z: 0.5 }),
@@ -537,7 +736,7 @@ const HEROES = [
       s.glow = { at: [0.6, 2.22, 0.08], r: 0.5, color: C.ice };
       s.glowAnim = [{ type: "pulse", min: 0.4, dur: 1.8 }];
       return s;
-    })(),
+    },
   },
 ];
 
@@ -591,7 +790,7 @@ const BOSS_SCENES = {
         part(
           [
             tf(ico(0.95, C.violet, { seed: "wbody", detail: 1, jitter: 0.06 }), { s: [1.15, 0.85, 1], t: [0, 0.85, 0] }),
-            tf(ico(0.62, C.goldPale, { seed: "wbelly", jitter: 0.05 }), { s: [0.9, 0.95, 0.5], t: [0, 0.8, 0.55] }),
+            tf(ico(0.62, C.goldPale, { seed: "wbelly", jitter: 0.05, bias: 1 }), { s: [0.9, 0.95, 0.5], t: [0, 0.8, 0.55] }),
           ],
           { anim: [{ type: "scale", to: [1.03, 1.05], dur: 2.6, pivot: [0, 0, 0] }] },
         ),
@@ -617,17 +816,17 @@ const BOSS_SCENES = {
     const rockArm = (sx, d) =>
       part(
         [
-          tf(ico(0.36, C.rock, { seed: `sh${sx}` }), { t: [sx * 1.0, 1.6, 0] }),
-          tf(ico(0.3, C.ash, { seed: `fa${sx}` }), { t: [sx * 1.15, 1.05, 0.1] }),
-          tf(ico(0.36, C.rock, { seed: `fi${sx}` }), { t: [sx * 1.2, 0.5, 0.15] }),
+          tf(ico(0.36, C.rock, { seed: `sh${sx}`, lod: 1 }), { t: [sx * 1.0, 1.6, 0] }),
+          tf(ico(0.3, C.ash, { seed: `fa${sx}`, lod: 1 }), { t: [sx * 1.15, 1.05, 0.1] }),
+          tf(ico(0.36, C.rock, { seed: `fi${sx}`, lod: 1 }), { t: [sx * 1.2, 0.5, 0.15] }),
           tf(gem(0.1, 0.12, 0.12, 5, C.lava, { emissive: true }), { t: [sx * 1.22, 0.5, 0.48] }),
         ],
         { anim: [{ type: "sway", deg: 4, dur: 3.2, delay: d, pivot: [sx * 1.0, 1.7, 0] }], z: sx },
       );
     return {
       parts: [
-        part([-1, 1].map((sx) => tf(ico(0.38, C.ash, { seed: `lg${sx}` }), { s: [1, 1.2, 1], t: [sx * 0.42, 0.38, 0] }))),
-        part([tf(ico(0.95, C.rock, { seed: "gbody", detail: 1, jitter: 0.1 }), { s: [1.1, 1, 0.85], t: [0, 1.35, 0] })]),
+        part([-1, 1].map((sx) => tf(ico(0.38, C.ash, { seed: `lg${sx}`, lod: 1 }), { s: [1, 1.2, 1], t: [sx * 0.42, 0.38, 0] }))),
+        part([tf(ico(0.95, C.rock, { seed: "gbody", detail: 1, jitter: 0.1, lod: 1 }), { s: [1.1, 1, 0.85], t: [0, 1.35, 0] })]),
         part([tf(gem(0.32, 0.3, 0.3, 6, C.lava, { emissive: true }), { t: [0, 1.35, 0.78] }), tf(gem(0.18, 0.18, 0.18, 6, C.goldPale, { emissive: true }), { t: [0, 1.35, 0.92] })], {
           z: 6,
           anim: [{ type: "pulse", min: 0.55, dur: 1.6 }],
@@ -636,7 +835,7 @@ const BOSS_SCENES = {
         rockArm(1, 1.6),
         part(
           [
-            tf(ico(0.42, C.ash, { seed: "ghead", jitter: 0.12 }), { s: [1.1, 0.9, 1], t: [0, 2.35, 0.1] }),
+            tf(ico(0.42, C.ash, { seed: "ghead", jitter: 0.12, lod: 1 }), { s: [1.1, 0.9, 1], t: [0, 2.35, 0.1] }),
             ...[-1, 1].map((sx) => tf(box(0.13, 0.07, 0.05, C.gold, { emissive: true }), { t: [sx * 0.15, 2.38, 0.5] })),
           ],
           { z: 7 },
@@ -684,7 +883,7 @@ const BOSS_SCENES = {
       parts: [
         part([tf(prism(0.05, 0.28, 1.2, 6, C.red, { seed: "htail" }), { r: [75, -30, 0], t: [0.4, 0.35, -0.8] })], { z: -8 }),
         part([-1, 1].flatMap((sx) => [tf(prism(0.17, 0.22, 0.4, 6, C.redDeep), { t: [sx * 0.6, 0.2, 0.25] }), tf(prism(0.17, 0.22, 0.4, 6, C.redDeep), { t: [sx * 0.6, 0.2, -0.35] })])),
-        part([tf(ico(0.95, C.red, { seed: "hbody", detail: 1, jitter: 0.06 }), { s: [1.2, 0.8, 1], t: [0, 0.85, 0] }), tf(ico(0.6, C.ember, { seed: "hbelly" }), { s: [1, 0.8, 0.5], t: [0, 0.75, 0.6] })], {
+        part([tf(ico(0.95, C.red, { seed: "hbody", detail: 1, jitter: 0.06 }), { s: [1.2, 0.8, 1], t: [0, 0.85, 0] }), tf(ico(0.6, C.ember, { seed: "hbelly", bias: 1 }), { s: [1, 0.8, 0.5], t: [0, 0.75, 0.6] })], {
           anim: [{ type: "scale", to: [1.03, 1.05], dur: 2, pivot: [0, 0, 0] }],
         }),
         neck(-0.6, -0.35, 1.0, 0.4),
@@ -744,8 +943,8 @@ const flameScene = (size, core, glow, opts) => ({
   glowAnim: [{ type: "pulse", min: 0.6, dur: 0.8 }],
 });
 
-const HEART = Array.from({ length: 20 }, (_, i) => {
-  const t = (i / 20) * Math.PI * 2;
+const HEART = Array.from({ length: 48 }, (_, i) => {
+  const t = (i / 48) * Math.PI * 2;
   return [(16 * Math.sin(t) ** 3) / 17, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17];
 });
 const STAR4 = Array.from({ length: 8 }, (_, i) => {
@@ -756,8 +955,8 @@ const STAR4 = Array.from({ length: 8 }, (_, i) => {
 const SHIELD = [[-0.8, 0.9], [0.8, 0.9], [0.8, 0.1], [0.55, -0.45], [0, -0.95], [-0.55, -0.45], [-0.8, 0.1]];
 const EMBLEM = [[0, 0.62], [0.28, 0.12], [0.22, -0.3], [0, -0.5], [-0.22, -0.3], [-0.28, 0.12]];
 const ANVIL = [[-1, 0.5], [0.75, 0.5], [1.15, 0.3], [0.45, 0.12], [0.3, -0.15], [0.55, -0.5], [-0.55, -0.5], [-0.3, -0.15], [-0.45, 0.12], [-1, 0.3]];
-const EYE = Array.from({ length: 16 }, (_, i) => {
-  const t = (i / 16) * Math.PI * 2;
+const EYE = Array.from({ length: 40 }, (_, i) => {
+  const t = (i / 40) * Math.PI * 2;
   return [Math.cos(t), Math.sin(t) * 0.48 * (1 - 0.15 * Math.cos(t) ** 2)];
 });
 
@@ -993,6 +1192,20 @@ function mapScene(def) {
     }
     return s / k;
   };
+  // Smooth surface through those corner heights (Catmull-Rom both ways), so each cell can be
+  // split into finer triangles that roll instead of folding at every cell edge.
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  const corner = (x, y) => hAt(Math.max(0, Math.min(def.w, x)), Math.max(0, Math.min(def.h, y)));
+  const H = (u, v) => {
+    const ix = Math.min(def.w - 1, Math.floor(u));
+    const iy = Math.min(def.h - 1, Math.floor(v));
+    const fx = u - ix;
+    const fy = v - iy;
+    if (fx === 0 && fy === 0) return hAt(ix, iy);
+    const row = (yy) => cr(corner(ix - 1, yy), corner(ix, yy), corner(ix + 1, yy), corner(ix + 2, yy), fx);
+    return Math.max(0.05, cr(row(iy - 1), row(iy), row(iy + 1), row(iy + 2), fy));
+  };
+  const SUB = Math.max(1, Math.min(3, Math.round(PXU / (EDGE_PX * 1.5))));
   const X = (x) => x - def.w / 2;
   const Z = (y) => y - def.h / 2;
   const colorOf = { ground: C.ground, tree: C.ground, rock: C.rock, path: C.dirt, lava: C.lava, bridge: C.lava, obsidian: C.obsidian };
@@ -1002,32 +1215,43 @@ function mapScene(def) {
     for (let x = 0; x < def.w; x++) {
       const t = type[y][x];
       const flat = t === "lava" || t === "bridge";
-      const ph = (xx, yy) => (flat ? 0.05 : hAt(xx, yy));
-      const v = [[X(x), ph(x, y), Z(y)], [X(x + 1), ph(x + 1, y), Z(y)], [X(x + 1), ph(x + 1, y + 1), Z(y + 1)], [X(x), ph(x, y + 1), Z(y + 1)]];
       const col = colorOf[t] ?? C.ground;
-      const tri = (x + y) % 2 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]];
       // jitter colour a little per cell for a hand-painted look
       const jitter = 1 + (rand() - 0.5) * 0.12;
       const shade = rgbHex(hexRgb(col).map((c) => c * jitter));
-      const m = mesh(v, tri.map((f) => [f[0], f[2], f[1]]), shade, { emissive: flat });
-      (flat ? lava : terrain).push(m);
+      const n = flat ? 1 : SUB;
+      const v = [];
+      for (let j = 0; j <= n; j++)
+        for (let i = 0; i <= n; i++) {
+          const u = x + i / n;
+          const w = y + j / n;
+          v.push([X(u), flat ? 0.05 : H(u, w), Z(w)]);
+        }
+      const f = [];
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+          const a = j * (n + 1) + i;
+          const q = [a, a + 1, a + n + 2, a + n + 1];
+          const tri = (x * n + i + y * n + j) % 2 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]];
+          for (const tr of tri) f.push([q[tr[0]], q[tr[2]], q[tr[1]]]);
+        }
+      (flat ? lava : terrain).push(mesh(v, f, shade, { emissive: flat }));
       if (t === "bridge") lava.push(tf(box(0.9, 0.06, 0.95, C.wood), { t: [X(x) + 0.5, 0.12, Z(y) + 0.5] }));
     }
-  // Side skirt so the map reads as a floating slab.
-  const skirt = [];
-  for (let x = 0; x < def.w; x++) {
-    const a = hAt(x, def.h);
-    const b = hAt(x + 1, def.h);
-    skirt.push(mesh([[X(x), a, Z(def.h)], [X(x + 1), b, Z(def.h)], [X(x + 1), -0.6, Z(def.h)], [X(x), -0.6, Z(def.h)]], [[0, 3, 2, 1]], C.slag));
-  }
-  for (let y = 0; y < def.h; y++) {
-    const a = hAt(def.w, y);
-    const b = hAt(def.w, y + 1);
-    skirt.push(mesh([[X(def.w), a, Z(y)], [X(def.w), b, Z(y + 1)], [X(def.w), -0.6, Z(y + 1)], [X(def.w), -0.6, Z(y)]], [[0, 1, 2, 3]], C.slag));
-  }
+  // Side skirt so the map reads as a floating slab: one face per side, its top edge following the surface.
+  const front = Array.from({ length: def.w * SUB + 1 }, (_, i) => [X(i / SUB), H(i / SUB, def.h), Z(def.h)]);
+  const side = Array.from({ length: def.h * SUB + 1 }, (_, i) => [X(def.w), H(def.w, i / SUB), Z(i / SUB)]);
+  const slab = (top) => {
+    const v = [...top, [top[top.length - 1][0], -0.6, top[top.length - 1][2]], [top[0][0], -0.6, top[0][2]]];
+    return mesh(v, [v.map((_, i) => i)], C.slag);
+  };
+  const skirt = [slab(front), slab(side)];
+  // Faces must point outward: +z for the front slab, +x for the side slab.
+  skirt[0] = newell(skirt[0].v)[2] > 0 ? skirt[0] : { ...skirt[0], f: [[...skirt[0].f[0]].reverse()] };
+  skirt[1] = newell(skirt[1].v)[0] > 0 ? skirt[1] : { ...skirt[1], f: [[...skirt[1].f[0]].reverse()] };
 
   const parts = [part(skirt, { z: -100 }), part(terrain, { z: -99 }), part(lava, { z: -98, anim: [{ type: "pulse", min: 0.75, dur: 2.2 }] })];
-  const center = (x, y) => [X(x) + 0.5, hAt(x, y) * 0.5 + hAt(x + 1, y + 1) * 0.5, Z(y) + 0.5];
+  const center = (x, y) => [X(x) + 0.5, type[y][x] === "lava" || type[y][x] === "bridge" ? 0.05 : H(x + 0.5, y + 0.5), Z(y) + 0.5];
   for (let y = 0; y < def.h; y++)
     for (let x = 0; x < def.w; x++) {
       const [px, py, pz] = center(x, y);
@@ -1071,8 +1295,21 @@ function mapScene(def) {
 
 const CANVAS = { characters: [128, 128], bosses: [192, 192], elements: [96, 96], maps: [480, 320] };
 const assets = [];
-function addAsset(category, a, scene, view = {}) {
-  const out = render(a.key, scene, { size: CANVAS[category], title: a.name, ...view });
+/**
+ * Builds a scene twice: once at a guessed level of detail to learn how many pixels a world unit
+ * covers on this canvas, then again at that exact density so every primitive picks its own
+ * polygon count. `make` must be deterministic (all randomness is seeded).
+ */
+function renderAtLod(key, make, view) {
+  PXU = 45;
+  const probe = render(key, make(), view);
+  PXU = probe.scale;
+  return render(key, make(), view);
+}
+
+function addAsset(category, a, make, view = {}) {
+  const out = renderAtLod(a.key, make, { size: CANVAS[category], title: a.name, ...view });
+  if (process.env.ASSET_STATS) console.log(a.key.padEnd(28), 'px/unit', out.scale.toFixed(1), 'faces', out.faces, 'KB', (out.svg.length / 1024).toFixed(1));
   assets.push({ category, ...a, svg: out.svg, width: out.width, height: out.height, meta: { ...(a.meta ?? {}), animations: out.animations }, project: out.project });
   return out;
 }
@@ -1084,29 +1321,34 @@ for (const skin of SHOP_ITEMS.filter((i) => i.category === "flame_skin")) {
   addAsset(
     "characters",
     { key: isDefault ? "cinder" : `cinder_${skin.key}`, name: isDefault ? "Cinder" : `Cinder (${skin.name})`, description: `Flame companion wearing the ${skin.name} skin.`, meta: { role: "companion", flameSkin: skin.key } },
-    cinderScene(skin.colors.core, skin.colors.glow),
+    () => cinderScene(skin.colors.core, skin.colors.glow),
   );
   addAsset(
     "elements",
     { key: `flame_skin_${skin.key}`, name: skin.name, description: `Shop flame skin icon (${skin.key}).`, meta: { group: "flame_skin", flameSkin: skin.key } },
-    flameScene(1, skin.colors.core, skin.colors.glow, { tongues: 2, seed: skin.key }),
+    () => flameScene(1, skin.colors.core, skin.colors.glow, { tongues: 2, seed: skin.key }),
   );
 }
 
 for (const boss of WEEKLY_BOSSES) {
   const make = BOSS_SCENES[boss.key];
   if (!make) throw new Error(`No boss model for ${boss.key}`);
-  addAsset("bosses", { key: boss.key, name: boss.name, description: BOSS_DESCRIPTIONS[boss.key], meta: { role: "weekly_boss" } }, make(), { yaw: -24, pitch: 14 });
+  addAsset("bosses", { key: boss.key, name: boss.name, description: BOSS_DESCRIPTIONS[boss.key], meta: { role: "weekly_boss" } }, make, { yaw: -24, pitch: 14 });
 }
 
 for (const e of ELEMENTS) {
   const fixed = e.group === "flame_stage" ? { unit: 40, anchorPx: [48, 86] } : {};
-  addAsset("elements", { key: e.key, name: e.name, description: e.description, meta: { group: e.group } }, e.scene(), { yaw: -20, pitch: 18, pad: 0.1, ...fixed });
+  addAsset("elements", { key: e.key, name: e.name, description: e.description, meta: { group: e.group } }, e.scene, { yaw: -20, pitch: 18, pad: 0.1, ...fixed });
 }
 
 for (const m of MAPS) {
-  const { scene, nodes } = mapScene(m);
-  const out = render(m.key, scene, { size: CANVAS.maps, yaw: -40, pitch: 38, pad: 0.04, title: m.name });
+  let nodes;
+  const out = renderAtLod(m.key, () => {
+    const built = mapScene(m);
+    nodes = built.nodes;
+    return built.scene;
+  }, { size: CANVAS.maps, yaw: -40, pitch: 38, pad: 0.04, title: m.name });
+  if (process.env.ASSET_STATS) console.log(m.key.padEnd(28), 'px/unit', out.scale.toFixed(1), 'faces', out.faces, 'KB', (out.svg.length / 1024).toFixed(1));
   assets.push({
     category: "maps",
     key: m.key,

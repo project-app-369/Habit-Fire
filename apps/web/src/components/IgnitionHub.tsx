@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { FlameStage } from "@habit-fire/core";
-import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Play, Plus, Shield, Sparkles, Star, Swords, Timer, Zap } from "lucide-react";
+import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Play, Plus, Star, Swords, Timer } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { Flame } from "./Flame";
+import { GameArt, attrKey, bossKeyFromTitle, cinderKey, journeyMapKey } from "./GameArt";
+import { JourneyMap } from "./JourneyMap";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
@@ -126,6 +128,9 @@ export function IgnitionHub() {
     items: state.queue.filter((q) => q.kind === "habit" && q.timeBucket === b.key),
   })).filter((b) => b.items.length > 0);
   const taskItems = state.queue.filter((q) => q.kind === "task");
+  const bossQuest = state.quests.find((q) => q.questType === "weekly_boss");
+  const bossKey = bossQuest ? bossKeyFromTitle(bossQuest.title) : undefined;
+  const companion = cinderKey(profile.flameSkin.key);
 
   return (
     <AppShell
@@ -145,8 +150,14 @@ export function IgnitionHub() {
           <span>{state.streakIncludingToday} day streak</span>
         </section>
       ) : (
-        <section className="card grid grid-cols-[auto_1fr] gap-5 p-5">
-          <Flame stage={flame.stage as FlameStage} colors={profile.flameSkin.colors} size={96} />
+        <section className="card grid grid-cols-[auto_1fr] gap-4 p-4 sm:gap-5 sm:p-5">
+          <div className="relative h-[104px] w-[104px] self-center">
+            <div className="absolute inset-x-2 bottom-0 h-6 rounded-full bg-ember/20 blur-lg" aria-hidden />
+            <GameArt name={companion} size={104} className="relative" priority alt={`${profile.flameSkin.name} companion`} />
+            <div className="absolute -bottom-1 -right-2 rounded-full border border-slag bg-zinc-800/90 p-0.5">
+              <Flame stage={flame.stage as FlameStage} skin={profile.flameSkin.key} size={40} />
+            </div>
+          </div>
           <div className="flex flex-col justify-center gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
@@ -161,7 +172,7 @@ export function IgnitionHub() {
             <div>
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span className="flex items-center gap-1 font-semibold text-zinc-200">
-                  <Zap className="h-3.5 w-3.5 text-gold" /> LVL {profile.level.level}
+                  <GameArt name="item_xp_crystal" size={18} /> LVL {profile.level.level}
                 </span>
                 <span>
                   {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
@@ -176,12 +187,24 @@ export function IgnitionHub() {
             </div>
             <div className="flex flex-wrap gap-4 text-sm">
               <Stat icon={<FlameIcon className="h-4 w-4 text-ember" />} label="Streak" value={`${state.streakIncludingToday}d`} />
-              <Stat icon={<Sparkles className="h-4 w-4 text-gold" />} label="Sparks" value={profile.sparksBalance} />
-              <Stat icon={<Shield className="h-4 w-4 text-inferno" />} label="Shields" value={profile.streakShields} />
+              <Stat icon={<GameArt name="item_spark" size={22} />} label="Sparks" value={profile.sparksBalance} />
+              <Stat icon={<GameArt name="item_streak_shield" size={22} />} label="Shields" value={profile.streakShields} />
               {combo && <span className="animate-pop rounded bg-gold/10 px-2 py-0.5 text-xs font-bold text-gold">{combo}</span>}
             </div>
           </div>
         </section>
+      )}
+
+      {!minimal && (
+        <JourneyMap
+          mapKey={journeyMapKey(bossKey, profile.level.level)}
+          heroKey={companion}
+          bossKey={bossKey}
+          progress={bossQuest ? bossQuest.progressCount / bossQuest.targetCount : flame.ratio}
+          defeated={bossQuest?.completed}
+          title={bossQuest ? bossQuest.title.replace(/^Weekly Boss:\s*/, "") : "Today's road"}
+          subtitle={bossQuest ? (bossQuest.completed ? "Defeated!" : `${bossQuest.progressCount}/${bossQuest.targetCount} HP struck`) : `${flame.completedCount}/${flame.dueCount} done`}
+        />
       )}
 
       {!minimal && state.quests.length > 0 && (
@@ -190,7 +213,13 @@ export function IgnitionHub() {
             <Swords className="h-3.5 w-3.5" /> Quests
           </h2>
           {state.quests.map((q) => (
-            <div key={q.id} className={`flex flex-col gap-1 ${q.completed ? "opacity-60" : ""}`}>
+            <div key={q.id} className={`flex items-center gap-3 ${q.completed ? "opacity-60" : ""}`}>
+              <GameArt
+                name={q.questType === "weekly_boss" ? (bossKeyFromTitle(q.title) ?? "item_boss_skull") : q.completed ? "item_trophy" : "item_quest_scroll"}
+                size={q.questType === "weekly_boss" ? 44 : 36}
+                className="shrink-0"
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className={q.questType === "weekly_boss" ? "font-semibold text-ember" : "text-zinc-200"}>
                   {q.completed && <Check className="mr-1 inline h-3.5 w-3.5 text-gold" />}
@@ -206,13 +235,15 @@ export function IgnitionHub() {
                   style={{ width: `${(q.progressCount / q.targetCount) * 100}%` }}
                 />
               </div>
+              </div>
             </div>
           ))}
         </section>
       )}
 
       {state.queue.length === 0 && (
-        <section className="card p-6 text-center text-sm text-zinc-400">
+        <section className="card flex flex-col items-center gap-2 p-6 text-center text-sm text-zinc-400">
+          <GameArt name={companion} size={88} />
           Nothing planned today. Add a habit on the Habits tab, or a task below.
         </section>
       )}
@@ -305,6 +336,7 @@ function QueueRow({
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
         </span>
+        {!minimal && <GameArt name={attrKey(item.attribute)} size={30} className="-my-1 shrink-0" />}
         <span className="min-w-0">
           <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}

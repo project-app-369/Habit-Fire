@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
 import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
 import { StreakCards } from "@/components/streaks/StreakCards";
+import { JourneyRegions } from "@/components/streaks/JourneyRegions";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
 
@@ -39,6 +40,8 @@ export default function StreaksPage() {
       <StreakCards data={data} active={streakLens} onSelect={(l) => setLens(lens === l ? "none" : l)} />
 
       <FocusMap data={data} lens={lens} onLensChange={setLens} />
+
+      <JourneyRegions longest={data.streaks.daily.longest} />
 
       <section className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile icon={<Clock className="h-4 w-4 text-ember" />} label="Focus minutes" value={totals.focusMinutes} />

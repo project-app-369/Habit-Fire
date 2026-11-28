@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Award, Flame as FlameIcon, Lock, LogOut, Shield, Sparkles, Zap } from "lucide-react";
+import { Flame as FlameIcon, Lock, LogOut } from "lucide-react";
 import type { FlameStage } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
 import { Flame } from "@/components/Flame";
+import { GameArt, HERO_FOR, artEntry, attrKey, cinderKey, topAttribute } from "@/components/GameArt";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
@@ -42,6 +43,8 @@ export default function ProfilePage() {
   const lastStage = (data.heatmap.at(-1)?.stage ?? "cold_ash") as FlameStage;
   // Today already has a completion → the streak includes today (same as the Today screen).
   const streak = profile.currentStreak + ((data.heatmap.at(-1)?.ratio ?? 0) > 0 ? 1 : 0);
+  const mainAttr = topAttribute(profile.attributeXp);
+  const hero = artEntry(HERO_FOR[mainAttr]);
 
   return (
     <AppShell
@@ -52,11 +55,23 @@ export default function ProfilePage() {
         </button>
       }
     >
-      <section className="card grid grid-cols-[auto_1fr] items-center gap-5 p-5">
-        <Flame stage={lastStage} colors={profile.flameSkin.colors} size={88} />
-        <div className="flex flex-col gap-2">
+      <section className="card grid grid-cols-[auto_1fr] items-center gap-4 p-4 sm:gap-5 sm:p-5">
+        <div className="relative h-[120px] w-[120px]">
+          <div className="absolute inset-x-3 bottom-1 h-6 rounded-full bg-ember/20 blur-lg" aria-hidden />
+          <GameArt name={HERO_FOR[mainAttr]} size={120} className="relative" priority alt={hero?.name} />
+          <div className="absolute -bottom-1 -right-3 h-14 w-14">
+            <GameArt name={cinderKey(profile.flameSkin.key)} size={56} />
+          </div>
+          <div className="absolute -left-2 -top-1 rounded-full border border-slag bg-zinc-800/90 p-0.5">
+            <Flame stage={lastStage} skin={profile.flameSkin.key} size={32} />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
           <p className="font-display flex items-center gap-1.5 text-xl font-bold">
-            <Zap className="h-5 w-5 text-gold" /> Level {profile.level.level}
+            <GameArt name="item_xp_crystal" size={24} /> Level {profile.level.level}
+          </p>
+          <p className="-mt-1 text-xs text-zinc-400">
+            <span className="font-semibold text-ember">{hero?.name}</span> · {hero?.description}
           </p>
           <div className="h-2 overflow-hidden rounded-full bg-obsidian">
             <div className="bar-fill h-full bg-gradient-to-r from-ember to-gold" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
@@ -68,11 +83,11 @@ export default function ProfilePage() {
             <span className="flex items-center gap-1">
               <FlameIcon className="h-4 w-4 text-ember" /> {streak}d <span className="text-xs text-zinc-500">(best {Math.max(profile.longestStreak, streak)}d)</span>
             </span>
-            <span className="flex items-center gap-1">
-              <Sparkles className="h-4 w-4 text-gold" /> {profile.sparksBalance}
+            <span className="flex items-center gap-1" title="Sparks">
+              <GameArt name="item_spark" size={22} /> {profile.sparksBalance}
             </span>
-            <span className="flex items-center gap-1">
-              <Shield className="h-4 w-4 text-inferno" /> {profile.streakShields}
+            <span className="flex items-center gap-1" title="Streak shields">
+              <GameArt name="item_streak_shield" size={22} /> {profile.streakShields}
             </span>
           </div>
         </div>
@@ -82,6 +97,17 @@ export default function ProfilePage() {
         <div className="card flex flex-col items-center gap-2 p-4">
           <h2 className="self-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Attributes</h2>
           <Radar values={profile.attributeXp} />
+          <ul className="grid w-full grid-cols-4 gap-1 text-center text-[10px] uppercase tracking-wider text-zinc-500">
+            {(["vitality", "focus", "craft", "mind"] as const).map((k) => (
+              <li key={k} className={`flex flex-col items-center gap-0.5 rounded-lg py-1 ${k === mainAttr ? "bg-ember/10 text-ember" : ""}`}>
+                <GameArt name={HERO_FOR[k]} size={44} />
+                <span className="flex items-center gap-0.5">
+                  <GameArt name={attrKey(k)} size={14} />
+                  {k}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="card grid grid-cols-2 gap-3 p-4 text-sm">
           <h2 className="col-span-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">Lifetime</h2>
@@ -112,13 +138,13 @@ export default function ProfilePage() {
 
       <section className="card flex flex-col gap-3 p-4">
         <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-          <Award className="h-3.5 w-3.5" /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
+          <GameArt name="item_trophy" size={20} /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
         </h2>
         <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {data.achievements.map((a) => (
             <li key={a.key} className={`lift flex items-center gap-3 rounded-lg border border-slag p-3 ${a.unlockedAt ? "" : "opacity-45"}`}>
-              <span className={`pixel-badge flex h-9 w-9 shrink-0 items-center justify-center rounded ${a.unlockedAt ? "bg-gold/15 text-gold" : "bg-obsidian text-zinc-600"}`}>
-                {a.unlockedAt ? <Award className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${a.unlockedAt ? "bg-gold/10" : "bg-obsidian text-zinc-600"}`}>
+                {a.unlockedAt ? <GameArt name="item_trophy" size={40} /> : <Lock className="h-4 w-4" />}
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold">{a.name}</span>

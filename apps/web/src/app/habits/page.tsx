@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
 import { WEEKDAYS, parseFrequencyRule, type WeekdayKey } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
+import { GameArt, HERO_FOR, attrKey } from "@/components/GameArt";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { FOCUS_LENGTHS } from "@/components/focus/FocusDock";
@@ -228,17 +229,28 @@ export default function HabitsPage() {
       {habits === null ? (
         <div className="skeleton h-40" />
       ) : visible.length === 0 ? (
-        <p className="card p-6 text-center text-sm text-zinc-400">
-          {showArchived ? "No archived habits." : "No habits yet. Start with one small daily habit."}
-        </p>
+        <div className="card flex flex-col items-center gap-3 p-6 text-center text-sm text-zinc-400">
+          {!showArchived && (
+            <div className="grid grid-cols-4 gap-1">
+              {Object.values(HERO_FOR).map((k) => (
+                <GameArt key={k} name={k} size={64} />
+              ))}
+            </div>
+          )}
+          {showArchived ? "No archived habits." : "No habits yet. Start with one small daily habit. Each attribute has its own hero."}
+        </div>
       ) : (
         <ul className="stagger grid gap-2 lg:grid-cols-2">
           {visible.map((h) => {
             const today = focus.summary?.byEntity[`habit:${h.id}`];
             const running = focus.timer?.target?.id === h.id;
             return (
-            <li key={h.id} className={`card lift flex items-center justify-between gap-3 px-4 py-3 ${running ? "border-ember/60" : ""}`}>
-              <div className="min-w-0">
+            <li key={h.id} className={`card lift flex items-center justify-between gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "border-ember/60" : ""}`}>
+              <div className="relative h-12 w-12 shrink-0">
+                <GameArt name={HERO_FOR[(h.attributeTag as keyof typeof HERO_FOR)] ?? "ember_ranger"} size={48} className={h.isArchived ? "opacity-40 grayscale" : ""} />
+                <GameArt name={attrKey(h.attributeTag)} size={20} className="absolute -bottom-0.5 -right-0.5" />
+              </div>
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{h.title}</p>
                 <p className="text-[11px] uppercase tracking-wider text-zinc-500">
                   {frequencyLabel(h.frequencyRule)} · {h.timeBucket} · {h.attributeTag} · {h.difficultyTier}

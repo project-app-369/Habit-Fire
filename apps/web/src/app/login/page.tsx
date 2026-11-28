@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Flame } from "lucide-react";
+import { GameArt } from "@/components/GameArt";
 import { api, ApiError } from "@/lib/api";
 
 export default function LoginPage() {
@@ -33,8 +33,12 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="pixel-badge flex h-14 w-14 items-center justify-center rounded bg-forge text-ember">
-          <Flame className="h-8 w-8" />
+        <div className="flex items-end justify-center -space-x-3">
+          <GameArt name="forgewright" size={64} priority />
+          <GameArt name="ember_ranger" size={72} priority />
+          <GameArt name="cinder" size={96} priority className="relative z-10" />
+          <GameArt name="ironheart" size={72} priority />
+          <GameArt name="ash_sage" size={64} priority />
         </div>
         <h1 className="font-display text-3xl font-bold">Habit Fire</h1>
         <p className="text-sm text-zinc-400">Every completion feeds the flame.</p>

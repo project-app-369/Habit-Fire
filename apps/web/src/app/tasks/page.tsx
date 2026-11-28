@@ -39,6 +39,7 @@ import {
   type Subtask,
 } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
+import { GameArt, attrKey } from "@/components/GameArt";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
@@ -272,8 +273,8 @@ export default function TasksPage() {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Phone: smart lists as a sideways strip of chips; the full set is in the Lists sheet. */}
-          <div className="thin-scroll -mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden" data-no-swipe>
+          {/* Phone: the main smart lists as chips that wrap onto a second line (no sideways scrolling); the full set is in the Lists sheet. */}
+          <div className="flex flex-wrap gap-1.5 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
               <span className="tap-chip flex shrink-0 items-center rounded-full border border-ember bg-ember/15 px-3 text-xs font-medium text-ember">{listLabel(list)}</span>
             )}
@@ -324,7 +325,7 @@ export default function TasksPage() {
             </div>
           ) : groups.length === 0 ? (
             <div className="card flex flex-col items-center gap-2 p-8 text-center">
-              <CheckCircle2 className="h-8 w-8 text-zinc-600" />
+              <GameArt name={isClosedList ? "item_quest_scroll" : "item_trophy"} size={80} />
               <p className="text-sm text-zinc-400">{isClosedList ? "Nothing here yet." : "All clear. Add a task above or pick another list."}</p>
             </div>
           ) : (
@@ -628,9 +629,10 @@ function TaskRow({
         </span>
       </button>
       <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
-        <span className={`truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
+        <span className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
+          <GameArt name={attrKey(t.attributeTag)} size={22} className="-my-1 shrink-0" />
           {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-gold text-gold" />}
-          {t.title}
+          <span className="truncate">{t.title}</span>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
           <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} />

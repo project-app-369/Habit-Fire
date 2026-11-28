@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Music, Shield, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Flame } from "@/components/Flame";
+import { GameArt, cinderKey } from "@/components/GameArt";
 import { useToast } from "@/components/Toasts";
 import { api, type ShopData } from "@/lib/api";
 
@@ -34,7 +34,7 @@ export default function ShopPage() {
       actions={
         shop && (
           <span className="flex items-center gap-1.5 rounded-lg border border-slag bg-forge px-3 py-1.5 text-sm font-bold text-gold">
-            <Sparkles className="h-4 w-4" /> {shop.sparksBalance}
+            <GameArt name="item_spark" size={20} /> {shop.sparksBalance}
           </span>
         )
       }
@@ -49,13 +49,16 @@ export default function ShopPage() {
             return (
               <li key={item.key} className={`card lift flex flex-col gap-3 p-4 ${item.equipped ? "border-ember" : ""}`}>
                 <div className="flex items-center gap-3">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-obsidian">
-                    {item.category === "flame_skin" && item.colors ? (
-                      <Flame stage="blaze" colors={item.colors} size={52} />
+                  <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-obsidian">
+                    {item.category === "flame_skin" ? (
+                      <>
+                        <GameArt name={cinderKey(item.key)} size={76} alt={item.name} />
+                        <GameArt name={`flame_skin_${item.key}`} size={30} className="absolute -bottom-1 -right-1" />
+                      </>
                     ) : item.category === "shield" ? (
-                      <Shield className="h-7 w-7 text-inferno" />
+                      <GameArt name="item_streak_shield" size={68} alt={item.name} />
                     ) : (
-                      <Music className="h-7 w-7 text-violet-300" />
+                      <GameArt name={`sound_${item.key}`} size={68} alt={item.name} />
                     )}
                   </div>
                   <div className="min-w-0">
@@ -65,7 +68,7 @@ export default function ShopPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1 text-sm font-bold text-gold">
-                    <Sparkles className="h-4 w-4" /> {item.price === 0 ? "Free" : item.price}
+                    <GameArt name="item_spark" size={20} /> {item.price === 0 ? "Free" : item.price}
                   </span>
                   {item.category === "shield" ? (
                     <span className="flex items-center gap-2">

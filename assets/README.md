@@ -31,7 +31,15 @@ const boss = bossAsset(bossFromQuestTitle(quest.title)?.key ?? "");
 
 ## Editing
 
-Every model is code in `scripts/build.mjs`: a few low-poly primitives (`box`, `prism` for cylinders and cones, `ico` spheres, `gem`, `extrude`) placed with `tf()`. Parts that move get an `anim` list. A small renderer projects the scene with a fixed camera, flat-shades each face from one light, sorts faces back to front and writes one `<path>` per face. Change a model, then run:
+Every model is code in `scripts/build.mjs`: a few low-poly primitives (`box`, `prism` for cylinders and cones, `ico` spheres, `gem`, `extrude`) placed with `tf()`. Parts that move get an `anim` list. A small renderer projects the scene with a fixed camera, flat-shades each face from one light, sorts faces back to front and writes the faces as `<path>`s.
+
+Models are written chunky, and the build adds polygons where they show (level of detail):
+
+- Each asset is built twice: once to learn how many pixels a world unit covers on its canvas, then again so every curved part gets facets about `EDGE_PX` (7 px) wide. Spheres are subdivided up to two levels (rounded on the surface, so the hand-cut jitter is kept), cylinders and cones get a multiple of their authored side count (up to 24), boxes and extruded shapes get a small bevel, and map terrain is split into a smooth (Catmull-Rom) surface. Tiny parts such as eyes, sparks and map props stay cheap. 3- and 4-sided cones (spikes, arrowheads) and gems stay faceted on purpose.
+- Pass `lod: false` to a primitive to keep it exactly as written, or `lod: 1` on a sphere to allow only one extra level (the Slag Golem's rocks stay rocky that way). `bias` pushes a mesh forward in the depth sort, for a patch sunk into a body (the Wyrm's and Hydra's bellies).
+- To keep repaints cheap on phones, light is shaded in bands and faces of the same colour share one `<path>` whenever nothing in between overlaps them, so the files have about as many elements as the old low-poly ones. Path data is written compactly (tenths of a pixel, relative moves).
+
+`ASSET_STATS=1 pnpm assets:build` prints pixels per unit, visible faces and size for each asset. Change a model, then run:
 
 ```sh
 pnpm assets:build

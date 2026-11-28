@@ -151,7 +151,7 @@ export function IgnitionHub() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <p className="text-xs uppercase tracking-wider text-zinc-500">Flame stage</p>
-                <p className={`text-lg font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
+                <p className={`font-display text-xl font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
               </div>
               <p className="text-xs text-zinc-400">
                 {flame.completedCount}/{flame.dueCount} · {Math.round(flame.ratio * 100)}% ignited
@@ -220,18 +220,24 @@ export function IgnitionHub() {
       {habitsByBucket.map((bucket) => (
         <section key={bucket.key} className="stagger flex flex-col gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{bucket.label}</h2>
-          {bucket.items.map((item) => (
-            <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
-          ))}
+          <div className="grid gap-2 lg:grid-cols-2">
+            {bucket.items.map((item) => (
+              <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
+            ))}
+          </div>
         </section>
       ))}
 
       <section className="stagger flex flex-col gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Tasks</h2>
-        {taskItems.map((item) => (
-          <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
-        ))}
-        <form onSubmit={quickAdd} className="flex gap-2">
+        {taskItems.length > 0 && (
+          <div className="grid gap-2 lg:grid-cols-2">
+            {taskItems.map((item) => (
+              <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
+            ))}
+          </div>
+        )}
+        <form onSubmit={quickAdd} className="flex gap-2 lg:max-w-[calc(50%-0.25rem)]">
           <input className="input" placeholder="Add a task for today…" value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)} maxLength={200} />
           <button className="btn btn-ghost" aria-label="Add task">
             <Plus className="h-4 w-4" />

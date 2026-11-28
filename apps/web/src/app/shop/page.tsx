@@ -43,7 +43,7 @@ export default function ShopPage() {
       {!shop ? (
         <div className="skeleton h-48" />
       ) : (
-        <ul className="stagger grid gap-3 sm:grid-cols-2">
+        <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shop.items.map((item) => {
             const affordable = shop.sparksBalance >= item.price;
             return (

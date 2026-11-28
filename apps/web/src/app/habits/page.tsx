@@ -232,7 +232,7 @@ export default function HabitsPage() {
           {showArchived ? "No archived habits." : "No habits yet. Start with one small daily habit."}
         </p>
       ) : (
-        <ul className="stagger flex flex-col gap-2">
+        <ul className="stagger grid gap-2 lg:grid-cols-2">
           {visible.map((h) => {
             const today = focus.summary?.byEntity[`habit:${h.id}`];
             const running = focus.timer?.target?.id === h.id;

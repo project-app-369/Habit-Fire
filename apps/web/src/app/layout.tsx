@@ -2,7 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { FocusProvider } from "@/components/focus/FocusProvider";
+import { Instrument_Sans, Pixelify_Sans } from "next/font/google";
 import "./globals.css";
+
+// Pixel display face for titles and big numbers (echoes the pixel flame); a clean humanist sans for everything else.
+const display = Pixelify_Sans({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-pixel", display: "swap" });
+const body = Instrument_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Habit Fire",
@@ -25,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${display.variable} ${body.variable}`}>
       <body className="min-h-screen antialiased">
         <ToastProvider>
           <FocusProvider>{children}</FocusProvider>

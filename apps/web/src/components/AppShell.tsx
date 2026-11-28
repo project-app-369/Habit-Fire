@@ -130,9 +130,9 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
   const glide = (on: boolean) => (on ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" : "");
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8 sm:pt-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col pb-nav px-4 sm:pt-6">
       <header
-        className={`${firstMount ? "animate-fade" : ""} sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-slag bg-obsidian/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur sm:static sm:mx-0 sm:mb-5 sm:bg-transparent sm:px-0 sm:pb-4 sm:pt-0 sm:backdrop-blur-none`}
+        className={`${firstMount ? "animate-fade" : ""} heat-rule sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 bg-obsidian/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur sm:static sm:mx-0 sm:mb-5 sm:bg-transparent sm:px-0 sm:pb-4 sm:pt-0 sm:backdrop-blur-none`}
       >
         <div className="flex min-w-0 items-center gap-3">
           <div className="pixel-badge flex h-9 w-9 shrink-0 items-center justify-center rounded bg-forge text-ember sm:h-10 sm:w-10">
@@ -140,7 +140,7 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
           </div>
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-zinc-500 sm:text-xs">Habit Fire</p>
-            <h1 key={title} className="animate-title truncate text-lg font-bold tracking-tight text-zinc-100 sm:text-xl" style={{ ["--dir" as string]: dir }}>
+            <h1 key={title} className="animate-title font-display truncate text-xl font-bold leading-tight text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
               {title}
             </h1>
           </div>
@@ -191,7 +191,7 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
       >
         {mobile.box && (
           <span
-            className={`absolute top-1.5 h-8 rounded-full bg-ember/15 ${glide(mobile.animate)}`}
+            className={`absolute top-2 h-8 rounded-full bg-ember/15 ${glide(mobile.animate)}`}
             style={{ left: mobile.box.left + mobile.box.width / 2 - 26, width: 52 }}
             aria-hidden
           />
@@ -205,7 +205,7 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
               data-active={active}
               aria-current={active ? "page" : undefined}
               onClick={active ? undefined : tapFeedback}
-              className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 pb-1.5 pt-2 text-[11px] font-medium transition-colors active:opacity-70 ${
+              className={`relative flex min-h-[var(--nav-h)] flex-1 flex-col items-center justify-center gap-1 pb-1.5 pt-2 text-[11px] font-medium transition-colors active:opacity-70 ${
                 active ? "text-ember" : "text-zinc-500"
               }`}
             >

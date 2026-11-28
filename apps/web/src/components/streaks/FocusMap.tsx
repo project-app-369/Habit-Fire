@@ -488,7 +488,7 @@ function DayDetail({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-2xl font-bold text-ember">
+        <p className="font-display text-3xl font-bold text-ember">
           {day.focusMinutes} <span className="text-sm font-medium text-zinc-400">focus min</span>
         </p>
         <div className="flex flex-col gap-1.5">

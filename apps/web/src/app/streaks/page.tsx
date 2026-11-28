@@ -61,7 +61,7 @@ function Tile({ icon, label, value, suffix }: { icon: React.ReactNode; label: st
       <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
         {icon} {label}
       </span>
-      <span className="text-xl font-bold text-zinc-100">
+      <span className="font-display text-2xl font-bold text-zinc-100">
         <CountUp value={value} /> {suffix && <span className="text-xs font-medium text-zinc-500">{suffix}</span>}
       </span>
     </div>

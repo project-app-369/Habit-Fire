@@ -145,7 +145,7 @@ export function IgnitionHub() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <p className="text-xs uppercase tracking-wider text-zinc-500">Flame stage</p>
-                <p className={`text-lg font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
+                <p className={`font-display text-xl font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
               </div>
               <p className="text-xs text-zinc-400">
                 {flame.completedCount}/{flame.dueCount} · {Math.round(flame.ratio * 100)}% ignited

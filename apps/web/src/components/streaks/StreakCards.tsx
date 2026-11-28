@@ -122,7 +122,7 @@ function Card({
             {icon} {title}
           </p>
           <p className="mt-1 flex items-baseline gap-1.5">
-            <CountUp value={value} className="text-3xl font-bold text-zinc-50" />
+            <CountUp value={value} className="font-display text-4xl font-bold text-zinc-50" />
             <span className="text-sm text-zinc-400">{unit}</span>
           </p>
           <p className="text-[11px] text-zinc-500">Best {best}</p>

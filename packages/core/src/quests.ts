@@ -126,7 +126,20 @@ export function generateDailyQuests(params: {
   return quests;
 }
 
-const BOSS_NAMES = ["The Procrastination Wyrm", "The Slag Golem", "The Ash Wraith", "The Burnout Hydra"];
+/** Weekly bosses. `key` matches the boss sprite in the shared asset bundle (assets/). */
+export const WEEKLY_BOSSES = [
+  { key: "procrastination_wyrm", name: "The Procrastination Wyrm" },
+  { key: "slag_golem", name: "The Slag Golem" },
+  { key: "ash_wraith", name: "The Ash Wraith" },
+  { key: "burnout_hydra", name: "The Burnout Hydra" },
+] as const;
+
+const BOSS_NAMES = WEEKLY_BOSSES.map((b) => b.name);
+
+/** Finds the weekly boss named in a boss quest title, e.g. "Weekly Boss: The Slag Golem (12 HP)". */
+export function bossFromQuestTitle(title: string): (typeof WEEKLY_BOSSES)[number] | undefined {
+  return WEEKLY_BOSSES.find((b) => title.includes(b.name));
+}
 
 /** One weekly boss whose HP is roughly 70% of a week's planned items. */
 export function generateWeeklyBoss(params: { seed: string; weeklyPlanned: number }): QuestTemplate {

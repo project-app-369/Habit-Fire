@@ -30,3 +30,19 @@ export async function isReminderScheduled(): Promise<boolean> {
   const all = await Notifications.getAllScheduledNotificationsAsync();
   return all.some((n) => n.identifier === REMINDER_ID);
 }
+
+/** Schedules (or clears) the local alert for a task's reminder time. */
+export async function syncTaskReminder(task: { id: string; title: string; reminderAt: string | null }) {
+  const id = `habitfire-task-${task.id}`;
+  await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  if (!task.reminderAt) return;
+  const at = new Date(task.reminderAt);
+  if (at.getTime() <= Date.now()) return;
+  const { status } = await Notifications.requestPermissionsAsync();
+  if (status !== "granted") return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { title: "Task reminder", body: task.title },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+  });
+}

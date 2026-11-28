@@ -3,6 +3,8 @@ import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInp
 import * as Haptics from "expo-haptics";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "../lib/api";
 import { colors } from "../lib/theme";
+import { useRouter } from "expo-router";
+import { useFocus } from "../lib/focus";
 
 const BUCKETS = [
   { key: "morning", label: "Morning" },
@@ -216,7 +218,7 @@ export default function TodayScreen() {
             </Pressable>
           </View>
         </View>
-        <Text style={[styles.muted, { textAlign: "center", marginTop: 8 }]}>Manage habits and tasks in detail on the web app.</Text>
+        <Text style={[styles.muted, { textAlign: "center", marginTop: 8 }]}>Plan tasks in the Tasks tab and run pomodoros in Focus. Edit habits on the web app.</Text>
       </ScrollView>
     </View>
   );
@@ -235,6 +237,9 @@ function Row({
 }) {
   const measured = item.kind === "habit" && item.trackingType !== "binary";
   const step = item.trackingType === "duration" ? 5 : 1;
+  const focus = useFocus();
+  const router = useRouter();
+  const running = focus.timer?.target?.id === item.id;
   return (
     <View style={[styles.row, item.done && { opacity: 0.55 }]}>
       <Pressable style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }} onPress={() => onToggle(item)} disabled={busy}>
@@ -260,6 +265,18 @@ function Row({
             <Text style={styles.text}>+</Text>
           </Pressable>
         </View>
+      )}
+      {!item.done && (
+        <Pressable
+          style={styles.small}
+          accessibilityLabel={running ? "Open timer" : "Start focus"}
+          onPress={() => {
+            if (!running) focus.start({ kind: item.kind, id: item.id, title: item.title }, item.pomodoroMinutes);
+            router.navigate("/focus");
+          }}
+        >
+          <Text style={{ color: running ? colors.ember : colors.muted }}>{running ? "⏱" : "▶"}</Text>
+        </Pressable>
       )}
       {item.kind === "habit" && item.stokeValue != null && !item.done && (
         <Pressable style={styles.small} onPress={() => onToggle(item, true)} disabled={busy}>

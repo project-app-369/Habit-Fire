@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { FocusProvider } from "@/components/focus/FocusProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,7 +27,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          <FocusProvider>{children}</FocusProvider>
+        </ToastProvider>
         <ServiceWorker />
       </body>
     </html>

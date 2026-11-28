@@ -350,3 +350,45 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Bottom sheets rise from the bottom edge on phones and fade-scale in as a dialog on wider screens. */
+@keyframes sheet-up {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sheet-up,
+.drawer {
+  animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (min-width: 640px) {
+  .sheet-up {
+    animation: pop 0.3s ease-out both;
+  }
+  .drawer {
+    animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+/* The focus mini player floats above the bottom nav; keep page content clear of it. */
+body[data-focus-dock] main {
+  padding-bottom: 4.75rem;
+}
+@media (min-width: 640px) {
+  body[data-focus-dock] main {
+    padding-bottom: 5.5rem;
+  }
+}

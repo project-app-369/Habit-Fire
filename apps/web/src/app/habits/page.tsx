@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
 import { WEEKDAYS, parseFrequencyRule, type WeekdayKey } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/Toasts";
+import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
+import { FOCUS_LENGTHS } from "@/components/focus/FocusDock";
 import { api, type Habit } from "@/lib/api";
 
 const TIERS = ["spark", "ember", "flame", "inferno"] as const;
@@ -22,6 +24,8 @@ interface FormState {
   difficultyTier: (typeof TIERS)[number];
   attributeTag: (typeof ATTRS)[number];
   timeBucket: (typeof BUCKETS)[number];
+  pomodoroMinutes: number;
+  estimatedPomodoros: number;
 }
 
 const EMPTY: FormState = {
@@ -33,6 +37,8 @@ const EMPTY: FormState = {
   difficultyTier: "ember",
   attributeTag: "focus",
   timeBucket: "anytime",
+  pomodoroMinutes: 25,
+  estimatedPomodoros: 0,
 };
 
 function toForm(h: Habit): FormState {
@@ -45,6 +51,8 @@ function toForm(h: Habit): FormState {
     difficultyTier: h.difficultyTier as FormState["difficultyTier"],
     attributeTag: h.attributeTag as FormState["attributeTag"],
     timeBucket: h.timeBucket as FormState["timeBucket"],
+    pomodoroMinutes: h.pomodoroMinutes,
+    estimatedPomodoros: h.estimatedPomodoros,
   };
 }
 
@@ -59,6 +67,7 @@ export default function HabitsPage() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [showArchived, setShowArchived] = useState(false);
   const toast = useToast();
+  const focus = useFocus();
 
   const load = useCallback(async () => {
     const res = await api<{ habits: Habit[] }>("/api/habits?archived=1");
@@ -68,6 +77,13 @@ export default function HabitsPage() {
   useEffect(() => {
     load().catch((e) => toast("error", e.message));
   }, [load, toast]);
+
+  // Focus on a duration habit adds minutes; refresh so streaks and progress stay current.
+  useEffect(() => {
+    const onLogged = () => void load().catch(() => {});
+    window.addEventListener(FOCUS_LOGGED_EVENT, onLogged);
+    return () => window.removeEventListener(FOCUS_LOGGED_EVENT, onLogged);
+  }, [load]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -81,6 +97,8 @@ export default function HabitsPage() {
       difficultyTier: form.difficultyTier,
       attributeTag: form.attributeTag,
       timeBucket: form.timeBucket,
+      pomodoroMinutes: Number(form.pomodoroMinutes),
+      estimatedPomodoros: Number(form.estimatedPomodoros),
     };
     try {
       if (editing === "new") await api("/api/habits", { body });
@@ -173,8 +191,26 @@ export default function HabitsPage() {
               />
             </label>
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 text-xs text-zinc-400">
+              Pomodoro length
+              <select className="input" value={form.pomodoroMinutes} onChange={(e) => setForm({ ...form, pomodoroMinutes: Number(e.target.value) })}>
+                {Array.from(new Set([...FOCUS_LENGTHS, form.pomodoroMinutes]))
+                  .sort((a, b) => a - b)
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {m} min
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-zinc-400">
+              Daily focus goal (pomodoros)
+              <input className="input" type="number" min={0} max={20} value={form.estimatedPomodoros} onChange={(e) => setForm({ ...form, estimatedPomodoros: Number(e.target.value) })} />
+            </label>
+          </div>
           <p className="text-xs text-zinc-500">
-            Base reward {TIER_XP[form.difficultyTier]} XP. Stoke lets you do a smaller version on hard days for half the reward while keeping your streak.
+            Base reward {TIER_XP[form.difficultyTier]} XP. Stoke lets you do a smaller version on hard days for half the reward while keeping your streak. Focus time on a duration habit counts toward its target.
           </p>
           <button className="btn btn-primary self-start">Save habit</button>
         </form>
@@ -197,8 +233,11 @@ export default function HabitsPage() {
         </p>
       ) : (
         <ul className="stagger flex flex-col gap-2">
-          {visible.map((h) => (
-            <li key={h.id} className="card lift flex items-center justify-between gap-3 px-4 py-3">
+          {visible.map((h) => {
+            const today = focus.summary?.byEntity[`habit:${h.id}`];
+            const running = focus.timer?.target?.id === h.id;
+            return (
+            <li key={h.id} className={`card lift flex items-center justify-between gap-3 px-4 py-3 ${running ? "border-ember/60" : ""}`}>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{h.title}</p>
                 <p className="text-[11px] uppercase tracking-wider text-zinc-500">
@@ -206,8 +245,23 @@ export default function HabitsPage() {
                   {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? " min" : "x"}`}
                   {h.currentHabitStreak > 0 && ` · ${h.currentHabitStreak}d streak`}
                 </p>
+                {(today || h.estimatedPomodoros > 0) && (
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ember/90">
+                    <Timer className="h-3 w-3" />
+                    {today?.pomodoros ?? 0}
+                    {h.estimatedPomodoros > 0 && `/${h.estimatedPomodoros}`} 🍅 today · {Math.round((today?.seconds ?? 0) / 60)} min focus
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 gap-1">
+                {!h.isArchived && (
+                  <IconBtn
+                    label={running ? "Open timer" : "Start focus"}
+                    onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: "habit", id: h.id, title: h.title }, h.pomodoroMinutes))}
+                  >
+                    {running ? <Timer className="animate-flicker h-4 w-4 text-ember" /> : <Play className="h-4 w-4" />}
+                  </IconBtn>
+                )}
                 {!h.isArchived && (
                   <IconBtn
                     label="Edit"
@@ -227,7 +281,8 @@ export default function HabitsPage() {
                 </IconBtn>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </AppShell>

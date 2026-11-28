@@ -2,7 +2,12 @@ import { and, count, eq, gte, sql } from "drizzle-orm";
 import {
   addDays,
   calculateCompletionReward,
+  diffDays,
   isHabitDueOn,
+  nextRepeatDate,
+  REPEAT_RULES,
+  resolveLogicalDate,
+  type RepeatRule,
   type AttributeTag,
   type DifficultyTier,
   type RecordCompletionInput,
@@ -79,6 +84,40 @@ async function nextHabitStreak(tx: Tx, habit: typeof habits.$inferSelect, today:
   return done ? habit.currentHabitStreak + 1 : 1;
 }
 
+/**
+ * Completing a repeating task schedules a fresh copy for the next date in its rule
+ * (keeping the time of day), with an unticked checklist and no pomodoros yet.
+ */
+async function spawnNextOccurrence(tx: Tx, user: UserRow, task: typeof tasks.$inferSelect, today: string, now: Date) {
+  const rule = task.repeatRule as RepeatRule;
+  if (!(REPEAT_RULES as readonly string[]).includes(rule)) return;
+  const base = task.dueAt ?? now;
+  const baseDay = resolveLogicalDate(base, user.timezone, user.dayResetHour);
+  let next = nextRepeatDate(baseDay, rule);
+  while (next <= today) next = nextRepeatDate(next, rule);
+  const shift = diffDays(baseDay, next) * 86_400_000;
+  await tx.insert(tasks).values({
+    userId: task.userId,
+    projectId: task.projectId,
+    title: task.title,
+    notes: task.notes,
+    status: "scheduled",
+    difficultyTier: task.difficultyTier,
+    attributeTag: task.attributeTag,
+    isMit: task.isMit,
+    dueAt: new Date(base.getTime() + shift),
+    priority: task.priority,
+    estimatedPomodoros: task.estimatedPomodoros,
+    pomodoroMinutes: task.pomodoroMinutes,
+    reminderAt: task.reminderAt ? new Date(task.reminderAt.getTime() + shift) : null,
+    repeatRule: task.repeatRule,
+    repeatFromId: task.id,
+    tags: task.tags,
+    subtasks: task.subtasks.map((s) => ({ ...s, done: false })),
+    lastTouchedAt: now,
+  });
+}
+
 export interface CompletionResult {
   duplicate: boolean;
   xpAwarded: number;
@@ -135,6 +174,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
       .update(tasks)
       .set({ status: "completed", completedAt: now, completedOn: today, lastTouchedAt: now })
       .where(eq(tasks.id, entity.id));
+    if (loaded.task.repeatRule) await spawnNextOccurrence(tx, user, loaded.task, today, now);
   }
 
   const [recent] = await tx
@@ -253,6 +293,10 @@ export async function undoCompletion(db: Db, userId: string, entityType: "habit"
         .update(tasks)
         .set({ status: "today", completedAt: null, completedOn: null, lastTouchedAt: now })
         .where(eq(tasks.id, entityId));
+      // Take back the next occurrence a repeating task spawned, unless it has been worked on.
+      await tx
+        .delete(tasks)
+        .where(and(eq(tasks.repeatFromId, entityId), eq(tasks.status, "scheduled"), eq(tasks.completedPomodoros, 0)));
     } else {
       await tx
         .update(habits)

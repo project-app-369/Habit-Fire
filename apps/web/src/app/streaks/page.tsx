@@ -21,7 +21,7 @@ export default function StreaksPage() {
 
   if (!data) {
     return (
-      <AppShell title="Streaks">
+      <AppShell>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="skeleton h-36" />
           <div className="skeleton h-36" />
@@ -36,7 +36,7 @@ export default function StreaksPage() {
   const streakLens = lens === "runs" || lens === "weeks" || lens === "months" ? lens : null;
 
   return (
-    <AppShell title="Streaks">
+    <AppShell>
       <StreakCards data={data} active={streakLens} onSelect={(l) => setLens(lens === l ? "none" : l)} />
 
       <FocusMap data={data} lens={lens} onLensChange={setLens} />

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { FlameStage } from "@habit-fire/core";
 import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Play, Plus, Star, Swords, Timer } from "lucide-react";
-import { AppShell } from "./AppShell";
+import { AppShell, ShellAction } from "./AppShell";
 import { Flame } from "./Flame";
 import { GameArt, attrKey, bossKeyFromTitle, cinderKey, journeyMapKey } from "./GameArt";
 import { JourneyMap } from "./JourneyMap";
@@ -113,7 +113,7 @@ export function IgnitionHub() {
 
   if (!state) {
     return (
-      <AppShell title="Today">
+      <AppShell>
         <div className="skeleton h-40" />
         <div className="skeleton h-64" />
       </AppShell>
@@ -134,12 +134,11 @@ export function IgnitionHub() {
 
   return (
     <AppShell
-      title="Today"
       actions={
-        <button type="button" onClick={toggleMinimalist} className="btn btn-ghost px-3 py-1.5 text-xs">
-          {minimal ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+        <ShellAction onClick={toggleMinimalist}>
+          {minimal ? <Eye /> : <EyeOff />}
           {minimal ? "RPG HUD" : "Minimal"}
-        </button>
+        </ShellAction>
       }
     >
       {minimal ? (

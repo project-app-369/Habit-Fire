@@ -7,13 +7,40 @@
   --ember-orange: #ff6b2c;
   --blaze-gold: #ffb84d;
   --inferno-blue: #38bdf8;
-  --nav-h: 4rem;
+  /* Shared chrome sizes: every tab uses these, so the bars never change height between tabs. */
+  --bar-h: 4rem; /* top bar row (logo, title, action) */
+  --nav-item-h: 4rem; /* one row of the phone bottom tab bar */
+  --nav-rows: 1;
+  --nav-h: calc(var(--nav-item-h) * var(--nav-rows));
+  --shell-x: 1rem; /* page gutter */
+}
+@media (min-width: 640px) {
+  :root {
+    --bar-h: 4.5rem;
+    --shell-x: 1.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --shell-x: 2.5rem;
+  }
+}
+@media (min-width: 1536px) {
+  :root {
+    --shell-x: 4rem;
+  }
+}
+/* Very narrow phones: the six tabs wrap into two equal rows of three instead of squeezing or scrolling. */
+@media (max-width: 359px) {
+  :root {
+    --nav-rows: 2;
+    --nav-item-h: 3.5rem;
+  }
 }
 
 @theme {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font-pixel), var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --nav-h: 4rem;
   --color-obsidian: #0b0c10;
   --color-forge: #14161d;
   --color-slag: #262936;
@@ -336,6 +363,131 @@ body {
 .heat-rule {
   border-bottom: 1px solid transparent;
   border-image: linear-gradient(90deg, var(--ember-orange), var(--blaze-gold) 18%, var(--border-slag) 45%) 1;
+}
+
+/* ---------- App chrome (AppShell): identical on every tab ---------- */
+.shell-x {
+  padding-inline: var(--shell-x);
+}
+/* The sticky top bar bleeds to the screen edges so its blur and heat rule span the full width. */
+.shell-bar {
+  margin-inline: calc(var(--shell-x) * -1);
+  padding-inline: var(--shell-x);
+  padding-top: env(safe-area-inset-top);
+}
+.bottom-nav {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 359px) {
+  .bottom-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Layered so Tailwind utilities on the same element (md:hidden, ...) still win. */
+@layer components {
+/* One size for every header action, on phones and desktop alike. */
+.shell-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.5rem;
+  padding-inline: 0.875rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-forge);
+  color: #d4d4d8;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
+}
+.shell-action svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+button.shell-action:hover {
+  border-color: #52525b;
+}
+button.shell-action:active {
+  transform: scale(0.96);
+}
+.shell-action-primary {
+  border-color: var(--ember-orange);
+  background: var(--ember-orange);
+  color: #0b0c10;
+}
+button.shell-action-primary:hover {
+  border-color: #ff8450;
+  background: #ff8450;
+}
+.shell-stat {
+  color: var(--blaze-gold);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+/* Secondary filter bar inside a tab. Full width; more than four chips split into two equal rows on phones. */
+.subnav {
+  display: grid;
+  gap: 0.375rem;
+  grid-template-columns: repeat(var(--subnav-cols), minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .subnav {
+    grid-template-columns: repeat(var(--subnav-all), minmax(0, 1fr));
+  }
+}
+.subnav-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.3rem;
+  row-gap: 0;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-slag);
+  color: #a1a1aa;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  touch-action: manipulation;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background-color 0.15s;
+}
+@media (max-width: 359px) {
+  .subnav-chip {
+    padding-inline: 0.25rem;
+    font-size: 0.6875rem;
+  }
+}
+.subnav-chip:hover {
+  color: #e4e4e7;
+}
+.subnav-chip-active,
+.subnav-chip-active:hover {
+  border-color: var(--ember-orange);
+  background: rgb(255 107 44 / 0.15);
+  color: var(--ember-orange);
+}
+.subnav-chip-danger {
+  border-color: rgb(239 68 68 / 0.4);
+  color: #fca5a5;
+}
 }
 
 /* Room for the fixed bottom tab bar on phones, so the last card never hides behind it. */

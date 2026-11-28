@@ -71,7 +71,7 @@ export function FocusDock() {
   return (
     <>
       {!sheetOpen && (
-        <div className="animate-rise fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
+        <div className="animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
           <div className="card flex items-center gap-3 px-3 py-2 shadow-2xl shadow-black/60">
             <button type="button" onClick={() => setSheetOpen(true)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Open focus timer">
               <TimerRing size={40} stroke={4} progress={progress} phase={timer.phase}>

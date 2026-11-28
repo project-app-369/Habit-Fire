@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
 import { WEEKDAYS, parseFrequencyRule, type WeekdayKey } from "@habit-fire/core";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, ShellAction } from "@/components/AppShell";
+import { SubNav } from "@/components/SubNav";
 import { GameArt, HERO_FOR, attrKey } from "@/components/GameArt";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
@@ -127,17 +128,16 @@ export default function HabitsPage() {
 
   return (
     <AppShell
-      title="Habits"
       actions={
-        <button
-          className="btn btn-primary px-3 py-1.5 text-xs"
+        <ShellAction
+          tone="primary"
           onClick={() => {
             setForm(EMPTY);
             setEditing("new");
           }}
         >
-          <Plus className="h-4 w-4" /> New habit
-        </button>
+          <Plus /> New habit
+        </ShellAction>
       }
     >
       {editing && (
@@ -217,14 +217,15 @@ export default function HabitsPage() {
         </form>
       )}
 
-      <div className="flex gap-2 text-xs">
-        <button className={`tap-chip rounded-md px-2.5 py-1 ${!showArchived ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setShowArchived(false)}>
-          Active
-        </button>
-        <button className={`tap-chip rounded-md px-2.5 py-1 ${showArchived ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setShowArchived(true)}>
-          Archived
-        </button>
-      </div>
+      <SubNav
+        label="Habit status"
+        items={[
+          { key: "active", label: "Active", count: (habits ?? []).filter((h) => !h.isArchived).length },
+          { key: "archived", label: "Archived", count: (habits ?? []).filter((h) => h.isArchived).length },
+        ]}
+        value={showArchived ? "archived" : "active"}
+        onChange={(k) => setShowArchived(k === "archived")}
+      />
 
       {habits === null ? (
         <div className="skeleton h-40" />

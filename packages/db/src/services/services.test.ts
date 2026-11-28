@@ -7,6 +7,7 @@ import { getUserForToken, loginUser, registerUser } from "./auth.js";
 import { createHabit, createTask, updateHabit } from "./crud.js";
 import { recordCompletion, recordHabitProgress, undoCompletion } from "./completions.js";
 import { getProfile, getTodayState } from "./state.js";
+import { getActivity } from "./activity.js";
 import { equipFlameSkin, getShop, purchaseItem } from "./shop.js";
 import { ServiceError } from "./errors.js";
 import { playerProfiles } from "../schema.js";
@@ -219,5 +220,31 @@ describe("shop", () => {
     await updateHabit(db, user.id, h.id, { isArchived: true });
     const state = await getTodayState(db, user.id, T0);
     expect(state.queue).toHaveLength(0);
+  });
+});
+
+describe("activity", () => {
+  it("sums focus minutes per day and computes period streaks", async () => {
+    const { user } = await newUser();
+    const deep = await createHabit(db, user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, stokeValue: 10, difficultyTier: "flame", attributeTag: "focus", timeBucket: "morning" });
+    const read = await createHabit(db, user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "evening" });
+
+    // Fri 11-27: 20 min; Sat 11-28: 55 min (auto-completes); Sun 11-29: read only.
+    await recordHabitProgress(db, user.id, deep.id, 20, T0);
+    await recordHabitProgress(db, user.id, deep.id, 55, daysLater(1));
+    await complete(user.id, "habit", read.id, daysLater(2));
+
+    const a = await getActivity(db, user.id, daysLater(2));
+    const byDate = new Map(a.days.map((d) => [d.date, d]));
+    expect(a.today).toBe("2026-11-29");
+    expect(a.from <= "2025-12-01").toBe(true);
+    expect(byDate.get("2026-11-27")).toMatchObject({ focusMinutes: 20, level: 2, completedCount: 0 });
+    expect(byDate.get("2026-11-28")).toMatchObject({ focusMinutes: 55, level: 3, completedCount: 1 });
+    expect(byDate.get("2026-11-29")).toMatchObject({ focusMinutes: 0, level: 0, habitIds: [read.id] });
+    // Week of Mon 11-23 has 3 active days → meets the default weekly goal of 3.
+    expect(a.streaks.weekly.current).toBe(1);
+    expect(a.streaks.weekly.currentPeriod.activeDays).toBe(3);
+    expect(a.totals).toMatchObject({ focusMinutes: 75, focusDays: 2, activeDays: 3 });
+    expect(a.runs.at(-1)).toMatchObject({ start: "2026-11-27", end: "2026-11-29", length: 3 });
   });
 });

@@ -28,9 +28,28 @@ if (existing) {
   await createHabit(db, user.id, { title: "Drink water (glasses)", frequencyRule: "daily", trackingType: "counter", targetValue: 8, stokeValue: 4, difficultyTier: "spark", attributeTag: "vitality", timeBucket: "anytime" });
   await createHabit(db, user.id, { ...base, title: "Read 15 pages", frequencyRule: "daily", difficultyTier: "ember", attributeTag: "mind", timeBucket: "evening" });
   const project = await createProject(db, user.id, { name: "Habit Fire", colorHex: "#FF6B2C" });
-  await createTask(db, user.id, { title: "Ship the Habit Fire MVP", status: "today", difficultyTier: "inferno", attributeTag: "craft", isMit: true, projectId: project.id });
-  await createTask(db, user.id, { title: "Reply to emails", status: "today", difficultyTier: "spark", attributeTag: "craft", isMit: false });
-  await createTask(db, user.id, { title: "Plan next week", status: "inbox", difficultyTier: "ember", attributeTag: "mind", isMit: false });
+  await createTask(db, user.id, {
+    title: "Ship the Habit Fire MVP",
+    status: "today",
+    difficultyTier: "inferno",
+    attributeTag: "craft",
+    isMit: true,
+    projectId: project.id,
+    priority: 3,
+    estimatedPomodoros: 4,
+    tags: ["work"],
+    subtasks: [
+      { id: "s1", title: "Fix the last bugs", done: true },
+      { id: "s2", title: "Write release notes", done: false },
+    ],
+  });
+  await createTask(db, user.id, { title: "Reply to emails", status: "today", difficultyTier: "spark", attributeTag: "craft", isMit: false, priority: 1, estimatedPomodoros: 1 });
+  await createTask(db, user.id, { title: "Plan next week", status: "inbox", difficultyTier: "ember", attributeTag: "mind", isMit: false, estimatedPomodoros: 2 });
+  // A few dated tasks so the smart lists (Overdue, Tomorrow, Next 7 Days) have something to show.
+  const day = 86_400_000;
+  await createTask(db, user.id, { title: "Renew gym membership", status: "inbox", dueAt: new Date(Date.now() - 2 * day).toISOString(), difficultyTier: "spark", attributeTag: "vitality", isMit: false, priority: 2 });
+  await createTask(db, user.id, { title: "Study Spanish chapter 4", status: "inbox", dueAt: new Date(Date.now() + day).toISOString(), difficultyTier: "ember", attributeTag: "mind", isMit: false, estimatedPomodoros: 3, repeatRule: "weekly", tags: ["learning"] });
+  await createTask(db, user.id, { title: "Weekly review", status: "inbox", dueAt: new Date(Date.now() + 3 * day).toISOString(), difficultyTier: "ember", attributeTag: "mind", isMit: false, estimatedPomodoros: 1, repeatRule: "weekly" });
   console.log(`Seeded demo user ${email} / habitfire`);
 }
 if (userId && process.env.SEED_HISTORY !== "0") {

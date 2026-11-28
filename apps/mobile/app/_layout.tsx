@@ -4,6 +4,7 @@ import { Tabs, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Haptics from "expo-haptics";
 import { AuthProvider, useAuth } from "../lib/auth";
+import { FocusProvider } from "../lib/focus";
 import { colors } from "../lib/theme";
 
 function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
@@ -67,6 +68,14 @@ function Gate() {
         options={{ title: "Today", tabBarIcon: ({ focused }) => <TabIcon glyph="🔥" focused={focused} /> }}
       />
       <Tabs.Screen
+        name="tasks"
+        options={{ title: "Tasks", tabBarIcon: ({ focused }) => <TabIcon glyph="☑️" focused={focused} /> }}
+      />
+      <Tabs.Screen
+        name="focus"
+        options={{ title: "Focus", tabBarIcon: ({ focused }) => <TabIcon glyph="🍅" focused={focused} /> }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{ title: "Profile", tabBarIcon: ({ focused }) => <TabIcon glyph="👤" focused={focused} /> }}
       />
@@ -78,8 +87,10 @@ function Gate() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="light" />
-      <Gate />
+      <FocusProvider>
+        <StatusBar style="light" />
+        <Gate />
+      </FocusProvider>
     </AuthProvider>
   );
 }

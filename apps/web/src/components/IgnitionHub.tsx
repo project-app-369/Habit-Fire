@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { FlameStage } from "@habit-fire/core";
-import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Plus, Shield, Sparkles, Star, Swords, Zap } from "lucide-react";
+import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Play, Plus, Shield, Sparkles, Star, Swords, Timer, Zap } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { Flame } from "./Flame";
 import { useToast } from "./Toasts";
+import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 
 const BUCKETS: { key: string; label: string }[] = [
@@ -36,7 +37,12 @@ export function IgnitionHub() {
     void load();
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    // Focus on a duration habit adds minutes (and can complete it).
+    window.addEventListener(FOCUS_LOGGED_EVENT, onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener(FOCUS_LOGGED_EVENT, onFocus);
+    };
   }, [load]);
 
   function celebrate(itemId: string, res: CompletionResult) {
@@ -272,6 +278,8 @@ function QueueRow({
   onToggle: (item: QueueItem, stoke?: boolean) => void;
   onProgress: (item: QueueItem, delta: number) => void;
 }) {
+  const focus = useFocus();
+  const running = focus.timer?.target?.id === item.id;
   const measured = item.kind === "habit" && item.trackingType !== "binary";
   const unit = item.trackingType === "duration" ? "min" : "";
   const step = item.trackingType === "duration" ? 5 : 1;
@@ -343,6 +351,17 @@ function QueueRow({
             title={`Do the small version (${item.stokeValue}${unit}) for half reward and keep the streak`}
           >
             Stoke
+          </button>
+        )}
+        {!item.done && (
+          <button
+            type="button"
+            className={`tap rounded-full p-1.5 ${running ? "animate-glow text-ember" : "text-zinc-500 hover:text-ember"}`}
+            onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: item.kind, id: item.id, title: item.title }, item.pomodoroMinutes))}
+            aria-label={running ? "Open timer" : `Start focus on ${item.title}`}
+            title={running ? "Open timer" : `Focus ${item.pomodoroMinutes} min`}
+          >
+            {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
         )}
         {!minimal && (

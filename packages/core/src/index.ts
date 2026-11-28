@@ -7,3 +7,4 @@ export * from "./streak.js";
 export * from "./activity.js";
 export * from "./catalog.js";
 export * from "./quests.js";
+export * from "./tasks.js";

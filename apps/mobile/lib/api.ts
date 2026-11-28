@@ -1,5 +1,14 @@
 import * as SecureStore from "expo-secure-store";
-import type { getProfile, getTodayState, recordCompletion, recordHabitProgress } from "@habit-fire/db";
+import type {
+  getFocusSummary,
+  getProfile,
+  getTodayState,
+  logFocusSession,
+  projects,
+  recordCompletion,
+  recordHabitProgress,
+  tasks,
+} from "@habit-fire/db";
 
 type Jsonify<T> = T extends Date
   ? string
@@ -14,6 +23,10 @@ export type QueueItem = TodayState["queue"][number];
 export type ProfileData = Jsonify<Awaited<ReturnType<typeof getProfile>>>;
 export type CompletionResult = Jsonify<Awaited<ReturnType<typeof recordCompletion>>>;
 export type ProgressResult = Jsonify<Awaited<ReturnType<typeof recordHabitProgress>>>;
+export type Task = Jsonify<typeof tasks.$inferSelect>;
+export type Project = Jsonify<typeof projects.$inferSelect>;
+export type FocusSummary = Jsonify<Awaited<ReturnType<typeof getFocusSummary>>>;
+export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 /** Set EXPO_PUBLIC_API_URL to your web server, e.g. http://192.168.1.10:3000 on the same Wi-Fi. */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/$/, "");

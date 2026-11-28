@@ -1,214 +1,665 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, CalendarClock, Flame, Inbox, Plus, RotateCcw, Star, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  AlarmClock,
+  Bell,
+  CalendarDays,
+  CalendarRange,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Flag,
+  Flame,
+  Folder,
+  Hash,
+  Inbox,
+  ListChecks,
+  ListFilter,
+  Play,
+  Plus,
+  Repeat,
+  Star,
+  Sun,
+  Sunrise,
+  Timer,
+} from "lucide-react";
+import {
+  CLOSED_LISTS,
+  SMART_LISTS,
+  addDays,
+  formatMinutes,
+  groupTasksByDay,
+  isOpenTask,
+  matchesSmartList,
+  parseQuickAdd,
+  relativeDayLabel,
+  remainingMinutes,
+  type SmartListKey,
+  type Subtask,
+} from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
+import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toasts";
-import { api, type Project, type Task } from "@/lib/api";
+import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
+import { TaskDetail } from "@/components/tasks/TaskDetail";
+import { EstimatePicker, PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
+import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
 
-const TABS = [
-  { key: "inbox", label: "Inbox" },
-  { key: "today", label: "Today" },
-  { key: "scheduled", label: "Scheduled" },
-  { key: "completed", label: "Done" },
-  { key: "extinguished", label: "Extinguished" },
-] as const;
-type Tab = (typeof TABS)[number]["key"];
+type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
 
-const TIERS = ["spark", "ember", "flame", "inferno"] as const;
-const ATTRS = ["vitality", "focus", "craft", "mind"] as const;
+const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: string }>>> = {
+  today: Sun,
+  overdue: AlarmClock,
+  tomorrow: Sunrise,
+  week: CalendarRange,
+  next7: CalendarDays,
+  inbox: Inbox,
+  high: Flag,
+  medium: Flag,
+  low: Flag,
+  planned: CalendarDays,
+  all: ListChecks,
+  completed: CheckCircle2,
+  extinguished: Flame,
+};
+
+/** Lists shown as chips on phones; the rest live in the Lists sheet. */
+const CHIP_LISTS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "completed"];
+const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
-  const [tab, setTab] = useState<Tab>("inbox");
-  const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [title, setTitle] = useState("");
-  const [tier, setTier] = useState<(typeof TIERS)[number]>("ember");
-  const [attr, setAttr] = useState<(typeof ATTRS)[number]>("craft");
-  const [projectId, setProjectId] = useState("");
-  const [due, setDue] = useState("");
-  const [isMit, setIsMit] = useState(false);
-  const [newProject, setNewProject] = useState("");
   const toast = useToast();
+  const focus = useFocus();
+  const [open, setOpen] = useState<Task[] | null>(null);
+  const [closed, setClosed] = useState<Task[] | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [list, setList] = useState<ListKey>("today");
+  const [listsOpen, setListsOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [today, setToday] = useState(todayLocal);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  const load = useCallback(async () => {
-    const [t, p] = await Promise.all([
-      api<{ tasks: Task[] }>(`/api/tasks?status=${tab}`),
-      api<{ projects: Project[] }>("/api/projects"),
-    ]);
-    setTasks(t.tasks);
-    setProjects(p.projects);
-  }, [tab]);
+  const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
 
   useEffect(() => {
-    setTasks(null);
-    load().catch((e) => toast("error", e.message));
-  }, [load, toast]);
-
-  const run = async (fn: () => Promise<unknown>) => {
     try {
-      await fn();
-      await load();
-    } catch (err) {
-      toast("error", (err as Error).message);
+      const saved = localStorage.getItem(LIST_STORAGE) as ListKey | null;
+      if (saved) setList(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const chooseList = (k: ListKey) => {
+    setList(k);
+    setListsOpen(false);
+    try {
+      localStorage.setItem(LIST_STORAGE, k);
+    } catch {
+      /* ignore */
     }
   };
 
-  async function create(e: FormEvent) {
-    e.preventDefault();
-    if (!title.trim()) return;
-    const status = due ? "scheduled" : tab === "today" ? "today" : "inbox";
-    await run(() =>
-      api("/api/tasks", {
-        body: {
-          title,
-          status,
-          difficultyTier: tier,
-          attributeTag: attr,
-          isMit,
-          projectId: projectId || undefined,
-          dueAt: due ? new Date(`${due}T09:00:00`).toISOString() : undefined,
-        },
-      }),
-    );
-    setTitle("");
-    setDue("");
-    setIsMit(false);
+  const loadOpen = useCallback(async () => {
+    const [t, p] = await Promise.all([api<{ tasks: Task[] }>("/api/tasks?status=inbox,today,scheduled"), api<{ projects: Project[] }>("/api/projects")]);
+    setOpen(t.tasks);
+    setProjects(p.projects);
+    setToday(todayLocal());
+  }, []);
+
+  const loadClosed = useCallback(async (status: string) => {
+    const t = await api<{ tasks: Task[] }>(`/api/tasks?status=${status}`);
+    setClosed(t.tasks);
+  }, []);
+
+  useEffect(() => {
+    loadOpen().catch((e) => toast("error", e.message));
+  }, [loadOpen, toast]);
+
+  useEffect(() => {
+    if (!isClosedList) return;
+    setClosed(null);
+    loadClosed(list).catch((e) => toast("error", e.message));
+  }, [isClosedList, list, loadClosed, toast]);
+
+  // Pomodoro counts change when the focus timer logs a block.
+  useEffect(() => {
+    const onLogged = () => void loadOpen().catch(() => {});
+    window.addEventListener(FOCUS_LOGGED_EVENT, onLogged);
+    return () => window.removeEventListener(FOCUS_LOGGED_EVENT, onLogged);
+  }, [loadOpen]);
+
+  const all = useMemo(() => [...(open ?? []), ...(closed ?? [])], [open, closed]);
+  const selected = all.find((t) => t.id === selectedId) ?? null;
+
+  const replace = (row: Task) => {
+    const put = (arr: Task[] | null) => (arr ? arr.map((t) => (t.id === row.id ? row : t)) : arr);
+    setOpen(put);
+    setClosed(put);
+  };
+
+  const refreshAll = () => Promise.all([loadOpen(), isClosedList ? loadClosed(list) : null]);
+
+  async function patchTask(t: Task, p: TaskPatch) {
+    replace({ ...t, ...p } as Task);
+    try {
+      const res = await api<{ task: Task }>(`/api/tasks/${t.id}`, { method: "PATCH", body: p });
+      replace(res.task);
+    } catch (err) {
+      toast("error", (err as Error).message);
+      void loadOpen();
+    }
   }
 
-  async function addProject() {
-    if (!newProject.trim()) return;
-    await run(async () => {
-      const res = await api<{ project: Project }>("/api/projects", { body: { name: newProject } });
-      setProjectId(res.project.id);
-    });
-    setNewProject("");
+  async function complete(t: Task) {
+    replace({ ...t, status: "completed" });
+    try {
+      const res = await api<CompletionResult>("/api/completions", { body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() } });
+      toast("xp", `+${res.xpAwarded} XP · +${res.sparksAwarded} ✦  ${t.title}`);
+      if (res.comboMultiplier > 1) toast("xp", `Combo x${res.comboMultiplier}`);
+      for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title}`);
+      for (const a of res.achievementsUnlocked) toast("achievement", `Achievement: ${a.name}`);
+      if (res.leveledUp) toast("level", `Level up! You are now level ${res.level}`);
+      if (t.repeatRule) toast("info", "Next occurrence scheduled");
+      if (focus.timer?.target?.id === t.id) focus.stop();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+    await refreshAll().catch(() => {});
   }
 
-  const projectName = (id: string | null) => projects.find((p) => p.id === id);
+  async function undo(t: Task) {
+    try {
+      await api("/api/completions", { method: "DELETE", body: { entityType: "task", entityId: t.id } });
+      await refreshAll();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  async function remove(t: Task) {
+    if (!window.confirm(`Delete "${t.title}"?`)) return;
+    setSelectedId(null);
+    try {
+      await api(`/api/tasks/${t.id}`, { method: "DELETE" });
+      await refreshAll();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  async function rekindle(t: Task) {
+    try {
+      await api(`/api/tasks/${t.id}/rekindle`, { method: "POST" });
+      await refreshAll();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  // ----- list maths -----
+  const tags = useMemo(() => Array.from(new Set((open ?? []).flatMap((t) => t.tags))).sort(), [open]);
+
+  const inList = useCallback(
+    (t: Task, key: ListKey) => {
+      if (key.startsWith("project:")) return isOpenTask(t) && t.projectId === key.slice(8);
+      if (key.startsWith("tag:")) return isOpenTask(t) && t.tags.includes(key.slice(4));
+      return matchesSmartList(t, key as SmartListKey, today, localDay);
+    },
+    [today],
+  );
+
+  const stats = useCallback(
+    (key: ListKey) => {
+      const items = (open ?? []).filter((t) => inList(t, key));
+      return { count: items.length, minutes: items.reduce((s, t) => s + remainingMinutes(t), 0) };
+    },
+    [open, inList],
+  );
+
+  const visible = useMemo(() => (isClosedList ? (closed ?? []) : (open ?? [])).filter((t) => inList(t, list)), [isClosedList, closed, open, inList, list]);
+  const groups = useMemo(() => {
+    if (!isClosedList) return groupTasksByDay(visible, today, localDay);
+    // Closed lists: newest first, grouped by the day they were finished.
+    const map = new Map<string, Task[]>();
+    const sorted = [...visible].sort((a, b) => String(b.completedAt ?? b.lastTouchedAt).localeCompare(String(a.completedAt ?? a.lastTouchedAt)));
+    for (const t of sorted) {
+      const day = t.completedOn ?? localDay(t.lastTouchedAt);
+      map.set(day, [...(map.get(day) ?? []), t]);
+    }
+    return [...map.entries()].map(([day, tasks]) => ({ key: day, label: relativeDayLabel(day, today), overdue: false, tasks, minutes: 0 }));
+  }, [visible, isClosedList, today]);
+
+  const summary = useMemo(() => {
+    const minutes = visible.reduce((s, t) => s + remainingMinutes(t), 0);
+    const pomos = visible.reduce((s, t) => s + Math.max(t.estimatedPomodoros - t.completedPomodoros, 0), 0);
+    return { minutes, pomos, count: visible.length };
+  }, [visible]);
+
+  const listLabel = (k: ListKey) => {
+    if (k.startsWith("project:")) return projects.find((p) => p.id === k.slice(8))?.name ?? "Project";
+    if (k.startsWith("tag:")) return `#${k.slice(4)}`;
+    return SMART_LISTS.find((s) => s.key === k)?.label ?? "Tasks";
+  };
+
+  const nav = (
+    <ListNav
+      list={list}
+      onChoose={chooseList}
+      stats={stats}
+      projects={projects}
+      tags={tags}
+      onProjectAdded={(p) => setProjects((ps) => [...ps, p].sort((a, b) => a.name.localeCompare(b.name)))}
+    />
+  );
+
+  const startFocus = (t: Task) =>
+    focus.timer?.target?.id === t.id ? focus.setSheetOpen(true) : focus.start({ kind: "task", id: t.id, title: t.title }, t.pomodoroMinutes);
 
   return (
-    <AppShell title="Tasks">
-      <form onSubmit={create} className="card flex flex-col gap-3 p-4">
-        <div className="flex gap-2">
-          <input className="input" placeholder="What needs doing?" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
-          <button className="btn btn-primary" aria-label="Add task">
-            <Plus className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <select className="input capitalize" value={tier} onChange={(e) => setTier(e.target.value as typeof tier)} aria-label="Difficulty">
-            {TIERS.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-          <select className="input capitalize" value={attr} onChange={(e) => setAttr(e.target.value as typeof attr)} aria-label="Attribute">
-            {ATTRS.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-          <select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project">
-            <option value="">No project</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <input className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Schedule for" />
-          <label className="flex items-center gap-2 text-xs text-zinc-400">
-            <input type="checkbox" checked={isMit} onChange={(e) => setIsMit(e.target.checked)} /> MIT
-          </label>
-        </div>
-        <div className="flex gap-2">
-          <input className="input" placeholder="New project name" value={newProject} onChange={(e) => setNewProject(e.target.value)} maxLength={80} />
-          <button type="button" className="btn btn-ghost shrink-0 text-xs" onClick={addProject}>
-            Add project
-          </button>
-        </div>
-        <p className="text-xs text-zinc-500">Pick a date to schedule it; it moves into Today on that day. Tasks untouched for 14 days burn out.</p>
-      </form>
+    <AppShell
+      title="Tasks"
+      actions={
+        <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs md:hidden" onClick={() => setListsOpen(true)}>
+          <ListFilter className="h-4 w-4" /> Lists
+        </button>
+      }
+    >
+      <div className="md:grid md:grid-cols-[208px_minmax(0,1fr)] md:gap-5">
+        <aside className="hidden md:block">
+          <div className="sticky top-4">{nav}</div>
+        </aside>
 
-      <div className="grid grid-cols-3 gap-1 text-xs sm:flex sm:flex-wrap">
-        {TABS.map((t) => (
-          <button key={t.key} className={`tap-chip rounded-md px-2.5 py-1 text-center ${tab === t.key ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setTab(t.key)}>
-            {t.label}
-          </button>
-        ))}
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Phone: smart lists as a sideways strip of chips; the full set is in the Lists sheet. */}
+          <div className="thin-scroll -mx-4 flex gap-1.5 overflow-x-auto px-4 md:hidden" data-no-swipe>
+            {!CHIP_LISTS.includes(list as SmartListKey) && (
+              <span className="tap-chip flex shrink-0 items-center rounded-full border border-ember bg-ember/15 px-3 text-xs font-medium text-ember">{listLabel(list)}</span>
+            )}
+            {CHIP_LISTS.map((k) => {
+              const s = stats(k);
+              const active = list === k;
+              const danger = k === "overdue" && s.count > 0;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => chooseList(k)}
+                  className={`tap-chip flex shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${
+                    active ? "border-ember bg-ember/15 text-ember" : danger ? "border-red-500/40 text-red-300" : "border-slag text-zinc-400"
+                  }`}
+                >
+                  {SMART_LISTS.find((x) => x.key === k)!.label}
+                  {!CLOSED_LISTS.includes(k) && s.count > 0 && <span className="tabular-nums opacity-70">{s.count}</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Summary header */}
+          <section className="card grid grid-cols-3 divide-x divide-slag overflow-hidden">
+            <SummaryStat label="Estimated" value={isClosedList ? "—" : formatMinutes(summary.minutes)} hint={isClosedList ? undefined : `${summary.pomos} 🍅 left`} />
+            <SummaryStat label={isClosedList ? "Tasks" : "To complete"} value={String(summary.count)} hint={listLabel(list)} />
+            <button type="button" className="text-left transition-colors hover:bg-obsidian/60" onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}>
+              <SummaryStat
+                label="Focus today"
+                value={focus.summary ? formatMinutes(Math.round(focus.summary.seconds / 60)) : "0m"}
+                hint={
+                  <span className="inline-flex items-center gap-1 text-ember">
+                    <Timer className="h-3 w-3" /> {focus.summary?.pomodoros ?? 0} 🍅 · {focus.timer ? "open" : "start"}
+                  </span>
+                }
+              />
+            </button>
+          </section>
+
+          {!isClosedList && <QuickAdd list={list} today={today} projects={projects} onCreated={(t) => setOpen((o) => [t, ...(o ?? [])])} />}
+
+          {(isClosedList ? closed : open) === null ? (
+            <div className="flex flex-col gap-2">
+              <div className="skeleton h-14" />
+              <div className="skeleton h-14" />
+              <div className="skeleton h-14" />
+            </div>
+          ) : groups.length === 0 ? (
+            <div className="card flex flex-col items-center gap-2 p-8 text-center">
+              <CheckCircle2 className="h-8 w-8 text-zinc-600" />
+              <p className="text-sm text-zinc-400">{isClosedList ? "Nothing here yet." : "All clear. Add a task above or pick another list."}</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {groups.map((g) => (
+                <section key={g.key} className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCollapsed((c) => ({ ...c, [g.key]: !c[g.key] }))}
+                    className="flex items-center gap-2 px-1 text-left text-xs font-semibold uppercase tracking-wider"
+                    aria-expanded={!collapsed[g.key]}
+                  >
+                    <ChevronDown className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${collapsed[g.key] ? "-rotate-90" : ""}`} />
+                    <span className={g.overdue ? "text-red-400" : "text-zinc-400"}>{g.label}</span>
+                    <span className="font-normal normal-case tracking-normal text-zinc-600">
+                      {g.tasks.length}
+                      {g.minutes > 0 && ` · ${formatMinutes(g.minutes)}`}
+                    </span>
+                  </button>
+                  {!collapsed[g.key] && (
+                    <ul className="stagger flex flex-col gap-1.5">
+                      {g.tasks.map((t) => (
+                        <TaskRow
+                          key={t.id}
+                          task={t}
+                          today={today}
+                          project={projects.find((p) => p.id === t.projectId)}
+                          running={focus.timer?.target?.id === t.id}
+                          onOpen={() => setSelectedId(t.id)}
+                          onComplete={() => complete(t)}
+                          onUndo={() => undo(t)}
+                          onFocus={() => startFocus(t)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
+          <p className="px-1 text-center text-[11px] text-zinc-600">
+            Tip: type <code>!3</code> for high priority, <code>*4</code> for 4 pomodoros, <code>#tag</code> to tag. Tasks untouched for 14 days burn out.
+          </p>
+        </div>
       </div>
 
-      {tasks === null ? (
-        <div className="skeleton h-32" />
-      ) : tasks.length === 0 ? (
-        <p className="card p-6 text-center text-sm text-zinc-400">Nothing here.</p>
-      ) : (
-        <ul className="stagger grid gap-2 lg:grid-cols-2">
-          {tasks.map((t) => {
-            const project = projectName(t.projectId);
-            return (
-              <li key={t.id} className="card lift flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className={`truncate text-sm font-medium ${t.status === "completed" ? "text-zinc-500 line-through" : ""}`}>
-                    {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}
-                    {t.title}
-                  </p>
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-                    {t.difficultyTier} · {t.attributeTag}
-                    {project && (
-                      <span style={{ color: project.colorHex }}> · {project.name}</span>
-                    )}
-                    {t.dueAt && ` · ${new Date(t.dueAt).toLocaleDateString()}`}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  {(t.status === "inbox" || t.status === "scheduled") && (
-                    <IconBtn label="Move to Today" onClick={() => run(() => api(`/api/tasks/${t.id}`, { method: "PATCH", body: { status: "today" } }))}>
-                      <ArrowRight className="h-4 w-4" />
-                    </IconBtn>
-                  )}
-                  {t.status === "today" && (
-                    <IconBtn label="Back to Inbox" onClick={() => run(() => api(`/api/tasks/${t.id}`, { method: "PATCH", body: { status: "inbox" } }))}>
-                      <Inbox className="h-4 w-4" />
-                    </IconBtn>
-                  )}
-                  {t.status !== "completed" && t.status !== "extinguished" && (
-                    <IconBtn label={t.isMit ? "Unmark MIT" : "Mark as MIT"} onClick={() => run(() => api(`/api/tasks/${t.id}`, { method: "PATCH", body: { isMit: !t.isMit } }))}>
-                      <Star className={`h-4 w-4 ${t.isMit ? "fill-gold text-gold" : ""}`} />
-                    </IconBtn>
-                  )}
-                  {t.status === "extinguished" && (
-                    <IconBtn label="Rekindle" onClick={() => run(() => api(`/api/tasks/${t.id}/rekindle`, { method: "POST" }))}>
-                      <Flame className="h-4 w-4 text-ember" />
-                    </IconBtn>
-                  )}
-                  {t.status === "scheduled" && <CalendarClock className="m-1.5 h-4 w-4 text-zinc-600" />}
-                  {t.status === "completed" && t.completedOn && (
-                    <IconBtn label="Undo completion" onClick={() => run(() => api("/api/completions", { method: "DELETE", body: { entityType: "task", entityId: t.id } }))}>
-                      <RotateCcw className="h-4 w-4" />
-                    </IconBtn>
-                  )}
-                  <IconBtn
-                    label="Delete"
-                    onClick={() => {
-                      if (window.confirm(`Delete "${t.title}"?`)) void run(() => api(`/api/tasks/${t.id}`, { method: "DELETE" }));
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </IconBtn>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <Sheet open={listsOpen} onClose={() => setListsOpen(false)} title="Lists">
+        {nav}
+      </Sheet>
+
+      <TaskDetail
+        task={selected}
+        projects={projects}
+        onClose={() => setSelectedId(null)}
+        onPatch={patchTask}
+        onComplete={(t) => {
+          setSelectedId(null);
+          void complete(t);
+        }}
+        onUndo={undo}
+        onDelete={remove}
+        onRekindle={rekindle}
+      />
     </AppShell>
   );
 }
 
-function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function SummaryStat({ label, value, hint }: { label: string; value: string; hint?: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className="tap rounded-md p-1.5 text-zinc-400 hover:bg-obsidian hover:text-zinc-100">
-      {children}
-    </button>
+    <div className="flex min-w-0 flex-col gap-0.5 px-3 py-3 sm:px-4">
+      <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{label}</span>
+      <span className="truncate text-xl font-bold tabular-nums text-zinc-100 sm:text-2xl">{value}</span>
+      {hint && <span className="truncate text-[11px] text-zinc-500">{hint}</span>}
+    </div>
+  );
+}
+
+function ListNav({
+  list,
+  onChoose,
+  stats,
+  projects,
+  tags,
+  onProjectAdded,
+}: {
+  list: ListKey;
+  onChoose: (k: ListKey) => void;
+  stats: (k: ListKey) => { count: number; minutes: number };
+  projects: Project[];
+  tags: string[];
+  onProjectAdded: (p: Project) => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState("");
+
+  async function addProject(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    try {
+      const res = await api<{ project: Project }>("/api/projects", { body: { name } });
+      onProjectAdded(res.project);
+      setName("");
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  const item = (key: ListKey, label: string, icon: React.ReactNode, opts: { danger?: boolean; noCount?: boolean } = {}) => {
+    const s = stats(key);
+    const active = list === key;
+    return (
+      <li key={key}>
+        <button
+          type="button"
+          onClick={() => onChoose(key)}
+          className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors md:min-h-9 ${
+            active ? "bg-forge text-ember" : "text-zinc-300 hover:bg-forge/60"
+          }`}
+        >
+          <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-ember" : "text-zinc-500"}>{icon}</span>
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {!opts.noCount && s.minutes > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{formatMinutes(s.minutes)}</span>}
+          {!opts.noCount && s.count > 0 && <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>}
+        </button>
+      </li>
+    );
+  };
+
+  const smart = (key: SmartListKey) => {
+    const Icon = LIST_ICON[key] ?? ListChecks;
+    const flag = key === "high" ? "fill-red-500 text-red-500" : key === "medium" ? "fill-gold text-gold" : key === "low" ? "fill-inferno text-inferno" : "";
+    return item(key, SMART_LISTS.find((s) => s.key === key)!.label, <Icon className={`h-4 w-4 ${flag}`} />, {
+      danger: key === "overdue",
+      noCount: CLOSED_LISTS.includes(key),
+    });
+  };
+
+  return (
+    <nav className="flex flex-col gap-4 text-sm" aria-label="Task lists">
+      <ul className="flex flex-col gap-0.5">{(["today", "overdue", "tomorrow", "week", "next7", "inbox"] as const).map(smart)}</ul>
+      <ul className="flex flex-col gap-0.5 border-t border-slag pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
+      <div className="border-t border-slag pt-3">
+        <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Projects</p>
+        <ul className="flex flex-col gap-0.5">
+          {projects.map((p) => item(`project:${p.id}`, p.name, <Folder className="h-4 w-4" style={{ color: p.colorHex }} />))}
+        </ul>
+        <form onSubmit={addProject} className="mt-1 flex gap-1.5 px-1">
+          <input className="input py-1" placeholder="New project" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <button className="btn btn-ghost shrink-0 px-2" aria-label="Add project">
+            <Plus className="h-4 w-4" />
+          </button>
+        </form>
+      </div>
+      {tags.length > 0 && (
+        <div className="border-t border-slag pt-3">
+          <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tags</p>
+          <ul className="flex flex-col gap-0.5">{tags.map((tag) => item(`tag:${tag}`, tag, <Hash className="h-4 w-4" />))}</ul>
+        </div>
+      )}
+      <ul className="flex flex-col gap-0.5 border-t border-slag pt-3">{(["completed", "extinguished"] as const).map(smart)}</ul>
+    </nav>
+  );
+}
+
+function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: string; projects: Project[]; onCreated: (t: Task) => void }) {
+  const toast = useToast();
+  const [title, setTitle] = useState("");
+  const [estimate, setEstimate] = useState(0);
+  const [priority, setPriority] = useState(0);
+  /** undefined = follow the list's default date; "" = explicitly no date. */
+  const [day, setDay] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  // The date defaults from the list being viewed (Today → today, Tomorrow → tomorrow).
+  const defaultDay = list === "today" || list === "next7" || list === "week" ? today : list === "tomorrow" ? addDays(today, 1) : "";
+  const effectiveDay = day ?? defaultDay;
+  const defaultPriority = list === "high" ? 3 : list === "medium" ? 2 : list === "low" ? 1 : 0;
+  const shownPriority = priority || defaultPriority;
+  const projectId = list.startsWith("project:") ? list.slice(8) : undefined;
+  const listTag = list.startsWith("tag:") ? list.slice(4) : undefined;
+  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (SMART_LISTS.find((s) => s.key === list)?.label ?? "Inbox"));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = parseQuickAdd(title);
+    if (!parsed.title) return;
+    setBusy(true);
+    try {
+      const res = await api<{ task: Task }>("/api/tasks", {
+        body: {
+          title: parsed.title,
+          status: "inbox",
+          priority: parsed.priority ?? shownPriority,
+          estimatedPomodoros: parsed.pomodoros ?? estimate,
+          tags: Array.from(new Set([...parsed.tags, ...(listTag ? [listTag] : [])])),
+          dueAt: effectiveDay ? dayToIso(effectiveDay) : undefined,
+          projectId,
+        },
+      });
+      onCreated(res.task);
+      setTitle("");
+      setEstimate(0);
+      setPriority(0);
+      setDay(undefined);
+    } catch (err) {
+      toast("error", (err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const quickDays = [today, addDays(today, 1), addDays(today, 7)];
+  const ps = PRIORITY_STYLE[shownPriority]!;
+
+  return (
+    <form onSubmit={submit} className="card flex flex-col gap-2 p-2.5 sm:p-3">
+      <div className="flex items-center gap-2">
+        <Plus className="ml-1 h-4 w-4 shrink-0 text-ember" />
+        <input
+          className="input border-transparent bg-transparent px-1 focus:border-transparent"
+          placeholder={`Add task to "${target}"`}
+          value={title}
+          maxLength={200}
+          onFocus={() => setExpanded(true)}
+          onChange={(e) => setTitle(e.target.value)}
+          aria-label="New task title"
+        />
+        <button className="btn btn-primary shrink-0 px-3" disabled={busy || !title.trim()} aria-label="Add task">
+          <Check className="h-4 w-4" />
+        </button>
+      </div>
+      {(expanded || title) && (
+        <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-slag pt-2" data-no-swipe>
+          <EstimatePicker value={estimate} onChange={setEstimate} />
+          <div className="flex items-center gap-1.5">
+            <select className="input w-auto py-1 text-xs" value={effectiveDay} onChange={(e) => setDay(e.target.value)} aria-label="Due date">
+              <option value="">No date</option>
+              <option value={quickDays[0]}>Today</option>
+              <option value={quickDays[1]}>Tomorrow</option>
+              <option value={quickDays[2]}>Next week</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setPriority((p) => ((p || defaultPriority) + 1) % 4)}
+              className={`tap rounded-md border border-slag p-1.5 ${ps.text}`}
+              title={`Priority: ${ps.label}`}
+              aria-label={`Priority: ${ps.label}. Tap to change`}
+            >
+              <Flag className={`h-4 w-4 ${ps.flag}`} />
+            </button>
+          </div>
+          {estimate > 0 && (
+            <p className="w-full text-[11px] text-zinc-500">
+              Estimate: {estimate} 🍅 · {formatMinutes(estimate * 25)}
+            </p>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
+function TaskRow({
+  task: t,
+  today,
+  project,
+  running,
+  onOpen,
+  onComplete,
+  onUndo,
+  onFocus,
+}: {
+  task: Task;
+  today: string;
+  project?: Project;
+  running: boolean;
+  onOpen: () => void;
+  onComplete: () => void;
+  onUndo: () => void;
+  onFocus: () => void;
+}) {
+  const done = t.status === "completed";
+  const burnt = t.status === "extinguished";
+  const dueDay = t.dueAt ? localDay(t.dueAt) : null;
+  const overdue = !done && !burnt && dueDay !== null && dueDay < today;
+  const subtasks = t.subtasks as Subtask[];
+  const subDone = subtasks.filter((s) => s.done).length;
+  const style = PRIORITY_STYLE[t.priority] ?? PRIORITY_STYLE[0]!;
+
+  return (
+    <li className={`card lift flex items-center gap-1 pl-1 pr-1 ${running ? "border-ember/60" : ""} ${done || burnt ? "opacity-60" : ""}`}>
+      <button
+        type="button"
+        onClick={done ? onUndo : burnt ? onOpen : onComplete}
+        aria-label={done ? "Undo completion" : "Complete task"}
+        className="tap flex shrink-0 items-center justify-center p-2"
+      >
+        <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors ${style.ring} ${done ? "bg-ember" : "hover:bg-ember/20"}`}>
+          {done && <Check className="animate-check h-3.5 w-3.5 text-obsidian" />}
+        </span>
+      </button>
+      <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
+        <span className={`truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
+          {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-gold text-gold" />}
+          {t.title}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+          <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} />
+          {dueDay && <span className={overdue ? "font-semibold text-red-400" : ""}>{relativeDayLabel(dueDay, today)}</span>}
+          {t.repeatRule && <Repeat className="h-3 w-3" aria-label="Repeats" />}
+          {t.reminderAt && <Bell className="h-3 w-3" aria-label="Has reminder" />}
+          {subtasks.length > 0 && (
+            <span className="inline-flex items-center gap-0.5">
+              <ListChecks className="h-3 w-3" /> {subDone}/{subtasks.length}
+            </span>
+          )}
+          {project && <span style={{ color: project.colorHex }}>{project.name}</span>}
+          {t.tags.slice(0, 3).map((tag) => (
+            <span key={tag} className="text-zinc-400">
+              #{tag}
+            </span>
+          ))}
+        </span>
+      </button>
+      {!done && !burnt && (
+        <button
+          type="button"
+          onClick={onFocus}
+          aria-label={running ? "Open timer" : `Start focus on ${t.title}`}
+          className={`tap shrink-0 rounded-full p-2 ${running ? "animate-glow text-ember" : "text-zinc-500 hover:text-ember"}`}
+        >
+          {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
+      )}
+    </li>
   );
 }

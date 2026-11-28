@@ -1,5 +1,7 @@
 import type {
   getActivity,
+  getFocusSummary,
+  logFocusSession,
   getProfile,
   getShop,
   getTodayState,
@@ -30,6 +32,8 @@ export type ProgressResult = Jsonify<Awaited<ReturnType<typeof recordHabitProgre
 export type Habit = Jsonify<typeof habits.$inferSelect>;
 export type Task = Jsonify<typeof tasks.$inferSelect>;
 export type Project = Jsonify<typeof projects.$inferSelect>;
+export type FocusSummary = Jsonify<Awaited<ReturnType<typeof getFocusSummary>>>;
+export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 export class ApiError extends Error {
   constructor(

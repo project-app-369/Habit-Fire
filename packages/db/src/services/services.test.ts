@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createDbClient, type Db } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { getUserForToken, loginUser, registerUser } from "./auth.js";
@@ -10,7 +10,7 @@ import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
 import { equipFlameSkin, getShop, purchaseItem } from "./shop.js";
 import { ServiceError } from "./errors.js";
-import { playerProfiles } from "../schema.js";
+import { habits, playerProfiles } from "../schema.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
 let db: Db;
@@ -24,6 +24,16 @@ async function newUser(now = T0) {
   const email = `u${randomUUID().slice(0, 8)}@test.dev`;
   const res = await registerUser(db, { email, password: "correct-horse", displayName: "Tester", timezone: "Asia/Saigon" }, now);
   return { ...res, email };
+}
+
+/**
+ * Creates a habit as if it were made at the fixed clock. Habits only count as due from the
+ * day they were created, so a real-time createdAt after T0 would drop them from T0's queue.
+ */
+async function habitAtT0(userId: string, input: Parameters<typeof createHabit>[2], at = T0) {
+  const row = await createHabit(db, userId, input);
+  const [dated] = await db.update(habits).set({ createdAt: at }).where(eq(habits.id, row.id)).returning();
+  return dated!;
 }
 
 function complete(userId: string, entityType: "habit" | "task", entityId: string, now = T0, extra: Partial<{ isStokeFallback: boolean; idempotencyKey: string }> = {}) {
@@ -69,8 +79,8 @@ describe("completion loop", () => {
   });
 
   it("awards XP, refuses double completion and is idempotent", async () => {
-    const h1 = await createHabit(db, userId, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "ember", attributeTag: "mind", timeBucket: "evening" });
-    await createHabit(db, userId, { title: "Run", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "flame", attributeTag: "vitality", timeBucket: "morning" });
+    const h1 = await habitAtT0(userId, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "ember", attributeTag: "mind", timeBucket: "evening" });
+    await habitAtT0(userId, { title: "Run", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "flame", attributeTag: "vitality", timeBucket: "morning" });
 
     const key = randomUUID();
     const first = await complete(userId, "habit", h1.id, T0, { idempotencyKey: key });
@@ -115,7 +125,7 @@ describe("completion loop", () => {
   });
 
   it("auto-completes counter habits at the target", async () => {
-    const h = await createHabit(db, userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, stokeValue: 4, difficultyTier: "spark", attributeTag: "vitality", timeBucket: "anytime" });
+    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, stokeValue: 4, difficultyTier: "spark", attributeTag: "vitality", timeBucket: "anytime" });
     const a = await recordHabitProgress(db, userId, h.id, 5, T0);
     expect(a.completion).toBeNull();
     const b = await recordHabitProgress(db, userId, h.id, 3, hoursLater(1));
@@ -126,7 +136,7 @@ describe("completion loop", () => {
   });
 
   it("gives half reward for a stoke", async () => {
-    const h = await createHabit(db, userId, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, stokeValue: 10, difficultyTier: "inferno", attributeTag: "focus", timeBucket: "morning" });
+    const h = await habitAtT0(userId, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, stokeValue: 10, difficultyTier: "inferno", attributeTag: "focus", timeBucket: "morning" });
     const res = await complete(userId, "habit", h.id, T0, { isStokeFallback: true });
     // only item → inferno x1.5, stoke x0.5 → 100 * 1.5 * 0.5 = 75
     expect(res.xpAwarded).toBe(75);
@@ -136,7 +146,7 @@ describe("completion loop", () => {
 describe("day rollover", () => {
   it("extends streaks, burns shields and breaks streaks", async () => {
     const { user } = await newUser();
-    const h = await createHabit(db, user.id, { title: "Meditate", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "morning" });
+    const h = await habitAtT0(user.id, { title: "Meditate", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "morning" });
 
     await complete(user.id, "habit", h.id, T0); // day 0 done
     await complete(user.id, "habit", h.id, daysLater(1)); // day 1 done
@@ -159,7 +169,7 @@ describe("day rollover", () => {
 
   it("respects the 4 AM reset in the user's timezone", async () => {
     const { user } = await newUser();
-    const h = await createHabit(db, user.id, { title: "Journal", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "evening" });
+    const h = await habitAtT0(user.id, { title: "Journal", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "evening" });
     // 02:00 Saigon on Nov 28 still counts as Nov 27.
     const lateNight = new Date("2026-11-27T19:00:00.000Z");
     await complete(user.id, "habit", h.id, T0);
@@ -186,7 +196,7 @@ describe("day rollover", () => {
 describe("quests", () => {
   it("generates daily quests and a weekly boss, and pays out on completion", async () => {
     const { user } = await newUser();
-    const h = await createHabit(db, user.id, { title: "Stretch", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "vitality", timeBucket: "morning" });
+    const h = await habitAtT0(user.id, { title: "Stretch", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "vitality", timeBucket: "morning" });
     const state = await getTodayState(db, user.id, T0);
     expect(state.quests.filter((q) => q.questType === "daily")).toHaveLength(3);
     expect(state.quests.filter((q) => q.questType === "weekly_boss")).toHaveLength(1);
@@ -216,7 +226,7 @@ describe("shop", () => {
 
   it("keeps archived habits out of the queue", async () => {
     const { user } = await newUser();
-    const h = await createHabit(db, user.id, { title: "Old", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "anytime" });
+    const h = await habitAtT0(user.id, { title: "Old", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "anytime" });
     await updateHabit(db, user.id, h.id, { isArchived: true });
     const state = await getTodayState(db, user.id, T0);
     expect(state.queue).toHaveLength(0);
@@ -226,8 +236,8 @@ describe("shop", () => {
 describe("activity", () => {
   it("sums focus minutes per day and computes period streaks", async () => {
     const { user } = await newUser();
-    const deep = await createHabit(db, user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, stokeValue: 10, difficultyTier: "flame", attributeTag: "focus", timeBucket: "morning" });
-    const read = await createHabit(db, user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "evening" });
+    const deep = await habitAtT0(user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, stokeValue: 10, difficultyTier: "flame", attributeTag: "focus", timeBucket: "morning" });
+    const read = await habitAtT0(user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "evening" });
 
     // Fri 11-27: 20 min; Sat 11-28: 55 min (auto-completes); Sun 11-29: read only.
     await recordHabitProgress(db, user.id, deep.id, 20, T0);

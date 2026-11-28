@@ -38,7 +38,8 @@ import {
   type SmartListKey,
   type Subtask,
 } from "@habit-fire/core";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, ShellAction } from "@/components/AppShell";
+import { SubNav } from "@/components/SubNav";
 import { GameArt, attrKey } from "@/components/GameArt";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toasts";
@@ -66,7 +67,7 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
 };
 
 /** Lists shown as chips on phones; the rest live in the Lists sheet. */
-const CHIP_LISTS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "completed"];
+const CHIP_LISTS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "all", "completed"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
@@ -260,11 +261,10 @@ export default function TasksPage() {
 
   return (
     <AppShell
-      title="Tasks"
       actions={
-        <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs md:hidden" onClick={() => setListsOpen(true)}>
-          <ListFilter className="h-4 w-4" /> Lists
-        </button>
+        <ShellAction className="md:hidden" onClick={() => setListsOpen(true)}>
+          <ListFilter /> Lists
+        </ShellAction>
       }
     >
       <div className="md:grid md:grid-cols-[208px_minmax(0,1fr)] md:gap-5">
@@ -273,29 +273,27 @@ export default function TasksPage() {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Phone: the main smart lists as chips that wrap onto a second line (no sideways scrolling); the full set is in the Lists sheet. */}
-          <div className="flex flex-wrap gap-1.5 md:hidden">
+          {/* Phone: the main smart lists as two equal rows of chips (no sideways scrolling); the full set is in the Lists sheet. */}
+          <div className="flex flex-col gap-2 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
-              <span className="tap-chip flex shrink-0 items-center rounded-full border border-ember bg-ember/15 px-3 text-xs font-medium text-ember">{listLabel(list)}</span>
+              <p className="text-xs text-zinc-500">
+                Showing <span className="font-medium text-ember">{listLabel(list)}</span>
+              </p>
             )}
-            {CHIP_LISTS.map((k) => {
-              const s = stats(k);
-              const active = list === k;
-              const danger = k === "overdue" && s.count > 0;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => chooseList(k)}
-                  className={`tap-chip flex shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${
-                    active ? "border-ember bg-ember/15 text-ember" : danger ? "border-red-500/40 text-red-300" : "border-slag text-zinc-400"
-                  }`}
-                >
-                  {SMART_LISTS.find((x) => x.key === k)!.label}
-                  {!CLOSED_LISTS.includes(k) && s.count > 0 && <span className="tabular-nums opacity-70">{s.count}</span>}
-                </button>
-              );
-            })}
+            <SubNav
+              label="Task lists"
+              items={CHIP_LISTS.map((k) => {
+                const s = stats(k);
+                return {
+                  key: k,
+                  label: SMART_LISTS.find((x) => x.key === k)!.label,
+                  count: CLOSED_LISTS.includes(k) ? undefined : s.count,
+                  danger: k === "overdue" && s.count > 0,
+                };
+              })}
+              value={CHIP_LISTS.includes(list as SmartListKey) ? (list as SmartListKey) : null}
+              onChange={chooseList}
+            />
           </div>
 
           {/* Summary header */}

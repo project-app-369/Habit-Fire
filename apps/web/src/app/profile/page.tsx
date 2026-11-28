@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Flame as FlameIcon, Lock, LogOut } from "lucide-react";
 import type { FlameStage } from "@habit-fire/core";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, ShellAction } from "@/components/AppShell";
 import { Flame } from "@/components/Flame";
 import { GameArt, HERO_FOR, artEntry, attrKey, cinderKey, topAttribute } from "@/components/GameArt";
 import { CountUp } from "@/components/motion";
@@ -33,7 +33,7 @@ export default function ProfilePage() {
 
   if (!data) {
     return (
-      <AppShell title="Profile">
+      <AppShell>
         <div className="skeleton h-48" />
       </AppShell>
     );
@@ -48,11 +48,10 @@ export default function ProfilePage() {
 
   return (
     <AppShell
-      title={data.user.displayName}
       actions={
-        <button className="btn btn-ghost px-3 py-1.5 text-xs" onClick={logout}>
-          <LogOut className="h-3.5 w-3.5" /> Sign out
-        </button>
+        <ShellAction onClick={logout}>
+          <LogOut /> Sign out
+        </ShellAction>
       }
     >
       <section className="card grid grid-cols-[auto_1fr] items-center gap-4 p-4 sm:gap-5 sm:p-5">
@@ -67,7 +66,8 @@ export default function ProfilePage() {
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="font-display flex items-center gap-1.5 text-xl font-bold">
+          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
+          <p className="font-display -mt-1 flex items-center gap-1.5 text-xl font-bold">
             <GameArt name="item_xp_crystal" size={24} /> Level {profile.level.level}
           </p>
           <p className="-mt-1 text-xs text-zinc-400">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, ShellStat } from "@/components/AppShell";
 import { GameArt, cinderKey } from "@/components/GameArt";
 import { useToast } from "@/components/Toasts";
 import { api, type ShopData } from "@/lib/api";
@@ -30,12 +30,11 @@ export default function ShopPage() {
 
   return (
     <AppShell
-      title="Forge Shop"
       actions={
         shop && (
-          <span className="flex items-center gap-1.5 rounded-lg border border-slag bg-forge px-3 py-1.5 text-sm font-bold text-gold">
+          <ShellStat label="Sparks">
             <GameArt name="item_spark" size={20} /> {shop.sparksBalance}
-          </span>
+          </ShellStat>
         )
       }
     >

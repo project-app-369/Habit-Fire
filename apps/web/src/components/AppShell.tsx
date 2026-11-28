@@ -18,7 +18,7 @@ const NAV = [
 const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
 
-type Box = { left: number; width: number };
+type Box = { left: number; top: number; width: number; height: number };
 
 /*
  * Every page renders its own <AppShell>, so the shell remounts on each tab switch.
@@ -54,7 +54,7 @@ function useIndicator(name: string, pathname: string) {
   useLayoutEffect(() => {
     const measure = () => {
       const el = container.current?.querySelector<HTMLElement>("[data-active='true']");
-      const next = el && el.offsetWidth > 0 ? { left: el.offsetLeft, width: el.offsetWidth } : undefined;
+      const next = el && el.offsetWidth > 0 ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : undefined;
       memory.boxes[name] = next;
       return next;
     };
@@ -69,6 +69,8 @@ function useIndicator(name: string, pathname: string) {
       setBox(measure());
     };
     window.addEventListener("resize", onResize);
+    // Fonts swapping in change label widths; re-measure once they are ready.
+    document.fonts?.ready.then(onResize).catch(() => {});
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
@@ -115,64 +117,101 @@ function tapFeedback() {
   if (!prefersReducedMotion()) navigator.vibrate?.(8);
 }
 
-export function AppShell({ children, title, actions }: { children: ReactNode; title: string; actions?: ReactNode }) {
+/** Header action, identical size and type on every tab. Use `primary` only for the tab's main "create" action. */
+export function ShellAction({
+  children,
+  onClick,
+  tone = "ghost",
+  className = "",
+  label,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  tone?: "ghost" | "primary";
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className={`shell-action ${tone === "primary" ? "shell-action-primary" : ""} ${className}`}>
+      {children}
+    </button>
+  );
+}
+
+/** Read-only header value (e.g. Sparks balance) with the same footprint as a ShellAction. */
+export function ShellStat({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <span className="shell-action shell-stat" title={label} aria-label={label}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * The same chrome on every tab: one sticky bar (logo, tab title, one action slot, and on wider
+ * screens a full-width tab row underneath), plus the fixed bottom tab bar on phones.
+ * The title always comes from the tab itself so every tab reads the same way.
+ */
+export function AppShell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   const pathname = usePathname();
   const dir = useDirection(pathname);
   const desktop = useIndicator("desktop", pathname);
   const mobile = useIndicator("mobile", pathname);
   const swipe = useSwipeNav(pathname);
-  // The header only fades in on the very first load, not on every tab switch.
+  const title = NAV[tabIndex(pathname)]?.label ?? "Habit Fire";
+  // The bar only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
     memory.mounted = true;
   }, []);
 
-  const glide = (on: boolean) => (on ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" : "");
+  const glide = (on: boolean) => (on ? "transition-[left,top,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" : "");
 
   return (
-    <div className="flex min-h-dvh w-full flex-col pb-nav px-4 sm:px-6 sm:pt-6 lg:px-10 2xl:px-16">
-      <header
-        className={`${firstMount ? "animate-fade" : ""} heat-rule sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 bg-obsidian/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur sm:static sm:mx-0 sm:mb-5 sm:bg-transparent sm:px-0 sm:pb-4 sm:pt-0 sm:backdrop-blur-none`}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="pixel-badge flex h-9 w-9 shrink-0 items-center justify-center rounded bg-forge text-ember sm:h-10 sm:w-10">
-            <Flame className="animate-flicker h-5 w-5 sm:h-6 sm:w-6" />
+    <div className="shell-x flex min-h-dvh w-full flex-col pb-nav">
+      <div className={`${firstMount ? "animate-fade" : ""} shell-bar heat-rule sticky top-0 z-30 mb-4 bg-obsidian/90 backdrop-blur sm:mb-5`}>
+        <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="pixel-badge flex h-10 w-10 shrink-0 items-center justify-center rounded bg-forge text-ember">
+              <Flame className="animate-flicker h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase leading-none tracking-wider text-zinc-500">Habit Fire</p>
+              <h1 key={title} className="animate-title font-display mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
+                {title}
+              </h1>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-zinc-500 sm:text-xs">Habit Fire</p>
-            <h1 key={title} className="animate-title font-display truncate text-xl font-bold leading-tight text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
-              {title}
-            </h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
-      </header>
+          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        </header>
 
-      <nav ref={desktop.container} aria-label="Main" className="relative mb-5 hidden gap-1 sm:flex">
-        {desktop.box && (
-          <span
-            className={`absolute inset-y-0 rounded-lg bg-forge ${glide(desktop.animate)}`}
-            style={{ left: desktop.box.left, width: desktop.box.width }}
-            aria-hidden
-          />
-        )}
-        {NAV.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href, pathname);
-          return (
-            <Link
-              key={href}
-              href={href}
-              data-active={active}
-              aria-current={active ? "page" : undefined}
-              className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                active ? "text-ember" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <Icon className="h-4 w-4" /> {label}
-            </Link>
-          );
-        })}
-      </nav>
+        <nav ref={desktop.container} aria-label="Main" className="relative hidden grid-cols-6 gap-1 pb-3 sm:grid">
+          {desktop.box && (
+            <span
+              className={`absolute rounded-lg bg-ember/15 ${glide(desktop.animate)}`}
+              style={{ left: desktop.box.left, top: desktop.box.top, width: desktop.box.width, height: desktop.box.height }}
+              aria-hidden
+            />
+          )}
+          {NAV.map(({ href, label, icon: Icon }) => {
+            const active = isActive(href, pathname);
+            return (
+              <Link
+                key={href}
+                href={href}
+                data-active={active}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors ${
+                  active ? "text-ember" : "text-zinc-400 hover:bg-forge hover:text-zinc-200"
+                }`}
+              >
+                <Icon className={`h-[18px] w-[18px] transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
       <main
         key={pathname}
@@ -187,12 +226,12 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
       <nav
         ref={mobile.container}
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slag bg-obsidian/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-slag bg-obsidian/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
       >
         {mobile.box && (
           <span
-            className={`absolute top-2 h-8 rounded-full bg-ember/15 ${glide(mobile.animate)}`}
-            style={{ left: mobile.box.left + mobile.box.width / 2 - 26, width: 52 }}
+            className={`absolute h-8 rounded-full bg-ember/15 ${glide(mobile.animate)}`}
+            style={{ left: mobile.box.left + mobile.box.width / 2 - 26, top: mobile.box.top + 6, width: 52 }}
             aria-hidden
           />
         )}
@@ -205,7 +244,7 @@ export function AppShell({ children, title, actions }: { children: ReactNode; ti
               data-active={active}
               aria-current={active ? "page" : undefined}
               onClick={active ? undefined : tapFeedback}
-              className={`relative flex min-h-[var(--nav-h)] flex-1 flex-col items-center justify-center gap-1 pb-1.5 pt-2 text-[11px] font-medium transition-colors active:opacity-70 ${
+              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:opacity-70 ${
                 active ? "text-ember" : "text-zinc-500"
               }`}
             >

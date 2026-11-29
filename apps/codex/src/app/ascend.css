@@ -1322,20 +1322,54 @@ select {
 .habit-library-list .habit-open {
   min-height: 44px;
 }
+/* Floating layout switcher: hovers above the bottom navigation (and the focus dock when it shows). */
+.habit-library-page {
+  padding-bottom: 4.5rem;
+}
 .habit-layout-picker {
+  position: fixed;
+  z-index: 39;
+  left: 50%;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 0.75rem);
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0.5rem;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--accent) 10%, #0d1015) 88%,
+    transparent
+  );
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.55),
+    0 0 18px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+body[data-focus-dock] .habit-layout-picker {
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem);
+}
+@media (min-width: 640px) {
+  .habit-layout-picker {
+    left: calc(50% + var(--side-w) / 2);
+    bottom: 1.5rem;
+  }
+  body[data-focus-dock] .habit-layout-picker {
+    left: calc(50% + var(--side-w) / 2);
+    bottom: 6.5rem;
+  }
 }
 .habit-layout-picker button {
-  width: 48px;
-  height: 44px;
+  width: 46px;
+  height: 40px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   color: #8b8f98;
 }
 .habit-layout-picker button[aria-pressed="true"] {
@@ -1488,3 +1522,5 @@ select {
   padding: 2px;
   box-sizing: border-box;
 }
+
+.habit-layout-picker button { min-height: 44px; }

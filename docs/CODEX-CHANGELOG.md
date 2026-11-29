@@ -1,5 +1,11 @@
 # Codex change record
 
+## Floating layout controls and flat Pomodoro icons
+
+The habit card/grid/list selector floats above bottom navigation, moves above an active focus dock, and stays fixed through page scrolling via a body portal. Icon buttons retain accessible labels, selected states and 44px touch targets. Pomodoro counts, estimates, wheel units and session runs share a flat TimerReset icon; browser titles and notifications use plain text. Wheel units retain a spoken text label for assistive technology.
+
+Verified card/grid/list switching at 320px and the focus dialog at 390px against local port 3002: no horizontal overflow, selector clear of navigation/timer, and flat SVG icons rendered in the dialog. Workspace typecheck, all 100 tests and the Codex production build passed.
+
 ## Fitted week and month streaks
 
 Week streaks now use a seven-day row; month streaks use a fitted calendar with localized weekdays and dates. Dot sizes adapt to full-width cards and narrow two-column grids. Year history retains weekly columns. Shared sizing applies to habit details and day history as well. See [period sizing verification](CODEX-INTERACTION-DESIGN.md#period-sizing-refinement).

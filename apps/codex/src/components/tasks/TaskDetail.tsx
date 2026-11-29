@@ -1,4 +1,5 @@
 "use client";
+import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import {
@@ -286,7 +287,8 @@ export function TaskDetail({
             <WheelPicker
               label={tx("Estimate")}
               rows={3}
-              unit="🍅"
+              unit={<PomodoroIcon />}
+              unitLabel="Pomodoro"
               value={t.estimatedPomodoros}
               options={numberOptions(
                 numberRange(0, 50, 1, [t.estimatedPomodoros]),

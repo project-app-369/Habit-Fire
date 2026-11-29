@@ -1,6 +1,7 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -44,6 +45,7 @@ export function WheelPicker<T extends string | number>({
   label,
   ariaLabel,
   unit,
+  unitLabel,
   rows = 5,
   itemSize,
   orientation = "vertical",
@@ -55,7 +57,9 @@ export function WheelPicker<T extends string | number>({
   label?: string;
   ariaLabel?: string;
   /** Unit shown beside the centred value, e.g. "min". */
-  unit?: string;
+  unit?: ReactNode;
+  /** Spoken unit for decorative icon units. */
+  unitLabel?: string;
   /** Visible rows (vertical) — odd numbers keep the selection centred. */
   rows?: 3 | 5;
   /** Row height (vertical) or column width (horizontal) in px. */
@@ -262,7 +266,9 @@ export function WheelPicker<T extends string | number>({
                 : options.length - 1
             }
             aria-valuetext={
-              current ? `${current.label}${unit ? ` ${unit}` : ""}` : undefined
+              current
+                ? `${current.label}${typeof unit === "string" ? ` ${unit}` : unitLabel ? ` ${unitLabel}` : ""}`
+                : undefined
             }
             onKeyDown={onKey}
             style={{ "--wheel-item": `${size}px` } as React.CSSProperties}

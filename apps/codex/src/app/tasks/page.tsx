@@ -1,4 +1,5 @@
 "use client";
+import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
   memo,
@@ -580,7 +581,7 @@ export default function TasksPage() {
                 hint={
                   <span className="inline-flex items-center gap-1 text-accent">
                     <Timer className="h-3 w-3" />{" "}
-                    {focus.summary?.pomodoros ?? 0} 🍅 ·{" "}
+                    {focus.summary?.pomodoros ?? 0} <PomodoroIcon /> ·{" "}
                     {tx(focus.timer ? "Open timer" : "Start")}
                   </span>
                 }
@@ -995,7 +996,8 @@ function QuickAdd({
             <WheelPicker
               orientation="horizontal"
               ariaLabel={tx("Pomodoro estimate")}
-              unit="🍅"
+              unit={<PomodoroIcon />}
+              unitLabel="Pomodoro"
               itemSize={48}
               className="min-w-0 flex-1"
               value={estimate}
@@ -1032,7 +1034,7 @@ function QuickAdd({
           {estimate > 0 && (
             <p className="w-full text-[11px] text-zinc-500">
               <LocaleText text={"Estimate: "} />
-              {estimate} 🍅 · {formatMinutes(estimate * 25)}
+              {estimate} <PomodoroIcon /> · {formatMinutes(estimate * 25)}
             </p>
           )}
         </div>

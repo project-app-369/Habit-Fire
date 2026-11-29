@@ -236,13 +236,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         const long = cycle % LONG_BREAK_EVERY === 0;
         const breakSec = (long ? LONG_BREAK_MINUTES : SHORT_BREAK_MINUTES) * 60;
         notify(
-          "Pomodoro done 🍅",
+          "Pomodoro done",
           long ? "Great run! Take a long break." : "Take a short break.",
         );
-        toast(
-          "quest",
-          `🍅 Pomodoro done${t.target ? `: ${t.target.title}` : ""}`,
-        );
+        toast("quest", `Pomodoro done${t.target ? `: ${t.target.title}` : ""}`);
         const at = Date.now();
         commitTimer({
           ...t,

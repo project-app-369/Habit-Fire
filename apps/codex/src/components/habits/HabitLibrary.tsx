@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { HabitTile } from "./HabitTile";
 import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
 import {
@@ -74,6 +75,8 @@ export function HabitLibrary({
   const [archived, setArchived] = useState(false);
   const [period, setPeriod] = useState("year");
   const [layout, setLayout] = useState("card");
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   const [anchor, setAnchor] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -502,7 +505,7 @@ export function HabitLibrary({
       (!rangeTo || h.createdAt.slice(0, 10) <= rangeTo),
   );
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className="habit-library-page flex min-w-0 flex-col gap-4">
       <Link href="/streaks" className="self-end text-sm text-accent">
         {t("Day history")} →
       </Link>
@@ -669,29 +672,34 @@ export function HabitLibrary({
           </>
         )
       )}
-      <div
-        className="habit-layout-picker"
-        role="group"
-        aria-label={t("Layout")}
-      >
-        {[
-          { key: "card", label: "Cards", Icon: Rows3 },
-          { key: "grid", label: "Grid", Icon: LayoutGrid },
-          { key: "list", label: "List", Icon: List },
-        ].map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            aria-label={t(label)}
-            title={t(label)}
-            aria-pressed={layout === key}
-            onClick={() => setLayout(key)}
+      {mounted &&
+        createPortal(
+          // Portaled to <body>: page-transition transforms would otherwise anchor "fixed" to the page.
+          <div
+            className="habit-layout-picker"
+            role="group"
+            aria-label={t("Layout")}
           >
-            <Icon size={20} />
-            <span className="sr-only">{t(label)}</span>
-          </button>
-        ))}
-      </div>
+            {[
+              { key: "card", label: "Cards", Icon: Rows3 },
+              { key: "grid", label: "Grid", Icon: LayoutGrid },
+              { key: "list", label: "List", Icon: List },
+            ].map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={t(label)}
+                title={t(label)}
+                aria-pressed={layout === key}
+                onClick={() => setLayout(key)}
+              >
+                <Icon size={20} />
+                <span className="sr-only">{t(label)}</span>
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }

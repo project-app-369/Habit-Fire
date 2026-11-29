@@ -1,4 +1,5 @@
 "use client";
+import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -333,7 +334,10 @@ export default function HabitsPage() {
               />
               <WheelPicker
                 label={tx("Daily focus goal")}
-                unit={form.estimatedPomodoros > 0 ? "🍅" : undefined}
+                unit={
+                  form.estimatedPomodoros > 0 ? <PomodoroIcon /> : undefined
+                }
+                unitLabel="Pomodoro"
                 value={form.estimatedPomodoros}
                 options={numberOptions(numberRange(0, 20), (n) =>
                   n === 0 ? "Off" : String(n),

@@ -57,7 +57,7 @@ export const PRIORITY_STYLE: Record<
     label: "None",
   },
 };
-/** Row of tomatoes: filled for finished pomodoros, outlined for the rest of the estimate. */
+/** Flat session indicators: filled for finished blocks, outlined for the remaining estimate. */
 export function PomodoroDots({
   done,
   estimate,

@@ -1,4 +1,5 @@
 "use client";
+import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { memo, useEffect } from "react";
 import {
@@ -89,7 +90,7 @@ export const FocusDock = memo(function FocusDock() {
   useEffect(() => {
     if (!timer) return;
     const base = "ASCEND";
-    document.title = `${clock(remaining)} ${timer.phase === "focus" ? "🍅" : "☕"} · ${base}`;
+    document.title = `${clock(remaining)} ${tx(timer.phase === "focus" ? "Focus" : "Break")} · ${base}`;
     return () => {
       document.title = base;
     };
@@ -256,16 +257,20 @@ export const FocusDock = memo(function FocusDock() {
               </button>
             </div>
 
-            <div className="flex w-full items-center justify-between border-t border-line pt-4 text-xs text-zinc-500">
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs text-zinc-500">
               <span>
                 <LocaleText text={"Run:"} />{" "}
-                {"🍅".repeat(Math.min(timer.cycle, 8)) ||
-                  tx("no pomodoros yet")}
+                {timer.cycle > 0
+                  ? Array.from(
+                      { length: Math.min(timer.cycle, 8) },
+                      (_, index) => <PomodoroIcon key={index} />,
+                    )
+                  : tx("no pomodoros yet")}
               </span>
               {f.summary && (
                 <span>
                   <LocaleText text={"Today: "} />
-                  {f.summary.pomodoros} 🍅 ·{" "}
+                  {f.summary.pomodoros} <PomodoroIcon /> ·{" "}
                   {formatMinutes(Math.round(f.summary.seconds / 60))}
                 </span>
               )}

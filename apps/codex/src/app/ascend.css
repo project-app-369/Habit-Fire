@@ -1669,3 +1669,44 @@ body[data-focus-dock] .habit-layout-picker {
     letter-spacing: -0.01em;
   }
 }
+/* Mobile main menu: the selected tab glows instead of sitting in a rounded pill. */
+.bottom-nav .mobile-indicator {
+  height: 2.75rem;
+  margin-top: -0.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent) 38%, transparent),
+    color-mix(in srgb, var(--accent) 12%, transparent) 55%,
+    transparent
+  );
+  filter: blur(6px);
+  pointer-events: none;
+}
+.bottom-nav a[data-active="true"] svg {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 75%, transparent))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 40%, transparent));
+}
+.bottom-nav a[data-active="true"] {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+/* Traits page: entry to streaks and day history (moved out of the habits tab). */
+.traits-streaks-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.traits-streaks-link svg {
+  color: var(--accent);
+}
+.traits-streaks-link:hover {
+  border-color: var(--accent);
+}

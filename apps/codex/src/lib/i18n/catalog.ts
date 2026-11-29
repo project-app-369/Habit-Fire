@@ -12,6 +12,7 @@ export const messages: readonly (readonly [string, string])[] = [
     "Mục tiêu: {count} ngày hoạt động mỗi tháng",
   ],
   ["Year", "Năm"],
+  ["Streaks & day history", "Chuỗi duy trì & lịch sử ngày"],
   ["Previous period", "Khoảng trước"],
   ["Next period", "Khoảng sau"],
   ["Save note", "Lưu ghi chú"],

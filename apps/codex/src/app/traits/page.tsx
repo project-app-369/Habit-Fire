@@ -3,7 +3,7 @@ import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { getTrait } from "@habit-fire/core";
-import { Check, ChevronDown, Lock } from "lucide-react";
+import { Check, ChevronDown, Flame, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Segmented } from "@/components/ui/Segmented";
@@ -223,6 +223,13 @@ export default function TraitsPage() {
               )}
             </div>
           )}
+          <Link href="/streaks" className="traits-streaks-link">
+            <Flame size={16} aria-hidden />
+            <span className="flex-1">
+              <LocaleText text={"Streaks & day history"} />
+            </span>
+            <span aria-hidden>→</span>
+          </Link>
         </section>
 
         <section className="flex flex-col gap-2">

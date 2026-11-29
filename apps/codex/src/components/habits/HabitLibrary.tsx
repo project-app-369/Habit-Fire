@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { createPortal } from "react-dom";
 import { HabitTile } from "./HabitTile";
 import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
@@ -612,9 +611,6 @@ export function HabitLibrary({
   );
   return (
     <section className="habit-library-page flex min-w-0 flex-col gap-4">
-      <Link href="/streaks" className="self-end text-sm text-accent">
-        {t("Day history")} →
-      </Link>
       <div className="card habit-filters p-3">
         <Segmented
           ariaLabel={t("Period")}

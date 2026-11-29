@@ -3,7 +3,7 @@ import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { getTrait } from "@habit-fire/core";
-import { Check, ChevronDown, Lock } from "lucide-react";
+import { Check, ChevronDown, Flame, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Segmented } from "@/components/ui/Segmented";
@@ -16,7 +16,20 @@ import { MonthBars, monthShort } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
-type RadarMode = "months" | "recent" | "levels";
+type RadarMode = "months" | "recent" | "3m" | "6m" | "1y" | "levels";
+const SPAN_MONTHS: Partial<Record<RadarMode, number>> = { "3m": 3, "6m": 6, "1y": 12 };
+/** XP per trait over the last `span` months (current month included) and the `span` months before. */
+function spanTotals(traits: TraitInfo[], span: number) {
+  return traits.map((t) => {
+    const xp = t.history.map((m) => m.xp);
+    const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+    return {
+      key: t.key,
+      current: sum(xp.slice(-span)),
+      previous: sum(xp.slice(-2 * span, -span)),
+    };
+  });
+}
 export default function TraitsPage() {
   const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<TraitOverview | null>(null);
@@ -44,6 +57,15 @@ export default function TraitsPage() {
       return {
         current: data.traits.map((t) => t.level.level / max),
         previous: undefined,
+      };
+    }
+    const span = SPAN_MONTHS[mode];
+    if (span) {
+      const totals = spanTotals(data.traits, span);
+      const max = Math.max(1, ...totals.flatMap((t) => [t.current, t.previous]));
+      return {
+        current: totals.map((t) => t.current / max),
+        previous: totals.map((t) => t.previous / max),
       };
     }
     if (mode === "months") {
@@ -79,12 +101,22 @@ export default function TraitsPage() {
   const sorted = [...data.traits].sort(
     (a, b) => b.trend.last30 - a.trend.last30 || b.xp - a.xp,
   );
-  const rising = data.traits
-    .filter((t) => t.trend.direction === "up" || t.trend.direction === "new")
-    .map((t) => getTrait(t.key)!.short);
-  const easing = data.traits
-    .filter((t) => t.trend.direction === "down")
-    .map((t) => getTrait(t.key)!.short);
+  const span = SPAN_MONTHS[mode];
+  const totals = span ? spanTotals(data.traits, span) : [];
+  const rising = span
+    ? totals
+        .filter((t) => t.current > t.previous * 1.1 && t.current > 0)
+        .map((t) => getTrait(t.key)!.short)
+    : data.traits
+        .filter((t) => t.trend.direction === "up" || t.trend.direction === "new")
+        .map((t) => getTrait(t.key)!.short);
+  const easing = span
+    ? totals
+        .filter((t) => t.current < t.previous * 0.9)
+        .map((t) => getTrait(t.key)!.short)
+    : data.traits
+        .filter((t) => t.trend.direction === "down")
+        .map((t) => getTrait(t.key)!.short);
   return (
     <AppShell>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
@@ -152,6 +184,9 @@ export default function TraitsPage() {
             options={[
               { value: "months", label: "Theo tháng" },
               { value: "recent", label: "Last 30 days" },
+              { value: "3m", label: "3 months" },
+              { value: "6m", label: "6 months" },
+              { value: "1y", label: "1 year" },
               { value: "levels", label: "Levels" },
             ]}
             onChange={setMode}
@@ -201,16 +236,22 @@ export default function TraitsPage() {
                 ? tx(
                     "Filled: XP in the last 30 days. Dashed: the 30 days before.",
                   )
-                : tx("Each trait's level, scaled to your highest.")}
+                : span
+                  ? tx(
+                      "Filled: XP in the last {count} months (this month so far). Dashed: the {count} months before.",
+                      { count: String(span) },
+                    )
+                  : tx("Each trait's level, scaled to your highest.")}
           </p>
-          {mode === "recent" && (rising.length > 0 || easing.length > 0) && (
+          {(mode === "recent" || !!span) &&
+            (rising.length > 0 || easing.length > 0) && (
             <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
               {rising.length > 0 && (
                 <p className="text-zinc-300">
                   <span className="trend trend-up mr-1">
                     <LocaleText text={"Rising"} />
                   </span>
-                  {rising.join(", ")}
+                  {rising.map((name) => tx(name)).join(", ")}
                 </p>
               )}
               {easing.length > 0 && (
@@ -218,11 +259,18 @@ export default function TraitsPage() {
                   <span className="trend trend-down mr-1">
                     <LocaleText text={"Easing"} />
                   </span>
-                  {easing.join(", ")}
+                  {easing.map((name) => tx(name)).join(", ")}
                 </p>
               )}
             </div>
           )}
+          <Link href="/streaks" className="traits-streaks-link">
+            <Flame size={16} aria-hidden />
+            <span className="flex-1">
+              <LocaleText text={"Streaks & day history"} />
+            </span>
+            <span aria-hidden>→</span>
+          </Link>
         </section>
 
         <section className="flex flex-col gap-2">

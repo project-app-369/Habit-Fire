@@ -29,7 +29,7 @@ export function FocusQuest({ tasks }: { tasks: Task[] }) {
       <h2 title={focus.timer?.target?.title ?? next?.title}>
         {focus.timer?.target?.title ?? next?.title}
       </h2>
-      <p className="text-sm text-purple-200/80">
+      <p className="text-sm text-[color-mix(in_srgb,var(--accent)_45%,white)] opacity-80">
         {focus.timer?.phase === "short" || focus.timer?.phase === "long"
           ? tx(tx("Nghỉ để trở lại tốt hơn"))
           : tx(tx("Một phiên tập trung, một bước tiến."))}

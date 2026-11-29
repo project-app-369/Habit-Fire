@@ -4,6 +4,17 @@ import { useEffect } from "react";
 import { patternSvg } from "@habit-fire/core";
 import { api, type AppearanceData } from "@/lib/api";
 const CACHE_KEY = "ascend.appearance";
+/** CSS variables of the last theme, read by the inline script in layout.tsx before first paint. */
+export const THEME_VARS_KEY = "ascend.theme.vars";
+const THEME_VARS = [
+  "--accent",
+  "--trait-a",
+  "--trait-b",
+  "--trait-c",
+  "--mix-a",
+  "--mix-b",
+  "--mix-c",
+] as const;
 export const APPEARANCE_REFRESH_EVENT = "ascend:appearance-refresh";
 /** Ask the shell to re-read the user's trait colours (e.g. after a completion). */
 export function refreshAppearance() {
@@ -36,6 +47,16 @@ export function applyAppearance(
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", a.accent);
+  try {
+    localStorage.setItem(
+      THEME_VARS_KEY,
+      JSON.stringify(
+        Object.fromEntries(THEME_VARS.map((k) => [k, root.getPropertyValue(k)])),
+      ),
+    );
+  } catch {
+    /* storage blocked: the theme still applies, it just glides in next visit */
+  }
 }
 export function AppearanceSync() {
   const { t: tx, localeTag } = useLocale();

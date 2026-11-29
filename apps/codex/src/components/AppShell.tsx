@@ -45,7 +45,8 @@ const SUBPAGES: Record<
 > = {
   "/shop": { title: "Phần thưởng", tab: "/traits" },
   "/profile": { title: "Hồ sơ", tab: "/traits" },
-  "/streaks": { title: "Giữ combo", tab: "/habits" },
+  "/settings": { title: "Settings", tab: "/traits" },
+  "/streaks": { title: "Giữ combo", tab: "/traits" },
 };
 const isActive = (href: string, pathname: string) => {
   const owner = SUBPAGES[pathname]?.tab;

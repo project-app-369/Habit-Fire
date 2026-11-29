@@ -71,8 +71,8 @@ export function ComboOverview() {
               aria-label={`${day.date}: ${day.completedCount} hành động`}
               style={{
                 background: day.completedCount
-                  ? `rgba(198, 132, 245, ${Math.min(0.95, 0.3 + day.completedCount * 0.13)})`
-                  : "#32253e",
+                  ? `color-mix(in srgb, var(--accent) ${Math.round(Math.min(0.95, 0.3 + day.completedCount * 0.13) * 100)}%, transparent)`
+                  : "var(--heat-0)",
               }}
             />
           ))}

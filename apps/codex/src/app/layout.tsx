@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#130d1c",
+  themeColor: "#0e1116",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -37,7 +37,16 @@ export default async function RootLayout({
   const locale =
     (await cookies()).get("ascend_locale")?.value === "en" ? "en" : "vi";
   return (
-    <html lang={locale} className="dark">
+    <html lang={locale} className="dark" suppressHydrationWarning>
+      <head>
+        {/* Paint the dominant-trait colours from the last visit before React loads, so the
+            app never flashes the default purple and then glides to the real accent. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var v=JSON.parse(localStorage.getItem("ascend.theme.vars")||"null");if(v)for(var k in v)if(/^--[a-z-]+$/.test(k)&&typeof v[k]==="string")document.documentElement.style.setProperty(k,v[k])}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-screen antialiased">
         <LocaleProvider initialLocale={locale}>
           <ToastProvider>

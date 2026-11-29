@@ -56,7 +56,8 @@ export async function getAppearance(db: Db, userId: string, now = new Date()) {
  */
 export async function getTraitOverview(db: Db, userId: string, now = new Date()) {
   const { today, profile } = await ensureDayReady(db, userId, now);
-  const firstMonth = `${recentMonths(today, 6)[0]}-01`;
+  // 24 months so the Traits radar can compare the last 3/6/12 months with the period before.
+  const firstMonth = `${recentMonths(today, 24)[0]}-01`;
   const from = firstMonth < addDays(today, -59) ? firstMonth : addDays(today, -59);
 
   const [days, rows, activity, owned, habitList, openTasks, evidence] = await Promise.all([
@@ -76,6 +77,7 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
 
   const statuses = traitStatuses(rows, activity, today);
   const insights = buildInsights(days, today, 6);
+  const longInsights = buildInsights(days, today, 24);
   const appearance = computeAppearance(days, lifetimeXp(rows), today);
   const ownedKeys = new Set(owned.map((b) => b.key));
 
@@ -104,6 +106,7 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
         : null,
       consistency: s.consistency,
       months: insight.months,
+      history: longInsights.traits.find((t) => t.trait === def.key)!.months.map((m) => ({ month: m.month, xp: m.xp })),
       trend: insight.trend,
       recentShare: insight.recentShare,
       badgesEarned: TIERS.filter((t) => t.index > 0 && ownedKeys.has(`tier:${def.key}:${t.index}`)).length,
@@ -118,6 +121,7 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
   return {
     today,
     months: insights.months,
+    historyMonths: longInsights.months,
     overall: insights.overall,
     ranking: insights.ranking,
     totalXp: profile.totalXp,

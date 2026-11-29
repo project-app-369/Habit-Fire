@@ -52,9 +52,18 @@ export function DotHeatmap({
   const max = Math.max(1, ...Array.from(values.values(), (v) => v.value));
   const dateLabel = (date: string) =>
     `${new Date(`${date}T12:00:00Z`).toLocaleDateString(localeTag, { year: "numeric", month: "long", day: "numeric", weekday: "short" })}: ${values.get(date)?.detail ?? `${values.get(date)?.value ?? 0} ${t("check-ins")}`}`;
+  // A full year fits on one row from tablet width up; phones split it into two rows.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 640px)");
+    const update = () => setWide(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const half = Math.ceil(weeks.length / 2);
   const bands =
-    !scroll && weeks.length > 30
+    !scroll && !wide && weeks.length > 30
       ? [weeks.slice(0, half), weeks.slice(half)]
       : [weeks];
   function renderDay(date: string | null, index: number) {

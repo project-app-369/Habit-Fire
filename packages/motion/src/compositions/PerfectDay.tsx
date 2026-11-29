@@ -4,10 +4,22 @@ import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
 import { C } from "../theme";
 
-export type PerfectDayProps = { done: number; colors?: string[]; backdrop?: boolean };
+export type PerfectDayProps = {
+  done: number;
+  colors?: string[];
+  backdrop?: boolean;
+  heading?: string;
+  caption?: string;
+};
 
 /** Every planned item done: a ring of check segments closes, one per item. */
-export function PerfectDay({ done, colors = [C.accent], backdrop }: PerfectDayProps) {
+export function PerfectDay({
+  done,
+  colors = [C.accent],
+  backdrop,
+  heading,
+  caption,
+}: PerfectDayProps) {
   const color = colors[0] ?? C.accent;
   return (
     <Stage backdrop={backdrop} color={color}>
@@ -15,7 +27,11 @@ export function PerfectDay({ done, colors = [C.accent], backdrop }: PerfectDayPr
       <Check color={color} />
       <Rings color={color} start={24} />
       <Confetti colors={[...colors, C.text]} seed="perfect" start={26} />
-      <Title text="Complete day" sub={`All ${done} done.`} start={26} />
+      <Title
+        text={heading ?? "Complete day"}
+        sub={caption ?? `All ${done} done.`}
+        start={26}
+      />
     </Stage>
   );
 }

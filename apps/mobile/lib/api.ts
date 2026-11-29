@@ -1,4 +1,6 @@
 import * as SecureStore from "expo-secure-store";
+import { translateServerMessage } from "@habit-fire/core";
+import { activeLocale } from "./locale";
 import type {
   getFocusSummary,
   getProfile,
@@ -58,7 +60,8 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const token = await getToken();
-  const headers: Record<string, string> = {};
+  // The server answers errors in this language and uses it as the default for new accounts.
+  const headers: Record<string, string> = { "accept-language": activeLocale() };
   if (token) headers.authorization = `Bearer ${token}`;
   if (init.body !== undefined) headers["content-type"] = "application/json";
   const res = await fetch(`${API_URL}${path}`, {
@@ -66,8 +69,16 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  const data = (await res.json().catch(() => ({}))) as { error?: { message: string } };
-  if (!res.ok) throw new ApiError(res.status, data.error?.message ?? `HTTP ${res.status}`);
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: { message: string };
+  };
+  if (!res.ok)
+    throw new ApiError(
+      res.status,
+      data.error?.message
+        ? translateServerMessage(activeLocale(), data.error.message)
+        : `HTTP ${res.status}`,
+    );
   return data as T;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 
 export interface WheelOption<T extends string | number> {
@@ -276,7 +277,7 @@ export function TimeWheel({
   value,
   onChange,
   label,
-  name = label ?? "Time",
+  name,
   minuteStep = 5,
 }: {
   value: string;
@@ -287,6 +288,8 @@ export function TimeWheel({
   name?: string;
   minuteStep?: number;
 }) {
+  const t = useT();
+  const title = name ?? label ?? t.common.time;
   const [h, m] = (value || "09:00").split(":").map(Number) as [number, number];
   const minutes = numberOptions(numberRange(0, 59, minuteStep, [m]), (n) => String(n).padStart(2, "0"));
   const fmt = (hh: number, mm: number) => `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
@@ -294,9 +297,9 @@ export function TimeWheel({
     <div className="flex flex-col gap-1">
       {label && <span className="text-xs text-zinc-400">{label}</span>}
       <div className="flex items-center gap-1">
-        <WheelPicker rows={3} ariaLabel={`${name} hour`} value={h} options={HOURS} onChange={(v) => onChange(fmt(v, m))} className="w-16" />
+        <WheelPicker rows={3} ariaLabel={t.common.hourOf(title)} value={h} options={HOURS} onChange={(v) => onChange(fmt(v, m))} className="w-16" />
         <span className="font-bold text-zinc-500">:</span>
-        <WheelPicker rows={3} ariaLabel={`${name} minute`} value={m} options={minutes} onChange={(v) => onChange(fmt(h, v))} className="w-16" />
+        <WheelPicker rows={3} ariaLabel={t.common.minuteOf(title)} value={m} options={minutes} onChange={(v) => onChange(fmt(h, v))} className="w-16" />
       </div>
     </div>
   );

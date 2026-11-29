@@ -1,4 +1,7 @@
-import { TRAITS, radarPoints } from "@habit-fire/core";
+"use client";
+
+import { TRAITS, radarPoints, traitName } from "@habit-fire/core";
+import { useT } from "@/lib/i18n";
 import { TraitIcon } from "../art/TraitIcon";
 
 /**
@@ -19,6 +22,7 @@ export function TraitRadar({
   highlight?: string | null;
   onSelect?: (key: string) => void;
 }) {
+  const m = useT();
   const pad = 30;
   const inner = size - pad * 2;
   const shift = (pts: [number, number][]) => pts.map(([x, y]) => `${x + pad},${y + pad}`).join(" ");
@@ -26,7 +30,12 @@ export function TraitRadar({
   const axis = radarPoints(TRAITS.map(() => 1), inner, 0);
   const labels = radarPoints(TRAITS.map(() => 1.2), inner, 0);
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full max-w-[320px]" role="img" aria-label="Trait profile">
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      className="h-auto w-full max-w-[320px]"
+      role="img"
+      aria-label={m.traitsPage.profileLabel}
+    >
       {rings.map((r) => (
         <polygon key={r} points={shift(radarPoints(TRAITS.map(() => r), inner, 0))} fill="none" stroke="#fff" strokeOpacity={r === 1 ? 0.12 : 0.06} />
       ))}
@@ -48,7 +57,7 @@ export function TraitRadar({
             className={onSelect ? "cursor-pointer" : undefined}
             opacity={highlight && highlight !== t.key ? 0.5 : 1}
           >
-            <title>{t.name}</title>
+            <title>{traitName(m, t.key)}</title>
             <rect width={18} height={18} fill="transparent" />
             <TraitIcon trait={t.key} size={18} />
           </g>

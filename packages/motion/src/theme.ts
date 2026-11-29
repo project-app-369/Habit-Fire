@@ -9,6 +9,6 @@ export const C = {
   accent: "#8b93ff",
 } as const;
 
-/** Display face (Sora). In the web app it comes from next/font's CSS variable. */
-export const DISPLAY_FONT = 'var(--font-display-face, "Sora"), ui-sans-serif, system-ui, sans-serif';
-export const BODY_FONT = 'var(--font-body, "Instrument Sans"), ui-sans-serif, system-ui, sans-serif';
+/** Display face (Lexend). In the web app it comes from next/font's CSS variable. */
+export const DISPLAY_FONT = 'var(--font-display-face, "Lexend"), ui-sans-serif, system-ui, sans-serif';
+export const BODY_FONT = 'var(--font-body, "Be Vietnam Pro"), ui-sans-serif, system-ui, sans-serif';

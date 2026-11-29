@@ -5,16 +5,15 @@ import * as Haptics from "expo-haptics";
 import { IconRow, Wheel, range } from "../lib/Wheel";
 import {
   CLOSED_LISTS,
-  REPEAT_LABELS,
   REPEAT_RULES,
   SMART_LISTS,
   addDays,
-  formatMinutes,
   groupTasksByDay,
   matchesSmartList,
   parseQuickAdd,
-  relativeDayLabel,
+  relativeDay,
   remainingMinutes,
+  taskGroupLabel,
   type SmartListKey,
   type Subtask,
 } from "@habit-fire/core";
@@ -22,10 +21,15 @@ import { api, newKey, type CompletionResult, type Task } from "../lib/api";
 import { useFocus } from "../lib/focus";
 import { syncTaskReminder } from "../lib/reminders";
 import { colors, type, radius } from "../lib/theme";
+import { useI18n } from "../lib/i18n";
 
 const CHIPS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "completed"];
-const PRIORITY_COLOR: Record<number, string> = { 3: "#EF4444", 2: colors.coin, 1: colors.info, 0: colors.line };
-const PRIORITY_LABEL: Record<number, string> = { 3: "High", 2: "Med", 1: "Low", 0: "None" };
+const PRIORITY_COLOR: Record<number, string> = {
+  3: "#EF4444",
+  2: colors.coin,
+  1: colors.info,
+  0: colors.line,
+};
 
 const localDay = (d: string | Date) => {
   const x = new Date(d);
@@ -53,6 +57,8 @@ function Dots({ done, estimate }: { done: number; estimate: number }) {
 export default function TasksScreen() {
   const router = useRouter();
   const focus = useFocus();
+  const { m, fmt } = useI18n();
+  const formatMinutes = m.common.duration;
   const [open, setOpen] = useState<Task[] | null>(null);
   const [closed, setClosed] = useState<Task[] | null>(null);
   const [list, setList] = useState<SmartListKey>("today");
@@ -71,7 +77,7 @@ export default function TasksScreen() {
       setOpen(res.tasks);
       setToday(todayLocal());
     } catch (err) {
-      Alert.alert("Could not load tasks", (err as Error).message);
+      Alert.alert(m.mobile.couldNotLoadTasks, (err as Error).message);
     }
   }, []);
 
@@ -102,10 +108,27 @@ export default function TasksScreen() {
     [open, today],
   );
 
-  const visible = useMemo(() => ((isClosed ? closed : open) ?? []).filter((t) => matchesSmartList(t, list, today, localDay)), [isClosed, closed, open, list, today]);
+  const visible = useMemo(
+    () => ((isClosed ? closed : open) ?? []).filter((t) => matchesSmartList(t, list, today, localDay)),
+    [isClosed, closed, open, list, today],
+  );
   const groups = useMemo(
-    () => (isClosed ? [{ key: "closed", label: list === "completed" ? "Completed" : "Burnt out", overdue: false, tasks: visible, minutes: 0 }] : groupTasksByDay(visible, today, localDay)),
-    [isClosed, visible, today, list],
+    () =>
+      isClosed
+        ? [
+            {
+              key: "closed",
+              label: m.smartLists[list === "completed" ? "completed" : "extinguished"],
+              overdue: false,
+              tasks: visible,
+              minutes: 0,
+            },
+          ]
+        : groupTasksByDay(visible, today, localDay).map((g) => ({
+            ...g,
+            label: taskGroupLabel(m, fmt, g.key, today),
+          })),
+    [isClosed, visible, today, list, m, fmt],
   );
   const totalMinutes = visible.reduce((s, t) => s + remainingMinutes(t), 0);
   const all = [...(open ?? []), ...(closed ?? [])];
@@ -124,7 +147,7 @@ export default function TasksScreen() {
       replace(res.task);
       if (body.reminderAt !== undefined || body.title !== undefined) void syncTaskReminder(res.task).catch(() => {});
     } catch (err) {
-      Alert.alert("Oops", (err as Error).message);
+      Alert.alert(m.mobile.oops, (err as Error).message);
       void loadOpen();
     }
   }
@@ -134,17 +157,20 @@ export default function TasksScreen() {
     try {
       const res = await api<CompletionResult>("/api/completions", { body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() } });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (res.leveledUp) Alert.alert("Level up!", `You are now level ${res.level}`);
+      if (res.leveledUp) Alert.alert(m.mobile.levelUpAlert, m.mobile.nowLevel(res.level));
       if (focus.timer?.target?.id === t.id) focus.stop();
     } catch (err) {
-      Alert.alert("Oops", (err as Error).message);
+      Alert.alert(m.mobile.oops, (err as Error).message);
     }
     await loadOpen();
     void loadClosed();
   }
 
   async function undo(t: Task) {
-    await api("/api/completions", { method: "DELETE", body: { entityType: "task", entityId: t.id } }).catch((e) => Alert.alert("Oops", e.message));
+    await api("/api/completions", {
+      method: "DELETE",
+      body: { entityType: "task", entityId: t.id },
+    }).catch((e) => Alert.alert(m.mobile.oops, e.message));
     await loadOpen();
     void loadClosed();
   }
@@ -169,7 +195,7 @@ export default function TasksScreen() {
       setOpen((o) => [res.task, ...(o ?? [])]);
       void Haptics.selectionAsync();
     } catch (err) {
-      Alert.alert("Oops", (err as Error).message);
+      Alert.alert(m.mobile.oops, (err as Error).message);
     }
   }
 
@@ -179,12 +205,12 @@ export default function TasksScreen() {
     router.navigate("/focus");
   }
 
-  const label = SMART_LISTS.find((s) => s.key === list)!.label;
+  const label = m.smartLists[list];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.chips}>
-        <Pressable style={styles.chip} onPress={() => setListsOpen(true)} accessibilityLabel="All lists">
+        <Pressable style={styles.chip} onPress={() => setListsOpen(true)} accessibilityLabel={m.mobile.allLists}>
           <Text style={styles.chipText}>☰</Text>
         </Pressable>
         {!CHIPS.includes(list) && (
@@ -199,7 +225,7 @@ export default function TasksScreen() {
           return (
             <Pressable key={k} onPress={() => setList(k)} style={[styles.chip, on && styles.chipOn, danger && !on && { borderColor: "rgba(239,68,68,0.5)" }]}>
               <Text style={[styles.chipText, on && { color: colors.accent }, danger && !on && { color: "#FCA5A5" }]}>
-                {SMART_LISTS.find((x) => x.key === k)!.label}
+                {m.smartLists[k]}
                 {!CLOSED_LISTS.includes(k) && s.count > 0 ? `  ${s.count}` : ""}
               </Text>
             </Pressable>
@@ -223,10 +249,14 @@ export default function TasksScreen() {
         }
       >
         <View style={[styles.card, { flexDirection: "row" }]}>
-          <Stat label="ESTIMATED" value={isClosed ? "—" : formatMinutes(totalMinutes)} />
-          <Stat label={isClosed ? "TASKS" : "TO COMPLETE"} value={String(visible.length)} />
+          <Stat label={m.tasks.estimated.toLocaleUpperCase()} value={isClosed ? "—" : formatMinutes(totalMinutes)} />
+          <Stat label={(isClosed ? m.tasks.tasksLabel : m.tasks.toComplete).toLocaleUpperCase()} value={String(visible.length)} />
           <Pressable style={{ flex: 1 }} onPress={() => router.navigate("/focus")}>
-            <Stat label="FOCUS TODAY" value={formatMinutes(Math.round((focus.summary?.seconds ?? 0) / 60))} accent={`${focus.summary?.pomodoros ?? 0} 🍅`} />
+            <Stat
+              label={m.tasks.focusToday.toLocaleUpperCase()}
+              value={formatMinutes(Math.round((focus.summary?.seconds ?? 0) / 60))}
+              accent={`${focus.summary?.pomodoros ?? 0} 🍅`}
+            />
           </Pressable>
         </View>
 
@@ -235,22 +265,30 @@ export default function TasksScreen() {
             <View style={{ flexDirection: "row", gap: 8 }}>
               <TextInput
                 style={styles.input}
-                placeholder={`Add task to "${label}"`}
+                placeholder={m.tasks.addTaskTo(label)}
                 placeholderTextColor={colors.dim}
                 value={quick}
                 onChangeText={setQuick}
                 onSubmitEditing={addTask}
                 returnKeyType="done"
               />
-              <Pressable style={styles.addBtn} onPress={addTask} accessibilityLabel="Add task">
+              <Pressable style={styles.addBtn} onPress={addTask} accessibilityLabel={m.tasks.addTask}>
                 <Text style={{ color: colors.bg, fontWeight: "800", fontSize: 18 }}>+</Text>
               </Pressable>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
               <Text style={styles.meta}>🍅</Text>
               {Array.from({ length: 8 }, (_, i) => (
-                <Pressable key={i} hitSlop={6} onPress={() => setEstimate(estimate === i + 1 ? 0 : i + 1)} accessibilityLabel={`${i + 1} pomodoros`}>
-                  <View style={[styles.estDot, i < estimate && { backgroundColor: colors.accent, borderColor: colors.accent }]} />
+                <Pressable key={i} hitSlop={6} onPress={() => setEstimate(estimate === i + 1 ? 0 : i + 1)} accessibilityLabel={m.mobile.pomodorosCount(i + 1)}>
+                  <View
+                    style={[
+                      styles.estDot,
+                      i < estimate && {
+                        backgroundColor: colors.accent,
+                        borderColor: colors.accent,
+                      },
+                    ]}
+                  />
                 </Pressable>
               ))}
               {estimate > 0 && <Text style={[styles.meta, { marginLeft: 4 }]}>{formatMinutes(estimate * 25)}</Text>}
@@ -259,14 +297,14 @@ export default function TasksScreen() {
         )}
 
         {(isClosed ? closed : open) === null ? (
-          <Text style={styles.muted}>Loading…</Text>
+          <Text style={styles.muted}>{m.mobile.loading}</Text>
         ) : visible.length === 0 ? (
-          <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>All clear here.</Text>
+          <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>{m.mobile.allClearHere}</Text>
         ) : (
           groups.map((g) => (
             <View key={g.key} style={{ gap: 8 }}>
               <Text style={[styles.section, g.overdue && { color: "#F87171" }]}>
-                {g.label.toUpperCase()} · {g.tasks.length}
+                {g.label.toLocaleUpperCase()} · {g.tasks.length}
                 {g.minutes > 0 ? ` · ${formatMinutes(g.minutes)}` : ""}
               </Text>
               {g.tasks.map((t) => {
@@ -288,12 +326,35 @@ export default function TasksScreen() {
                         {t.isMit ? "⭐ " : ""}
                         {t.title}
                       </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <Dots done={t.completedPomodoros} estimate={t.estimatedPomodoros} />
-                        {due && <Text style={[styles.meta, overdue && { color: "#F87171", fontWeight: "700" }]}>{relativeDayLabel(due, today)}</Text>}
+                        {due && (
+                          <Text
+                            style={[
+                              styles.meta,
+                              overdue && {
+                                color: "#F87171",
+                                fontWeight: "700",
+                              },
+                            ]}
+                          >
+                            {relativeDay(m, fmt, due, today)}
+                          </Text>
+                        )}
                         {t.repeatRule && <Text style={styles.meta}>🔁</Text>}
                         {t.reminderAt && <Text style={styles.meta}>⏰</Text>}
-                        {subs.length > 0 && <Text style={styles.meta}>☑ {subs.filter((s) => s.done).length}/{subs.length}</Text>}
+                        {subs.length > 0 && (
+                          <Text style={styles.meta}>
+                            ☑ {subs.filter((s) => s.done).length}/{subs.length}
+                          </Text>
+                        )}
                         {t.tags.slice(0, 2).map((tag) => (
                           <Text key={tag} style={styles.meta}>
                             #{tag}
@@ -302,8 +363,15 @@ export default function TasksScreen() {
                       </View>
                     </Pressable>
                     {!done && t.status !== "extinguished" && (
-                      <Pressable hitSlop={8} onPress={() => startFocus(t)} accessibilityLabel="Start focus">
-                        <Text style={{ color: running ? colors.accent : colors.dim, fontSize: 18 }}>{running ? "⏱" : "▶"}</Text>
+                      <Pressable hitSlop={8} onPress={() => startFocus(t)} accessibilityLabel={m.tasks.startFocus}>
+                        <Text
+                          style={{
+                            color: running ? colors.accent : colors.dim,
+                            fontSize: 18,
+                          }}
+                        >
+                          {running ? "⏱" : "▶"}
+                        </Text>
                       </Pressable>
                     )}
                   </View>
@@ -312,7 +380,7 @@ export default function TasksScreen() {
             </View>
           ))
         )}
-        <Text style={[styles.muted, { textAlign: "center" }]}>Tip: !3 high priority · *4 pomodoros · #tag</Text>
+        <Text style={[styles.muted, { textAlign: "center" }]}>{m.mobile.tip}</Text>
       </ScrollView>
 
       {/* All lists */}
@@ -333,7 +401,9 @@ export default function TasksScreen() {
                     setListsOpen(false);
                   }}
                 >
-                  <Text style={[styles.text, on && { color: colors.accent }, s.key === "overdue" && st.count > 0 && { color: "#F87171" }]}>{s.label}</Text>
+                  <Text style={[styles.text, on && { color: colors.accent }, s.key === "overdue" && st.count > 0 && { color: "#F87171" }]}>
+                    {m.smartLists[s.key]}
+                  </Text>
                   {!CLOSED_LISTS.includes(s.key) && (
                     <Text style={styles.meta}>
                       {st.minutes > 0 ? `${formatMinutes(st.minutes)}   ` : ""}
@@ -347,7 +417,15 @@ export default function TasksScreen() {
         </View>
       </Modal>
 
-      <TaskSheet task={selected} today={today} onClose={() => setSelectedId(null)} onPatch={patch} onComplete={complete} onFocus={startFocus} onChanged={loadOpen} />
+      <TaskSheet
+        task={selected}
+        today={today}
+        onClose={() => setSelectedId(null)}
+        onPatch={patch}
+        onComplete={complete}
+        onFocus={startFocus}
+        onChanged={loadOpen}
+      />
     </View>
   );
 }
@@ -383,6 +461,7 @@ function TaskSheet({
   const [notes, setNotes] = useState("");
   const [sub, setSub] = useState("");
   const [tag, setTag] = useState("");
+  const { m, fmt } = useI18n();
 
   useEffect(() => {
     setTitle(task?.title ?? "");
@@ -404,10 +483,10 @@ function TaskSheet({
   };
 
   async function remove() {
-    Alert.alert("Delete task?", t.title, [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(m.mobile.deleteTask, t.title, [
+      { text: m.common.cancel, style: "cancel" },
       {
-        text: "Delete",
+        text: m.common.delete,
         style: "destructive",
         onPress: async () => {
           await api(`/api/tasks/${t.id}`, { method: "DELETE" }).catch(() => {});
@@ -433,35 +512,52 @@ function TaskSheet({
             maxLength={200}
           />
           <View style={{ gap: 6 }}>
-            <Text style={styles.label}>ICON (OPTIONAL)</Text>
+            <Text style={styles.label}>{m.mobile.iconOptional.toLocaleUpperCase()}</Text>
             <IconRow value={t.icon} onChange={(icon) => onPatch(t, { icon })} />
           </View>
 
           <View style={styles.block}>
             <View style={styles.rowBetween}>
-              <Text style={styles.bold}>🍅 Pomodoro</Text>
-              <Text style={styles.meta}>
-                {t.completedPomodoros}/{t.estimatedPomodoros} · {t.pomodoroMinutes} min each
-              </Text>
+              <Text style={styles.bold}>🍅 {m.tasks.pomodoro}</Text>
+              <Text style={styles.meta}>{m.mobile.pomodoroMeta(t.completedPomodoros, t.estimatedPomodoros, t.pomodoroMinutes)}</Text>
             </View>
             <View style={[styles.rowBetween, { marginTop: 10, alignItems: "flex-end" }]}>
-              <View style={{ flex: 1, flexDirection: "row", gap: 10, marginRight: 10 }}>
-                <Wheel label="ESTIMATE" unit="🍅" value={t.estimatedPomodoros} values={range(0, 50, 1, [t.estimatedPomodoros])} onChange={(v) => onPatch(t, { estimatedPomodoros: v })} />
-                <Wheel label="LENGTH" unit="min" value={t.pomodoroMinutes} values={range(5, 120, 5, [t.pomodoroMinutes])} onChange={(v) => onPatch(t, { pomodoroMinutes: v })} />
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  gap: 10,
+                  marginRight: 10,
+                }}
+              >
+                <Wheel
+                  label={m.tasks.estimate.toLocaleUpperCase()}
+                  unit="🍅"
+                  value={t.estimatedPomodoros}
+                  values={range(0, 50, 1, [t.estimatedPomodoros])}
+                  onChange={(v) => onPatch(t, { estimatedPomodoros: v })}
+                />
+                <Wheel
+                  label={m.mobile.length.toLocaleUpperCase()}
+                  unit={m.common.min}
+                  value={t.pomodoroMinutes}
+                  values={range(5, 120, 5, [t.pomodoroMinutes])}
+                  onChange={(v) => onPatch(t, { pomodoroMinutes: v })}
+                />
               </View>
               {!closed && (
                 <Pressable style={styles.primary} onPress={() => onFocus(t)}>
-                  <Text style={styles.primaryText}>▶ Start focus</Text>
+                  <Text style={styles.primaryText}>▶ {m.tasks.startFocus}</Text>
                 </Pressable>
               )}
             </View>
           </View>
 
-          <Field label={`DUE${due ? ` · ${relativeDayLabel(due, today)}` : ""}`}>
+          <Field label={`${m.tasks.due.toLocaleUpperCase()}${due ? ` · ${relativeDay(m, fmt, due, today)}` : ""}`}>
             {[
-              { l: "Today", d: today },
-              { l: "Tomorrow", d: addDays(today, 1) },
-              { l: "Next week", d: addDays(today, 7) },
+              { l: m.tasks.today, d: today },
+              { l: m.tasks.tomorrow, d: addDays(today, 1) },
+              { l: m.tasks.nextWeek, d: addDays(today, 7) },
             ].map((q) => (
               <Pressable key={q.l} onPress={() => onPatch(t, { dueAt: dayToIso(q.d) })} style={[styles.pill, due === q.d && styles.pillOn]}>
                 <Text style={[styles.meta, due === q.d && { color: colors.accent }]}>{q.l}</Text>
@@ -469,27 +565,29 @@ function TaskSheet({
             ))}
             {due && (
               <Pressable onPress={() => onPatch(t, { dueAt: null })} style={styles.pill}>
-                <Text style={styles.meta}>No date</Text>
+                <Text style={styles.meta}>{m.tasks.noDate}</Text>
               </Pressable>
             )}
           </Field>
 
-          <Field label="PRIORITY">
+          <Field label={m.tasks.priority.toLocaleUpperCase()}>
             {[3, 2, 1, 0].map((p) => (
               <Pressable key={p} onPress={() => onPatch(t, { priority: p })} style={[styles.pill, t.priority === p && { borderColor: PRIORITY_COLOR[p] }]}>
-                <Text style={[styles.meta, { color: PRIORITY_COLOR[p] }]}>⚑ {PRIORITY_LABEL[p]}</Text>
+                <Text style={[styles.meta, { color: PRIORITY_COLOR[p] }]}>⚑ {m.priority[p]}</Text>
               </Pressable>
             ))}
           </Field>
 
-          <Field label={`REMINDER${t.reminderAt ? ` · ${new Date(t.reminderAt).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`}>
+          <Field
+            label={`${m.tasks.reminder.toLocaleUpperCase()}${t.reminderAt ? ` · ${new Date(t.reminderAt).toLocaleString(fmt.tag, { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : ""}`}
+          >
             {(t.dueAt
               ? [
-                  { l: "At due time", m: 0 },
-                  { l: "30m before", m: 30 },
-                  { l: "1 day before", m: 1440 },
+                  { l: m.mobile.reminderAtDue, m: 0 },
+                  { l: m.mobile.reminder30, m: 30 },
+                  { l: m.mobile.reminder1d, m: 1440 },
                 ]
-              : [{ l: "In 1 hour", m: 0 }]
+              : [{ l: m.mobile.reminderIn1h, m: 0 }]
             ).map((r) => (
               <Pressable key={r.l} onPress={() => setReminder(r.m)} style={styles.pill}>
                 <Text style={styles.meta}>{r.l}</Text>
@@ -497,27 +595,29 @@ function TaskSheet({
             ))}
             {t.reminderAt && (
               <Pressable onPress={() => setReminder(null)} style={styles.pill}>
-                <Text style={styles.meta}>Off</Text>
+                <Text style={styles.meta}>{m.common.off}</Text>
               </Pressable>
             )}
           </Field>
 
-          <Field label="REPEAT">
+          <Field label={m.tasks.repeat.toLocaleUpperCase()}>
             {[null, ...REPEAT_RULES].map((r) => (
               <Pressable key={r ?? "never"} onPress={() => onPatch(t, { repeatRule: r })} style={[styles.pill, t.repeatRule === r && styles.pillOn]}>
-                <Text style={[styles.meta, t.repeatRule === r && { color: colors.accent }]}>{r ? REPEAT_LABELS[r] : "Never"}</Text>
+                <Text style={[styles.meta, t.repeatRule === r && { color: colors.accent }]}>{r ? m.repeat[r] : m.tasks.never}</Text>
               </Pressable>
             ))}
           </Field>
 
           <View style={{ gap: 6 }}>
             <Text style={styles.label}>
-              SUBTASKS {subs.length > 0 ? `${subs.filter((s) => s.done).length}/${subs.length}` : ""}
+              {m.tasks.subtasks.toLocaleUpperCase()} {subs.length > 0 ? `${subs.filter((s) => s.done).length}/${subs.length}` : ""}
             </Text>
             {subs.map((s) => (
               <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Pressable hitSlop={8} onPress={() => onPatch(t, { subtasks: subs.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}>
-                  <View style={[styles.subCheck, s.done && styles.checkOn]}>{s.done && <Text style={{ color: colors.bg, fontSize: 10, fontWeight: "900" }}>✓</Text>}</View>
+                  <View style={[styles.subCheck, s.done && styles.checkOn]}>
+                    {s.done && <Text style={{ color: colors.bg, fontSize: 10, fontWeight: "900" }}>✓</Text>}
+                  </View>
                 </Pressable>
                 <Text style={[styles.text, { flex: 1 }, s.done && { color: colors.dim, textDecorationLine: "line-through" }]}>{s.title}</Text>
                 <Pressable hitSlop={8} onPress={() => onPatch(t, { subtasks: subs.filter((x) => x.id !== s.id) })}>
@@ -527,7 +627,7 @@ function TaskSheet({
             ))}
             <TextInput
               style={styles.input}
-              placeholder="Add a subtask"
+              placeholder={m.tasks.addSubtask}
               placeholderTextColor={colors.dim}
               value={sub}
               onChangeText={setSub}
@@ -541,11 +641,11 @@ function TaskSheet({
           </View>
 
           <View style={{ gap: 6 }}>
-            <Text style={styles.label}>NOTES</Text>
+            <Text style={styles.label}>{m.tasks.notes.toLocaleUpperCase()}</Text>
             <TextInput
               style={[styles.input, { minHeight: 80, textAlignVertical: "top" }]}
               multiline
-              placeholder="Details, links, ideas…"
+              placeholder={m.tasks.notesPlaceholder}
               placeholderTextColor={colors.dim}
               value={notes}
               onChangeText={setNotes}
@@ -554,7 +654,7 @@ function TaskSheet({
           </View>
 
           <View style={{ gap: 6 }}>
-            <Text style={styles.label}>TAGS</Text>
+            <Text style={styles.label}>{m.tasks.tags.toLocaleUpperCase()}</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {t.tags.map((x) => (
                 <Pressable key={x} style={styles.pill} onPress={() => onPatch(t, { tags: t.tags.filter((y) => y !== x) })}>
@@ -564,7 +664,7 @@ function TaskSheet({
             </View>
             <TextInput
               style={styles.input}
-              placeholder="Add tag"
+              placeholder={m.tasks.addTag}
               placeholderTextColor={colors.dim}
               value={tag}
               onChangeText={setTag}
@@ -580,7 +680,7 @@ function TaskSheet({
 
           <View style={[styles.rowBetween, { marginTop: 4 }]}>
             <Pressable onPress={remove}>
-              <Text style={{ color: colors.danger, fontWeight: "700" }}>Delete</Text>
+              <Text style={{ color: colors.danger, fontWeight: "700" }}>{m.common.delete}</Text>
             </Pressable>
             {!closed && (
               <Pressable
@@ -590,7 +690,7 @@ function TaskSheet({
                   onComplete(t);
                 }}
               >
-                <Text style={styles.primaryText}>✓ Complete</Text>
+                <Text style={styles.primaryText}>✓ {m.tasks.complete}</Text>
               </Pressable>
             )}
           </View>
@@ -612,15 +712,46 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 48 },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipOn: { borderColor: colors.accent, backgroundColor: "rgba(139,147,255,0.15)" },
-  chipText: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 14 },
-  block: { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chipOn: {
+    borderColor: colors.accent,
+    backgroundColor: "rgba(139,147,255,0.15)",
+  },
+  chipText: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: 14,
+  },
+  block: {
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
   label: { ...type.eyebrow },
-  statValue: { color: colors.text, fontSize: 20, fontWeight: "800" },
+  statValue: {
+    color: colors.text,
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: "800",
+  },
   section: { ...type.eyebrow, marginTop: 4 },
-  text: { color: colors.text, fontSize: 15 },
+  text: { color: colors.text, fontSize: 15, lineHeight: 22 },
   bold: { color: colors.text, fontWeight: "700" },
   muted: { ...type.muted },
   meta: { ...type.meta },
@@ -670,5 +801,12 @@ const styles = StyleSheet.create({
     maxHeight: "75%",
   },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 12 },
-  listItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14, paddingHorizontal: 8, borderRadius: radius.control },
+  listItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: radius.control,
+  },
 });

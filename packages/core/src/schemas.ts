@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isValidFrequencyRule } from "./calendar.js";
 import { REPEAT_RULES } from "./tasks.js";
 import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
+import { LOCALES } from "./i18n/index.js";
 
 export const effortSchema = z.enum(["easy", "medium", "hard", "intense"]);
 export const traitKeySchema = z.enum(TRAIT_KEYS);
@@ -163,6 +164,7 @@ export const registerSchema = z.object({
   password: z.string().min(8).max(200),
   displayName: z.string().trim().min(1).max(60),
   timezone: z.string().max(64).optional(),
+  locale: z.enum(LOCALES).optional(),
 });
 
 export const loginSchema = z.object({
@@ -176,6 +178,7 @@ export const updateSettingsSchema = z
     timezone: z.string().max(64),
     dayResetHour: z.number().int().min(0).max(23),
     minimalistMode: z.boolean(),
+    locale: z.enum(LOCALES).nullable(),
   })
   .partial();
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { getTrait } from "@habit-fire/core";
+import { TRAIT_WEEK_TARGET, appearanceCaption, getTrait, tierName, traitName, traitShort } from "@habit-fire/core";
 import { Check, ChevronDown, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,10 +11,11 @@ import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitEmblem } from "@/components/art/TraitIcon";
 import { CoinIcon } from "@/components/art/Coin";
 import { TraitRadar } from "@/components/traits/TraitRadar";
-import { MonthBars, monthShort } from "@/components/traits/MonthBars";
+import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 type RadarMode = "recent" | "levels";
 
@@ -23,6 +24,7 @@ export default function TraitsPage() {
   const [mode, setMode] = useState<RadarMode>("recent");
   const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
+  const { m, fmt } = useI18n();
 
   useEffect(() => {
     api<TraitOverview>("/api/traits")
@@ -51,25 +53,33 @@ export default function TraitsPage() {
 
   const started = data.traits.filter((t) => t.xp > 0);
   const sorted = [...data.traits].sort((a, b) => b.trend.last30 - a.trend.last30 || b.xp - a.xp);
-  const rising = data.traits.filter((t) => t.trend.direction === "up" || t.trend.direction === "new").map((t) => getTrait(t.key)!.short);
-  const easing = data.traits.filter((t) => t.trend.direction === "down").map((t) => getTrait(t.key)!.short);
+  const rising = data.traits.filter((t) => t.trend.direction === "up" || t.trend.direction === "new").map((t) => traitShort(m, t.key));
+  const easing = data.traits.filter((t) => t.trend.direction === "down").map((t) => traitShort(m, t.key));
 
   return (
     <AppShell>
       {started.length === 0 ? (
-        <EmptyState glyph="radar" title="Your traits start here" action={<Link href="/habits" className="btn btn-primary">Add a habit</Link>}>
-          Link habits and tasks to traits like Fitness, Focus or Knowledge. Every completion adds XP to them, and this page shows how each one grows month by month.
+        <EmptyState
+          glyph="radar"
+          title={m.traitsPage.emptyTitle}
+          action={
+            <Link href="/habits" className="btn btn-primary">
+              {m.traitsPage.addHabit}
+            </Link>
+          }
+        >
+          {m.traitsPage.emptyBody}
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
           <section className="card flex flex-col items-center gap-3 p-4 lg:sticky lg:top-4">
             <div className="flex w-full items-start justify-between gap-2">
               <div>
-                <h2 className="eyebrow">Trait profile</h2>
-                <p className="mt-1 text-xs text-zinc-400">{data.appearance.caption}</p>
+                <h2 className="eyebrow">{m.traitsPage.profile}</h2>
+                <p className="mt-1 text-xs text-zinc-400">{appearanceCaption(m, data.appearance.stops)}</p>
                 {data.chapter && (
                   <Link href="/journey" className="mt-1 block text-xs text-accent hover:underline">
-                    Chapter: {data.chapter.title}
+                    {m.traitsPage.chapter(data.chapter.title)}
                   </Link>
                 )}
               </div>
@@ -77,30 +87,28 @@ export default function TraitsPage() {
             </div>
             <TraitRadar current={radar.current} previous={radar.previous} highlight={open} onSelect={(k) => setOpen(k)} />
             <Segmented
-              ariaLabel="Radar view"
+              ariaLabel={m.traitsPage.radarView}
               size="sm"
               className="w-full"
               value={mode}
               options={[
-                { value: "recent", label: "Last 30 days" },
-                { value: "levels", label: "Levels" },
+                { value: "recent", label: m.traitsPage.last30 },
+                { value: "levels", label: m.traitsPage.levels },
               ]}
               onChange={setMode}
             />
-            <p className="text-center text-[11px] text-zinc-500">
-              {mode === "recent" ? "Filled: XP in the last 30 days. Dashed: the 30 days before." : "Each trait's level, scaled to your highest."}
-            </p>
+            <p className="text-center text-[11px] text-zinc-500">{mode === "recent" ? m.traitsPage.recentNote : m.traitsPage.levelsNote}</p>
             {(rising.length > 0 || easing.length > 0) && (
               <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
                 {rising.length > 0 && (
                   <p className="text-zinc-300">
-                    <span className="trend trend-up mr-1">Rising</span>
+                    <span className="trend trend-up mr-1">{m.traitsPage.rising}</span>
                     {rising.join(", ")}
                   </p>
                 )}
                 {easing.length > 0 && (
                   <p className="text-zinc-300">
-                    <span className="trend trend-down mr-1">Easing</span>
+                    <span className="trend trend-down mr-1">{m.traitsPage.easing}</span>
                     {easing.join(", ")}
                   </p>
                 )}
@@ -110,10 +118,8 @@ export default function TraitsPage() {
 
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
-              <h2 className="eyebrow">All traits</h2>
-              <span className="text-[11px] text-zinc-500">
-                {monthShort(data.months[0]!)} to {monthShort(data.months.at(-1)!)}
-              </span>
+              <h2 className="eyebrow">{m.traitsPage.allTraits}</h2>
+              <span className="text-[11px] text-zinc-500">{m.traitsPage.range(fmt.month(data.months[0]!), fmt.month(data.months.at(-1)!))}</span>
             </div>
             <ul className="stagger flex flex-col gap-2">
               {sorted.map((t) => (
@@ -129,7 +135,12 @@ export default function TraitsPage() {
 
 function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boolean; onToggle: () => void }) {
   const def = getTrait(t.key)!;
-  const style = { "--meter-color": def.color, "--trait": def.color } as CSSProperties;
+  const { m, fmt } = useI18n();
+  const short = traitShort(m, t.key);
+  const style = {
+    "--meter-color": def.color,
+    "--trait": def.color,
+  } as CSSProperties;
   const thisMonth = t.months.at(-1)!;
   const lastMonth = t.months.at(-2);
   return (
@@ -139,14 +150,16 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="font-medium text-zinc-100">
-              {def.name}
-              {t.inChapter && <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">Chapter focus</span>}
+              {traitName(m, t.key)}
+              {t.inChapter && (
+                <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">{m.traitsPage.chapterFocus}</span>
+              )}
             </span>
             <TrendBadge trend={t.trend} compact />
           </div>
           <p className="text-[11px] text-zinc-500">
-            Level {t.level.level} · {t.tierName}
-            {t.gated && <span className="text-coin"> · at evolution gate</span>}
+            {m.common.level(t.level.level)} · {tierName(m, t.tier)}
+            {t.gated && <span className="text-coin"> · {m.traitsPage.atGate}</span>}
           </p>
           <div className="meter mt-1.5">
             <div className="bar-fill meter-fill" style={{ width: `${Math.round(t.level.progress * 100)}%` }} />
@@ -157,76 +170,83 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
 
       {open && (
         <div className="animate-fade grid gap-4 border-t border-line p-3 sm:grid-cols-2 sm:p-4">
-          <p className="text-xs text-zinc-400 sm:col-span-2">{def.description}</p>
+          <p className="text-xs text-zinc-400 sm:col-span-2">{m.traits[t.key as keyof typeof m.traits]?.description}</p>
 
           <div className="flex flex-col gap-2">
-            <h3 className="meta">Month by month</h3>
+            <h3 className="meta">{m.traitsPage.monthByMonth}</h3>
             <MonthBars months={t.months} color={def.color} />
             <p className="text-[11px] text-zinc-500">
-              {thisMonth.xp} XP this month
-              {thisMonth.projected != null && thisMonth.projected > thisMonth.xp && ` (on pace for ${thisMonth.projected})`}
-              {lastMonth && ` · ${lastMonth.xp} last month`}
+              {m.traitsPage.thisMonth(thisMonth.xp)}
+              {thisMonth.projected != null && thisMonth.projected > thisMonth.xp && m.traitsPage.onPace(thisMonth.projected)}
+              {lastMonth && m.traitsPage.lastMonth(lastMonth.xp)}
             </p>
-            <p className="text-[11px] text-zinc-500">
-              Last 30 days: {t.trend.last30} XP · before: {t.trend.prev30} XP
-            </p>
+            <p className="text-[11px] text-zinc-500">{m.traitsPage.last30Line(t.trend.last30, t.trend.prev30)}</p>
           </div>
 
           <div className="flex flex-col gap-3">
             <div>
-              <h3 className="meta">Weekly streak</h3>
+              <h3 className="meta">{m.traitsPage.weeklyStreak}</h3>
               <p className="mt-1 text-sm text-zinc-200">
-                <span className="stat-value">{t.consistency.consistentWeeks}</span> week{t.consistency.consistentWeeks === 1 ? "" : "s"} in a row
-                <span className="text-xs text-zinc-500"> · best {t.consistency.longestConsistentWeeks}</span>
+                <span className="stat-value">{t.consistency.consistentWeeks}</span> {m.traitsPage.weeksInRow(t.consistency.consistentWeeks)}
+                <span className="text-xs text-zinc-500">{m.traitsPage.best(t.consistency.longestConsistentWeeks)}</span>
               </p>
               <p className="text-[11px] text-zinc-500">
-                {t.consistency.thisWeekDays}/2 active days this week · {t.consistency.activeDays28} of the last 28 days
+                {m.traitsPage.activeThisWeek(t.consistency.thisWeekDays, TRAIT_WEEK_TARGET, t.consistency.activeDays28)}
               </p>
             </div>
 
             {t.nextGate ? (
               <div className="rounded-lg border border-line p-2.5">
                 <p className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-zinc-200">Next: {t.nextGate.name}</span>
+                  <span className="font-medium text-zinc-200">{m.traitsPage.next(tierName(m, t.nextGate.tier))}</span>
                   <span className="flex items-center gap-1 text-coin">
                     <CoinIcon size={12} /> {t.nextGate.rewardCoins}
                   </span>
                 </p>
                 <div className="mt-2 grid gap-1">
-                  <GateStep met={t.nextGate.level.met} text={`Level ${t.nextGate.level.need}`} have={`${t.nextGate.level.have}`} />
-                  <GateStep met={t.nextGate.activeDays28.met} text={`${t.nextGate.activeDays28.need} active days in 28`} have={`${t.nextGate.activeDays28.have}`} />
-                  <GateStep met={t.nextGate.consistentWeeks.met} text={`${t.nextGate.consistentWeeks.need} steady week${t.nextGate.consistentWeeks.need === 1 ? "" : "s"} in a row`} have={`${t.nextGate.consistentWeeks.have}`} />
+                  <GateStep met={t.nextGate.level.met} text={m.traitsPage.gateLevel(t.nextGate.level.need)} have={`${t.nextGate.level.have}`} />
+                  <GateStep
+                    met={t.nextGate.activeDays28.met}
+                    text={m.traitsPage.gateDays(t.nextGate.activeDays28.need)}
+                    have={`${t.nextGate.activeDays28.have}`}
+                  />
+                  <GateStep
+                    met={t.nextGate.consistentWeeks.met}
+                    text={m.traitsPage.gateWeeks(t.nextGate.consistentWeeks.need)}
+                    have={`${t.nextGate.consistentWeeks.have}`}
+                  />
                 </div>
-                {t.gated && <p className="mt-2 text-[11px] text-zinc-500">Your XP keeps counting. The level unlocks as soon as the gate is met.</p>}
+                {t.gated && <p className="mt-2 text-[11px] text-zinc-500">{m.traitsPage.gatedNote}</p>}
               </div>
             ) : (
-              <p className="text-xs text-coin">Fully evolved. Master tier reached.</p>
+              <p className="text-xs text-coin">{m.traitsPage.maxed}</p>
             )}
           </div>
 
           <div className="sm:col-span-2">
-            <h3 className="meta">Evidence</h3>
+            <h3 className="meta">{m.traitsPage.evidence}</h3>
             {t.evidence.completions === 0 ? (
-              <p className="mt-1 text-xs text-zinc-500">No actions yet. Your first completion that trains {def.short} will show here.</p>
+              <p className="mt-1 text-xs text-zinc-500">{m.traitsPage.noEvidence(short)}</p>
             ) : (
               <>
                 <p className="mt-1 text-sm text-zinc-200">
-                  <span className="stat-value">{t.evidence.completions}</span> actions on <span className="stat-value">{t.evidence.activeDays}</span> days
-                  {t.evidence.returns > 0 && (
-                    <span className="text-xs text-zinc-500">
-                      {" "}
-                      · came back {t.evidence.returns} time{t.evidence.returns === 1 ? "" : "s"} after a week away
-                    </span>
+                  <span className="stat-value">{t.evidence.completions}</span> {m.traitsPage.actionsOn}{" "}
+                  <span className="stat-value">{t.evidence.activeDays}</span> {m.traitsPage.daysWord}
+                  {t.evidence.returns > 0 && <span className="text-xs text-zinc-500">{m.traitsPage.cameBack(t.evidence.returns)}</span>}
+                  {t.evidence.minimumCompletions > 0 && (
+                    <span className="text-xs text-zinc-500">{m.traitsPage.minimumKept(t.evidence.minimumCompletions)}</span>
                   )}
-                  {t.evidence.minimumCompletions > 0 && <span className="text-xs text-zinc-500"> · {t.evidence.minimumCompletions} minimum days kept it alive</span>}
+                  {t.evidence.minimumCompletions > 0 && (
+                    <span className="text-xs text-zinc-500"> · {t.evidence.minimumCompletions} minimum days kept it alive</span>
+                  )}
                 </p>
                 <ul className="mt-1.5 grid gap-1">
                   {t.evidence.recent.map((r, i) => (
                     <li key={`${r.date}-${i}`} className="flex items-center gap-2 text-xs text-zinc-400">
-                      <span className="w-12 shrink-0 tabular-nums text-zinc-500">{r.date.slice(5)}</span>
+                      <span className="w-16 shrink-0 tabular-nums text-zinc-500">{fmt.dayMonth(r.date)}</span>
                       {r.icon && <ItemIcon icon={r.icon} className="text-sm" />}
                       <span className="min-w-0 flex-1 truncate text-zinc-300">{r.title}</span>
-                      {r.isMinimum && <span className="text-zinc-500">minimum</span>}
+                      {r.isMinimum && <span className="text-zinc-500">{m.traitsPage.minimum}</span>}
                       <span className="shrink-0 tabular-nums text-[color:var(--trait)]">+{r.xp}</span>
                     </li>
                   ))}
@@ -236,16 +256,23 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
           </div>
 
           <div className="sm:col-span-2">
-            <h3 className="meta">Trained by</h3>
+            <h3 className="meta">{m.traitsPage.trainedBy}</h3>
             {t.trainedBy.length === 0 ? (
               <p className="mt-1 text-xs text-zinc-500">
-                Nothing yet. <Link href="/habits" className="text-accent hover:underline">Link a habit</Link> to start training {def.short}.
+                {m.traitsPage.nothingYet}{" "}
+                <Link href="/habits" className="text-accent hover:underline">
+                  {m.traitsPage.linkHabit}
+                </Link>{" "}
+                {m.traitsPage.toStart(short)}
               </p>
             ) : (
               <ul className="mt-1.5 flex flex-wrap gap-1.5">
                 {t.trainedBy.map((x) => (
                   <li key={`${x.kind}:${x.id}`}>
-                    <Link href={x.kind === "habit" ? "/habits" : "/tasks"} className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-zinc-300 hover:border-zinc-500">
+                    <Link
+                      href={x.kind === "habit" ? "/habits" : "/tasks"}
+                      className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-zinc-300 hover:border-zinc-500"
+                    >
                       {x.icon && <ItemIcon icon={x.icon} className="text-sm" />}
                       {x.title}
                     </Link>

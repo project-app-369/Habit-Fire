@@ -4,6 +4,7 @@ import { Tabs, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Haptics from "expo-haptics";
 import { AuthProvider, useAuth } from "../lib/auth";
+import { I18nProvider, useT } from "../lib/i18n";
 import { FocusProvider } from "../lib/focus";
 import { colors } from "../lib/theme";
 
@@ -29,6 +30,7 @@ function Gate() {
   const { ready, signedIn } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const m = useT();
 
   useEffect(() => {
     if (!ready) return;
@@ -65,19 +67,39 @@ function Gate() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: "Today", tabBarIcon: ({ focused }) => <TabIcon glyph="🔥" focused={focused} /> }}
+        options={{
+          title: m.nav.today,
+          tabBarIcon: ({ focused }) => <TabIcon glyph="🔥" focused={focused} />,
+        }}
       />
       <Tabs.Screen
         name="tasks"
-        options={{ title: "Tasks", tabBarIcon: ({ focused }) => <TabIcon glyph="☑️" focused={focused} /> }}
+        options={{
+          title: m.nav.tasks,
+          tabBarIcon: ({ focused }) => <TabIcon glyph="☑️" focused={focused} />,
+        }}
       />
       <Tabs.Screen
         name="focus"
-        options={{ title: "Focus", tabBarIcon: ({ focused }) => <TabIcon glyph="🍅" focused={focused} /> }}
+        options={{
+          title: m.focus.phase.focus,
+          tabBarIcon: ({ focused }) => <TabIcon glyph="🍅" focused={focused} />,
+        }}
       />
       <Tabs.Screen
         name="profile"
-        options={{ title: "Profile", tabBarIcon: ({ focused }) => <TabIcon glyph="👤" focused={focused} /> }}
+        options={{
+          title: m.nav.profile,
+          tabBarIcon: ({ focused }) => <TabIcon glyph="👤" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="login"
+        options={{
+          href: null,
+          headerShown: false,
+          tabBarStyle: { display: "none" },
+        }}
       />
       <Tabs.Screen name="login" options={{ href: null, headerShown: false, tabBarStyle: { display: "none" } }} />
     </Tabs>
@@ -86,11 +108,13 @@ function Gate() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <FocusProvider>
-        <StatusBar style="light" />
-        <Gate />
-      </FocusProvider>
-    </AuthProvider>
+    <I18nProvider>
+      <AuthProvider>
+        <FocusProvider>
+          <StatusBar style="light" />
+          <Gate />
+        </FocusProvider>
+      </AuthProvider>
+    </I18nProvider>
   );
 }

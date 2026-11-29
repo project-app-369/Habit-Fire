@@ -28,7 +28,7 @@ import {
 import { applyQuestProgress } from "./quests.js";
 import { applyRewards, applyTraitXp, unlockBadges, type TraitGain } from "./progression.js";
 import { activeChapter, chapterCurrent, detectComeback, loadStatuses } from "./journey.js";
-import { chapterProgress, type ChapterGoalKind } from "@habit-fire/core";
+import { chapterProgress, type ChapterGoalKind, type QuestMetric } from "@habit-fire/core";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -134,7 +134,7 @@ export interface CompletionResult {
   traitGains: TraitGain[];
   /** Coins from trait level-ups and evolutions (on top of coinsAwarded). */
   traitCoins: number;
-  questsCompleted: { id: string; title: string; rewardXp: number; rewardCoins: number }[];
+  questsCompleted: { id: string; title: string; questType: string; metric: QuestMetric; targetCount: number; rewardXp: number; rewardCoins: number }[];
   badgesUnlocked: { key: string; name: string; rewardCoins: number; trait: string | null; rank: number; glyph: string }[];
   /** Set when this completion is a return after a slip (first completion of the day only). */
   comeback: { daysAway: number; count: number } | null;
@@ -275,7 +275,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     level: profile.level,
     traitGains: trait.gains,
     traitCoins: trait.coins,
-    questsCompleted: finishedQuests.map((q) => ({ id: q.id, title: q.title, rewardXp: q.rewardXp, rewardCoins: q.rewardCoins })),
+    questsCompleted: finishedQuests.map((q) => ({ id: q.id, title: q.title, questType: q.questType, metric: q.metric, targetCount: q.targetCount, rewardXp: q.rewardXp, rewardCoins: q.rewardCoins })),
     badgesUnlocked: [...trait.badges, ...unlocked.unlocked].map(badgeOut),
     comeback: returned.comeback,
     chapterGoalReached: reachedGoal,

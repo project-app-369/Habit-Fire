@@ -4,16 +4,15 @@ import { CalendarDays, CalendarRange, Flag, Shield } from "lucide-react";
 import type { ActivityData } from "@/lib/api";
 import { CountUp, ProgressRing } from "@/components/motion";
 import { C } from "@/lib/palette";
+import { useI18n } from "@/lib/i18n";
+import type { Formatters, Messages } from "@habit-fire/core";
 
 export type StreakLens = "runs" | "weeks" | "months";
 
 type Period = ActivityData["streaks"]["weekly"]["periods"][number];
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function periodLabel(p: Period, unit: "week" | "month") {
-  const [, m, d] = p.start.split("-").map(Number);
-  return unit === "week" ? `Week of ${MONTHS[m! - 1]} ${d}` : `${MONTHS[m! - 1]} ${p.start.slice(0, 4)}`;
+function periodLabel(m: Messages, fmt: Formatters, p: Period, unit: "week" | "month") {
+  return unit === "week" ? m.streaks.periodWeek(fmt.dayMonth(p.start)) : fmt.monthYear(p.start);
 }
 
 /** Daily / weekly / monthly streak cards. Clicking one highlights its streak on the focus map. */
@@ -26,6 +25,7 @@ export function StreakCards({
   active: StreakLens | null;
   onSelect: (lens: StreakLens) => void;
 }) {
+  const { m } = useI18n();
   const { daily, weekly, monthly } = data.streaks;
   const today = data.days.at(-1);
   const todayRatio = today && today.dueCount > 0 ? today.completedCount / today.dueCount : today?.completedCount ? 1 : 0;
@@ -36,14 +36,14 @@ export function StreakCards({
         active={active === "runs"}
         onClick={() => onSelect("runs")}
         icon={<Flag className="h-4 w-4 text-accent" />}
-        title="Daily streak"
+        title={m.streaks.daily}
         value={daily.current}
-        unit={daily.current === 1 ? "day" : "days"}
+        unit={m.streaks.unitDay(daily.current)}
         best={daily.longest}
         ring={{ value: todayRatio, label: `${Math.round(todayRatio * 100)}%`, color: C.accent }}
         hint={
           <span className="flex items-center gap-1">
-            <Shield className="h-3.5 w-3.5 text-info" /> {daily.shields} shield{daily.shields === 1 ? "" : "s"} left · ring = today
+            <Shield className="h-3.5 w-3.5 text-info" /> {m.streaks.shieldsLeft(daily.shields)}
           </span>
         }
       />
@@ -51,16 +51,16 @@ export function StreakCards({
         active={active === "weeks"}
         onClick={() => onSelect("weeks")}
         icon={<CalendarRange className="h-4 w-4 text-coin" />}
-        title="Weekly streak"
+        title={m.streaks.weekly}
         value={weekly.current}
-        unit={weekly.current === 1 ? "week" : "weeks"}
+        unit={m.streaks.unitWeek(weekly.current)}
         best={weekly.longest}
         ring={{
           value: weekly.currentPeriod.activeDays / weekly.target,
           label: `${weekly.currentPeriod.activeDays}/${weekly.target}`,
           color: C.coin,
         }}
-        hint={<span>Goal: {weekly.target} active days a week</span>}
+        hint={<span>{m.streaks.goalWeek(weekly.target)}</span>}
         periods={weekly.periods.slice(-12)}
         unitKey="week"
       />
@@ -68,16 +68,16 @@ export function StreakCards({
         active={active === "months"}
         onClick={() => onSelect("months")}
         icon={<CalendarDays className="h-4 w-4 text-info" />}
-        title="Monthly streak"
+        title={m.streaks.monthly}
         value={monthly.current}
-        unit={monthly.current === 1 ? "month" : "months"}
+        unit={m.streaks.unitMonth(monthly.current)}
         best={monthly.longest}
         ring={{
           value: monthly.currentPeriod.activeDays / monthly.target,
           label: `${monthly.currentPeriod.activeDays}/${monthly.target}`,
           color: C.info,
         }}
-        hint={<span>Goal: {monthly.target} active days a month</span>}
+        hint={<span>{m.streaks.goalMonth(monthly.target)}</span>}
         periods={monthly.periods.slice(-12)}
         unitKey="month"
       />
@@ -110,6 +110,7 @@ function Card({
   periods?: Period[];
   unitKey?: "week" | "month";
 }) {
+  const { m, fmt } = useI18n();
   return (
     <button
       type="button"
@@ -126,18 +127,18 @@ function Card({
             <CountUp value={value} className="stat-value text-4xl" />
             <span className="text-sm text-zinc-400">{unit}</span>
           </p>
-          <p className="text-[11px] text-zinc-500">Best {best}</p>
+          <p className="text-[11px] text-zinc-500">{m.streaks.best(best)}</p>
         </div>
         <ProgressRing value={ring.value} color={ring.color}>
           {ring.label}
         </ProgressRing>
       </div>
       {periods && unitKey && (
-        <div className="flex items-end gap-1" aria-label={`Last ${periods.length} ${unitKey}s`}>
+        <div className="flex items-end gap-1" aria-label={m.streaks.lastPeriods(periods.length, unitKey)}>
           {periods.map((p, i) => (
             <span
               key={p.start}
-              title={`${periodLabel(p, unitKey)}: ${p.activeDays}/${p.target} active days${p.inProgress ? " (in progress)" : ""}`}
+              title={m.streaks.periodTitle(periodLabel(m, fmt, p, unitKey), p.activeDays, p.target, p.inProgress)}
               className="animate-rise flex-1 rounded-sm"
               style={{
                 animationDelay: `${200 + i * 35}ms`,

@@ -161,6 +161,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
       id: q.id,
       questType: q.questType,
       title: q.title,
+      metric: q.metric,
       targetCount: q.targetCount,
       progressCount: q.progressCount,
       rewardXp: q.rewardXp,
@@ -211,4 +212,3 @@ export async function getProfile(db: Db, userId: string, now = new Date()) {
     })),
   };
 }
-

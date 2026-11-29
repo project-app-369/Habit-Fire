@@ -1,7 +1,8 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { MAX_TRAITS_PER_ITEM, TRAITS, getTrait, type TraitKey } from "@habit-fire/core";
+import { MAX_TRAITS_PER_ITEM, TRAITS, getTrait, traitName, traitShort, type TraitKey } from "@habit-fire/core";
+import { useT } from "@/lib/i18n";
 import { TraitIcon } from "../art/TraitIcon";
 
 /**
@@ -11,7 +12,7 @@ import { TraitIcon } from "../art/TraitIcon";
 export function TraitPicker({
   value,
   onChange,
-  label = "Trains",
+  label,
   hint = true,
 }: {
   value: readonly string[];
@@ -19,6 +20,8 @@ export function TraitPicker({
   label?: string;
   hint?: boolean;
 }) {
+  const m = useT();
+  label ??= m.traitPicker.label;
   const selected = value.filter((v): v is TraitKey => Boolean(getTrait(v)));
   const full = selected.length >= MAX_TRAITS_PER_ITEM;
 
@@ -44,13 +47,13 @@ export function TraitPicker({
               type="button"
               aria-pressed={on}
               disabled={!on && full}
-              title={`${t.name}: ${t.examples}`}
+              title={`${traitName(m, t.key)}: ${m.traits[t.key].examples}`}
               onClick={() => toggle(t.key)}
               className={`trait-toggle ${on ? "trait-toggle-on" : ""}`}
               style={{ "--trait": t.color } as CSSProperties}
             >
               <TraitIcon trait={t.key} size={18} color={on ? t.color : "currentColor"} />
-              <span className="truncate">{t.short}</span>
+              <span className="truncate">{traitShort(m, t.key)}</span>
             </button>
           );
         })}
@@ -58,10 +61,10 @@ export function TraitPicker({
       {hint && (
         <span className="text-[11px] text-zinc-500">
           {selected.length === 0
-            ? "Pick what this builds. XP goes to these traits."
+            ? m.traitPicker.pick
             : selected.length === 1
-              ? `All XP goes to ${getTrait(selected[0]!)!.short}.`
-              : `Each trait gets ${selected.length === 2 ? "70" : "55"}% of the XP.`}
+              ? m.traitPicker.allTo(traitShort(m, selected[0]!))
+              : m.traitPicker.split(selected.length === 2 ? 70 : 55)}
         </span>
       )}
     </div>
@@ -70,14 +73,15 @@ export function TraitPicker({
 
 /** Compact inline trait marks for list rows: coloured icons with an optional name. */
 export function TraitChips({ traits, showNames = false, size = 14 }: { traits: readonly string[]; showNames?: boolean; size?: number }) {
+  const m = useT();
   const list = traits.map((k) => getTrait(k)).filter(Boolean);
   if (list.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {list.map((t) => (
-        <span key={t!.key} className="trait-chip" style={{ "--trait": t!.color } as CSSProperties} title={t!.name}>
+        <span key={t!.key} className="trait-chip" style={{ "--trait": t!.color } as CSSProperties} title={traitName(m, t!.key)}>
           <TraitIcon trait={t!.key} size={size} />
-          {showNames && <span>{t!.short}</span>}
+          {showNames && <span>{traitShort(m, t!.key)}</span>}
         </span>
       ))}
     </span>

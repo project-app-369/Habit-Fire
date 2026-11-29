@@ -34,14 +34,6 @@ export const RHYTHM_COLOR: Record<string, string> = {
   complete: HEAT[4],
 };
 
-export const RHYTHM_LABEL: Record<string, string> = {
-  none: "Nothing",
-  started: "Started",
-  steady: "Steady",
-  strong: "Strong",
-  complete: "Complete",
-};
-
 export function traitColor(key: string): string {
   return getTrait(key)?.color ?? C.muted;
 }

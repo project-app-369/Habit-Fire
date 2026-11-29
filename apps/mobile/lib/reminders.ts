@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { activeMessages } from "./locale";
 
 const REMINDER_ID = "habitfire-evening-reminder";
 
@@ -14,8 +15,8 @@ export async function scheduleDailyReminder(hour = 20, minute = 0): Promise<bool
   await Notifications.scheduleNotificationAsync({
     identifier: REMINDER_ID,
     content: {
-      title: "Your flame is waiting",
-      body: "Complete one habit or task to keep your streak alive.",
+      title: activeMessages().mobile.flameTitle,
+      body: activeMessages().mobile.flameBody,
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
   });
@@ -42,7 +43,10 @@ export async function syncTaskReminder(task: { id: string; title: string; remind
   if (status !== "granted") return;
   await Notifications.scheduleNotificationAsync({
     identifier: id,
-    content: { title: "Task reminder", body: task.title },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+    content: { title: activeMessages().focus.taskReminder, body: task.title },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: at,
+    },
   });
 }

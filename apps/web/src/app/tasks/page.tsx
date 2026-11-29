@@ -26,15 +26,17 @@ import {
 } from "lucide-react";
 import {
   CLOSED_LISTS,
-  SMART_LISTS,
   addDays,
-  formatMinutes,
+  badgeText,
   groupTasksByDay,
   isOpenTask,
   matchesSmartList,
   parseQuickAdd,
-  relativeDayLabel,
+  questTitle,
+  relativeDay,
   remainingMinutes,
+  taskGroupLabel,
+  traitShort,
   type SmartListKey,
   type Subtask,
 } from "@habit-fire/core";
@@ -53,6 +55,7 @@ import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
 
@@ -82,6 +85,8 @@ export default function TasksPage() {
   const toast = useToast();
   const celebrate = useCelebrate();
   const focus = useFocus();
+  const { m, fmt } = useI18n();
+  const formatMinutes = m.common.duration;
   const [open, setOpen] = useState<Task[] | null>(null);
   const [closed, setClosed] = useState<Task[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -166,15 +171,17 @@ export default function TasksPage() {
   async function complete(t: Task) {
     replace({ ...t, status: "completed" });
     try {
-      const res = await api<CompletionResult>("/api/completions", { body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() } });
-      const gains = res.traitGains.map((g) => `${g.name} +${g.xp}`).join(" · ");
-      toast("xp", `+${res.xpAwarded} XP${gains ? ` · ${gains}` : ""} · +${res.coinsAwarded} coins`);
-      if (res.momentumMultiplier > 1) toast("xp", `Momentum x${res.momentumMultiplier}`);
-      for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title}`);
-      for (const b of res.badgesUnlocked) toast("achievement", `Badge earned: ${b.name}`);
+      const res = await api<CompletionResult>("/api/completions", {
+        body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() },
+      });
+      const gains = res.traitGains.map((g) => `${traitShort(m, g.trait)} +${g.xp}`).join(" · ");
+      toast("xp", m.toasts.taskDone(res.xpAwarded, gains, res.coinsAwarded));
+      if (res.momentumMultiplier > 1) toast("xp", m.toasts.momentum(res.momentumMultiplier));
+      for (const q of res.questsCompleted) toast("quest", m.toasts.questCompleteShort(questTitle(m, q)));
+      for (const b of res.badgesUnlocked) toast("achievement", m.toasts.badgeEarned(badgeText(m, b).name, 0));
       refreshAppearance();
       celebrationsFromResult(res).forEach(celebrate);
-      if (t.repeatRule) toast("info", "Next occurrence scheduled");
+      if (t.repeatRule) toast("info", m.toasts.nextOccurrence);
       if (focus.timer?.target?.id === t.id) focus.stop();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -192,7 +199,7 @@ export default function TasksPage() {
   }
 
   async function remove(t: Task) {
-    if (!window.confirm(`Delete "${t.title}"?`)) return;
+    if (!window.confirm(m.tasks.confirmDelete(t.title))) return;
     setSelectedId(null);
     try {
       await api(`/api/tasks/${t.id}`, { method: "DELETE" });
@@ -233,7 +240,11 @@ export default function TasksPage() {
 
   const visible = useMemo(() => (isClosedList ? (closed ?? []) : (open ?? [])).filter((t) => inList(t, list)), [isClosedList, closed, open, inList, list]);
   const groups = useMemo(() => {
-    if (!isClosedList) return groupTasksByDay(visible, today, localDay);
+    if (!isClosedList)
+      return groupTasksByDay(visible, today, localDay).map((g) => ({
+        ...g,
+        label: taskGroupLabel(m, fmt, g.key, today),
+      }));
     // Closed lists: newest first, grouped by the day they were finished.
     const map = new Map<string, Task[]>();
     const sorted = [...visible].sort((a, b) => String(b.completedAt ?? b.lastTouchedAt).localeCompare(String(a.completedAt ?? a.lastTouchedAt)));
@@ -241,8 +252,14 @@ export default function TasksPage() {
       const day = t.completedOn ?? localDay(t.lastTouchedAt);
       map.set(day, [...(map.get(day) ?? []), t]);
     }
-    return [...map.entries()].map(([day, tasks]) => ({ key: day, label: relativeDayLabel(day, today), overdue: false, tasks, minutes: 0 }));
-  }, [visible, isClosedList, today]);
+    return [...map.entries()].map(([day, tasks]) => ({
+      key: day,
+      label: relativeDay(m, fmt, day, today),
+      overdue: false,
+      tasks,
+      minutes: 0,
+    }));
+  }, [visible, isClosedList, today, m, fmt]);
 
   const summary = useMemo(() => {
     const minutes = visible.reduce((s, t) => s + remainingMinutes(t), 0);
@@ -251,9 +268,9 @@ export default function TasksPage() {
   }, [visible]);
 
   const listLabel = (k: ListKey) => {
-    if (k.startsWith("project:")) return projects.find((p) => p.id === k.slice(8))?.name ?? "Project";
+    if (k.startsWith("project:")) return projects.find((p) => p.id === k.slice(8))?.name ?? m.tasks.project;
     if (k.startsWith("tag:")) return `#${k.slice(4)}`;
-    return SMART_LISTS.find((s) => s.key === k)?.label ?? "Tasks";
+    return m.smartLists[k as SmartListKey] ?? m.tasks.tasksLabel;
   };
 
   const nav = (
@@ -274,7 +291,7 @@ export default function TasksPage() {
     <AppShell
       actions={
         <ShellAction className="md:hidden" onClick={() => setListsOpen(true)}>
-          <ListFilter /> Lists
+          <ListFilter /> {m.tasks.lists}
         </ShellAction>
       }
     >
@@ -288,16 +305,16 @@ export default function TasksPage() {
           <div className="flex flex-col gap-2 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
               <p className="text-xs text-zinc-500">
-                Showing <span className="font-medium text-accent">{listLabel(list)}</span>
+                {m.tasks.showing} <span className="font-medium text-accent">{listLabel(list)}</span>
               </p>
             )}
             <SubNav
-              label="Task lists"
+              label={m.tasks.taskLists}
               items={CHIP_LISTS.map((k) => {
                 const s = stats(k);
                 return {
                   key: k,
-                  label: SMART_LISTS.find((x) => x.key === k)!.label,
+                  label: m.smartLists[k],
                   count: CLOSED_LISTS.includes(k) ? undefined : s.count,
                   danger: k === "overdue" && s.count > 0,
                 };
@@ -309,15 +326,23 @@ export default function TasksPage() {
 
           {/* Summary header */}
           <section className="card grid grid-cols-3 divide-x divide-line overflow-hidden">
-            <SummaryStat label="Estimated" value={isClosedList ? "—" : formatMinutes(summary.minutes)} hint={isClosedList ? undefined : `${summary.pomos} 🍅 left`} />
-            <SummaryStat label={isClosedList ? "Tasks" : "To complete"} value={String(summary.count)} hint={listLabel(list)} />
-            <button type="button" className="text-left transition-colors hover:bg-base/60" onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}>
+            <SummaryStat
+              label={m.tasks.estimated}
+              value={isClosedList ? "—" : formatMinutes(summary.minutes)}
+              hint={isClosedList ? undefined : m.tasks.pomosLeft(summary.pomos)}
+            />
+            <SummaryStat label={isClosedList ? m.tasks.tasksLabel : m.tasks.toComplete} value={String(summary.count)} hint={listLabel(list)} />
+            <button
+              type="button"
+              className="text-left transition-colors hover:bg-base/60"
+              onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}
+            >
               <SummaryStat
-                label="Focus today"
-                value={focus.summary ? formatMinutes(Math.round(focus.summary.seconds / 60)) : "0m"}
+                label={m.tasks.focusToday}
+                value={formatMinutes(focus.summary ? Math.round(focus.summary.seconds / 60) : 0)}
                 hint={
                   <span className="inline-flex items-center gap-1 text-accent">
-                    <Timer className="h-3 w-3" /> {focus.summary?.pomodoros ?? 0} 🍅 · {focus.timer ? "open" : "start"}
+                    <Timer className="h-3 w-3" /> {focus.summary?.pomodoros ?? 0} 🍅 · {focus.timer ? m.tasks.open : m.tasks.start}
                   </span>
                 }
               />
@@ -333,8 +358,8 @@ export default function TasksPage() {
               <div className="skeleton h-14" />
             </div>
           ) : groups.length === 0 ? (
-            <EmptyState glyph={isClosedList ? "scroll" : "check"} title={isClosedList ? "Nothing here yet" : "All clear"}>
-              {isClosedList ? "Finished and expired tasks show up here." : "Add a task above or pick another list."}
+            <EmptyState glyph={isClosedList ? "scroll" : "check"} title={isClosedList ? m.tasks.nothingHere : m.tasks.allClear}>
+              {isClosedList ? m.tasks.closedEmpty : m.tasks.openEmpty}
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">
@@ -375,12 +400,12 @@ export default function TasksPage() {
             </div>
           )}
           <p className="px-1 text-center text-[11px] text-zinc-600">
-            Tip: type <code>!3</code> for high priority, <code>*4</code> for 4 pomodoros, <code>#tag</code> to tag. Tasks untouched for 14 days burn out.
+            {m.tasks.tipBefore} <code>!3</code> {m.tasks.tipPriority} <code>*4</code> {m.tasks.tipPomos} <code>#tag</code> {m.tasks.tipTag}
           </p>
         </div>
       </div>
 
-      <Sheet open={listsOpen} onClose={() => setListsOpen(false)} title="Lists">
+      <Sheet open={listsOpen} onClose={() => setListsOpen(false)} title={m.tasks.lists}>
         {nav}
       </Sheet>
 
@@ -427,6 +452,8 @@ function ListNav({
   onProjectAdded: (p: Project) => void;
 }) {
   const toast = useToast();
+  const { m } = useI18n();
+  const formatMinutes = m.common.duration;
   const [name, setName] = useState("");
 
   async function addProject(e: FormEvent) {
@@ -456,7 +483,9 @@ function ListNav({
           <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-accent" : "text-zinc-500"}>{icon}</span>
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {!opts.noCount && s.minutes > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{formatMinutes(s.minutes)}</span>}
-          {!opts.noCount && s.count > 0 && <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>}
+          {!opts.noCount && s.count > 0 && (
+            <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>
+          )}
         </button>
       </li>
     );
@@ -465,31 +494,31 @@ function ListNav({
   const smart = (key: SmartListKey) => {
     const Icon = LIST_ICON[key] ?? ListChecks;
     const flag = key === "high" ? "fill-red-500 text-red-500" : key === "medium" ? "fill-coin text-coin" : key === "low" ? "fill-info text-info" : "";
-    return item(key, SMART_LISTS.find((s) => s.key === key)!.label, <Icon className={`h-4 w-4 ${flag}`} />, {
+    return item(key, m.smartLists[key], <Icon className={`h-4 w-4 ${flag}`} />, {
       danger: key === "overdue",
       noCount: CLOSED_LISTS.includes(key),
     });
   };
 
   return (
-    <nav className="flex flex-col gap-4 text-sm" aria-label="Task lists">
+    <nav className="flex flex-col gap-4 text-sm" aria-label={m.tasks.taskLists}>
       <ul className="flex flex-col gap-0.5">{(["today", "overdue", "tomorrow", "week", "next7", "inbox"] as const).map(smart)}</ul>
       <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
       <div className="border-t border-line pt-3">
-        <p className="mb-1 px-2.5 eyebrow">Projects</p>
+        <p className="mb-1 px-2.5 eyebrow">{m.tasks.projects}</p>
         <ul className="flex flex-col gap-0.5">
           {projects.map((p) => item(`project:${p.id}`, p.name, <Folder className="h-4 w-4" style={{ color: p.colorHex }} />))}
         </ul>
         <form onSubmit={addProject} className="mt-1 flex gap-1.5 px-1">
-          <input className="input py-1" placeholder="New project" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          <button className="btn btn-ghost shrink-0 px-2" aria-label="Add project">
+          <input className="input py-1" placeholder={m.tasks.newProject} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <button className="btn btn-ghost shrink-0 px-2" aria-label={m.tasks.addProject}>
             <Plus className="h-4 w-4" />
           </button>
         </form>
       </div>
       {tags.length > 0 && (
         <div className="border-t border-line pt-3">
-          <p className="mb-1 px-2.5 eyebrow">Tags</p>
+          <p className="mb-1 px-2.5 eyebrow">{m.tasks.tags}</p>
           <ul className="flex flex-col gap-0.5">{tags.map((tag) => item(`tag:${tag}`, tag, <Hash className="h-4 w-4" />))}</ul>
         </div>
       )}
@@ -500,6 +529,8 @@ function ListNav({
 
 function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: string; projects: Project[]; onCreated: (t: Task) => void }) {
   const toast = useToast();
+  const { m } = useI18n();
+  const formatMinutes = m.common.duration;
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState<string | null>(null);
   const [estimate, setEstimate] = useState(0);
@@ -516,7 +547,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const shownPriority = priority || defaultPriority;
   const projectId = list.startsWith("project:") ? list.slice(8) : undefined;
   const listTag = list.startsWith("tag:") ? list.slice(4) : undefined;
-  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (SMART_LISTS.find((s) => s.key === list)?.label ?? "Inbox"));
+  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (m.smartLists[list as SmartListKey] ?? m.smartLists.inbox));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -555,28 +586,28 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   return (
     <form onSubmit={submit} className="card flex flex-col gap-2 p-2.5 sm:p-3">
       <IconField value={icon} onChange={setIcon} compact>
-      <div className="flex items-center gap-2">
-        <input
-          className="input border-transparent bg-transparent px-1 focus:border-transparent"
-          placeholder={`Add task to "${target}"`}
-          value={title}
-          maxLength={200}
-          onFocus={() => setExpanded(true)}
-          onChange={(e) => setTitle(e.target.value)}
-          aria-label="New task title"
-        />
-        <button className="btn btn-primary shrink-0 px-3" disabled={busy || !title.trim()} aria-label="Add task">
-          <Check className="h-4 w-4" />
-        </button>
-      </div>
+        <div className="flex items-center gap-2">
+          <input
+            className="input border-transparent bg-transparent px-1 focus:border-transparent"
+            placeholder={m.tasks.addTaskTo(target)}
+            value={title}
+            maxLength={200}
+            onFocus={() => setExpanded(true)}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label={m.tasks.newTaskTitle}
+          />
+          <button className="btn btn-primary shrink-0 px-3" disabled={busy || !title.trim()} aria-label={m.tasks.addTask}>
+            <Check className="h-4 w-4" />
+          </button>
+        </div>
       </IconField>
       {(expanded || title) && (
         <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2" data-no-swipe>
           <div className="flex w-full items-center gap-2">
-            <span className="shrink-0 text-xs text-zinc-400">Estimate</span>
+            <span className="shrink-0 text-xs text-zinc-400">{m.tasks.estimate}</span>
             <WheelPicker
               orientation="horizontal"
-              ariaLabel="Pomodoro estimate"
+              ariaLabel={m.tasks.pomodoroEstimate}
               unit="🍅"
               itemSize={48}
               className="min-w-0 flex-1"
@@ -587,15 +618,23 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-sm">
             <Segmented
-              ariaLabel="Due date"
+              ariaLabel={m.tasks.dueDate}
               size="sm"
               className="min-w-0 flex-1"
               value={quickDays.includes(effectiveDay) ? effectiveDay : ""}
               options={[
-                { value: "", label: "None", title: "No date" },
-                { value: quickDays[0]!, label: "Today" },
-                { value: quickDays[1]!, label: "Tmrw", title: "Tomorrow" },
-                { value: quickDays[2]!, label: "+7d", title: "Next week" },
+                { value: "", label: m.common.none, title: m.tasks.noDate },
+                { value: quickDays[0]!, label: m.tasks.today },
+                {
+                  value: quickDays[1]!,
+                  label: m.tasks.tmrw,
+                  title: m.tasks.tomorrow,
+                },
+                {
+                  value: quickDays[2]!,
+                  label: m.tasks.plus7,
+                  title: m.tasks.nextWeek,
+                },
               ]}
               onChange={setDay}
             />
@@ -603,17 +642,13 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
               type="button"
               onClick={() => setPriority((p) => ((p || defaultPriority) + 1) % 4)}
               className={`tap rounded-md border border-line p-1.5 ${ps.text}`}
-              title={`Priority: ${ps.label}`}
-              aria-label={`Priority: ${ps.label}. Tap to change`}
+              title={m.tasks.priorityIs(m.priority[shownPriority]!)}
+              aria-label={m.tasks.priorityTap(m.priority[shownPriority]!)}
             >
               <Flag className={`h-4 w-4 ${ps.flag}`} />
             </button>
           </div>
-          {estimate > 0 && (
-            <p className="w-full text-[11px] text-zinc-500">
-              Estimate: {estimate} 🍅 · {formatMinutes(estimate * 25)}
-            </p>
-          )}
+          {estimate > 0 && <p className="w-full text-[11px] text-zinc-500">{m.tasks.estimateLine(estimate, formatMinutes(estimate * 25))}</p>}
         </div>
       )}
     </form>
@@ -639,6 +674,7 @@ function TaskRow({
   onUndo: () => void;
   onFocus: () => void;
 }) {
+  const { m, fmt } = useI18n();
   const done = t.status === "completed";
   const burnt = t.status === "extinguished";
   const dueDay = t.dueAt ? localDay(t.dueAt) : null;
@@ -652,10 +688,12 @@ function TaskRow({
       <button
         type="button"
         onClick={done ? onUndo : burnt ? onOpen : onComplete}
-        aria-label={done ? "Undo completion" : "Complete task"}
+        aria-label={done ? m.tasks.undoCompletion : m.tasks.completeTask}
         className="tap flex shrink-0 items-center justify-center p-2"
       >
-        <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors ${style.ring} ${done ? "bg-accent" : "hover:bg-accent/20"}`}>
+        <span
+          className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors ${style.ring} ${done ? "bg-accent" : "hover:bg-accent/20"}`}
+        >
           {done && <Check className="animate-check h-3.5 w-3.5 text-base" />}
         </span>
       </button>
@@ -667,9 +705,9 @@ function TaskRow({
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
           <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} />
-          {dueDay && <span className={overdue ? "font-semibold text-red-400" : ""}>{relativeDayLabel(dueDay, today)}</span>}
-          {t.repeatRule && <Repeat className="h-3 w-3" aria-label="Repeats" />}
-          {t.reminderAt && <Bell className="h-3 w-3" aria-label="Has reminder" />}
+          {dueDay && <span className={overdue ? "font-semibold text-red-400" : ""}>{relativeDay(m, fmt, dueDay, today)}</span>}
+          {t.repeatRule && <Repeat className="h-3 w-3" aria-label={m.tasks.repeats} />}
+          {t.reminderAt && <Bell className="h-3 w-3" aria-label={m.tasks.hasReminder} />}
           {subtasks.length > 0 && (
             <span className="inline-flex items-center gap-0.5">
               <ListChecks className="h-3 w-3" /> {subDone}/{subtasks.length}
@@ -687,7 +725,7 @@ function TaskRow({
         <button
           type="button"
           onClick={onFocus}
-          aria-label={running ? "Open timer" : `Start focus on ${t.title}`}
+          aria-label={running ? m.tasks.openTimer : m.today.startFocusOn(t.title)}
           className={`icon-btn shrink-0 rounded-full ${running ? "animate-pulse-soft text-accent" : ""}`}
         >
           {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}

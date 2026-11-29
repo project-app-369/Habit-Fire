@@ -4,16 +4,22 @@ import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
 import { C, DISPLAY_FONT } from "../theme";
 
-export type StreakMilestoneProps = { days: number; color?: string; backdrop?: boolean };
+export type StreakMilestoneProps = {
+  days: number;
+  color?: string;
+  backdrop?: boolean;
+  heading?: string;
+  caption?: string;
+};
 
 /** A calendar grid fills in day by day (up to 35 shown), then the streak length lands on top. */
-export function StreakMilestone({ days, color = C.accent, backdrop }: StreakMilestoneProps) {
+export function StreakMilestone({ days, color = C.accent, backdrop, heading, caption }: StreakMilestoneProps) {
   return (
     <Stage backdrop={backdrop} color={color}>
       <DayGrid days={days} color={color} />
       <Rings color={color} start={22} count={2} />
       <Confetti colors={[color, C.coin]} seed="streak" start={24} count={20} />
-      <Title text={`${days}-day streak`} sub="Showing up is the whole trick." start={22} />
+      <Title text={heading ?? `${days}-day streak`} sub={caption ?? "Showing up is the whole trick."} start={22} />
     </Stage>
   );
 }
@@ -60,7 +66,9 @@ function DayGrid({ days, color }: { days: number; color: string }) {
           fontSize: 110,
           color: C.text,
           opacity: interpolate(frame, [20, 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-          scale: String(interpolate(frame, [20, 30], [1.6, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) })),
+          scale: String(
+            interpolate(frame, [20, 30], [1.6, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) }),
+          ),
         }}
       >
         {days}

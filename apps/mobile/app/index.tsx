@@ -5,14 +5,10 @@ import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem
 import { colors, type, radius } from "../lib/theme";
 import { useRouter } from "expo-router";
 import { useFocus } from "../lib/focus";
-import { EFFORT_LABEL, LOOP_STAGES, getTrait, type Effort } from "@habit-fire/core";
+import { LOOP_STAGES, badgeText, effortLabel, getTrait, questTitle, rhythmLabel, stageName, tierName, traitShort, type QuestMetric } from "@habit-fire/core";
+import { useT } from "../lib/i18n";
 
-const BUCKETS = [
-  { key: "morning", label: "Morning" },
-  { key: "afternoon", label: "Afternoon" },
-  { key: "evening", label: "Evening" },
-  { key: "anytime", label: "Anytime" },
-];
+const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 
 export default function TodayScreen() {
   const [state, setState] = useState<TodayState | null>(null);
@@ -20,14 +16,15 @@ export default function TodayScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [quick, setQuick] = useState("");
+  const m = useT();
 
   const load = useCallback(async () => {
     try {
       setState(await api<TodayState>("/api/state"));
     } catch (err) {
-      Alert.alert("Could not load", (err as Error).message);
+      Alert.alert(m.mobile.couldNotLoad, (err as Error).message);
     }
-  }, []);
+  }, [m]);
 
   useEffect(() => {
     void load();
@@ -40,16 +37,20 @@ export default function TodayScreen() {
 
   function celebrate(res: CompletionResult) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const g_ = m.mobile.gain;
     const extras = [
-      ...res.traitGains.map((g) => (g.evolvedTo ? `${g.name} evolved to ${g.evolvedTo.name}` : g.leveledUp ? `${g.name} level ${g.level}` : `${g.name} +${g.xp}`)),
-      res.momentumMultiplier > 1 ? `momentum x${res.momentumMultiplier}` : null,
-      ...res.questsCompleted.map((q) => `quest: ${q.title}`),
-      ...res.badgesUnlocked.map((b) => `badge: ${b.name}`),
-      res.leveledUp ? `Level ${res.level}!` : null,
-      res.comeback ? `welcome back after ${res.comeback.daysAway} days` : null,
-      res.chapterGoalReached ? `chapter goal reached: ${res.chapterGoalReached.title}` : null,
+      ...res.traitGains.map((g) => {
+        const name = traitShort(m, g.trait);
+        return g.evolvedTo ? g_.evolved(name, tierName(m, g.evolvedTo.tier)) : g.leveledUp ? g_.level(name, g.level) : g_.xp(name, g.xp);
+      }),
+      res.momentumMultiplier > 1 ? g_.momentum(res.momentumMultiplier) : null,
+      ...res.questsCompleted.map((q) => g_.quest(questTitle(m, { ...q, metric: q.metric as QuestMetric }))),
+      ...res.badgesUnlocked.map((b) => g_.badge(badgeText(m, b).name)),
+      res.leveledUp ? g_.levelUp(res.level) : null,
+      res.comeback ? g_.comeback(res.comeback.daysAway) : null,
+      res.chapterGoalReached ? g_.chapterGoal(res.chapterGoalReached.title) : null,
     ].filter(Boolean);
-    flash(`+${res.xpAwarded} XP · +${res.coinsAwarded} coins${extras.length ? `  ·  ${extras.join(" · ")}` : ""}`);
+    flash(`${m.common.plusXp(res.xpAwarded)} · ${m.common.plusCoins(res.coinsAwarded)}${extras.length ? `  ·  ${extras.join(" · ")}` : ""}`);
   }
 
   async function toggle(item: QueueItem, minimum = false) {
@@ -68,7 +69,7 @@ export default function TodayScreen() {
       }
       await load();
     } catch (err) {
-      Alert.alert("Oops", (err as Error).message);
+      Alert.alert(m.mobile.oops, (err as Error).message);
     } finally {
       setBusy(null);
     }
@@ -83,7 +84,7 @@ export default function TodayScreen() {
       if (res.completion) celebrate(res.completion);
       await load();
     } catch (err) {
-      Alert.alert("Oops", (err as Error).message);
+      Alert.alert(m.mobile.oops, (err as Error).message);
     } finally {
       setBusy(null);
     }
@@ -93,14 +94,14 @@ export default function TodayScreen() {
     const title = quick.trim();
     if (!title) return;
     setQuick("");
-    await api("/api/tasks", { body: { title, status: "today" } }).catch((e) => Alert.alert("Oops", e.message));
+    await api("/api/tasks", { body: { title, status: "today" } }).catch((e) => Alert.alert(m.mobile.oops, e.message));
     await load();
   }
 
   if (!state) {
     return (
       <View style={styles.screen}>
-        <Text style={styles.muted}>Loading your day…</Text>
+        <Text style={styles.muted}>{m.mobile.loadingDay}</Text>
       </View>
     );
   }
@@ -132,17 +133,18 @@ export default function TodayScreen() {
         <View style={styles.card}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.label}>TODAY&apos;S RHYTHM</Text>
-              <Text style={styles.stage}>{day.label}</Text>
+              <Text style={styles.label}>{m.today.rhythm.toUpperCase()}</Text>
+              <Text style={styles.stage}>{rhythmLabel(m, day.rhythm)}</Text>
               <Text style={styles.muted}>
-                {day.completedCount}/{day.dueCount} done{day.xpMultiplier > 1 ? ` · XP x${day.xpMultiplier}` : ""}
+                {m.today.doneOfShort(day.completedCount, day.dueCount)}
+                {day.xpMultiplier > 1 ? ` · ${m.mobile.xpMultiplier(day.xpMultiplier)}` : ""}
               </Text>
             </View>
             <Text style={[styles.stat, { fontSize: 22 }]}>{Math.round(day.ratio * 100)}%</Text>
           </View>
           <View style={{ marginTop: 14 }}>
             <View style={styles.rowBetween}>
-              <Text style={styles.bold}>Level {profile.level.level}</Text>
+              <Text style={styles.bold}>{m.common.level(profile.level.level)}</Text>
               <Text style={styles.muted}>
                 {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
               </Text>
@@ -152,9 +154,9 @@ export default function TodayScreen() {
             </View>
           </View>
           <View style={[styles.rowBetween, { marginTop: 12 }]}>
-            <Text style={styles.stat}>{state.streakIncludingToday}d streak</Text>
-            <Text style={[styles.stat, { color: colors.coin }]}>{profile.coins} coins</Text>
-            <Text style={[styles.stat, { color: colors.info }]}>{profile.streakShields} shields</Text>
+            <Text style={styles.stat}>{m.today.habitStreak(state.streakIncludingToday)}</Text>
+            <Text style={[styles.stat, { color: colors.coin }]}>{m.common.coins(profile.coins)}</Text>
+            <Text style={[styles.stat, { color: colors.info }]}>{m.mobile.shields(profile.streakShields)}</Text>
           </View>
         </View>
 
@@ -162,16 +164,16 @@ export default function TodayScreen() {
 
         {training.length > 0 && (
           <View style={styles.card}>
-            <Text style={styles.label}>TRAINING TODAY</Text>
+            <Text style={styles.label}>{m.today.trainingToday.toUpperCase()}</Text>
             {training.map((t) => {
               const def = getTrait(t.key)!;
               return (
                 <View key={t.key} style={{ marginTop: 10 }}>
                   <View style={styles.rowBetween}>
-                    <Text style={[styles.bold, { color: def.color }]}>{def.short}</Text>
+                    <Text style={[styles.bold, { color: def.color }]}>{traitShort(m, t.key)}</Text>
                     <Text style={styles.muted}>
-                      Lv {t.level} · {t.tierName}
-                      {t.gated ? " · at gate" : ""}
+                      {m.common.lv(t.level)} · {tierName(m, t.tier)}
+                      {t.gated ? ` · ${m.today.atGate}` : ""}
                     </Text>
                   </View>
                   <View style={[styles.track, { height: 5 }]}>
@@ -185,13 +187,13 @@ export default function TodayScreen() {
 
         {state.quests.length > 0 && (
           <View style={styles.card}>
-            <Text style={styles.label}>QUESTS</Text>
+            <Text style={styles.label}>{m.today.quests.toUpperCase()}</Text>
             {state.quests.map((q) => (
               <View key={q.id} style={{ marginTop: 8, opacity: q.completed ? 0.55 : 1 }}>
                 <View style={styles.rowBetween}>
                   <Text style={[styles.text, { flex: 1 }, q.questType === "weekly" && { fontWeight: "700" }]}>
                     {q.completed ? "✓ " : ""}
-                    {q.title}
+                    {questTitle(m, { ...q, metric: q.metric as QuestMetric })}
                   </Text>
                   <Text style={styles.muted}>
                     {q.progressCount}/{q.targetCount}
@@ -211,11 +213,11 @@ export default function TodayScreen() {
         )}
 
         {BUCKETS.map((b) => {
-          const items = state.queue.filter((q) => q.kind === "habit" && q.timeBucket === b.key);
+          const items = state.queue.filter((q) => q.kind === "habit" && q.timeBucket === b);
           if (items.length === 0) return null;
           return (
-            <View key={b.key} style={{ gap: 8 }}>
-              <Text style={styles.section}>{b.label.toUpperCase()}</Text>
+            <View key={b} style={{ gap: 8 }}>
+              <Text style={styles.section}>{m.buckets[b].toUpperCase()}</Text>
               {items.map((item) => (
                 <Row key={item.id} item={item} busy={busy === item.id} onToggle={toggle} onProgress={progress} />
               ))}
@@ -224,7 +226,7 @@ export default function TodayScreen() {
         })}
 
         <View style={{ gap: 8 }}>
-          <Text style={styles.section}>TASKS</Text>
+          <Text style={styles.section}>{m.today.tasks.toUpperCase()}</Text>
           {state.queue
             .filter((q) => q.kind === "task")
             .map((item) => (
@@ -233,19 +235,19 @@ export default function TodayScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TextInput
               style={styles.input}
-              placeholder="Add a task for today…"
+              placeholder={m.today.addTaskPlaceholder}
               placeholderTextColor={colors.dim}
               value={quick}
               onChangeText={setQuick}
               onSubmitEditing={addTask}
               returnKeyType="done"
             />
-            <Pressable style={styles.addBtn} onPress={addTask}>
+            <Pressable style={styles.addBtn} onPress={addTask} accessibilityLabel={m.today.addTask}>
               <Text style={{ color: colors.bg, fontWeight: "800", fontSize: 18 }}>+</Text>
             </Pressable>
           </View>
         </View>
-        <Text style={[styles.muted, { textAlign: "center", marginTop: 8 }]}>Plan tasks in the Tasks tab and run pomodoros in Focus. Edit habits on the web app.</Text>
+        <Text style={[styles.muted, { textAlign: "center", marginTop: 8 }]}>{m.mobile.todayFooter}</Text>
       </ScrollView>
     </View>
   );
@@ -267,6 +269,7 @@ function Row({
   const focus = useFocus();
   const router = useRouter();
   const running = focus.timer?.target?.id === item.id;
+  const m = useT();
   return (
     <View style={[styles.row, item.done && { opacity: 0.55 }]}>
       <Pressable style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }} onPress={() => onToggle(item)} disabled={busy}>
@@ -278,9 +281,9 @@ function Row({
             {item.title}
           </Text>
           <Text style={styles.meta}>
-            {[...item.traits.map((t) => getTrait(t)?.short ?? t), EFFORT_LABEL[item.effort as Effort] ?? item.effort].join(" · ").toUpperCase()}
+            {[...item.traits.map((t) => traitShort(m, t)), effortLabel(m, item.effort)].join(" · ").toLocaleUpperCase()}
             {measured ? ` · ${item.progressValue}/${item.targetValue}` : ""}
-            {item.habitStreak > 0 ? ` · ${item.habitStreak}d` : ""}
+            {item.habitStreak > 0 ? ` · ${m.common.daysShort(item.habitStreak)}` : ""}
           </Text>
         </View>
       </Pressable>
@@ -297,7 +300,7 @@ function Row({
       {!item.done && (
         <Pressable
           style={styles.small}
-          accessibilityLabel={running ? "Open timer" : "Start focus"}
+          accessibilityLabel={running ? m.today.openTimer : m.today.startFocusOn(item.title)}
           onPress={() => {
             if (!running) focus.start({ kind: item.kind, id: item.id, title: item.title }, item.pomodoroMinutes);
             router.navigate("/focus");
@@ -308,7 +311,7 @@ function Row({
       )}
       {item.kind === "habit" && item.minimumValue != null && !item.done && (
         <Pressable style={styles.small} onPress={() => onToggle(item, true)} disabled={busy}>
-          <Text style={[styles.meta, { color: colors.coin }]}>Min</Text>
+          <Text style={[styles.meta, { color: colors.coin }]}>{m.mobile.min}</Text>
         </Pressable>
       )}
     </View>
@@ -316,9 +319,20 @@ function Row({
 }
 
 /** The growth loop: current stage, and the one thing it asks for (comeback, next small step, or a prompt). */
-function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; busy: boolean; onComplete: (item: QueueItem, minimum?: boolean) => void; onChanged: () => void }) {
+function LoopCard({
+  state,
+  busy,
+  onComplete,
+  onChanged,
+}: {
+  state: TodayState;
+  busy: boolean;
+  onComplete: (item: QueueItem, minimum?: boolean) => void;
+  onChanged: () => void;
+}) {
   const loop = state.loop;
   const index = LOOP_STAGES.findIndex((s) => s.key === loop.stage);
+  const m = useT();
   const step = loop.nextStep ? state.queue.find((q) => q.kind === loop.nextStep!.kind && q.id === loop.nextStep!.id) : undefined;
 
   async function plan(habitId: string) {
@@ -327,7 +341,7 @@ function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; b
       void Haptics.selectionAsync();
       onChanged();
     } catch (err) {
-      Alert.alert("Oops", (err as Error).message);
+      Alert.alert(m.mobile.oops, (err as Error).message);
     }
   }
 
@@ -350,13 +364,13 @@ function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; b
             />
           ))}
         </View>
-        <Text style={styles.bold}>{LOOP_STAGES[index]?.name}</Text>
+        <Text style={styles.bold}>{stageName(m, loop.stage)}</Text>
       </View>
 
       {loop.stage === "resilience" ? (
         <View style={{ marginTop: 12, gap: 8 }}>
-          <Text style={styles.bold}>{loop.slip.reason === "streak_lost" ? "The streak paused. You didn't." : `${loop.slip.daysAway} days away. Welcome back.`}</Text>
-          <Text style={styles.muted}>Everything you built is still here. One minimum version rebuilds the rhythm.</Text>
+          <Text style={styles.bold}>{loop.slip.reason === "streak_lost" ? m.loopCard.streakPaused : m.loopCard.daysAway(loop.slip.daysAway)}</Text>
+          <Text style={styles.muted}>{m.mobile.resilienceBody}</Text>
           {loop.slip.habits.map((h) => {
             const item = state.queue.find((q) => q.kind === "habit" && q.id === h.id);
             return (
@@ -365,11 +379,21 @@ function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; b
                   {h.title}
                 </Text>
                 <Pressable style={styles.small} onPress={() => plan(h.id)}>
-                  <Text style={styles.muted}>Tomorrow</Text>
+                  <Text style={styles.muted}>{m.loopCard.tomorrow}</Text>
                 </Pressable>
                 {item && !item.done && (
-                  <Pressable style={[styles.small, { backgroundColor: colors.accent, borderColor: colors.accent }]} disabled={busy} onPress={() => onComplete(item, h.minimumValue != null)}>
-                    <Text style={{ color: colors.bg, fontWeight: "700" }}>{h.minimumValue != null ? "Minimum" : "Do it"}</Text>
+                  <Pressable
+                    style={[
+                      styles.small,
+                      {
+                        backgroundColor: colors.accent,
+                        borderColor: colors.accent,
+                      },
+                    ]}
+                    disabled={busy}
+                    onPress={() => onComplete(item, h.minimumValue != null)}
+                  >
+                    <Text style={{ color: colors.bg, fontWeight: "700" }}>{h.minimumValue != null ? m.today.minimum : m.mobile.doIt}</Text>
                   </Pressable>
                 )}
               </View>
@@ -379,11 +403,13 @@ function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; b
       ) : loop.stage === "inspiration" || loop.stage === "aspiration" || loop.stage === "achievement" ? (
         <View style={{ marginTop: 12, gap: 4 }}>
           <Text style={styles.bold}>
-            {loop.stage === "inspiration" ? "Start with what moves you" : loop.stage === "aspiration" ? "Who are you becoming?" : `Goal reached: ${loop.chapter?.title ?? ""}`}
+            {loop.stage === "inspiration"
+              ? m.loopCard.inspirationTitle
+              : loop.stage === "aspiration"
+                ? m.loopCard.aspirationTitle
+                : m.loopCard.goalReached(loop.chapter?.title ?? "")}
           </Text>
-          <Text style={styles.muted}>
-            {loop.stage === "achievement" ? "Review the chapter in the web app to close it and open the next." : "Save inspirations and start a chapter on the Journey page in the web app."}
-          </Text>
+          <Text style={styles.muted}>{loop.stage === "achievement" ? m.mobile.achievementBody : m.mobile.startBody}</Text>
         </View>
       ) : (
         <View style={{ marginTop: 12, gap: 8 }}>
@@ -400,25 +426,37 @@ function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; b
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${Math.round(loop.chapter.progress.ratio * 100)}%` }]} />
               </View>
-              {loop.stage === "motivation" && loop.chapter.why ? <Text style={[styles.muted, { marginTop: 6 }]}>Why: {loop.chapter.why}</Text> : null}
+              {loop.stage === "motivation" && loop.chapter.why ? (
+                <Text style={[styles.muted, { marginTop: 6 }]}>{m.loopCard.why(loop.chapter.why)}</Text>
+              ) : null}
             </View>
           )}
           {step ? (
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.label}>NEXT SMALL STEP</Text>
+                <Text style={styles.label}>{m.loopCard.nextStep.toUpperCase()}</Text>
                 <Text style={styles.text} numberOfLines={1}>
                   {step.title}
                 </Text>
               </View>
               {(step.kind === "task" || step.trackingType === "binary") && (
-                <Pressable style={[styles.small, { backgroundColor: colors.accent, borderColor: colors.accent }]} disabled={busy} onPress={() => onComplete(step)}>
-                  <Text style={{ color: colors.bg, fontWeight: "700" }}>Done</Text>
+                <Pressable
+                  style={[
+                    styles.small,
+                    {
+                      backgroundColor: colors.accent,
+                      borderColor: colors.accent,
+                    },
+                  ]}
+                  disabled={busy}
+                  onPress={() => onComplete(step)}
+                >
+                  <Text style={{ color: colors.bg, fontWeight: "700" }}>{m.common.done}</Text>
                 </Pressable>
               )}
             </View>
           ) : (
-            <Text style={styles.muted}>Everything planned is done.</Text>
+            <Text style={styles.muted}>{m.loopCard.allDone}</Text>
           )}
         </View>
       )}
@@ -436,12 +474,17 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 48 },
   card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 16 },
   label: { ...type.eyebrow },
-  stage: { color: colors.accent, fontSize: 20, fontWeight: "800" },
-  text: { color: colors.text, fontSize: 15 },
+  stage: {
+    color: colors.accent,
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: "800",
+  },
+  text: { color: colors.text, fontSize: 15, lineHeight: 22 },
   bold: { color: colors.text, fontWeight: "700" },
   muted: { ...type.muted },
   meta: { ...type.meta, marginTop: 2 },
-  stat: { color: colors.text, fontWeight: "700", fontSize: 15 },
+  stat: { color: colors.text, fontWeight: "700", fontSize: 15, lineHeight: 22 },
   section: { ...type.eyebrow },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   track: { height: 8, backgroundColor: colors.bg, borderRadius: 999, overflow: "hidden", marginTop: 6 },

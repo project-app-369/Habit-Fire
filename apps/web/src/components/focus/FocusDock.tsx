@@ -2,13 +2,11 @@
 
 import { useEffect } from "react";
 import { ChevronDown, Coffee, Pause, Play, SkipForward, Square, Timer } from "lucide-react";
-import { formatMinutes } from "@habit-fire/core";
+import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
-
-const PHASE_LABEL: Record<FocusPhase, string> = { focus: "Focus", short: "Short break", long: "Long break" };
 
 export function clock(sec: number) {
   const m = Math.floor(sec / 60);
@@ -17,7 +15,19 @@ export function clock(sec: number) {
 }
 
 /** Circular countdown; the arc empties as the block runs. */
-export function TimerRing({ size, stroke, progress, phase, children }: { size: number; stroke: number; progress: number; phase: FocusPhase; children?: React.ReactNode }) {
+export function TimerRing({
+  size,
+  stroke,
+  progress,
+  phase,
+  children,
+}: {
+  size: number;
+  stroke: number;
+  progress: number;
+  phase: FocusPhase;
+  children?: React.ReactNode;
+}) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const color = phase === "focus" ? "var(--accent)" : "var(--info)";
@@ -46,6 +56,9 @@ export function TimerRing({ size, stroke, progress, phase, children }: { size: n
 /** Mini player that follows the user across tabs, plus the full-screen focus view. */
 export function FocusDock() {
   const f = useFocus();
+  const m = useT();
+  const PHASE_LABEL = m.focus.phase;
+  const formatMinutes = m.common.duration;
   const { timer, remaining, running, sheetOpen, setSheetOpen } = f;
 
   useEffect(() => {
@@ -74,7 +87,12 @@ export function FocusDock() {
       {!sheetOpen && (
         <div className="animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
           <div className="card flex items-center gap-3 px-3 py-2 shadow-2xl shadow-black/60">
-            <button type="button" onClick={() => setSheetOpen(true)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Open focus timer">
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              aria-label={m.focus.openTimer}
+            >
               <TimerRing size={40} stroke={4} progress={progress} phase={timer.phase}>
                 {isBreak ? <Coffee className="h-4 w-4 text-info" /> : <Timer className="h-4 w-4 text-accent" />}
               </TimerRing>
@@ -86,10 +104,15 @@ export function FocusDock() {
                 </span>
               </span>
             </button>
-            <button type="button" className="tap rounded-full p-2 text-zinc-300 hover:bg-base" onClick={running ? f.pause : f.resume} aria-label={running ? "Pause" : "Start"}>
+            <button
+              type="button"
+              className="tap rounded-full p-2 text-zinc-300 hover:bg-base"
+              onClick={running ? f.pause : f.resume}
+              aria-label={running ? m.focus.pause : m.focus.start}
+            >
               {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
             </button>
-            <button type="button" className="tap rounded-full p-2 text-zinc-500 hover:bg-base" onClick={f.stop} aria-label="Stop timer">
+            <button type="button" className="tap rounded-full p-2 text-zinc-500 hover:bg-base" onClick={f.stop} aria-label={m.focus.stopTimer}>
               <Square className="h-4 w-4" />
             </button>
           </div>
@@ -97,33 +120,36 @@ export function FocusDock() {
       )}
 
       {sheetOpen && (
-        <div className="animate-fade fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center" onClick={() => setSheetOpen(false)}>
+        <div
+          className="animate-fade fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+          onClick={() => setSheetOpen(false)}
+        >
           <div
             role="dialog"
-            aria-label="Focus timer"
+            aria-label={m.focus.dialog}
             className="sheet-up card relative flex max-h-dvh w-full flex-col items-center gap-5 rounded-b-none px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 sm:max-w-md sm:rounded-b-xl sm:pb-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto h-1 w-10 rounded-full bg-line sm:hidden" aria-hidden />
             <div className="flex w-full items-center justify-between">
               <p className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{PHASE_LABEL[timer.phase]}</p>
-              <button type="button" className="icon-btn" onClick={() => setSheetOpen(false)} aria-label="Minimise" title="Keep running in the background">
+              <button type="button" className="icon-btn" onClick={() => setSheetOpen(false)} aria-label={m.focus.minimise} title={m.focus.keepRunning}>
                 <ChevronDown className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="max-w-full truncate text-center text-[1rem] font-semibold text-zinc-200">{timer.target?.title ?? "Free focus"}</p>
+            <p className="max-w-full truncate text-center text-[1rem] font-semibold text-zinc-200">{timer.target?.title ?? m.focus.freeFocus}</p>
 
             <TimerRing size={232} stroke={10} progress={progress} phase={timer.phase}>
               <span className={`font-mono text-5xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
-              <span className="mt-1 text-xs text-zinc-500">{running ? "running" : ready ? "ready" : "paused"}</span>
+              <span className="mt-1 text-xs text-zinc-500">{running ? m.focus.running : ready ? m.focus.ready : m.focus.paused}</span>
             </TimerRing>
 
             {ready && (
               <WheelPicker
                 orientation="horizontal"
-                ariaLabel="Focus length"
-                unit="min"
+                ariaLabel={m.focus.length}
+                unit={m.common.min}
                 className="w-full max-w-xs"
                 value={Math.round(timer.plannedSec / 60)}
                 options={numberOptions(numberRange(5, 120, 5, [Math.round(timer.plannedSec / 60)]))}
@@ -132,33 +158,32 @@ export function FocusDock() {
             )}
 
             <div className="flex items-center gap-4">
-              <button type="button" className="btn btn-ghost h-12 w-12 rounded-full p-0" onClick={f.stop} aria-label="Stop">
+              <button type="button" className="btn btn-ghost h-12 w-12 rounded-full p-0" onClick={f.stop} aria-label={m.focus.stop}>
                 <Square className="h-5 w-5" />
               </button>
               <button
                 type="button"
                 className={`btn h-16 w-16 rounded-full p-0 ${isBreak ? "bg-info text-base" : "btn-primary"}`}
                 onClick={running ? f.pause : f.resume}
-                aria-label={running ? "Pause" : "Start"}
+                aria-label={running ? m.focus.pause : m.focus.start}
               >
                 {running ? <Pause className="h-7 w-7" /> : <Play className="h-7 w-7 translate-x-0.5" />}
               </button>
-              <button type="button" className="btn btn-ghost h-12 w-12 rounded-full p-0" onClick={f.skip} aria-label={isBreak ? "Skip break" : "Skip to break"}>
+              <button
+                type="button"
+                className="btn btn-ghost h-12 w-12 rounded-full p-0"
+                onClick={f.skip}
+                aria-label={isBreak ? m.focus.skipBreak : m.focus.skipToBreak}
+              >
                 <SkipForward className="h-5 w-5" />
               </button>
             </div>
 
             <div className="flex w-full items-center justify-between border-t border-line pt-4 text-xs text-zinc-500">
-              <span>
-                Run: {"🍅".repeat(Math.min(timer.cycle, 8)) || "no pomodoros yet"}
-              </span>
-              {f.summary && (
-                <span>
-                  Today: {f.summary.pomodoros} 🍅 · {formatMinutes(Math.round(f.summary.seconds / 60))}
-                </span>
-              )}
+              <span>{m.focus.run("🍅".repeat(Math.min(timer.cycle, 8)))}</span>
+              {f.summary && <span>{m.focus.todayLine(f.summary.pomodoros, formatMinutes(Math.round(f.summary.seconds / 60)))}</span>}
             </div>
-            <p className="-mt-2 text-center text-[11px] text-zinc-600">Stopping after a minute or more still saves the focus time. Full pomodoros count toward the task.</p>
+            <p className="-mt-2 text-center text-[11px] text-zinc-600">{m.focus.note}</p>
           </div>
         </div>
       )}

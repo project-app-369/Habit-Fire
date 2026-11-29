@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { formatMinutes } from "@habit-fire/core";
 import { api, type TodayState } from "../lib/api";
 import { clock, useFocus, type FocusPhase } from "../lib/focus";
 import { colors, type, radius } from "../lib/theme";
+import { useT } from "../lib/i18n";
 
 const LENGTHS = [15, 25, 30, 45, 50, 60, 90];
-const PHASE_LABEL: Record<FocusPhase, string> = { focus: "FOCUS", short: "SHORT BREAK", long: "LONG BREAK" };
 const TICKS = 60;
 const RING = 250;
 
@@ -43,6 +42,7 @@ function Dial({ progress, phase, children }: { progress: number; phase: FocusPha
 
 export default function FocusScreen() {
   const f = useFocus();
+  const m = useT();
   const [state, setState] = useState<TodayState | null>(null);
 
   const load = useCallback(() => {
@@ -61,21 +61,21 @@ export default function FocusScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.content}>
-      <Text style={[styles.phase, isBreak && { color: colors.info }]}>{t ? PHASE_LABEL[t.phase] : "READY"}</Text>
+      <Text style={[styles.phase, isBreak && { color: colors.info }]}>{(t ? m.focus.phase[t.phase] : m.mobile.ready).toLocaleUpperCase()}</Text>
       <Text style={styles.title} numberOfLines={2}>
-        {t?.target?.title ?? "Free focus"}
+        {t?.target?.title ?? m.focus.freeFocus}
       </Text>
 
       <Dial progress={t ? f.remaining / t.plannedSec : 1} phase={t?.phase ?? "focus"}>
         <Text style={[styles.time, isBreak && { color: colors.info }]}>{clock(t ? f.remaining : 25 * 60)}</Text>
-        <Text style={styles.muted}>{f.running ? "running" : t?.startedAt ? "paused" : "ready"}</Text>
+        <Text style={styles.muted}>{f.running ? m.focus.running : t?.startedAt ? m.focus.paused : m.focus.ready}</Text>
       </Dial>
 
       {t && ready && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4 }}>
-          {LENGTHS.map((m) => (
-            <Pressable key={m} onPress={() => f.setMinutes(m)} style={[styles.chip, t.plannedSec === m * 60 && styles.chipOn]}>
-              <Text style={[styles.chipText, t.plannedSec === m * 60 && { color: colors.accent }]}>{m}m</Text>
+          {LENGTHS.map((len) => (
+            <Pressable key={len} onPress={() => f.setMinutes(len)} style={[styles.chip, t.plannedSec === len * 60 && styles.chipOn]}>
+              <Text style={[styles.chipText, t.plannedSec === len * 60 && { color: colors.accent }]}>{m.common.minutes(len)}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -84,22 +84,22 @@ export default function FocusScreen() {
       <View style={styles.controls}>
         {t ? (
           <>
-            <Pressable style={styles.round} onPress={f.stop} accessibilityLabel="Stop">
+            <Pressable style={styles.round} onPress={f.stop} accessibilityLabel={m.focus.stop}>
               <Text style={styles.roundText}>■</Text>
             </Pressable>
             <Pressable
               style={[styles.big, isBreak && { backgroundColor: colors.info }]}
               onPress={f.running ? f.pause : f.resume}
-              accessibilityLabel={f.running ? "Pause" : "Start"}
+              accessibilityLabel={f.running ? m.focus.pause : m.focus.start}
             >
               <Text style={styles.bigText}>{f.running ? "❚❚" : "▶"}</Text>
             </Pressable>
-            <Pressable style={styles.round} onPress={f.skip} accessibilityLabel="Skip">
+            <Pressable style={styles.round} onPress={f.skip} accessibilityLabel={m.mobile.skip}>
               <Text style={styles.roundText}>⏭</Text>
             </Pressable>
           </>
         ) : (
-          <Pressable style={styles.big} onPress={() => f.start(null, 25)} accessibilityLabel="Start free focus">
+          <Pressable style={styles.big} onPress={() => f.start(null, 25)} accessibilityLabel={m.mobile.startFreeFocus}>
             <Text style={styles.bigText}>▶</Text>
           </Pressable>
         )}
@@ -107,17 +107,17 @@ export default function FocusScreen() {
 
       <View style={styles.card}>
         <View style={styles.rowBetween}>
-          <Text style={styles.label}>TODAY</Text>
+          <Text style={styles.label}>{m.mobile.today.toLocaleUpperCase()}</Text>
           <Text style={styles.text}>
-            {f.summary?.pomodoros ?? 0} 🍅 · {formatMinutes(Math.round((f.summary?.seconds ?? 0) / 60))}
+            {f.summary?.pomodoros ?? 0} 🍅 · {m.common.duration(Math.round((f.summary?.seconds ?? 0) / 60))}
           </Text>
         </View>
-        {t && t.cycle > 0 && <Text style={[styles.muted, { marginTop: 6 }]}>This run: {"🍅".repeat(Math.min(t.cycle, 8))}</Text>}
+        {t && t.cycle > 0 && <Text style={[styles.muted, { marginTop: 6 }]}>{m.mobile.thisRun("🍅".repeat(Math.min(t.cycle, 8)))}</Text>}
       </View>
 
       <View style={{ gap: 8, alignSelf: "stretch" }}>
-        <Text style={styles.label}>FOCUS ON…</Text>
-        {targets.length === 0 && <Text style={styles.muted}>Nothing left for today. Start a free focus above.</Text>}
+        <Text style={styles.label}>{m.mobile.focusOn.toLocaleUpperCase()}</Text>
+        {targets.length === 0 && <Text style={styles.muted}>{m.mobile.nothingLeft}</Text>}
         {targets.map((q) => {
           const active = t?.target?.id === q.id;
           const done = f.summary?.byEntity[`${q.kind}:${q.id}`]?.pomodoros ?? q.completedPomodoros;
@@ -133,7 +133,7 @@ export default function FocusScreen() {
                   {q.title}
                 </Text>
                 <Text style={styles.meta}>
-                  {q.pomodoroMinutes} min · {done}
+                  {m.common.minutes(q.pomodoroMinutes)} · {done}
                   {q.estimatedPomodoros > 0 ? `/${q.estimatedPomodoros}` : ""} 🍅
                 </Text>
               </View>
@@ -142,22 +142,47 @@ export default function FocusScreen() {
           );
         })}
       </View>
-      <Text style={[styles.muted, { textAlign: "center" }]}>Full pomodoros count toward the task. Stopping after a minute still saves the focus time; on duration habits it adds minutes.</Text>
+      <Text style={[styles.muted, { textAlign: "center" }]}>{m.mobile.focusNote}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 18, alignItems: "center", paddingBottom: 48 },
-  phase: { color: colors.accent, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
-  title: { color: colors.text, fontSize: 18, fontWeight: "700", textAlign: "center" },
-  time: { color: colors.text, fontSize: 56, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  phase: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 2,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  time: {
+    color: colors.text,
+    fontSize: 56,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
   muted: { ...type.muted },
-  text: { color: colors.text, fontSize: 15 },
+  text: { color: colors.text, fontSize: 15, lineHeight: 22 },
   meta: { ...type.meta, marginTop: 2 },
   label: { ...type.eyebrow },
   controls: { flexDirection: "row", alignItems: "center", gap: 24 },
-  round: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  round: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   roundText: { color: colors.text, fontSize: 18 },
   big: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
   bigText: { color: colors.bg, fontSize: 28, fontWeight: "900" },

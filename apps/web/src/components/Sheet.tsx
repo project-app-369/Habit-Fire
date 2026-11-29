@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 /**
  * Mobile-first overlay: a bottom sheet on phones. On wider screens `variant="drawer"`
@@ -23,6 +24,7 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const m = useT();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -55,7 +57,7 @@ export function Sheet({
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
         <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-2 sm:pt-4">
           <div className="min-w-0 flex-1 text-sm font-semibold text-zinc-200">{title}</div>
-          <button type="button" onClick={onClose} className="icon-btn" aria-label="Close">
+          <button type="button" onClick={onClose} className="icon-btn" aria-label={m.common.close}>
             <X className="h-5 w-5" />
           </button>
         </div>

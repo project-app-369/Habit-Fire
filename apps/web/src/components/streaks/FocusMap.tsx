@@ -8,13 +8,14 @@ import type { StreakLens } from "./StreakCards";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { HEAT } from "@/lib/palette";
+import { useI18n } from "@/lib/i18n";
 
 const MIN_MINUTES = numberOptions(numberRange(5, 180, 5));
 
 /** Dot colours for focus levels 0..4 (GitHub-style ramp in the accent colour). */
 const LEVEL_COLORS = HEAT;
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Monday-first weekday keys for the map rows. */
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 /** Width of the sticky weekday label column, including its gap to the grid. */
 const LABEL_COL = 34;
 
@@ -50,23 +51,7 @@ function useCellSize(box: RefObject<HTMLDivElement | null>, weekCount: number) {
 
 export type Lens = "none" | StreakLens | "minutes" | "habit" | "weekday";
 
-const LENSES: { key: Lens; label: string }[] = [
-  { key: "none", label: "Off" },
-  { key: "runs", label: "Streak runs" },
-  { key: "weeks", label: "Goal weeks" },
-  { key: "months", label: "Goal months" },
-  { key: "minutes", label: "Focus ≥" },
-  { key: "habit", label: "Habit" },
-  { key: "weekday", label: "Weekday" },
-];
-
-const OUTCOME_LABEL: Record<string, string> = {
-  lit: "Streak kept",
-  shielded: "Shield used",
-  broken: "Streak broken",
-  rest: "Rest day",
-  pending: "In progress",
-};
+const LENSES: Lens[] = ["none", "runs", "weeks", "months", "minutes", "habit", "weekday"];
 
 function levelFor(minutes: number, thresholds: readonly number[]) {
   let level = 0;
@@ -74,11 +59,6 @@ function levelFor(minutes: number, thresholds: readonly number[]) {
     if (minutes >= t) level = i + 1;
   });
   return level;
-}
-
-function longDate(date: string) {
-  const d = new Date(`${date}T00:00:00Z`);
-  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function weekdayIndex(date: string) {
@@ -97,9 +77,17 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
   const [weekday, setWeekday] = useState(0);
   const [runIndex, setRunIndex] = useState<number | null>(null);
   const [hoverMonth, setHoverMonth] = useState<string | null>(null);
-  const [hover, setHover] = useState<{ day: ActivityDay; x: number; y: number; row: number; band: number } | null>(null);
+  const [hover, setHover] = useState<{
+    day: ActivityDay;
+    x: number;
+    y: number;
+    row: number;
+    band: number;
+  } | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const { m: t, fmt } = useI18n();
+  const longDate = fmt.weekdayDate;
 
   const habitTitle = useMemo(() => new Map(data.habits.map((h) => [h.id, h.title])), [data.habits]);
   const minutesOf = (d: ActivityDay) => (source === "all" ? d.focusMinutes : (d.focusByHabit[source] ?? 0));
@@ -132,9 +120,12 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
         const firstOfMonth = col.find((d) => d && d.date.endsWith("-01"));
         if (i === 0 && !firstOfMonth) return null;
         if (!firstOfMonth) return null;
-        return { month: monthStartOf(firstOfMonth.date), label: MONTHS[Number(firstOfMonth.date.slice(5, 7)) - 1]! };
+        return {
+          month: monthStartOf(firstOfMonth.date),
+          label: fmt.month(firstOfMonth.date),
+        };
       }),
-    [weeks],
+    [weeks, fmt],
   );
 
   const runs = useMemo(() => [...data.runs].sort((a, b) => b.length - a.length), [data.runs]);
@@ -184,21 +175,25 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
     <section className="card flex flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="eyebrow">
-          <Crosshair className="h-3.5 w-3.5" /> Focus map · {data.totals.focusMinutes.toLocaleString()} min this year
+          <Crosshair className="h-3.5 w-3.5" /> {t.focusMap.title(fmt.number(data.totals.focusMinutes))}
         </h2>
       </div>
       {durationHabits.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-zinc-400">Brightness from</span>
+          <span className="text-xs text-zinc-400">{t.focusMap.brightnessFrom}</span>
           <Segmented
-            ariaLabel="Brightness from"
+            ariaLabel={t.focusMap.brightnessFrom}
             size="sm"
             maxPerRow={2}
             maxPerRowWide={4}
             value={source}
             options={[
-              { value: "all", label: "All focus habits" },
-              ...durationHabits.map((h) => ({ value: h.id, label: <span className="truncate normal-case">{h.title}</span>, title: h.title })),
+              { value: "all", label: t.focusMap.allFocusHabits },
+              ...durationHabits.map((h) => ({
+                value: h.id,
+                label: <span className="truncate normal-case">{h.title}</span>,
+                title: h.title,
+              })),
             ]}
             onChange={setSource}
           />
@@ -207,139 +202,145 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
 
       <div ref={scroller} className="flex flex-col gap-3 pt-1" onMouseLeave={() => setHover(null)}>
         {bands.map(([from, to], band) => (
-        <div key={band} className="relative flex gap-2">
-          <div className="flex shrink-0 flex-col pt-[18px] text-[10px] text-zinc-500" style={{ gap: GAP, width: LABEL_COL - 8 }}>
-            {WEEKDAYS.map((w, i) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => {
-                  setWeekday(i);
-                  onLensChange("weekday");
-                }}
-                className={`flex items-center leading-none transition-colors hover:text-zinc-200 ${lens === "weekday" && weekday === i ? "text-accent" : ""}`}
-                style={{ height: DOT }}
-                title={`Highlight every ${w}`}
-              >
-                {i % 2 === 0 ? w : <span className="opacity-0 hover:opacity-100">{w}</span>}
-              </button>
-            ))}
-          </div>
-          <div className="relative">
-            <div className="flex h-[18px] text-[10px] text-zinc-500" style={{ gap: GAP }}>
-              {monthLabels.slice(from, to).map((m, j) => {
-                const i = from + j;
-                // A band that starts mid-month still names that month.
-                if (!m && j === 0 && band > 0 && !monthLabels.slice(i + 1, i + 3).some(Boolean)) {
-                  const d = weeks[i]![0]!;
-                  m = { month: monthStartOf(d.date), label: MONTHS[Number(d.date.slice(5, 7)) - 1]! };
-                }
-                return (
-                <span key={i} className="relative" style={{ width: DOT }}>
-                  {m && (
-                    <span
-                      className={`absolute left-0 top-0 cursor-default whitespace-nowrap transition-colors hover:text-zinc-100 ${hoverMonth === m.month ? "text-accent" : ""}`}
-                      onMouseEnter={() => setHoverMonth(m.month)}
-                      onMouseLeave={() => setHoverMonth(null)}
-                    >
-                      {m.label}
-                    </span>
-                  )}
-                </span>
-                );
-              })}
+          <div key={band} className="relative flex gap-2">
+            <div className="flex shrink-0 flex-col pt-[18px] text-[10px] text-zinc-500" style={{ gap: GAP, width: LABEL_COL - 8 }}>
+              {WEEKDAYS.map((w, i) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => {
+                    setWeekday(i);
+                    onLensChange("weekday");
+                  }}
+                  className={`flex items-center leading-none transition-colors hover:text-zinc-200 ${lens === "weekday" && weekday === i ? "text-accent" : ""}`}
+                  style={{ height: DOT }}
+                  title={t.focusMap.highlightEvery(t.weekdays.long[w])}
+                >
+                  {i % 2 === 0 ? t.weekdays.short[w] : <span className="opacity-0 hover:opacity-100">{t.weekdays.short[w]}</span>}
+                </button>
+              ))}
             </div>
-            <div className="relative flex" style={{ gap: GAP }} role="grid" aria-label="Focus minutes per day">
-              {weeks.slice(from, to).map((col, j) => {
-                const ci = from + j;
-                const colWeek = col[0] ? weekStartOf(col[0].date) : null;
-                return (
-                  <div
-                    key={ci}
-                    role="row"
-                    className={`flex flex-col rounded-[4px] transition-shadow duration-300 ${colWeek && colWeek === pinnedWeek ? "shadow-[0_0_0_2px_rgb(255_184_77/0.35)]" : ""}`}
-                    style={{ gap: GAP }}
-                  >
-                    {col.map((day, ri) => {
-                      if (!day) return <span key={ri} style={{ width: DOT, height: DOT }} />;
-                      const minutes = minutesOf(day);
-                      const level = levelFor(minutes, data.thresholds);
-                      const on = !highlight || highlight.has(day.date);
-                      const lit = Boolean(highlight && on);
-                      const isPinned = pinned === day.date;
-                      const isToday = day.date === data.today;
-                      return (
-                        <span key={day.date} className="animate-dot-in block" style={{ animationDelay: `${ci * 9 + ri * 4}ms` }}>
-                          <button
-                            type="button"
-                            role="gridcell"
-                            aria-label={`${longDate(day.date)}: ${minutes} focus minutes, ${day.completedCount} completions`}
-                            aria-pressed={isPinned}
-                            onMouseEnter={(e) => showHover(e, day, ri, band)}
-                            onFocus={(e) => showHover(e, day, ri, band)}
-                            onBlur={() => setHover(null)}
-                            onClick={() => setPinned(isPinned ? null : day.date)}
-                            className={`relative block rounded-[3px] outline-none transition-all duration-300 ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-coin ${
-                              on ? "opacity-100" : "scale-[0.7] opacity-20"
-                            } ${lit && level >= 3 ? "animate-pulse-soft" : ""} ${isPinned ? "z-10 scale-125 ring-2 ring-coin" : ""} ${
-                              isToday && !isPinned ? "ring-1 ring-zinc-400/70" : ""
-                            }`}
-                            style={{
-                              width: DOT,
-                              height: DOT,
-                              background: LEVEL_COLORS[level],
-                              boxShadow: lit && level < 3 ? "0 0 0 1px rgb(255 184 77 / 0.6)" : undefined,
-                            }}
-                          >
-                            {minutes === 0 && day.completedCount > 0 && (
-                              <span className="absolute inset-[4px] rounded-full bg-zinc-500/70" aria-hidden />
-                            )}
-                          </button>
+            <div className="relative">
+              <div className="flex h-[18px] text-[10px] text-zinc-500" style={{ gap: GAP }}>
+                {monthLabels.slice(from, to).map((m, j) => {
+                  const i = from + j;
+                  // A band that starts mid-month still names that month.
+                  if (!m && j === 0 && band > 0 && !monthLabels.slice(i + 1, i + 3).some(Boolean)) {
+                    const d = weeks[i]![0]!;
+                    m = {
+                      month: monthStartOf(d.date),
+                      label: fmt.month(d.date),
+                    };
+                  }
+                  return (
+                    <span key={i} className="relative" style={{ width: DOT }}>
+                      {m && (
+                        <span
+                          className={`absolute left-0 top-0 cursor-default whitespace-nowrap transition-colors hover:text-zinc-100 ${hoverMonth === m.month ? "text-accent" : ""}`}
+                          onMouseEnter={() => setHoverMonth(m.month)}
+                          onMouseLeave={() => setHoverMonth(null)}
+                        >
+                          {m.label}
                         </span>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-            {hover && hover.band === band && (
-              <div
-                className="animate-fade pointer-events-none absolute z-20 w-max max-w-56 -translate-x-1/2 rounded-lg border border-line bg-base/95 px-2.5 py-1.5 text-[11px] shadow-xl"
-                style={{
-                  left: hover.x,
-                  top: hover.row >= 3 ? hover.y + 18 - 52 : hover.y + 18 + DOT + 6,
-                }}
-              >
-                <p className="font-semibold text-zinc-100">{longDate(hover.day.date)}</p>
-                <p className="text-zinc-400">
-                  <span className="text-accent">{minutesOf(hover.day)} min</span> focus · {hover.day.completedCount} done
-                </p>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
-            )}
+              <div className="relative flex" style={{ gap: GAP }} role="grid" aria-label={t.focusMap.gridLabel}>
+                {weeks.slice(from, to).map((col, j) => {
+                  const ci = from + j;
+                  const colWeek = col[0] ? weekStartOf(col[0].date) : null;
+                  return (
+                    <div
+                      key={ci}
+                      role="row"
+                      className={`flex flex-col rounded-[4px] transition-shadow duration-300 ${colWeek && colWeek === pinnedWeek ? "shadow-[0_0_0_2px_rgb(255_184_77/0.35)]" : ""}`}
+                      style={{ gap: GAP }}
+                    >
+                      {col.map((day, ri) => {
+                        if (!day) return <span key={ri} style={{ width: DOT, height: DOT }} />;
+                        const minutes = minutesOf(day);
+                        const level = levelFor(minutes, data.thresholds);
+                        const on = !highlight || highlight.has(day.date);
+                        const lit = Boolean(highlight && on);
+                        const isPinned = pinned === day.date;
+                        const isToday = day.date === data.today;
+                        return (
+                          <span key={day.date} className="animate-dot-in block" style={{ animationDelay: `${ci * 9 + ri * 4}ms` }}>
+                            <button
+                              type="button"
+                              role="gridcell"
+                              aria-label={t.focusMap.cellLabel(longDate(day.date), minutes, day.completedCount)}
+                              aria-pressed={isPinned}
+                              onMouseEnter={(e) => showHover(e, day, ri, band)}
+                              onFocus={(e) => showHover(e, day, ri, band)}
+                              onBlur={() => setHover(null)}
+                              onClick={() => setPinned(isPinned ? null : day.date)}
+                              className={`relative block rounded-[3px] outline-none transition-all duration-300 ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-coin ${
+                                on ? "opacity-100" : "scale-[0.7] opacity-20"
+                              } ${lit && level >= 3 ? "animate-pulse-soft" : ""} ${isPinned ? "z-10 scale-125 ring-2 ring-coin" : ""} ${
+                                isToday && !isPinned ? "ring-1 ring-zinc-400/70" : ""
+                              }`}
+                              style={{
+                                width: DOT,
+                                height: DOT,
+                                background: LEVEL_COLORS[level],
+                                boxShadow: lit && level < 3 ? "0 0 0 1px rgb(255 184 77 / 0.6)" : undefined,
+                              }}
+                            >
+                              {minutes === 0 && day.completedCount > 0 && (
+                                <span className="absolute inset-[4px] rounded-full bg-zinc-500/70" aria-hidden />
+                              )}
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+              {hover && hover.band === band && (
+                <div
+                  className="animate-fade pointer-events-none absolute z-20 w-max max-w-56 -translate-x-1/2 rounded-lg border border-line bg-base/95 px-2.5 py-1.5 text-[11px] shadow-xl"
+                  style={{
+                    left: hover.x,
+                    top: hover.row >= 3 ? hover.y + 18 - 52 : hover.y + 18 + DOT + 6,
+                  }}
+                >
+                  <p className="font-semibold text-zinc-100">{longDate(hover.day.date)}</p>
+                  <p className="text-zinc-400">
+                    <span className="text-accent">{t.focusMap.hoverLine(minutesOf(hover.day))}</span>
+                    {t.focusMap.hoverDone(hover.day.completedCount)}
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
         ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-zinc-500">
         <span className="flex items-center gap-1">
-          Less
+          {t.focusMap.less}
           {LEVEL_COLORS.map((c, i) => (
             <span
               key={c}
               className="rounded-[3px]"
               style={{ width: DOT, height: DOT, background: c }}
-              title={i === 0 ? "0 min" : `${data.thresholds[i - 1]}+ min`}
+              title={i === 0 ? t.common.minutes(0) : `${data.thresholds[i - 1]}+ ${t.common.min}`}
             />
           ))}
-          More
-          <span className="ml-2 text-zinc-600">({data.thresholds.map((t) => `${t}`).join(" / ")} min)</span>
+          {t.focusMap.more}
+          <span className="ml-2 text-zinc-600">
+            ({data.thresholds.map((x) => `${x}`).join(" / ")} {t.common.min})
+          </span>
         </span>
         <span className="flex items-center gap-1.5">
           <span className="relative inline-block rounded-[3px] bg-[var(--heat-0)]" style={{ width: DOT, height: DOT }}>
             <span className="absolute inset-[4px] rounded-full bg-zinc-500/70" />
           </span>
-          done, no focus time
+          {t.focusMap.doneNoFocus}
         </span>
       </div>
 
@@ -380,26 +381,44 @@ function ExploreBar(props: {
   summary: { days: number; minutes: number } | null;
 }) {
   const { lens, onLensChange } = props;
+  const { m, fmt } = useI18n();
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line bg-base/60 p-3">
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1 text-xs font-semibold text-zinc-300">
-          <Compass className="h-3.5 w-3.5 text-coin" /> Explore
+          <Compass className="h-3.5 w-3.5 text-coin" /> {m.focusMap.explore}
         </span>
-        <Segmented ariaLabel="Explore lens" size="sm" value={lens} options={LENSES.map((l) => ({ value: l.key, label: l.label }))} onChange={onLensChange} />
+        <Segmented
+          ariaLabel={m.focusMap.exploreLens}
+          size="sm"
+          value={lens}
+          options={LENSES.map((l) => ({
+            value: l,
+            label: m.focusMap.lenses[l],
+          }))}
+          onChange={onLensChange}
+        />
       </div>
 
       {lens !== "none" && (
         <div key={lens} className="animate-rise flex flex-wrap items-center gap-2 text-xs text-zinc-400">
           {lens === "minutes" && (
             <div className="flex w-full items-center gap-2">
-              <span className="shrink-0">Days with at least</span>
-              <WheelPicker orientation="horizontal" ariaLabel="Minimum focus minutes" unit="min" className="min-w-0 flex-1 sm:max-w-xs" value={props.minMinutes} options={MIN_MINUTES} onChange={props.setMinMinutes} />
+              <span className="shrink-0">{m.focusMap.atLeast}</span>
+              <WheelPicker
+                orientation="horizontal"
+                ariaLabel={m.focusMap.minFocus}
+                unit={m.common.min}
+                className="min-w-0 flex-1 sm:max-w-xs"
+                value={props.minMinutes}
+                options={MIN_MINUTES}
+                onChange={props.setMinMinutes}
+              />
             </div>
           )}
           {lens === "habit" && (
             <Segmented
-              ariaLabel="Habit"
+              ariaLabel={m.focusMap.habit}
               size="sm"
               maxPerRow={2}
               maxPerRowWide={4}
@@ -410,7 +429,7 @@ function ExploreBar(props: {
                   <span className="truncate normal-case">
                     {h.icon ? `${h.icon} ` : ""}
                     {h.title}
-                    {h.isArchived ? " (archived)" : ""}
+                    {h.isArchived ? m.focusMap.archivedSuffix : ""}
                   </span>
                 ),
                 title: h.title,
@@ -419,39 +438,50 @@ function ExploreBar(props: {
             />
           )}
           {lens === "weekday" && (
-            <Segmented ariaLabel="Weekday" size="sm" maxPerRow={7} value={props.weekday} options={WEEKDAYS.map((w, i) => ({ value: i, label: w }))} onChange={props.setWeekday} />
+            <Segmented
+              ariaLabel={m.focusMap.weekday}
+              size="sm"
+              maxPerRow={7}
+              value={props.weekday}
+              options={WEEKDAYS.map((w, i) => ({
+                value: i,
+                label: m.weekdays.short[w],
+                title: m.weekdays.long[w],
+              }))}
+              onChange={props.setWeekday}
+            />
           )}
           {lens === "runs" && (
             <Segmented
-              ariaLabel="Streak run"
+              ariaLabel={m.focusMap.streakRun}
               size="sm"
               maxPerRow={3}
               maxPerRowWide={6}
               value={props.runIndex ?? -1}
               options={[
-                { value: -1, label: "All 3+ day runs" },
+                { value: -1, label: m.focusMap.allRuns },
                 ...props.runs.slice(0, 5).map((r, i) => ({
                   value: i,
-                  label: `${i === 0 ? "🏆 " : ""}${r.length}d · ${MONTHS[Number(r.start.slice(5, 7)) - 1]} ${Number(r.start.slice(8))}`,
-                  title: `${r.start} → ${r.end}`,
+                  label: `${i === 0 ? "🏆 " : ""}${m.common.daysShort(r.length)} · ${fmt.dayMonth(r.start)}`,
+                  title: `${fmt.dayMonth(r.start)} → ${fmt.dayMonth(r.end)}`,
                 })),
               ]}
               onChange={(i) => props.setRunIndex(i < 0 ? null : i)}
             />
           )}
-          {lens === "weeks" && <span>Weeks with at least the weekly goal of active days.</span>}
-          {lens === "months" && <span>Months with at least the monthly goal of active days.</span>}
+          {lens === "weeks" && <span>{m.focusMap.weeksNote}</span>}
+          {lens === "months" && <span>{m.focusMap.monthsNote}</span>}
         </div>
       )}
 
       <p className="text-[11px] text-zinc-500">
         {props.summary ? (
           <>
-            <span className="font-semibold text-zinc-200">{props.summary.days}</span> days highlighted ·{" "}
-            <span className="font-semibold text-accent">{props.summary.minutes.toLocaleString()}</span> focus min. Hover a month to spotlight it, click a dot for details.
+            <span className="font-semibold text-zinc-200">{props.summary.days}</span> {m.focusMap.highlighted}{" "}
+            <span className="font-semibold text-accent">{fmt.number(props.summary.minutes)}</span> {m.focusMap.focusMinHint}
           </>
         ) : (
-          "Pick a lens to highlight days. Hover a month or click a weekday label to spotlight it, click a dot for details."
+          m.focusMap.pickLens
         )}
       </p>
     </div>
@@ -469,6 +499,8 @@ function DayDetail({
   habitTitle: Map<string, string>;
   onClose: () => void;
 }) {
+  const { m, fmt } = useI18n();
+  const longDate = fmt.weekdayDate;
   const week = data.streaks.weekly.periods.find((p) => p.start === weekStartOf(day.date));
   const month = data.streaks.monthly.periods.find((p) => p.start === monthStartOf(day.date));
   const focus = Object.entries(day.focusByHabit).sort((a, b) => b[1] - a[1]);
@@ -481,24 +513,33 @@ function DayDetail({
           <div>
             <p className="text-sm font-bold text-zinc-100">{longDate(day.date)}</p>
             <p className="text-xs text-zinc-500">
-              {day.outcome ? OUTCOME_LABEL[day.outcome] ?? day.outcome : "No record"} · {day.completedCount}/{day.dueCount || day.completedCount} done
-              {day.taskCount > 0 && ` · ${day.taskCount} task${day.taskCount > 1 ? "s" : ""}`}
+              {m.focusMap.dayLine(
+                day.outcome ? (m.focusMap.outcomes[day.outcome] ?? day.outcome) : m.focusMap.noRecord,
+                day.completedCount,
+                day.dueCount || day.completedCount,
+              )}
+              {day.taskCount > 0 && m.focusMap.taskCount(day.taskCount)}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-surface hover:text-zinc-200" aria-label="Close day details">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded p-1 text-zinc-500 hover:bg-surface hover:text-zinc-200"
+            aria-label={m.focusMap.closeDay}
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
         <p className="stat-value text-3xl text-accent">
-          {day.focusMinutes} <span className="text-sm font-medium text-zinc-400">focus min</span>
+          {day.focusMinutes} <span className="text-sm font-medium text-zinc-400">{m.focusMap.focusMin}</span>
         </p>
         <div className="flex flex-col gap-1.5">
-          {focus.length === 0 && <p className="text-xs text-zinc-500">No focus time logged.</p>}
+          {focus.length === 0 && <p className="text-xs text-zinc-500">{m.focusMap.noFocus}</p>}
           {focus.map(([id, minutes]) => (
             <div key={id} className="text-xs">
               <div className="flex justify-between text-zinc-300">
-                <span className="truncate">{habitTitle.get(id) ?? "Habit"}</span>
-                <span className="text-zinc-500">{minutes} min</span>
+                <span className="truncate">{habitTitle.get(id) ?? m.focusMap.habitFallback}</span>
+                <span className="text-zinc-500">{m.common.minutes(minutes)}</span>
               </div>
               <div className="meter mt-1 bg-surface">
                 <div className="bar-fill meter-fill" style={{ width: `${(minutes / maxFocus) * 100}%` }} />
@@ -508,25 +549,26 @@ function DayDetail({
         </div>
       </div>
       <div className="flex flex-col gap-2 text-xs">
-        <p className="eyebrow">Completed</p>
+        <p className="eyebrow">{m.focusMap.completed}</p>
         <ul className="stagger flex flex-wrap gap-1.5">
-          {day.habitIds.length === 0 && <li className="text-zinc-500">No habits completed.</li>}
+          {day.habitIds.length === 0 && <li className="text-zinc-500">{m.focusMap.noHabits}</li>}
           {day.habitIds.map((id) => (
             <li key={id} className="rounded-full border border-line bg-surface px-2 py-0.5 text-zinc-300">
-              {habitTitle.get(id) ?? "Habit"}
+              {habitTitle.get(id) ?? m.focusMap.habitFallback}
             </li>
           ))}
         </ul>
         {week && (
           <p className="mt-1 text-zinc-400">
-            Week: <span className={week.met ? "font-semibold text-coin" : ""}>{week.activeDays}/{week.target} active days</span>
-            {week.met ? " ✓" : week.inProgress ? " (in progress)" : ""}
+            {m.focusMap.week} <span className={week.met ? "font-semibold text-coin" : ""}>{m.focusMap.activeDays(week.activeDays, week.target)}</span>
+            {week.met ? " ✓" : week.inProgress ? m.focusMap.inProgress : ""}
           </p>
         )}
         {month && (
           <p className="text-zinc-400">
-            Month: <span className={month.met ? "font-semibold text-info" : ""}>{month.activeDays}/{month.target} active days</span>
-            {month.met ? " ✓" : month.inProgress ? " (in progress)" : ""}
+            {m.focusMap.month}{" "}
+            <span className={month.met ? "font-semibold text-info" : ""}>{m.focusMap.activeDays(month.activeDays, month.target)}</span>
+            {month.met ? " ✓" : month.inProgress ? m.focusMap.inProgress : ""}
           </p>
         )}
       </div>

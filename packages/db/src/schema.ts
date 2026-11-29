@@ -23,6 +23,8 @@ export const users = pgTable("users", {
   timezone: text("timezone").notNull().default("UTC"),
   dayResetHour: integer("day_reset_hour").notNull().default(4),
   minimalistMode: boolean("minimalist_mode").notNull().default(false),
+  /** Interface language ("vi", "en"). Null = follow the browser or device. */
+  locale: text("locale"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

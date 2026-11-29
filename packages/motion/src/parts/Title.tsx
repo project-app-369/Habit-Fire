@@ -12,6 +12,8 @@ export function Title({ text, sub, start = 8, color = C.text, size = 60 }: { tex
           fontWeight: 700,
           fontSize: size,
           letterSpacing: -0.5,
+          // Room for stacked Vietnamese tone marks (e.g. "Ấ", "Ỗ").
+          lineHeight: 1.25,
           color,
           opacity: interpolate(frame - start, [0, 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
           translate: `0 ${interpolate(frame - start, [0, 12], [36, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) })}px`,
@@ -26,6 +28,7 @@ export function Title({ text, sub, start = 8, color = C.text, size = 60 }: { tex
             fontFamily: BODY_FONT,
             fontWeight: 600,
             fontSize: size * 0.4,
+            lineHeight: 1.4,
             color: C.muted,
             opacity: interpolate(frame - start - 8, [0, 8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
           }}

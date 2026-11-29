@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { getTrait } from "@habit-fire/core";
+import { getTrait, traitShort } from "@habit-fire/core";
 import { CalendarCheck, Clock, Target, Trophy } from "lucide-react";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { AppShell } from "@/components/AppShell";
@@ -12,14 +12,18 @@ import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
 import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 export default function StreaksPage() {
   const [data, setData] = useState<ActivityData | null>(null);
   const [lens, setLens] = useState<Lens>("none");
   const toast = useToast();
+  const { m, fmt } = useI18n();
 
   useEffect(() => {
-    api<ActivityData>("/api/activity").then(setData).catch((e) => toast("error", e.message));
+    api<ActivityData>("/api/activity")
+      .then(setData)
+      .catch((e) => toast("error", e.message));
   }, [toast]);
 
   if (!data) {
@@ -47,14 +51,14 @@ export default function StreaksPage() {
       <TraitStreaks streaks={data.streaks.traits} />
 
       <section className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tile icon={<Clock className="h-4 w-4 text-accent" />} label="Focus minutes" value={totals.focusMinutes} />
-        <Tile icon={<Target className="h-4 w-4 text-coin" />} label="Avg per focus day" value={totals.avgFocusPerFocusDay} suffix="min" />
-        <Tile icon={<CalendarCheck className="h-4 w-4 text-accent" />} label="Active days" value={totals.activeDays} />
+        <Tile icon={<Clock className="h-4 w-4 text-accent" />} label={m.streaks.focusMinutes} value={totals.focusMinutes} />
+        <Tile icon={<Target className="h-4 w-4 text-coin" />} label={m.streaks.avgPerDay} value={totals.avgFocusPerFocusDay} suffix={m.common.min} />
+        <Tile icon={<CalendarCheck className="h-4 w-4 text-accent" />} label={m.streaks.activeDays} value={totals.activeDays} />
         <Tile
           icon={<Trophy className="h-4 w-4 text-info" />}
-          label={totals.bestDay ? `Best day · ${totals.bestDay.date}` : "Best day"}
+          label={totals.bestDay ? m.streaks.bestDayOn(fmt.dayMonth(totals.bestDay.date)) : m.streaks.bestDay}
           value={totals.bestDay?.focusMinutes ?? 0}
-          suffix="min"
+          suffix={m.common.min}
         />
       </section>
     </AppShell>
@@ -78,17 +82,18 @@ type TraitStreak = ActivityData["streaks"]["traits"][number];
 
 /** One weekly streak per trait: weeks in a row with at least two active days for that trait. */
 function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
+  const { m, fmt } = useI18n();
   const active = streaks.filter((s) => s.longest > 0 || s.thisWeekDays > 0).sort((a, b) => b.current - a.current || b.longest - a.longest);
   if (active.length === 0) return null;
   return (
     <section className="card flex flex-col gap-3 p-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="eyebrow">Trait streaks</h2>
+        <h2 className="eyebrow">{m.streaks.traitStreaks}</h2>
         <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
-          Traits
+          {m.streaks.traitsLink}
         </Link>
       </div>
-      <p className="-mt-1 text-[11px] text-zinc-500">Weeks in a row with at least {active[0]!.target} active days for each trait. They count toward evolution gates.</p>
+      <p className="-mt-1 text-[11px] text-zinc-500">{m.streaks.traitStreaksNote(active[0]!.target)}</p>
       <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {active.map((s) => {
           const def = getTrait(s.trait)!;
@@ -99,16 +104,16 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate text-zinc-100">{def.short}</span>
+                  <span className="truncate text-zinc-100">{traitShort(m, s.trait)}</span>
                   <span className="shrink-0 text-xs text-zinc-400">
-                    <span className="stat-value text-sm text-zinc-100">{s.current}</span> wk · best {s.longest}
+                    <span className="stat-value text-sm text-zinc-100">{s.current}</span> {m.streaks.wkBest(s.longest)}
                   </span>
                 </div>
-                <div className="mt-1 flex items-end gap-0.5" aria-label={`Last ${s.weeks.length} weeks`}>
+                <div className="mt-1 flex items-end gap-0.5" aria-label={m.streaks.lastWeeks(s.weeks.length)}>
                   {s.weeks.map((w) => (
                     <span
                       key={w.start}
-                      title={`Week of ${w.start}: ${w.activeDays} active day${w.activeDays === 1 ? "" : "s"}`}
+                      title={m.streaks.weekOf(fmt.dayMonth(w.start), w.activeDays)}
                       className="h-2 flex-1 rounded-[2px]"
                       style={{
                         background: w.met ? def.color : w.inProgress ? "transparent" : "var(--line)",

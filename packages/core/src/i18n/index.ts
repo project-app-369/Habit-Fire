@@ -78,6 +78,8 @@ export function formatters(locale: Locale) {
     weekday: (d: string | Date) => dtf({ weekday: "long" }).format(asDate(d)),
     /** "Nov" / "thg 11" */
     month: (d: string | Date) => dtf({ month: "short" }).format(asDate(d)),
+    /** Tightest month label for small grids: "N" in Vietnamese is "T11", English stays "Nov". */
+    monthTiny: (d: string | Date) => (tag.startsWith("vi") ? `T${asDate(d).getUTCMonth() + 1}` : dtf({ month: "short" }).format(asDate(d))),
     /** "November 2026" / "tháng 11 năm 2026" */
     monthYear: (d: string | Date) => dtf({ month: "long", year: "numeric" }).format(asDate(d)),
     /** Clock time in the device's zone, e.g. "14:05". */

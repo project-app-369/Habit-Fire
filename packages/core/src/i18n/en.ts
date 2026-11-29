@@ -65,6 +65,7 @@ export const en = {
     profile: "Profile",
     rewards: "Rewards",
     journey: "Journey",
+    settings: "Settings",
     sidebar: "Sidebar",
     main: "Main",
     homeToday: "Habit Fire, Today",
@@ -78,6 +79,7 @@ export const en = {
       traits: "Traits",
       streaks: "Streaks",
       profile: "Profile",
+      journey: "Journey",
     },
   },
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { TRAIT_WEEK_TARGET, appearanceCaption, getTrait, tierName, traitName, traitShort } from "@habit-fire/core";
-import { Check, ChevronDown, Lock } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Segmented } from "@/components/ui/Segmented";
@@ -117,7 +117,14 @@ export default function TraitsPage() {
   const easing = data.traits.filter((t) => t.trend.direction === "down").map((t) => traitShort(m, t.key));
 
   return (
-    <AppShell>
+    <AppShell
+      actions={
+        // Phones have no Streaks tab; it opens from here instead.
+        <Link href="/streaks" className="shell-action sm:hidden" aria-label={m.nav.streaks} title={m.nav.streaks}>
+          <CalendarDays className="h-5 w-5" />
+        </Link>
+      }
+    >
       {started.length === 0 ? (
         <EmptyState
           glyph="radar"

@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { messagesFor, type Locale } from "@habit-fire/core";
+import { ChevronLeft } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { LanguagePicker } from "@/components/LanguagePicker";
+import { useToast } from "@/components/Toasts";
+import { api, type ProfileData } from "@/lib/api";
+import { setAccountUser, useI18n } from "@/lib/i18n";
+
+type User = ProfileData["user"];
+
+const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
+
+/** Settings live on their own page, opened from the gear on Profile, so Profile stays a summary. */
+export default function SettingsPage() {
+  const [user, setUser] = useState<User | null>(null);
+  const toast = useToast();
+  const { m } = useI18n();
+
+  useEffect(() => {
+    api<{ user: User }>("/api/me")
+      .then((r) => setUser(r.user))
+      .catch((e: Error) => toast("error", e.message));
+  }, [toast]);
+
+  return (
+    <AppShell>
+      <Link href="/profile" className="-mt-1 flex w-fit items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200">
+        <ChevronLeft className="h-4 w-4" /> {m.nav.profile}
+      </Link>
+      {user ? (
+        <SettingsForm
+          user={user}
+          onSaved={(u) => {
+            setUser(u);
+            setAccountUser(u);
+          }}
+        />
+      ) : (
+        <div className="skeleton h-64" />
+      )}
+    </AppShell>
+  );
+}
+
+function SettingsForm({ user, onSaved }: { user: User; onSaved: (u: User) => void }) {
+  const [displayName, setDisplayName] = useState(user.displayName);
+  const [timezone, setTimezone] = useState(user.timezone);
+  const [dayResetHour, setDayResetHour] = useState(user.dayResetHour);
+  const toast = useToast();
+  const { m } = useI18n();
+
+  async function saveLocale(locale: Locale) {
+    try {
+      const res = await api<{ user: User }>("/api/settings", {
+        method: "PATCH",
+        body: { locale },
+      });
+      onSaved(res.user);
+      toast("info", messagesFor(locale).profile.languageSaved);
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    try {
+      const res = await api<{ user: User }>("/api/settings", { method: "PATCH", body: { displayName, timezone, dayResetHour } });
+      onSaved(res.user);
+      toast("info", m.common.settingsSaved);
+    } catch (err) {
+      toast("error", (err as Error).message);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-3">
+      <h2 className="eyebrow sm:col-span-3">{m.profile.settings}</h2>
+      <div className="flex flex-col gap-1 sm:col-span-3">
+        <LanguagePicker onChange={saveLocale} className="sm:max-w-sm" />
+        <span className="text-[11px] text-zinc-500">{m.profile.languageHint}</span>
+      </div>
+      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+        {m.profile.name}
+        <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+        {m.profile.timezone}
+        <input className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Saigon" />
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+        {m.profile.dayStarts}
+        <WheelPicker rows={3} ariaLabel={m.profile.dayStarts} value={dayResetHour} options={DAY_HOURS} onChange={setDayResetHour} />
+      </label>
+      <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">{m.profile.saveSettings}</button>
+    </form>
+  );
+}

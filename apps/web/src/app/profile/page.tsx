@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { TRAITS, badgeText, messagesFor, tierName, traitShort, type Locale } from "@habit-fire/core";
-import { ChevronRight, Flag, LogOut, Shield } from "lucide-react";
+import { TRAITS, badgeText, tierName, traitShort } from "@habit-fire/core";
+import { ChevronRight, Flag, LogOut, Settings, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
 import { ProfileSilhouette } from "@/components/art/Decoration";
 import { CoinIcon } from "@/components/art/Coin";
@@ -13,11 +12,8 @@ import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
-import { LanguagePicker } from "@/components/LanguagePicker";
 import { DayHistory } from "@/components/DayHistory";
-import { setAccountUser, useI18n } from "@/lib/i18n";
-
-const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
+import { useI18n } from "@/lib/i18n";
 
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -56,7 +52,13 @@ export default function ProfilePage() {
   const earned = data.badges.filter((b) => b.unlockedAt).length;
 
   return (
-    <AppShell>
+    <AppShell
+      actions={
+        <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
+          <Settings className="h-5 w-5" />
+        </Link>
+      }
+    >
       <section className="card relative overflow-hidden p-4 sm:p-5">
         <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
         <div className="relative flex min-w-0 flex-col gap-2">
@@ -186,14 +188,6 @@ export default function ProfilePage() {
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
 
-      <Settings
-        data={data}
-        onSaved={(user) => {
-          setData({ ...data, user });
-          setAccountUser(user);
-        }}
-      />
-
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
@@ -216,60 +210,5 @@ function Metric({ label, value, suffix }: { label: string; value: number; suffix
       </p>
       <p className="text-xs text-zinc-500">{label}</p>
     </div>
-  );
-}
-
-function Settings({ data, onSaved }: { data: ProfileData; onSaved: (u: ProfileData["user"]) => void }) {
-  const [displayName, setDisplayName] = useState(data.user.displayName);
-  const [timezone, setTimezone] = useState(data.user.timezone);
-  const [dayResetHour, setDayResetHour] = useState(data.user.dayResetHour);
-  const toast = useToast();
-  const { m } = useI18n();
-
-  async function saveLocale(locale: Locale) {
-    try {
-      const res = await api<{ user: ProfileData["user"] }>("/api/settings", {
-        method: "PATCH",
-        body: { locale },
-      });
-      onSaved(res.user);
-      toast("info", messagesFor(locale).profile.languageSaved);
-    } catch (err) {
-      toast("error", (err as Error).message);
-    }
-  }
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    try {
-      const res = await api<{ user: ProfileData["user"] }>("/api/settings", { method: "PATCH", body: { displayName, timezone, dayResetHour } });
-      onSaved(res.user);
-      toast("info", m.common.settingsSaved);
-    } catch (err) {
-      toast("error", (err as Error).message);
-    }
-  }
-
-  return (
-    <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-3">
-      <h2 className="eyebrow sm:col-span-3">{m.profile.settings}</h2>
-      <div className="flex flex-col gap-1 sm:col-span-3">
-        <LanguagePicker onChange={saveLocale} className="sm:max-w-sm" />
-        <span className="text-[11px] text-zinc-500">{m.profile.languageHint}</span>
-      </div>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        {m.profile.name}
-        <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        {m.profile.timezone}
-        <input className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Saigon" />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        {m.profile.dayStarts}
-        <WheelPicker rows={3} ariaLabel={m.profile.dayStarts} value={dayResetHour} options={DAY_HOURS} onChange={setDayResetHour} />
-      </label>
-      <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">{m.profile.saveSettings}</button>
-    </form>
   );
 }

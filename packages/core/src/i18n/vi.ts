@@ -60,6 +60,7 @@ export const vi: Messages = {
     profile: "Hồ sơ",
     rewards: "Phần thưởng",
     journey: "Hành trình",
+    settings: "Cài đặt",
     sidebar: "Thanh bên",
     main: "Điều hướng chính",
     homeToday: "Habit Fire, Hôm nay",
@@ -72,6 +73,7 @@ export const vi: Messages = {
       traits: "Phẩm chất",
       streaks: "Chuỗi",
       profile: "Hồ sơ",
+      journey: "Hành trình",
     },
   },
 

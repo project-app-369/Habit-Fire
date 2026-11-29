@@ -1,5 +1,5 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect } from "react";
 import {
   ChevronDown,
@@ -18,21 +18,17 @@ import {
   numberOptions,
   numberRange,
 } from "@/components/ui/WheelPicker";
-
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
-
 const PHASE_LABEL: Record<FocusPhase, string> = {
   focus: "Focus",
   short: "Short break",
   long: "Long break",
 };
-
 export function clock(sec: number) {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
-
 /** Circular countdown; the arc empties as the block runs. */
 export function TimerRing({
   size,
@@ -47,6 +43,7 @@ export function TimerRing({
   phase: FocusPhase;
   children?: React.ReactNode;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const color = phase === "focus" ? "var(--accent)" : "var(--info)";
@@ -83,12 +80,11 @@ export function TimerRing({
     </div>
   );
 }
-
 /** Mini player that follows the user across tabs, plus the full-screen focus view. */
 export function FocusDock() {
+  const { t: tx, localeTag } = useLocale();
   const f = useFocus();
   const { timer, remaining, running, sheetOpen, setSheetOpen } = f;
-
   useEffect(() => {
     if (!timer) return;
     const base = "ASCEND";
@@ -97,19 +93,16 @@ export function FocusDock() {
       document.title = base;
     };
   }, [timer, remaining]);
-
   // Leave room at the bottom of the page so the mini player never hides the last rows.
   const docked = !!timer;
   useEffect(() => {
     document.body.toggleAttribute("data-focus-dock", docked);
     return () => document.body.removeAttribute("data-focus-dock");
   }, [docked]);
-
   if (!timer) return null;
   const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
   const isBreak = timer.phase !== "focus";
   const ready = timer.phase === "focus" && !timer.startedAt;
-
   return (
     <>
       {!sheetOpen && (
@@ -119,7 +112,7 @@ export function FocusDock() {
               type="button"
               onClick={() => setSheetOpen(true)}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
-              aria-label="Open focus timer"
+              aria-label={tx("Open focus timer")}
             >
               <TimerRing
                 size={40}
@@ -140,7 +133,7 @@ export function FocusDock() {
                   {clock(remaining)}
                 </span>
                 <span className="block truncate text-[11px] text-zinc-500">
-                  {PHASE_LABEL[timer.phase]}
+                  {<LocaleText text={PHASE_LABEL[timer.phase]} />}
                   {timer.target ? ` · ${timer.target.title}` : ""}
                 </span>
               </span>
@@ -161,7 +154,7 @@ export function FocusDock() {
               type="button"
               className="tap rounded-full p-2 text-zinc-500 hover:bg-base"
               onClick={f.stop}
-              aria-label="Stop timer"
+              aria-label={tx("Stop timer")}
             >
               <Square className="h-4 w-4" />
             </button>
@@ -173,7 +166,7 @@ export function FocusDock() {
         <Sheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title="Focus timer"
+          title={tx("Focus timer")}
         >
           <div className="focus-sheet flex flex-col items-center gap-5 py-3">
             <div
@@ -184,21 +177,21 @@ export function FocusDock() {
               <p
                 className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}
               >
-                {PHASE_LABEL[timer.phase]}
+                {<LocaleText text={PHASE_LABEL[timer.phase]} />}
               </p>
               <button
                 type="button"
                 className="icon-btn"
                 onClick={() => setSheetOpen(false)}
-                aria-label="Minimise"
-                title="Keep running in the background"
+                aria-label={tx("Minimise")}
+                title={tx("Keep running in the background")}
               >
                 <ChevronDown className="h-5 w-5" />
               </button>
             </div>
 
             <p className="max-w-full truncate text-center text-[1rem] font-semibold text-zinc-200">
-              {timer.target?.title ?? "Free focus"}
+              {timer.target?.title ?? tx("Free focus")}
             </p>
 
             <TimerRing
@@ -213,15 +206,15 @@ export function FocusDock() {
                 {clock(remaining)}
               </span>
               <span className="mt-1 text-xs text-zinc-500">
-                {running ? "running" : ready ? "ready" : "paused"}
+                {running ? tx("running") : ready ? tx("ready") : tx("paused")}
               </span>
             </TimerRing>
 
             {ready && (
               <WheelPicker
                 orientation="horizontal"
-                ariaLabel="Focus length"
-                unit="min"
+                ariaLabel={tx("Focus length")}
+                unit={tx("min")}
                 className="w-full max-w-xs"
                 value={Math.round(timer.plannedSec / 60)}
                 options={numberOptions(
@@ -236,7 +229,7 @@ export function FocusDock() {
                 type="button"
                 className="btn btn-ghost h-12 w-12 rounded-full p-0"
                 onClick={f.stop}
-                aria-label="Stop"
+                aria-label={tx("Stop")}
               >
                 <Square className="h-5 w-5" />
               </button>
@@ -264,19 +257,23 @@ export function FocusDock() {
 
             <div className="flex w-full items-center justify-between border-t border-line pt-4 text-xs text-zinc-500">
               <span>
-                Run:{" "}
+                <LocaleText text={"Run:"} />{" "}
                 {"🍅".repeat(Math.min(timer.cycle, 8)) || "no pomodoros yet"}
               </span>
               {f.summary && (
                 <span>
-                  Today: {f.summary.pomodoros} 🍅 ·{" "}
+                  <LocaleText text={"Today: "} />
+                  {f.summary.pomodoros} 🍅 ·{" "}
                   {formatMinutes(Math.round(f.summary.seconds / 60))}
                 </span>
               )}
             </div>
             <p className="-mt-2 text-center text-[11px] text-zinc-600">
-              Stopping after a minute or more still saves the focus time. Full
-              pomodoros count toward the task.
+              <LocaleText
+                text={
+                  "Stopping after a minute or more still saves the focus time. Full pomodoros count toward the task."
+                }
+              />
             </p>
           </div>
         </Sheet>

@@ -1,11 +1,12 @@
 "use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { JOURNEY_STAGES } from "@habit-fire/core";
 import type { getJourney } from "@habit-fire/db";
 import { api } from "@/lib/api";
-
 export function JourneyPrompt() {
+  const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<Awaited<
     ReturnType<typeof getJourney>
   > | null>(null);
@@ -23,17 +24,20 @@ export function JourneyPrompt() {
       <div>
         <p className="eyebrow">
           {chapter
-            ? `Chapter ${chapter.number} · ${JOURNEY_STAGES.find((s) => s.key === chapter.stage)?.title}`
-            : "Your development cycle"}
+            ? `${tx("Chapter")} ${chapter.number} · ${tx(JOURNEY_STAGES.find((s) => s.key === chapter.stage)?.title ?? "")}`
+            : tx("Your development cycle")}
         </p>
         <p className="mt-1 text-sm text-zinc-300">
           {chapter?.stage === "resilience"
-            ? chapter.plan.minimum || "Make returning small enough to begin."
+            ? chapter.plan.minimum ||
+              tx("Make returning small enough to begin.")
             : chapter?.plan.nextStep ||
-              "Find your reason. Choose one small action."}
+              tx("Find your reason. Choose one small action.")}
         </p>
       </div>
-      <span className="text-xs text-accent">Open Journey →</span>
+      <span className="text-xs text-accent">
+        <LocaleText text={"Open Journey \u2192"} />
+      </span>
     </Link>
   );
 }

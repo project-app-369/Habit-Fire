@@ -1,6 +1,6 @@
 "use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useId } from "react";
-
 /** Faceted identity mark; decorative, independent of earned XP. */
 export function Crystal({
   className = "",
@@ -9,6 +9,7 @@ export function Crystal({
   className?: string;
   size?: number;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const id = useId().replace(/:/g, "");
   return (
     <svg
@@ -78,7 +79,6 @@ export function Crystal({
     </svg>
   );
 }
-
 export function AscendAvatar({
   className = "",
   size = 112,
@@ -86,6 +86,7 @@ export function AscendAvatar({
   className?: string;
   size?: number;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <div
       className={`ascend-avatar ${className}`}

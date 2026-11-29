@@ -1,5 +1,9 @@
 # Codex change record
 
+## Vietnamese / English and local Vietnamese fonts
+
+Added persistent Vietnamese/English selection across the Codex interface, locale-aware calendar captions and a shared translation catalog. Replaced interface fonts with local Be Vietnam Pro and Noto Serif subsets, adjusted line heights for accents and refreshed offline font caching. Language changes preserve unsaved input. See [implementation and validation](CODEX-I18N.md).
+
 ## Mobile UX and dominant-trait theme
 
 Codex now follows the dominant trait's palette, uses a simpler avatar and aligned, keyboard-accessible radar icons, and exposes calendar-month comparisons. Timer restoration/protection, modal focus, mobile scroll clearance and saving feedback were repaired. See [mobile QA and flow evidence](ASCEND-MOBILE-QA.md).

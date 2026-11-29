@@ -1,5 +1,5 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -23,9 +23,9 @@ import { JourneyMilestones } from "@/components/ascend/JourneyMilestones";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
-
 type Data = Awaited<ReturnType<typeof getJourney>>;
 export default function JourneyPage() {
+  const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<Data | null>(null);
   const [plan, setPlan] = useState<JourneyPlan | null>(null);
   const [view, setView] = useState<JourneyStage>("inspiration");
@@ -71,9 +71,9 @@ export default function JourneyPage() {
       <AppShell>
         {error ? (
           <p role="alert" className="card p-5">
-            {error}{" "}
+            {tx(error)}{" "}
             <button className="btn" onClick={() => window.location.reload()}>
-              Retry
+              <LocaleText text={"Retry"} />
             </button>
           </p>
         ) : (
@@ -94,12 +94,12 @@ export default function JourneyPage() {
     maxLength: number,
   ) => (
     <label className="journey-field">
-      {label}
+      {tx(label)}
       <textarea
         rows={key === "why" ? 3 : 2}
         maxLength={maxLength}
         value={plan[key]}
-        placeholder={placeholder}
+        placeholder={tx(placeholder)}
         disabled={locked || busy}
         onChange={(e) => update(key, e.target.value)}
       />
@@ -113,34 +113,47 @@ export default function JourneyPage() {
         className={`card journey-hero ${locked ? "journey-achieved" : ""}`}
       >
         <div className="flex items-center gap-2 text-xs text-zinc-400">
-          <Compass size={16} /> ASCEND · CHƯƠNG {String(chapter.number).padStart(2, "0")}
+          <Compass size={16} />
+          <LocaleText text={" ASCEND \u00B7 CH\u01AF\u01A0NG "} />
+          {String(chapter.number).padStart(2, "0")}
         </div>
         <h2 className="mt-3 font-display text-2xl font-semibold sm:text-3xl">
           {chapter.plan.title}
         </h2>
         <p className="mt-2 max-w-xl text-sm text-zinc-400">
-          Từng hành động nhỏ, một hành trình lớn. Nhìn thấy con người bạn đang trở thành.
+          <LocaleText
+            text={
+              "T\u1EEBng h\u00E0nh \u0111\u1ED9ng nh\u1ECF, m\u1ED9t h\u00E0nh tr\u00ECnh l\u1EDBn. Nh\u00ECn th\u1EA5y con ng\u01B0\u1EDDi b\u1EA1n \u0111ang tr\u1EDF th\u00E0nh."
+            }
+          />
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3 text-xs">
           <span className="journey-pill">
             {locked
-              ? "Chapter achieved"
-              : JOURNEY_STAGES.find((s) => s.key === chapter.stage)!.title}
+              ? tx("Chapter achieved")
+              : tx(JOURNEY_STAGES.find((s) => s.key === chapter.stage)!.title)}
           </span>
           <span>
-            {data.evidence.completions}/{chapter.plan.target} linked actions
+            {data.evidence.completions}/{chapter.plan.target}
+            <LocaleText text={" linked actions"} />
           </span>
-          <span>{data.evidence.steadyDays}/7 steady days</span>
+          <span>
+            {data.evidence.steadyDays}
+            <LocaleText text="/7 steady days" />
+          </span>
         </div>
         <progress
           className="journey-progress mt-3"
           value={Math.min(data.evidence.completions, chapter.plan.target)}
           max={chapter.plan.target}
-          aria-label="Chapter action target"
+          aria-label={tx("Chapter action target")}
         />
       </section>
-      <JourneyMilestones chapter={chapter} completions={data.evidence.completions} />
-      <nav aria-label="Development cycle" className="journey-cycle">
+      <JourneyMilestones
+        chapter={chapter}
+        completions={data.evidence.completions}
+      />
+      <nav aria-label={tx("Development cycle")} className="journey-cycle">
         {JOURNEY_STAGES.map((s, i) => (
           <button
             key={s.key}
@@ -152,16 +165,18 @@ export default function JourneyPage() {
             }
           >
             <span>{String(i + 1).padStart(2, "0")}</span>
-            {s.title}
+            {tx(s.title)}
             {s.key === chapter.stage && (
-              <span className="sr-only">Current chapter stage</span>
+              <span className="sr-only">
+                <LocaleText text={"Current chapter stage"} />
+              </span>
             )}
           </button>
         ))}
       </nav>
       {error && (
         <p role="alert" className="card border-red-400/40 p-4 text-sm">
-          {error}
+          {tx(error)}
         </p>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -173,9 +188,15 @@ export default function JourneyPage() {
           }}
         >
           <div>
-            <p className="eyebrow">YOUR DEVELOPMENT CYCLE</p>
-            <h2 className="mt-2 text-xl font-semibold">{stage.title}</h2>
-            <p className="mt-2 text-sm text-zinc-400">{stage.hint}</p>
+            <p className="eyebrow">
+              <LocaleText text={"YOUR DEVELOPMENT CYCLE"} />
+            </p>
+            <h2 className="mt-2 text-xl font-semibold">
+              {<LocaleText text={stage.title} />}
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              {<LocaleText text={stage.hint} />}
+            </p>
           </div>
           {view === "inspiration" && (
             <>
@@ -187,7 +208,10 @@ export default function JourneyPage() {
               )}
               {plan.inspirations.map((item, index) => (
                 <fieldset key={index} className="journey-inspiration">
-                  <legend className="meta">Inspiration {index + 1}</legend>
+                  <legend className="meta">
+                    <LocaleText text={"Inspiration "} />
+                    {index + 1}
+                  </legend>
                   {item.imageUrl && (
                     <img
                       src={item.imageUrl}
@@ -199,13 +223,13 @@ export default function JourneyPage() {
                   )}
                   {(["quote", "roleModel", "imageUrl"] as const).map((key) => (
                     <label key={key} className="journey-field">
-                      {
+                      {tx(
                         {
                           quote: "Words to return to",
                           roleModel: "Role model",
                           imageUrl: "Image URL (HTTPS)",
-                        }[key]
-                      }
+                        }[key],
+                      )}
                       <input
                         disabled={locked || busy}
                         type={key === "imageUrl" ? "url" : "text"}
@@ -240,7 +264,7 @@ export default function JourneyPage() {
                         )
                       }
                     >
-                      Remove
+                      <LocaleText text={"Remove"} />
                     </button>
                   )}
                 </fieldset>
@@ -257,7 +281,8 @@ export default function JourneyPage() {
                     ])
                   }
                 >
-                  <Bookmark size={15} /> Save an inspiration
+                  <Bookmark size={15} />
+                  <LocaleText text={" Save an inspiration"} />
                 </button>
               )}
             </>
@@ -272,7 +297,7 @@ export default function JourneyPage() {
               )}
               <fieldset>
                 <legend className="journey-field">
-                  Traits to practise (up to three)
+                  <LocaleText text={"Traits to practise (up to three)"} />
                 </legend>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {TRAITS.map((t) => (
@@ -296,13 +321,15 @@ export default function JourneyPage() {
                         )
                       }
                     >
-                      {t.short}
+                      {tx(t.short)}
                     </button>
                   ))}
                 </div>
               </fieldset>
               <label className="journey-field">
-                Goal: completed actions linked to these traits
+                <LocaleText
+                  text={"Goal: completed actions linked to these traits"}
+                />
                 <input
                   type="number"
                   min={1}
@@ -314,10 +341,11 @@ export default function JourneyPage() {
                 />
               </label>
               <p className="text-xs text-zinc-500">
-                Only task/habit completions since this chapter began count. A
-                minimum completion counts as showing up. The target measures
-                practice; you decide whether it achieved your intended outcome
-                in the review.
+                <LocaleText
+                  text={
+                    "Only task/habit completions since this chapter began count. A minimum completion counts as showing up. The target measures practice; you decide whether it achieved your intended outcome in the review."
+                  }
+                />
               </p>
             </>
           )}
@@ -336,7 +364,8 @@ export default function JourneyPage() {
                 300,
               )}
               <Link href="/tasks" className="btn">
-                Plan the step <ArrowRight size={14} />
+                <LocaleText text={"Plan the step "} />
+                <ArrowRight size={14} />
               </Link>
             </>
           )}
@@ -348,18 +377,21 @@ export default function JourneyPage() {
               </p>
               <div className="flex flex-wrap gap-2">
                 <Link href="/" className="btn btn-primary">
-                  Open today
+                  <LocaleText text={"Open today"} />
                 </Link>
                 <Link href="/habits" className="btn">
-                  Habit schedule
+                  <LocaleText text={"Habit schedule"} />
                 </Link>
                 <Link href="/tasks" className="btn">
-                  Tasks & focus
+                  <LocaleText text={"Tasks & focus"} />
                 </Link>
               </div>
               <p className="text-xs text-zinc-500">
-                Link your tasks and habits to this chapter's traits. Completions
-                become evidence here automatically.
+                <LocaleText
+                  text={
+                    "Link your tasks and habits to this chapter's traits. Completions become evidence here automatically."
+                  }
+                />
               </p>
             </>
           )}
@@ -372,7 +404,7 @@ export default function JourneyPage() {
                 300,
               )}
               <label className="journey-field">
-                When I will return
+                <LocaleText text={"When I will return"} />
                 <input
                   type="datetime-local"
                   disabled={locked || busy}
@@ -388,8 +420,11 @@ export default function JourneyPage() {
                 />
               </label>
               <p className="text-xs text-zinc-500">
-                This is a saved return plan, not a scheduled notification. Use a
-                habit's minimum version on Today to record the action.
+                <LocaleText
+                  text={
+                    "This is a saved return plan, not a scheduled notification. Use a habit's minimum version on Today to record the action."
+                  }
+                />
               </p>
               {chapter.stage === "resilience" && (
                 <button
@@ -398,7 +433,8 @@ export default function JourneyPage() {
                   disabled={busy || dirty}
                   onClick={() => command("resume")}
                 >
-                  Commit to returning <ArrowRight size={14} />
+                  <LocaleText text={"Commit to returning "} />
+                  <ArrowRight size={14} />
                 </button>
               )}
             </>
@@ -406,21 +442,29 @@ export default function JourneyPage() {
           {view === "persistence" && (
             <>
               <p className="text-sm">
-                {data.evidence.completions} completed actions.{" "}
+                {data.evidence.completions}
+                <LocaleText text={" completed actions."} />{" "}
                 {data.evidence.returns.filter((r) => r.completed).length}{" "}
-                completed returns · {chapter.returns.length} return commitments.
+                <LocaleText text={"completed returns \u00B7 "} />
+                {chapter.returns.length}
+                <LocaleText text={" return commitments."} />
               </p>
               <p className="text-xs text-zinc-400">
-                A commitment becomes a completed return only when you take
-                action. Your evidence below shows what actually happened.
+                <LocaleText
+                  text={
+                    "A commitment becomes a completed return only when you take action. Your evidence below shows what actually happened."
+                  }
+                />
               </p>
               <Link href="/streaks" className="btn">
-                View history & streaks
+                <LocaleText text={"View history & streaks"} />
               </Link>
               {data.evidence.returns.map((r, i) => (
                 <p key={r.plannedAt} className="text-xs text-zinc-500">
-                  Return {i + 1} · {new Date(r.plannedAt).toLocaleDateString()}{" "}
-                  · {r.completed ? "Action recorded" : "Awaiting action"}
+                  <LocaleText text={"Return "} />
+                  {i + 1} ·{" "}
+                  {new Date(r.plannedAt).toLocaleDateString(localeTag)} ·{" "}
+                  {r.completed ? tx("Action recorded") : tx("Awaiting action")}
                 </p>
               ))}
             </>
@@ -434,12 +478,15 @@ export default function JourneyPage() {
                 300,
               )}
               <p className="text-sm text-zinc-400">
-                {data.evidence.steadyDays} active days in the last fourteen.
-                Acceleration opens at seven. Stay at your current pace whenever
-                that serves you better.
+                {data.evidence.steadyDays}
+                <LocaleText
+                  text={
+                    " active days in the last fourteen. Acceleration opens at seven. Stay at your current pace whenever that serves you better."
+                  }
+                />
               </p>
               <Link href="/habits" className="btn">
-                Adjust a habit deliberately
+                <LocaleText text={"Adjust a habit deliberately"} />
               </Link>
             </>
           )}
@@ -449,7 +496,11 @@ export default function JourneyPage() {
                 <>
                   <div className="journey-badge">
                     <Trophy size={28} />
-                    <span>Chapter {chapter.number} · Achieved</span>
+                    <span>
+                      <LocaleText text={"Chapter "} />
+                      {chapter.number}
+                      <LocaleText text={" \u00B7 Achieved"} />
+                    </span>
                   </div>
                   <p className="whitespace-pre-wrap text-sm text-zinc-300">
                     {chapter.review}
@@ -460,18 +511,27 @@ export default function JourneyPage() {
                     className="btn btn-primary"
                     onClick={() => command("next")}
                   >
-                    Find inspiration for the next chapter{" "}
+                    <LocaleText
+                      text={"Find inspiration for the next chapter"}
+                    />{" "}
                     <ArrowRight size={14} />
                   </button>
                 </>
               ) : (
                 <>
                   <p className="text-sm text-zinc-400">
-                    Reach {chapter.plan.target} linked actions, then reflect on
-                    what changed. Your badge marks this reviewed chapter.
+                    <LocaleText text={"Reach "} />
+                    {chapter.plan.target}
+                    <LocaleText
+                      text={
+                        " linked actions, then reflect on what changed. Your badge marks this reviewed chapter."
+                      }
+                    />
                   </p>
                   <label className="journey-field">
-                    What changed? What will I carry forward?
+                    <LocaleText
+                      text={"What changed? What will I carry forward?"}
+                    />
                     <textarea
                       rows={4}
                       maxLength={2000}
@@ -496,7 +556,8 @@ export default function JourneyPage() {
                       })
                     }
                   >
-                    <Trophy size={16} /> Complete & celebrate chapter
+                    <Trophy size={16} />
+                    <LocaleText text={" Complete & celebrate chapter"} />
                   </button>
                 </>
               )}
@@ -506,7 +567,7 @@ export default function JourneyPage() {
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
               <button type="submit" className="btn" disabled={busy || !dirty}>
                 <Check size={14} />
-                {busy ? "Saving…" : "Save changes"}
+                {busy ? tx("Saving…") : tx("Save changes")}
               </button>
               {[
                 "inspiration",
@@ -521,8 +582,10 @@ export default function JourneyPage() {
                   disabled={busy || dirty}
                   onClick={() => command("advance")}
                 >
-                  Continue from{" "}
-                  {JOURNEY_STAGES.find((s) => s.key === chapter.stage)!.title}{" "}
+                  <LocaleText text={"Continue from"} />{" "}
+                  {tx(
+                    JOURNEY_STAGES.find((s) => s.key === chapter.stage)!.title,
+                  )}{" "}
                   <ArrowRight size={14} />
                 </button>
               )}
@@ -533,12 +596,13 @@ export default function JourneyPage() {
                   disabled={busy || dirty}
                   onClick={() => command("recover")}
                 >
-                  <RotateCcw size={14} /> I need a reset
+                  <RotateCcw size={14} />
+                  <LocaleText text={" I need a reset"} />
                 </button>
               )}
               {dirty && (
                 <p className="text-xs text-zinc-400">
-                  Save your changes before continuing.
+                  <LocaleText text={"Save your changes before continuing."} />
                 </p>
               )}
             </div>
@@ -546,9 +610,15 @@ export default function JourneyPage() {
         </form>
         <aside className="flex flex-col gap-4">
           <section className="card journey-panel">
-            <h2 className="eyebrow">Evidence of becoming</h2>
+            <h2 className="eyebrow">
+              <LocaleText text={"Evidence of becoming"} />
+            </h2>
             <p className="text-xs text-zinc-400">
-              Recorded completions, not aspirational scores. Latest 30 shown.
+              <LocaleText
+                text={
+                  "Recorded completions, not aspirational scores. Latest 30 shown."
+                }
+              />
             </p>
             {data.evidence.recent.length ? (
               <ul className="divide-y divide-line">
@@ -566,21 +636,27 @@ export default function JourneyPage() {
               </ul>
             ) : (
               <p className="text-sm text-zinc-400">
-                Select traits in Aspiration, link them to a task or habit, then
-                complete an action to begin your evidence.
+                <LocaleText
+                  text={
+                    "Select traits in Aspiration, link them to a task or habit, then complete an action to begin your evidence."
+                  }
+                />
               </p>
             )}
             <Link href="/traits" className="text-sm text-accent">
-              Explore trait growth →
+              <LocaleText text={"Explore trait growth \u2192"} />
             </Link>
           </section>
           {data.document.history.length > 0 && (
             <section className="card journey-panel">
-              <h2 className="eyebrow">Chapters carried forward</h2>
+              <h2 className="eyebrow">
+                <LocaleText text={"Chapters carried forward"} />
+              </h2>
               {[...data.document.history].reverse().map((c) => (
                 <details key={c.number}>
                   <summary className="cursor-pointer text-sm">
-                    {c.number}. {c.plan.title} · Achieved
+                    {c.number}. {c.plan.title}
+                    <LocaleText text={" \u00B7 Achieved"} />
                   </summary>
                   <p className="mt-2 whitespace-pre-wrap text-xs text-zinc-400">
                     {c.review}
@@ -590,8 +666,11 @@ export default function JourneyPage() {
             </section>
           )}
           <p className="px-2 text-xs leading-relaxed text-zinc-500">
-            This is a cycle, not a ladder. Return to recovery when life changes.
-            Achievement opens space for new inspiration.
+            <LocaleText
+              text={
+                "This is a cycle, not a ladder. Return to recovery when life changes. Achievement opens space for new inspiration."
+              }
+            />
           </p>
         </aside>
       </div>

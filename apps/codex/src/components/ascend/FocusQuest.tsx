@@ -1,9 +1,10 @@
 "use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { Pause, Play, Target } from "lucide-react";
 import type { Task } from "@/lib/api";
 import { useFocus } from "../focus/FocusProvider";
-
 export function FocusQuest({ tasks }: { tasks: Task[] }) {
+  const { t: tx, localeTag } = useLocale();
   const focus = useFocus();
   const next =
     tasks.find((t) => t.status === "today" && t.isMit) ??
@@ -17,20 +18,25 @@ export function FocusQuest({ tasks }: { tasks: Task[] }) {
     <section className="card ascend-focus-quest">
       <div className="flex items-center justify-between gap-2">
         <span className="ascend-kicker">
-          <Target size={15} /> NHIỆM VỤ CHÍNH
+          <Target size={15} />
+          <LocaleText text={" NHI\u1EC6M V\u1EE4 CH\u00CDNH"} />
         </span>
-        {next?.isMit && <span className="ascend-level-tag">★ Ưu tiên</span>}
+        {next?.isMit && (
+          <span className="ascend-level-tag">
+            <LocaleText text={"\u2605 \u01AFu ti\u00EAn"} />
+          </span>
+        )}
       </div>
       <h2>{focus.timer?.target?.title ?? next?.title}</h2>
       <p className="text-sm text-purple-200/80">
         {focus.timer?.phase === "short" || focus.timer?.phase === "long"
-          ? "Nghỉ để trở lại tốt hơn"
-          : "Một phiên tập trung, một bước tiến."}
+          ? tx(tx("Nghỉ để trở lại tốt hơn"))
+          : tx(tx("Một phiên tập trung, một bước tiến."))}
       </p>
       <div
         className="ascend-focus-ring"
         role="timer"
-        aria-label="Thời gian còn lại"
+        aria-label={tx("Thời gian còn lại")}
       >
         <span>
           {String(Math.floor(seconds / 60)).padStart(2, "0")}:
@@ -53,7 +59,11 @@ export function FocusQuest({ tasks }: { tasks: Task[] }) {
         ) : (
           <Play size={17} fill="currentColor" />
         )}
-        {focus.running ? "Tạm dừng" : focus.timer ? "Tiếp tục" : "Bắt đầu"}
+        {focus.running
+          ? tx("Tạm dừng")
+          : focus.timer
+            ? tx("Tiếp tục")
+            : tx("Bắt đầu")}
       </button>
     </section>
   );

@@ -1,5 +1,9 @@
 "use client";
-
+import {
+  LocaleText,
+  useLocale,
+  LanguageSwitcher,
+} from "@/components/i18n/LocaleProvider";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -24,7 +28,6 @@ import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
 import { TraitIcon } from "./art/TraitIcon";
 import { Crystal, AscendAvatar } from "./ascend/Crystal";
-
 const NAV = [
   { href: "/", label: "Hôm nay", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
@@ -32,14 +35,18 @@ const NAV = [
   { href: "/traits", label: "Traits", icon: Radar },
   { href: "/journey", label: "Hành trình", icon: Compass },
 ];
-
 /** Pages outside the tab bar: their title, and the tab that stays highlighted. */
-const SUBPAGES: Record<string, { title: string; tab: string }> = {
+const SUBPAGES: Record<
+  string,
+  {
+    title: string;
+    tab: string;
+  }
+> = {
   "/shop": { title: "Phần thưởng", tab: "/traits" },
   "/profile": { title: "Hồ sơ", tab: "/traits" },
   "/streaks": { title: "Giữ combo", tab: "/habits" },
 };
-
 const isActive = (href: string, pathname: string) => {
   const owner = SUBPAGES[pathname]?.tab;
   if (owner) return href === owner;
@@ -47,9 +54,12 @@ const isActive = (href: string, pathname: string) => {
 };
 const tabIndex = (pathname: string) =>
   NAV.findIndex((n) => isActive(n.href, pathname));
-
-type Box = { left: number; top: number; width: number; height: number };
-
+type Box = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
 /*
  * Every page renders its own <AppShell>, so the shell remounts on each tab switch.
  * Module-level memory survives client-side navigation and lets the new shell know
@@ -65,7 +75,6 @@ const memory: {
   boxes: {},
   mounted: false,
 };
-
 /** Direction of travel for the page that is mounting: 1 = moving right in the tab bar, -1 = left, 0 = first load / same tab. */
 function useDirection(pathname: string) {
   const [dir] = useState(() => {
@@ -78,13 +87,11 @@ function useDirection(pathname: string) {
   }, [pathname]);
   return dir;
 }
-
 /** Measures the active nav link; starts from the previous tab's position and glides to the new one. */
 function useIndicator(name: string, pathname: string) {
   const container = useRef<HTMLElement>(null);
   const [box, setBox] = useState<Box | undefined>(() => memory.boxes[name]);
   const [animate, setAnimate] = useState(false);
-
   useLayoutEffect(() => {
     const measure = () => {
       const el = container.current?.querySelector<HTMLElement>(
@@ -120,15 +127,16 @@ function useIndicator(name: string, pathname: string) {
       window.removeEventListener("resize", onResize);
     };
   }, [name, pathname]);
-
   return { container, box, animate };
 }
-
 /** Horizontal swipe on the page body moves to the neighbouring tab (touch screens only). */
 function useSwipeNav(pathname: string) {
   const router = useRouter();
-  const start = useRef<{ x: number; y: number; t: number } | null>(null);
-
+  const start = useRef<{
+    x: number;
+    y: number;
+    t: number;
+  } | null>(null);
   const scrollsSideways = (el: Element | null): boolean => {
     for (
       let node = el;
@@ -145,7 +153,6 @@ function useSwipeNav(pathname: string) {
     }
     return false;
   };
-
   return {
     onTouchStart(e: TouchEvent) {
       const t = e.touches[0];
@@ -172,11 +179,9 @@ function useSwipeNav(pathname: string) {
     },
   };
 }
-
 function tapFeedback() {
   if (!prefersReducedMotion()) navigator.vibrate?.(8);
 }
-
 /** Header action, identical size and type on every tab. Use `primary` only for the tab's main "create" action. */
 export function ShellAction({
   children,
@@ -191,18 +196,18 @@ export function ShellAction({
   className?: string;
   label?: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={label}
+      aria-label={typeof label === "string" ? tx(label) : undefined}
       className={`shell-action ${tone === "primary" ? "shell-action-primary" : ""} ${className}`}
     >
-      {children}
+      {<LocaleText text={children} />}
     </button>
   );
 }
-
 /** Read-only header value (e.g. coin balance) with the same footprint as a ShellAction. */
 export function ShellStat({
   children,
@@ -211,13 +216,17 @@ export function ShellStat({
   children: ReactNode;
   label?: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
-    <span className="shell-action shell-stat" title={label} aria-label={label}>
-      {children}
+    <span
+      className="shell-action shell-stat"
+      title={typeof label === "string" ? tx(label) : undefined}
+      aria-label={typeof label === "string" ? tx(label) : undefined}
+    >
+      {<LocaleText text={children} />}
     </span>
   );
 }
-
 /** Desktop: number keys 1–6 jump straight to a tab (ignored while typing). */
 function useTabHotkeys() {
   const router = useRouter();
@@ -238,25 +247,28 @@ function useTabHotkeys() {
     return () => window.removeEventListener("keydown", onKey);
   }, [router]);
 }
-
 /** App mark: three rising bars, one per stage of growth, in the user's accent colour. */
 export function BrandMark({ className = "" }: { className?: string }) {
+  const { t: tx, localeTag } = useLocale();
   return <Crystal className={className} size={24} />;
 }
-
 /** Foot of the sidebar: the eight traits as a quiet legend that links to the Traits tab. */
 function SidebarTraits() {
+  const { t: tx, localeTag } = useLocale();
   return (
-    <Link href="/traits" className="sidebar-traits" aria-label="Your traits">
+    <Link
+      href="/traits"
+      className="sidebar-traits"
+      aria-label={tx("Your traits")}
+    >
       {TRAITS.map((t) => (
-        <span key={t.key} title={t.name}>
+        <span key={t.key} title={tx(t.name)}>
           <TraitIcon trait={t.key} size={16} />
         </span>
       ))}
     </Link>
   );
 }
-
 /**
  * The same chrome on every tab. Phones: sticky top bar (logo, tab title, one action slot) and a
  * fixed bottom tab bar. Tablets and up: a fixed sidebar on the left (icon rail on tablets, full
@@ -270,6 +282,7 @@ export function AppShell({
   children: ReactNode;
   actions?: ReactNode;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const pathname = usePathname();
   const dir = useDirection(pathname);
   const side = useIndicator("side", pathname);
@@ -283,26 +296,32 @@ export function AppShell({
   useEffect(() => {
     memory.mounted = true;
   }, []);
-
   const glide = (on: boolean) => (on ? "nav-glide" : "");
-
   return (
     <div className="app-frame">
       <AppearanceSync />
       <aside
         className={`${firstMount ? "animate-side-in" : ""} sidebar`}
-        aria-label="Sidebar"
+        aria-label={tx("Sidebar")}
       >
-        <Link href="/" className="sidebar-brand" aria-label="ASCEND, Today">
+        <Link
+          href="/"
+          className="sidebar-brand"
+          aria-label={tx("ASCEND, Today")}
+        >
           <span className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
             <BrandMark className="h-6 w-6" />
           </span>
           <span className="sidebar-label font-display text-lg font-semibold leading-none text-zinc-50">
-            ASCEND
+            <LocaleText text={"ASCEND"} />
           </span>
         </Link>
 
-        <nav ref={side.container} aria-label="Main" className="sidebar-nav">
+        <nav
+          ref={side.container}
+          aria-label={tx("Main")}
+          className="sidebar-nav"
+        >
           {side.box && (
             <span
               className={`side-indicator ${glide(side.animate)}`}
@@ -319,22 +338,28 @@ export function AppShell({
                 data-active={active}
                 aria-current={active ? "page" : undefined}
                 aria-keyshortcuts={String(i + 1)}
-                title={`${label} (${i + 1})`}
+                title={`${tx(label)} (${i + 1})`}
                 className={`side-link ${active ? "side-link-active" : ""}`}
               >
                 <Icon className="side-icon" strokeWidth={active ? 2.4 : 2} />
-                <span className="sidebar-label-rail">{label}</span>
+                <span className="sidebar-label-rail">
+                  {<LocaleText text={label} />}
+                </span>
                 <kbd className="side-kbd">{i + 1}</kbd>
               </Link>
             );
           })}
         </nav>
 
-        <p className="ascend-sidebar-motto">Level up your everyday</p>
+        <p className="ascend-sidebar-motto">
+          <LocaleText text={"Level up your everyday"} />
+        </p>
         <SidebarTraits />
         <Link href="/profile" className="ascend-profile-link">
           <AscendAvatar size={32} />
-          <span>Hồ sơ & cài đặt</span>
+          <span>
+            <LocaleText text={"H\u1ED3 s\u01A1 & c\u00E0i \u0111\u1EB7t"} />
+          </span>
         </Link>
       </aside>
 
@@ -349,22 +374,23 @@ export function AppShell({
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase leading-none tracking-wider text-zinc-500">
-                  ASCEND
+                  <LocaleText text={"ASCEND"} />
                 </p>
                 <h1
                   key={title}
                   className="animate-title font-display mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl"
                   style={{ ["--dir" as string]: dir }}
                 >
-                  {title}
+                  {<LocaleText text={title} />}
                 </h1>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {actions}
+              <LanguageSwitcher compact />
               <Link
                 href="/profile"
-                aria-label="Hồ sơ cá nhân"
+                aria-label={tx("Hồ sơ cá nhân")}
                 className="ascend-header-avatar"
               >
                 <AscendAvatar size={34} />
@@ -380,13 +406,13 @@ export function AppShell({
           onTouchStart={swipe.onTouchStart}
           onTouchEnd={swipe.onTouchEnd}
         >
-          {children}
+          {<LocaleText text={children} />}
         </main>
       </div>
 
       <nav
         ref={mobile.container}
-        aria-label="Main"
+        aria-label={tx("Main")}
         className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-base/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
         {mobile.box && (
@@ -409,15 +435,13 @@ export function AppShell({
               data-active={active}
               aria-current={active ? "page" : undefined}
               onClick={active ? undefined : tapFeedback}
-              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${
-                active ? "text-accent" : "text-zinc-500"
-              }`}
+              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${active ? "text-accent" : "text-zinc-500"}`}
             >
               <Icon
                 className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`}
                 strokeWidth={active ? 2.4 : 2}
               />
-              {label}
+              {<LocaleText text={label} />}
             </Link>
           );
         })}

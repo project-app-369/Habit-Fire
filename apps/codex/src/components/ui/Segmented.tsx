@@ -1,7 +1,12 @@
 "use client";
-
-import { useId, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
+import {
+  useId,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 export interface SegOption<T extends string | number> {
   value: T;
   label: ReactNode;
@@ -10,7 +15,6 @@ export interface SegOption<T extends string | number> {
   /** Extra classes for the selected state (e.g. a priority colour). */
   onClass?: string;
 }
-
 /**
  * Selector buttons: replaces <select>. All options stay visible as one segmented control.
  * Rows are balanced: phones fit at most `maxPerRow` per row (default 4), wider screens fit
@@ -38,22 +42,35 @@ export function Segmented<T extends string | number>({
   maxPerRowWide?: number;
   className?: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const id = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const n = options.length;
   const cols = (max: number) => Math.ceil(n / Math.ceil(n / Math.max(1, max)));
-  const style = { "--seg-cols": cols(maxPerRow), "--seg-cols-wide": cols(maxPerRowWide) } as CSSProperties;
+  const style = {
+    "--seg-cols": cols(maxPerRow),
+    "--seg-cols-wide": cols(maxPerRowWide),
+  } as CSSProperties;
   const selected = options.findIndex((o) => o.value === value);
-
   function onKey(e: KeyboardEvent, i: number) {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    let next = step ? (i + step + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? -1
+          : 0;
+    let next = step
+      ? (i + step + n) % n
+      : e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? n - 1
+          : -1;
     if (next < 0) return;
     e.preventDefault();
     onChange(options[next]!.value);
     refs.current[next]?.focus();
   }
-
   const group = (
     <div
       role="radiogroup"
@@ -81,18 +98,17 @@ export function Segmented<T extends string | number>({
             onKeyDown={(e) => onKey(e, i)}
             className={`seg-btn ${on ? `seg-on ${o.onClass ?? ""}` : ""}`}
           >
-            {o.label}
+            {<LocaleText text={o.label} />}
           </button>
         );
       })}
     </div>
   );
-
   if (!label) return group;
   return (
     <div className="flex flex-col gap-1">
       <span id={id} className="text-xs text-zinc-400">
-        {label}
+        {<LocaleText text={label} />}
       </span>
       {group}
     </div>

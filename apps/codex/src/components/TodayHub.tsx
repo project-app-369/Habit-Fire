@@ -1,5 +1,5 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
   useCallback,
   useEffect,
@@ -49,27 +49,32 @@ import {
   type QueueItem,
   type TodayState,
 } from "@/lib/api";
-
-const BUCKETS: { key: string; label: string }[] = [
+const BUCKETS: {
+  key: string;
+  label: string;
+}[] = [
   { key: "morning", label: "Morning" },
   { key: "afternoon", label: "Afternoon" },
   { key: "evening", label: "Evening" },
   { key: "anytime", label: "Anytime" },
 ];
-
 const EFFORT_SHORT: Record<string, string> = {
   easy: "Easy",
   medium: "Medium",
   hard: "Hard",
   intense: "Intense",
 };
-
 export function TodayHub() {
+  const { t: tx, localeTag } = useLocale();
   const [minimal, setMinimal] = useState(false);
   const [state, setState] = useState<TodayState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [floaters, setFloaters] = useState<
-    { id: number; itemId: string; text: string }[]
+    {
+      id: number;
+      itemId: string;
+      text: string;
+    }[]
   >([]);
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
@@ -77,7 +82,6 @@ export function TodayHub() {
   const stateRef = useRef<TodayState | null>(null);
   // Set while a completion is in flight so the following reload can spot a complete day or streak milestone.
   const watchChange = useRef(false);
-
   const load = useCallback(async () => {
     try {
       const next = await api<TodayState>("/api/state");
@@ -93,7 +97,6 @@ export function TodayHub() {
       toast("error", (err as Error).message);
     }
   }, [toast, playCelebration]);
-
   useEffect(() => {
     void load();
     const onFocus = () => void load();
@@ -105,7 +108,6 @@ export function TodayHub() {
       window.removeEventListener(FOCUS_LOGGED_EVENT, onFocus);
     };
   }, [load]);
-
   function celebrate(itemId: string, res: CompletionResult) {
     const id = Date.now();
     const gains = res.traitGains.map((g) => `${g.name} +${g.xp}`).join(" · ");
@@ -136,7 +138,7 @@ export function TodayHub() {
     for (const q of res.questsCompleted)
       toast(
         "quest",
-        `Quest complete: ${q.title} (+${q.rewardXp} XP, +${q.rewardCoins} coins)`,
+        `Quest complete: ${tx(q.title)} (+${q.rewardXp} XP, +${q.rewardCoins} coins)`,
       );
     for (const b of res.badgesUnlocked)
       toast(
@@ -147,7 +149,6 @@ export function TodayHub() {
     watchChange.current = true;
     refreshAppearance();
   }
-
   async function toggle(item: QueueItem, minimum = false) {
     if (busyId) return;
     setBusyId(item.id);
@@ -176,7 +177,6 @@ export function TodayHub() {
       setBusyId(null);
     }
   }
-
   async function progress(item: QueueItem, delta: number) {
     if (busyId) return;
     setBusyId(item.id);
@@ -192,7 +192,6 @@ export function TodayHub() {
       setBusyId(null);
     }
   }
-
   async function quickAdd(e: FormEvent) {
     e.preventDefault();
     const title = quickTitle.trim();
@@ -205,11 +204,9 @@ export function TodayHub() {
       toast("error", (err as Error).message);
     }
   }
-
   async function toggleMinimalist() {
     setMinimal((v) => !v);
   }
-
   if (!state) {
     return (
       <AppShell>
@@ -218,7 +215,6 @@ export function TodayHub() {
       </AppShell>
     );
   }
-
   const { day, profile } = state;
   const habitsByBucket = BUCKETS.map((b) => ({
     ...b,
@@ -227,9 +223,14 @@ export function TodayHub() {
     ),
   })).filter((b) => b.items.length > 0);
   const taskItems = state.queue.filter((q) => q.kind === "task");
-
   // Traits in play today: those linked to today's queue.
-  const todayTraits = new Map<string, { due: number; done: number }>();
+  const todayTraits = new Map<
+    string,
+    {
+      due: number;
+      done: number;
+    }
+  >();
   for (const q of state.queue) {
     for (const t of q.traits) {
       const e = todayTraits.get(t) ?? { due: 0, done: 0 };
@@ -240,7 +241,6 @@ export function TodayHub() {
   }
   const traitCards = state.traits.filter((t) => todayTraits.has(t.key));
   const weights = Object.fromEntries(state.traits.map((t) => [t.key, t.xp]));
-
   return (
     <AppShell
       actions={
@@ -262,9 +262,13 @@ export function TodayHub() {
         {minimal ? (
           <section className="card flex items-center justify-between p-4 text-sm text-zinc-300">
             <span>
-              {day.completedCount} / {day.dueCount} done
+              {day.completedCount} / {day.dueCount}
+              <LocaleText text={" done"} />
             </span>
-            <span>{state.streakIncludingToday} day streak</span>
+            <span>
+              {state.streakIncludingToday}
+              <LocaleText text={" day streak"} />
+            </span>
           </section>
         ) : (
           <AscendHomeHero state={state} />
@@ -276,13 +280,14 @@ export function TodayHub() {
               <section className="card flex flex-col gap-3 p-4">
                 <div className="flex items-center justify-between">
                   <h2 className="eyebrow">
-                    <TrendingUp className="h-3.5 w-3.5" /> Training today
+                    <TrendingUp className="h-3.5 w-3.5" />
+                    <LocaleText text={" Training today"} />
                   </h2>
                   <Link
                     href="/traits"
                     className="text-xs text-zinc-400 hover:text-zinc-200"
                   >
-                    All traits
+                    <LocaleText text={"All traits"} />
                   </Link>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
@@ -304,10 +309,11 @@ export function TodayHub() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline justify-between gap-2 text-sm">
                             <span className="truncate font-medium text-zinc-100">
-                              {def.short}
+                              {<LocaleText text={def.short} />}
                             </span>
                             <span className="shrink-0 text-[11px] text-zinc-500">
-                              Lv {t.level} · {t.tierName}
+                              <LocaleText text={"Lv "} />
+                              {t.level} · {t.tierName}
                               {t.gated && " · at gate"}
                             </span>
                           </div>
@@ -320,8 +326,12 @@ export function TodayHub() {
                             />
                           </div>
                           <p className="mt-1 text-[11px] text-zinc-500">
-                            {e.done}/{e.due} today · {t.thisWeekDays} day
-                            {t.thisWeekDays === 1 ? "" : "s"} this week
+                            {e.done}/{e.due}
+                            <LocaleText text={" today \u00B7 "} />
+                            {t.thisWeekDays}
+                            <LocaleText text={" day"} />
+                            {t.thisWeekDays === 1 ? "" : tx("s")}
+                            <LocaleText text={" this week"} />
                           </p>
                         </div>
                       </div>
@@ -334,7 +344,8 @@ export function TodayHub() {
             {state.quests.length > 0 && (
               <section className="card flex flex-col gap-3 p-4">
                 <h2 className="eyebrow">
-                  <Flag className="h-3.5 w-3.5" /> Quests
+                  <Flag className="h-3.5 w-3.5" />
+                  <LocaleText text={" Quests"} />
                 </h2>
                 {state.quests.map((q) => {
                   const color = q.trait ? getTrait(q.trait)?.color : undefined;
@@ -367,9 +378,11 @@ export function TodayHub() {
                             }
                           >
                             {q.questType === "weekly" && (
-                              <span className="meta mr-1.5">Weekly</span>
+                              <span className="meta mr-1.5">
+                                <LocaleText text={"Weekly"} />
+                              </span>
                             )}
-                            {q.title}
+                            {tx(q.title)}
                           </span>
                           <span className="shrink-0 text-xs text-zinc-500">
                             {q.progressCount}/{q.targetCount}
@@ -384,7 +397,10 @@ export function TodayHub() {
                           />
                         </div>
                         <span className="text-[11px] text-zinc-500">
-                          +{q.rewardXp} XP · +{q.rewardCoins} coins
+                          +{q.rewardXp}
+                          <LocaleText text={" XP \u00B7 +"} />
+                          {q.rewardCoins}
+                          <LocaleText text={" coins"} />
                         </span>
                       </div>
                     </div>
@@ -397,8 +413,10 @@ export function TodayHub() {
 
         <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
           {state.queue.length === 0 && (
-            <EmptyState glyph="calendar" title="Nothing planned today">
-              Add a habit on the Habits tab, or a task below.
+            <EmptyState glyph="calendar" title={tx("Nothing planned today")}>
+              <LocaleText
+                text={"Add a habit on the Habits tab, or a task below."}
+              />
             </EmptyState>
           )}
 
@@ -408,7 +426,9 @@ export function TodayHub() {
           >
             {habitsByBucket.map((bucket) => (
               <section key={bucket.key} className="stagger flex flex-col gap-2">
-                <h2 className="eyebrow">{bucket.label}</h2>
+                <h2 className="eyebrow">
+                  {<LocaleText text={bucket.label} />}
+                </h2>
                 <div className="grid gap-2">
                   {bucket.items.map((item) => (
                     <QueueRow
@@ -427,7 +447,9 @@ export function TodayHub() {
           </div>
 
           <section className="stagger flex flex-col gap-2">
-            <h2 className="eyebrow">Tasks</h2>
+            <h2 className="eyebrow">
+              <LocaleText text={"Tasks"} />
+            </h2>
             {taskItems.length > 0 && (
               <div className={`grid gap-2 ${minimal ? "lg:grid-cols-2" : ""}`}>
                 {taskItems.map((item) => (
@@ -449,12 +471,12 @@ export function TodayHub() {
             >
               <input
                 className="input"
-                placeholder="Add a task for today…"
+                placeholder={tx("Add a task for today…")}
                 value={quickTitle}
                 onChange={(e) => setQuickTitle(e.target.value)}
                 maxLength={200}
               />
-              <button className="btn btn-ghost" aria-label="Add task">
+              <button className="btn btn-ghost" aria-label={tx("Add task")}>
                 <Plus className="h-4 w-4" />
               </button>
             </form>
@@ -463,8 +485,10 @@ export function TodayHub() {
                 href="/tasks"
                 className="text-xs text-zinc-500 hover:text-zinc-300"
               >
-                {state.inboxCount} task{state.inboxCount > 1 ? "s" : ""} waiting
-                in your inbox →
+                {state.inboxCount}
+                <LocaleText text={" task"} />
+                {state.inboxCount > 1 ? tx("s") : ""}
+                <LocaleText text={" waiting in your inbox \u2192"} />
               </Link>
             )}
           </section>
@@ -473,8 +497,8 @@ export function TodayHub() {
     </AppShell>
   );
 }
-
 function RhythmRing({ ratio, color }: { ratio: number; color: string }) {
+  const { t: tx, localeTag } = useLocale();
   const r = 22;
   const c = 2 * Math.PI * r;
   const pct = Math.max(0, Math.min(1, ratio));
@@ -519,7 +543,6 @@ function RhythmRing({ ratio, color }: { ratio: number; color: string }) {
     </svg>
   );
 }
-
 function Stat({
   icon,
   label,
@@ -529,6 +552,7 @@ function Stat({
   label: string;
   value: string | number;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <span className="flex items-center gap-1.5" title={label}>
       {icon}
@@ -537,7 +561,6 @@ function Stat({
     </span>
   );
 }
-
 function QueueRow({
   item,
   minimal,
@@ -553,17 +576,15 @@ function QueueRow({
   onToggle: (item: QueueItem, minimum?: boolean) => void;
   onProgress: (item: QueueItem, delta: number) => void;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const focus = useFocus();
   const running = focus.timer?.target?.id === item.id;
   const measured = item.kind === "habit" && item.trackingType !== "binary";
   const unit = item.trackingType === "duration" ? "min" : "";
   const step = item.trackingType === "duration" ? 5 : 1;
-
   return (
     <div
-      className={`card lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 sm:py-3 ${
-        item.done ? "text-zinc-500 opacity-70" : "text-zinc-100"
-      } ${running ? "card-active" : ""}`}
+      className={`card lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 sm:py-3 ${item.done ? "text-zinc-500 opacity-70" : "text-zinc-100"} ${running ? "card-active" : ""}`}
     >
       {floater && (
         <span className="animate-float-up pointer-events-none absolute right-4 top-0 max-w-[90%] truncate text-xs font-semibold text-coin">
@@ -599,11 +620,21 @@ function QueueRow({
           <span className="meta flex flex-wrap items-center gap-x-1.5">
             {!minimal && <TraitChips traits={item.traits} size={12} />}
             {item.kind === "habit" && item.habitStreak > 0 && (
-              <span>{item.habitStreak}d streak</span>
+              <span>
+                {item.habitStreak}
+                <LocaleText text={"d streak"} />
+              </span>
             )}
-            {item.minimumDone && <span>· minimum</span>}
+            {item.minimumDone && (
+              <span>
+                <LocaleText text={"\u00B7 minimum"} />
+              </span>
+            )}
             {item.done && item.xpAwarded != null && !minimal && (
-              <span>· +{item.xpAwarded} XP</span>
+              <span>
+                · +{item.xpAwarded}
+                <LocaleText text={" XP"} />
+              </span>
             )}
           </span>
           {measured && (
@@ -629,7 +660,7 @@ function QueueRow({
               className="btn btn-ghost px-2 py-1"
               disabled={busy || item.progressValue <= 0}
               onClick={() => onProgress(item, -step)}
-              aria-label="Decrease"
+              aria-label={tx("Decrease")}
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -642,7 +673,7 @@ function QueueRow({
               className="btn btn-ghost px-2 py-1"
               disabled={busy}
               onClick={() => onProgress(item, step)}
-              aria-label="Increase"
+              aria-label={tx("Increase")}
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -656,7 +687,7 @@ function QueueRow({
             onClick={() => onToggle(item, true)}
             title={`Do the minimum version (${item.minimumValue}${unit}) for half reward and keep the streak`}
           >
-            Minimum
+            <LocaleText text={"Minimum"} />
           </button>
         )}
         {!item.done && (
@@ -671,7 +702,11 @@ function QueueRow({
                     item.pomodoroMinutes,
                   )
             }
-            aria-label={running ? "Open timer" : `Start focus on ${item.title}`}
+            aria-label={
+              running
+                ? "Open timer"
+                : tx("Start focus on {name}", { name: item.title })
+            }
             title={running ? "Open timer" : `Focus ${item.pomodoroMinutes} min`}
           >
             {running ? (

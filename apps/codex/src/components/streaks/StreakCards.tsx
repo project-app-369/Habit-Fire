@@ -1,21 +1,31 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { CalendarDays, CalendarRange, Flag, Shield } from "lucide-react";
 import type { ActivityData } from "@/lib/api";
 import { CountUp, ProgressRing } from "@/components/motion";
 import { C } from "@/lib/palette";
-
 export type StreakLens = "runs" | "weeks" | "months";
-
 type Period = ActivityData["streaks"]["weekly"]["periods"][number];
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 function periodLabel(p: Period, unit: "week" | "month") {
   const [, m, d] = p.start.split("-").map(Number);
-  return unit === "week" ? `Week of ${MONTHS[m! - 1]} ${d}` : `${MONTHS[m! - 1]} ${p.start.slice(0, 4)}`;
+  return unit === "week"
+    ? `Week of ${MONTHS[m! - 1]} ${d}`
+    : `${MONTHS[m! - 1]} ${p.start.slice(0, 4)}`;
 }
-
 /** Daily / weekly / monthly streak cards. Clicking one highlights its streak on the focus map. */
 export function StreakCards({
   data,
@@ -26,24 +36,34 @@ export function StreakCards({
   active: StreakLens | null;
   onSelect: (lens: StreakLens) => void;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const { daily, weekly, monthly } = data.streaks;
   const today = data.days.at(-1);
-  const todayRatio = today && today.dueCount > 0 ? today.completedCount / today.dueCount : today?.completedCount ? 1 : 0;
-
+  const todayRatio =
+    today && today.dueCount > 0
+      ? today.completedCount / today.dueCount
+      : today?.completedCount
+        ? 1
+        : 0;
   return (
     <section className="stagger grid gap-3 sm:grid-cols-3">
       <Card
         active={active === "runs"}
         onClick={() => onSelect("runs")}
         icon={<Flag className="h-4 w-4 text-accent" />}
-        title="Daily streak"
+        title={tx("Daily streak")}
         value={daily.current}
         unit={daily.current === 1 ? "day" : "days"}
         best={daily.longest}
-        ring={{ value: todayRatio, label: `${Math.round(todayRatio * 100)}%`, color: C.accent }}
+        ring={{
+          value: todayRatio,
+          label: `${Math.round(todayRatio * 100)}%`,
+          color: C.accent,
+        }}
         hint={
           <span className="flex items-center gap-1">
-            <Shield className="h-3.5 w-3.5 text-info" /> {daily.shields} shield{daily.shields === 1 ? "" : "s"} left · ring = today
+            <Shield className="h-3.5 w-3.5 text-info" /> {daily.shields} shield
+            {daily.shields === 1 ? "" : "s"} left · ring = today
           </span>
         }
       />
@@ -51,7 +71,7 @@ export function StreakCards({
         active={active === "weeks"}
         onClick={() => onSelect("weeks")}
         icon={<CalendarRange className="h-4 w-4 text-coin" />}
-        title="Weekly streak"
+        title={tx("Weekly streak")}
         value={weekly.current}
         unit={weekly.current === 1 ? "week" : "weeks"}
         best={weekly.longest}
@@ -68,7 +88,7 @@ export function StreakCards({
         active={active === "months"}
         onClick={() => onSelect("months")}
         icon={<CalendarDays className="h-4 w-4 text-info" />}
-        title="Monthly streak"
+        title={tx("Monthly streak")}
         value={monthly.current}
         unit={monthly.current === 1 ? "month" : "months"}
         best={monthly.longest}
@@ -84,7 +104,6 @@ export function StreakCards({
     </section>
   );
 }
-
 function Card({
   active,
   onClick,
@@ -105,11 +124,16 @@ function Card({
   value: number;
   unit: string;
   best: number;
-  ring: { value: number; label: string; color: string };
+  ring: {
+    value: number;
+    label: string;
+    color: string;
+  };
   hint: React.ReactNode;
   periods?: Period[];
   unitKey?: "week" | "month";
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <button
       type="button"
@@ -126,14 +150,20 @@ function Card({
             <CountUp value={value} className="stat-value text-4xl" />
             <span className="text-sm text-zinc-400">{unit}</span>
           </p>
-          <p className="text-[11px] text-zinc-500">Best {best}</p>
+          <p className="text-[11px] text-zinc-500">
+            <LocaleText text={"Best "} />
+            {best}
+          </p>
         </div>
         <ProgressRing value={ring.value} color={ring.color}>
-          {ring.label}
+          {<LocaleText text={ring.label} />}
         </ProgressRing>
       </div>
       {periods && unitKey && (
-        <div className="flex items-end gap-1" aria-label={`Last ${periods.length} ${unitKey}s`}>
+        <div
+          className="flex items-end gap-1"
+          aria-label={`Last ${periods.length} ${unitKey}s`}
+        >
           {periods.map((p, i) => (
             <span
               key={p.start}
@@ -142,7 +172,11 @@ function Card({
               style={{
                 animationDelay: `${200 + i * 35}ms`,
                 height: `${8 + Math.min(1, p.activeDays / p.target) * 16}px`,
-                background: p.met ? ring.color : p.inProgress ? "transparent" : C.line,
+                background: p.met
+                  ? ring.color
+                  : p.inProgress
+                    ? "transparent"
+                    : C.line,
                 border: p.inProgress ? `1px dashed ${ring.color}` : undefined,
                 opacity: p.met ? 1 : 0.9,
               }}

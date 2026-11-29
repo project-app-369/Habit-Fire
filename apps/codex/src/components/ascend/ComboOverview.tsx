@@ -1,10 +1,11 @@
 "use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Flame } from "lucide-react";
 import { api, type ActivityData } from "@/lib/api";
-
 export function ComboOverview() {
+  const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<ActivityData | null>(null);
   useEffect(() => {
     let alive = true;
@@ -26,16 +27,25 @@ export function ComboOverview() {
       <div className="ascend-combo-banner">
         <Flame size={64} fill="currentColor" strokeWidth={1} />
         <div>
-          <h2>{active} ngày</h2>
-          <p>giữ nhịp trong 4 tuần</p>
-          <Link href="/streaks">Xem lịch sử kiên trì →</Link>
+          <h2>
+            {active}
+            <LocaleText text={" ng\u00E0y"} />
+          </h2>
+          <p>
+            <LocaleText text={"gi\u1EEF nh\u1ECBp trong 4 tu\u1EA7n"} />
+          </p>
+          <Link href="/streaks">
+            <LocaleText
+              text={"Xem l\u1ECBch s\u1EED ki\u00EAn tr\u00EC \u2192"}
+            />
+          </Link>
         </div>
       </div>
       <div className="ascend-week">
         {week.map((day) => (
           <div key={day.date}>
             <span>
-              {new Date(`${day.date}T12:00:00`).toLocaleDateString("vi-VN", {
+              {new Date(`${day.date}T12:00:00`).toLocaleDateString(localeTag, {
                 weekday: "short",
               })}
             </span>
@@ -49,7 +59,9 @@ export function ComboOverview() {
         ))}
       </div>
       <div className="ascend-combo-history">
-        <h3>Lịch sử 4 tuần</h3>
+        <h3>
+          <LocaleText text={"L\u1ECBch s\u1EED 4 tu\u1EA7n"} />
+        </h3>
         <div className="ascend-history-grid">
           {recent.map((day) => (
             <span
@@ -68,11 +80,16 @@ export function ComboOverview() {
       </div>
       <div className="px-5 pb-4">
         <Link href="/" className="btn btn-primary w-full">
-          <Check size={17} /> Check-in hôm nay
+          <Check size={17} />
+          <LocaleText text={" Check-in h\u00F4m nay"} />
         </Link>
       </div>
       <p className="ascend-rest-note">
-        Ngày nghỉ là một phần của hành trình. Trở lại cũng là tiến bộ.
+        <LocaleText
+          text={
+            "Ng\u00E0y ngh\u1EC9 l\u00E0 m\u1ED9t ph\u1EA7n c\u1EE7a h\u00E0nh tr\u00ECnh. Tr\u1EDF l\u1EA1i c\u0169ng l\u00E0 ti\u1EBFn b\u1ED9."
+          }
+        />
       </p>
     </section>
   );

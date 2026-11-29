@@ -1,11 +1,12 @@
 "use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import Link from "next/link";
 import { Flame, Play, Sparkles } from "lucide-react";
 import type { TodayState } from "@/lib/api";
 import { useFocus } from "../focus/FocusProvider";
 import { Crystal } from "./Crystal";
-
 export function AscendHomeHero({ state }: { state: TodayState }) {
+  const { t: tx, localeTag } = useLocale();
   const focus = useFocus();
   const next =
     state.queue.find((q) => !q.done && q.isMit) ??
@@ -14,30 +15,39 @@ export function AscendHomeHero({ state }: { state: TodayState }) {
   return (
     <section className="card ascend-home-hero lg:col-start-1 lg:row-start-1">
       <div className="ascend-welcome">
-        <span className="ascend-kicker">MỖI NGÀY, MỘT BƯỚC TIẾN</span>
+        <span className="ascend-kicker">
+          <LocaleText
+            text={"M\u1ED6I NG\u00C0Y, M\u1ED8T B\u01AF\u1EDAC TI\u1EBEN"}
+          />
+        </span>
         <h2>
-          Chào {state.user.displayName},<br />
-          sẵn sàng lên cấp?
+          <LocaleText text={"Ch\u00E0o "} />
+          {state.user.displayName},<br />
+          <LocaleText text={"s\u1EB5n s\u00E0ng l\u00EAn c\u1EA5p?"} />
         </h2>
         <p>
-          Không cần hoàn hảo.
+          <LocaleText text={"Kh\u00F4ng c\u1EA7n ho\u00E0n h\u1EA3o."} />
           <br />
-          Chỉ cần tiếp tục.
+          <LocaleText text={"Ch\u1EC9 c\u1EA7n ti\u1EBFp t\u1EE5c."} />
         </p>
       </div>
       <div className="ascend-level-card">
         <Crystal size={70} />
         <div className="min-w-0 flex-1">
-          <span className="ascend-level-tag">LEVEL {level.level}</span>
+          <span className="ascend-level-tag">
+            <LocaleText text={"LEVEL "} />
+            {level.level}
+          </span>
           <h3>
             {level.level >= 10
-              ? "Người kiến tạo"
+              ? tx("Người kiến tạo")
               : level.level >= 5
-                ? "Người bền bỉ"
-                : "Người khởi đầu"}
+                ? tx("Người bền bỉ")
+                : tx("Người khởi đầu")}
           </h3>
           <p>
-            {level.currentLevelXp} / {level.nextLevelXp} XP
+            {level.currentLevelXp} / {level.nextLevelXp}
+            <LocaleText text={" XP"} />
           </p>
           <div className="meter meter-lg mt-2">
             <div
@@ -49,11 +59,12 @@ export function AscendHomeHero({ state }: { state: TodayState }) {
       </div>
       <div className="ascend-daily-stats">
         <span>
-          <Flame size={17} /> {state.streakIncludingToday} ngày kiên trì
+          <Flame size={17} /> {state.streakIncludingToday}
+          <LocaleText text={" ng\u00E0y ki\u00EAn tr\u00EC"} />
         </span>
         <span>
           <Sparkles size={16} /> {state.day.completedCount}/{state.day.dueCount}{" "}
-          hôm nay
+          <LocaleText text={"h\u00F4m nay"} />
         </span>
       </div>
       {next ? (
@@ -69,13 +80,15 @@ export function AscendHomeHero({ state }: { state: TodayState }) {
           }
         >
           <Play size={17} fill="currentColor" />
-          {focus.timer ? "Tiếp tục phiên tập trung" : "Bắt đầu nhiệm vụ"}
+          {focus.timer
+            ? tx("Tiếp tục phiên tập trung")
+            : tx("Bắt đầu nhiệm vụ")}
         </button>
       ) : (
         <Link className="btn btn-primary ascend-start" href="/tasks">
           {state.day.completedCount
-            ? "Hôm nay đã trọn vẹn · Lên kế hoạch tiếp"
-            : "Thêm nhiệm vụ đầu tiên"}
+            ? tx("Hôm nay đã trọn vẹn · Lên kế hoạch tiếp")
+            : tx("Thêm nhiệm vụ đầu tiên")}
         </Link>
       )}
     </section>

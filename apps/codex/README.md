@@ -1,5 +1,7 @@
 # ASCEND · Codex Edition
 
+Supports **Tiếng Việt / English** through the header selector, login screen and Profile settings. Local Be Vietnam Pro and Noto Serif fonts cover Vietnamese accents. See [language implementation and checks](../../docs/CODEX-I18N.md).
+
 Independent Next.js app implementing the supplied ASCEND concept: amethyst surfaces, lavender edges, serif headings, a faceted crystal, illustrated landscape and avatar, XP, focus quests, consistency history, trait radar and chapter milestones.
 
 The concept palette now follows the dominant trait returned by the appearance API. The trait profile uses a compact portrait and an aligned radar with calendar-month comparison; see [mobile UX review and flow checks](../../docs/ASCEND-MOBILE-QA.md).

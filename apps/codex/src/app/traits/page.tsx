@@ -1,5 +1,5 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { getTrait } from "@habit-fire/core";
@@ -16,10 +16,9 @@ import { MonthBars, monthShort } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
-
 type RadarMode = "months" | "recent" | "levels";
-
 export default function TraitsPage() {
+  const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<TraitOverview | null>(null);
   const [mode, setMode] = useState<RadarMode>("months");
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
@@ -29,17 +28,15 @@ export default function TraitsPage() {
   const month = selectedMonth ?? data?.months.at(-1) ?? "";
   const previousMonth = comparedMonth ?? data?.months.at(-2) ?? "";
   const monthLabel = (value: string) =>
-    new Date(`${value}-01T12:00:00`).toLocaleDateString("vi-VN", {
+    new Date(`${value}-01T12:00:00`).toLocaleDateString(localeTag, {
       month: "short",
       year: "numeric",
     });
-
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)
       .catch((err: Error) => toast("error", err.message));
   }, [toast]);
-
   const radar = useMemo(() => {
     if (!data) return null;
     if (mode === "levels") {
@@ -71,7 +68,6 @@ export default function TraitsPage() {
       previous: data.traits.map((t) => t.trend.prev30 / max),
     };
   }, [data, mode, month, previousMonth]);
-
   if (!data || !radar) {
     return (
       <AppShell>
@@ -80,7 +76,6 @@ export default function TraitsPage() {
       </AppShell>
     );
   }
-
   const sorted = [...data.traits].sort(
     (a, b) => b.trend.last30 - a.trend.last30 || b.xp - a.xp,
   );
@@ -90,7 +85,6 @@ export default function TraitsPage() {
   const easing = data.traits
     .filter((t) => t.trend.direction === "down")
     .map((t) => getTrait(t.key)!.short);
-
   return (
     <AppShell>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
@@ -98,9 +92,16 @@ export default function TraitsPage() {
           <CharacterProfile dominantTrait={data.appearance.stops[0]?.trait} />
           <div className="flex w-full items-start justify-between gap-2">
             <div>
-              <h2 className="eyebrow">Trait profile</h2>
+              <h2 className="eyebrow">
+                <LocaleText text={"Trait profile"} />
+              </h2>
               <p className="mt-1 text-xs text-zinc-400">
-                {data.appearance.caption}
+                {data.appearance.stops.length
+                  ? `${tx("Shaped by")} ${data.appearance.stops
+                      .slice(0, 2)
+                      .map((s) => tx(getTrait(s.trait)!.short))
+                      .join(tx(" and "))}`
+                  : tx("Complete habits to colour your space")}
               </p>
             </div>
             {mode === "recent" && <TrendBadge trend={data.overall} />}
@@ -124,22 +125,27 @@ export default function TraitsPage() {
                 {data.traits
                   .find((t) => t.key === open)
                   ?.months.find((m) => m.month === month)?.xp ?? 0}{" "}
-                XP · {monthLabel(previousMonth)}:{" "}
+                <LocaleText text={"XP \u00B7 "} />
+                {monthLabel(previousMonth)}:{" "}
                 {data.traits
                   .find((t) => t.key === open)
                   ?.months.find((m) => m.month === previousMonth)?.xp ?? 0}{" "}
-                XP
+                <LocaleText text={"XP"} />
               </p>
               <a
                 href={`#trait-${open}`}
                 className="mt-2 inline-flex min-h-11 items-center text-accent"
               >
-                Xem bằng chứng hành động →
+                <LocaleText
+                  text={
+                    "Xem b\u1EB1ng ch\u1EE9ng h\u00E0nh \u0111\u1ED9ng \u2192"
+                  }
+                />
               </a>
             </div>
           )}
           <Segmented
-            ariaLabel="Radar view"
+            ariaLabel={tx("Radar view")}
             size="sm"
             className="w-full"
             value={mode}
@@ -153,7 +159,7 @@ export default function TraitsPage() {
           {mode === "months" && (
             <div className="grid w-full grid-cols-2 gap-3">
               <label className="journey-field">
-                Tháng hiện tại
+                <LocaleText text={"Th\u00E1ng hi\u1EC7n t\u1EA1i"} />
                 <select
                   className="input"
                   value={month}
@@ -167,7 +173,7 @@ export default function TraitsPage() {
                 </select>
               </label>
               <label className="journey-field">
-                So sánh với
+                <LocaleText text={"So s\u00E1nh v\u1EDBi"} />
                 <select
                   className="input"
                   value={previousMonth}
@@ -184,22 +190,34 @@ export default function TraitsPage() {
           )}
           <p className="text-center text-[11px] text-zinc-500">
             {mode === "months"
-              ? `Vùng màu: ${monthLabel(month)}. Nét đứt: ${monthLabel(previousMonth)}. Hai tháng dùng cùng thang XP; tháng đang diễn ra chỉ tính đến hôm nay.`
+              ? tx(
+                  "Filled: {current}. Dashed: {previous}. Same XP scale; the current month is partial.",
+                  {
+                    current: monthLabel(month),
+                    previous: monthLabel(previousMonth),
+                  },
+                )
               : mode === "recent"
-                ? "Filled: XP in the last 30 days. Dashed: the 30 days before."
-                : "Each trait's level, scaled to your highest."}
+                ? tx(
+                    "Filled: XP in the last 30 days. Dashed: the 30 days before.",
+                  )
+                : tx("Each trait's level, scaled to your highest.")}
           </p>
           {mode === "recent" && (rising.length > 0 || easing.length > 0) && (
             <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
               {rising.length > 0 && (
                 <p className="text-zinc-300">
-                  <span className="trend trend-up mr-1">Rising</span>
+                  <span className="trend trend-up mr-1">
+                    <LocaleText text={"Rising"} />
+                  </span>
                   {rising.join(", ")}
                 </p>
               )}
               {easing.length > 0 && (
                 <p className="text-zinc-300">
-                  <span className="trend trend-down mr-1">Easing</span>
+                  <span className="trend trend-down mr-1">
+                    <LocaleText text={"Easing"} />
+                  </span>
                   {easing.join(", ")}
                 </p>
               )}
@@ -209,9 +227,17 @@ export default function TraitsPage() {
 
         <section className="flex flex-col gap-2">
           <section className="card p-4">
-            <h2 className="eyebrow">So sánh các tháng gần nhất</h2>
+            <h2 className="eyebrow">
+              <LocaleText
+                text={"So s\u00E1nh c\u00E1c th\u00E1ng g\u1EA7n nh\u1EA5t"}
+              />
+            </h2>
             <p className="my-3 text-xs text-zinc-400">
-              XP thực nhận theo tháng. Tháng hiện tại chỉ tính đến hôm nay.
+              <LocaleText
+                text={
+                  "XP th\u1EF1c nh\u1EADn theo th\u00E1ng. Th\u00E1ng hi\u1EC7n t\u1EA1i ch\u1EC9 t\u00EDnh \u0111\u1EBFn h\u00F4m nay."
+                }
+              />
             </p>
             <MonthBars
               months={data.months.map((m) => ({
@@ -228,16 +254,24 @@ export default function TraitsPage() {
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <caption className="sr-only">
-                  XP từng trait trong hai tháng được chọn
+                  <LocaleText
+                    text={
+                      "XP t\u1EEBng trait trong hai th\u00E1ng \u0111\u01B0\u1EE3c ch\u1ECDn"
+                    }
+                  />
                 </caption>
                 <thead>
                   <tr className="border-b border-line text-zinc-400">
-                    <th className="py-2">Trait</th>
+                    <th className="py-2">
+                      <LocaleText text={"Trait"} />
+                    </th>
                     <th className="px-1 text-right">{monthLabel(month)}</th>
                     <th className="px-1 text-right">
                       {monthLabel(previousMonth)}
                     </th>
-                    <th className="text-right">Δ XP</th>
+                    <th className="text-right">
+                      <LocaleText text={"\u0394 XP"} />
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -249,7 +283,7 @@ export default function TraitsPage() {
                     return (
                       <tr key={t.key} className="border-b border-line/50">
                         <th scope="row" className="py-2 font-normal">
-                          {getTrait(t.key)!.short}
+                          {<LocaleText text={tx(getTrait(t.key)!.short)} />}
                         </th>
                         <td className="px-1 text-right tabular-nums">
                           {current}
@@ -269,9 +303,13 @@ export default function TraitsPage() {
             </div>
           </section>
           <div className="flex items-baseline justify-between">
-            <h2 className="eyebrow">All traits</h2>
+            <h2 className="eyebrow">
+              <LocaleText text={"All traits"} />
+            </h2>
             <span className="text-[11px] text-zinc-500">
-              {monthShort(data.months[0]!)} to {monthShort(data.months.at(-1)!)}
+              {tx(monthShort(data.months[0]!))}
+              <LocaleText text={" to "} />
+              {tx(monthShort(data.months.at(-1)!))}
             </span>
           </div>
           <ul className="stagger flex flex-col gap-2">
@@ -289,7 +327,6 @@ export default function TraitsPage() {
     </AppShell>
   );
 }
-
 function TraitCard({
   trait: t,
   open,
@@ -299,6 +336,7 @@ function TraitCard({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const def = getTrait(t.key)!;
   const style = {
     "--meter-color": def.color,
@@ -322,12 +360,19 @@ function TraitCard({
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium text-zinc-100">{def.name}</span>
+            <span className="font-medium text-zinc-100">
+              {<LocaleText text={def.name} />}
+            </span>
             <TrendBadge trend={t.trend} compact />
           </div>
           <p className="text-[11px] text-zinc-500">
-            Level {t.level.level} · {t.tierName}
-            {t.gated && <span className="text-coin"> · at evolution gate</span>}
+            <LocaleText text={"Level "} />
+            {t.level.level} · {tx(t.tierName)}
+            {t.gated && (
+              <span className="text-coin">
+                <LocaleText text={" \u00B7 at evolution gate"} />
+              </span>
+            )}
           </p>
           <div className="meter mt-1.5">
             <div
@@ -344,10 +389,12 @@ function TraitCard({
       {open && (
         <div className="animate-fade grid gap-4 border-t border-line p-3 sm:grid-cols-2 sm:p-4">
           <p className="text-xs text-zinc-400 sm:col-span-2">
-            {def.description}
+            {<LocaleText text={def.description} />}
           </p>
           <div className="sm:col-span-2">
-            <h3 className="meta">Action evidence · recent completions</h3>
+            <h3 className="meta">
+              <LocaleText text={"Action evidence \u00B7 recent completions"} />
+            </h3>
             {t.evidence.length ? (
               <ul className="mt-2 space-y-2">
                 {t.evidence.map((e) => (
@@ -357,50 +404,67 @@ function TraitCard({
                   >
                     <span className="text-zinc-300">{e.title}</span>
                     <span className="text-zinc-500">
-                      {e.date} · +{e.xp} XP
+                      {e.date} · +{e.xp}
+                      <LocaleText text={" XP"} />
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="mt-2 text-xs text-zinc-500">
-                No recent evidence in the latest 500 completions over 30 days.
-                Complete a linked action to see it here.
+                <LocaleText
+                  text={
+                    "No recent evidence in the latest 500 completions over 30 days. Complete a linked action to see it here."
+                  }
+                />
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <h3 className="meta">Month by month</h3>
+            <h3 className="meta">
+              <LocaleText text={"Month by month"} />
+            </h3>
             <MonthBars months={t.months} color={def.color} />
             <p className="text-[11px] text-zinc-500">
-              {thisMonth.xp} XP this month
+              {thisMonth.xp}
+              <LocaleText text={" XP this month"} />
               {thisMonth.projected != null &&
                 thisMonth.projected > thisMonth.xp &&
                 ` (on pace for ${thisMonth.projected})`}
               {lastMonth && ` · ${lastMonth.xp} last month`}
             </p>
             <p className="text-[11px] text-zinc-500">
-              Last 30 days: {t.trend.last30} XP · before: {t.trend.prev30} XP
+              <LocaleText text={"Last 30 days: "} />
+              {t.trend.last30}
+              <LocaleText text={" XP \u00B7 before: "} />
+              {t.trend.prev30}
+              <LocaleText text={" XP"} />
             </p>
           </div>
 
           <div className="flex flex-col gap-3">
             <div>
-              <h3 className="meta">Weekly streak</h3>
+              <h3 className="meta">
+                <LocaleText text={"Weekly streak"} />
+              </h3>
               <p className="mt-1 text-sm text-zinc-200">
                 <span className="stat-value">
                   {t.consistency.consistentWeeks}
                 </span>{" "}
-                week{t.consistency.consistentWeeks === 1 ? "" : "s"} in a row
+                <LocaleText text={"week"} />
+                {t.consistency.consistentWeeks === 1 ? "" : tx("s")}
+                <LocaleText text={" in a row"} />
                 <span className="text-xs text-zinc-500">
                   {" "}
-                  · best {t.consistency.longestConsistentWeeks}
+                  <LocaleText text={"\u00B7 best "} />
+                  {t.consistency.longestConsistentWeeks}
                 </span>
               </p>
               <p className="text-[11px] text-zinc-500">
                 {t.consistency.thisWeekDays}/2 active days this week ·{" "}
-                {t.consistency.activeDays28} of the last 28 days
+                {t.consistency.activeDays28}
+                <LocaleText text={" of the last 28 days"} />
               </p>
             </div>
 
@@ -408,7 +472,8 @@ function TraitCard({
               <div className="rounded-lg border border-line p-2.5">
                 <p className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-medium text-zinc-200">
-                    Next: {t.nextGate.name}
+                    <LocaleText text={"Next: "} />
+                    {t.nextGate.name}
                   </span>
                   <span className="flex items-center gap-1 text-coin">
                     <CoinIcon size={12} /> {t.nextGate.rewardCoins}
@@ -433,27 +498,33 @@ function TraitCard({
                 </div>
                 {t.gated && (
                   <p className="mt-2 text-[11px] text-zinc-500">
-                    Your XP keeps counting. The level unlocks as soon as the
-                    gate is met.
+                    <LocaleText
+                      text={
+                        "Your XP keeps counting. The level unlocks as soon as the gate is met."
+                      }
+                    />
                   </p>
                 )}
               </div>
             ) : (
               <p className="text-xs text-coin">
-                Fully evolved. Master tier reached.
+                <LocaleText text={"Fully evolved. Master tier reached."} />
               </p>
             )}
           </div>
 
           <div className="sm:col-span-2">
-            <h3 className="meta">Trained by</h3>
+            <h3 className="meta">
+              <LocaleText text={"Trained by"} />
+            </h3>
             {t.trainedBy.length === 0 ? (
               <p className="mt-1 text-xs text-zinc-500">
-                Nothing yet.{" "}
+                <LocaleText text={"Nothing yet."} />{" "}
                 <Link href="/habits" className="text-accent hover:underline">
-                  Link a habit
+                  <LocaleText text={"Link a habit"} />
                 </Link>{" "}
-                to start training {def.short}.
+                <LocaleText text={"to start training "} />
+                {<LocaleText text={def.short} />}.
               </p>
             ) : (
               <ul className="mt-1.5 flex flex-wrap gap-1.5">
@@ -476,7 +547,6 @@ function TraitCard({
     </li>
   );
 }
-
 function GateStep({
   met,
   text,
@@ -486,6 +556,7 @@ function GateStep({
   text: string;
   have: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <span className="gate-step" data-met={met}>
       {met ? (

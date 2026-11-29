@@ -1,5 +1,5 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
   createContext,
   useCallback,
@@ -24,14 +24,12 @@ import {
 } from "@/lib/api";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
-
 export type FocusTarget = {
   kind: "task" | "habit";
   id: string;
   title: string;
 } | null;
 export type FocusPhase = "focus" | "short" | "long";
-
 export interface TimerState {
   target: FocusTarget;
   phase: FocusPhase;
@@ -48,7 +46,6 @@ export interface TimerState {
   /** Pomodoros finished in this run (drives the long break). */
   cycle: number;
 }
-
 interface FocusApi {
   timer: TimerState | null;
   remaining: number;
@@ -65,21 +62,17 @@ interface FocusApi {
   skip: () => void;
   setMinutes: (minutes: number) => void;
 }
-
 const FocusContext = createContext<FocusApi | null>(null);
 const STORAGE_KEY = "ascend.focus.v1";
 const LOGGED_KEY = "ascend.focus.logged";
 const FIRED_KEY = "ascend.reminders.fired";
-
 /** Event fired on window after a focus block is logged so pages can refresh counts. */
 export const FOCUS_LOGGED_EVENT = "ascend:focus-logged";
-
 export function useFocus(): FocusApi {
   const ctx = useContext(FocusContext);
   if (!ctx) throw new Error("useFocus must be used inside <FocusProvider>");
   return ctx;
 }
-
 function readStorage<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(key);
@@ -88,7 +81,6 @@ function readStorage<T>(key: string): T | null {
     return null;
   }
 }
-
 function writeStorage(key: string, value: unknown) {
   try {
     if (value === null) localStorage.removeItem(key);
@@ -97,14 +89,16 @@ function writeStorage(key: string, value: unknown) {
     /* private mode: the timer still works for this tab */
   }
 }
-
 /** Short two-note chime; no audio files needed. */
 function chime() {
   try {
     const Ctx =
       window.AudioContext ??
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
+      (
+        window as unknown as {
+          webkitAudioContext: typeof AudioContext;
+        }
+      ).webkitAudioContext;
     const ctx = new Ctx();
     [880, 1320].forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -124,7 +118,6 @@ function chime() {
     /* audio blocked */
   }
 }
-
 function notify(title: string, body: string) {
   navigator.vibrate?.([120, 60, 120]);
   if (
@@ -143,11 +136,10 @@ function notify(title: string, body: string) {
     }
   }
 }
-
 const remainingOf = (t: TimerState, now: number) =>
   t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec;
-
 export function FocusProvider({ children }: { children: ReactNode }) {
+  const { t: tx, localeTag } = useLocale();
   const pathname = usePathname();
   const signedOut = pathname.startsWith("/login");
   const toast = useToast();
@@ -159,7 +151,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [summary, setSummary] = useState<FocusSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const finishing = useRef(false);
-
   // Restore a timer that was running before a reload or in another visit.
   useEffect(() => {
     if (signedOut) {
@@ -172,27 +163,22 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     if (saved) setTimer(saved);
     setRestored(true);
   }, [signedOut]);
-
   useEffect(() => {
     if (restored && !signedOut) writeStorage(STORAGE_KEY, timer);
   }, [timer, restored, signedOut]);
-
   const refreshSummary = useCallback(() => {
     if (signedOut) return;
     api<FocusSummary>("/api/focus")
       .then(setSummary)
       .catch(() => {});
   }, [signedOut]);
-
   useEffect(refreshSummary, [refreshSummary]);
-
   const running = !!timer?.endsAt;
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [running]);
-
   const logFocus = useCallback(
     async (t: TimerState, durationSec: number, completed: boolean) => {
       // Two tabs can both see the same block end; log it once.
@@ -226,7 +212,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     },
     [refreshSummary, toast],
   );
-
   const finishBlock = useCallback(
     async (t: TimerState) => {
       chime();
@@ -268,7 +253,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     },
     [logFocus, toast],
   );
-
   // Watch for the end of the running block (also catches blocks that ended while the tab was closed).
   useEffect(() => {
     if (!timer?.endsAt || finishing.current) return;
@@ -278,7 +262,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       finishing.current = false;
     });
   }, [now, timer, finishBlock]);
-
   const start = useCallback((target: FocusTarget, minutes = 25) => {
     if (timerRef.current) {
       setSheetOpen(true);
@@ -299,7 +282,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setNow(at);
     setSheetOpen(true);
   }, []);
-
   const pause = useCallback(() => {
     setTimer((t) =>
       t && t.endsAt
@@ -307,7 +289,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         : t,
     );
   }, []);
-
   const resume = useCallback(() => {
     const at = Date.now();
     setNow(at);
@@ -321,7 +302,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         : t,
     );
   }, []);
-
   const stop = useCallback(() => {
     setTimer((t) => {
       if (t && t.phase === "focus" && t.startedAt) {
@@ -332,7 +312,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     });
     setSheetOpen(false);
   }, [logFocus]);
-
   const skip = useCallback(() => {
     setTimer((t) => {
       if (!t) return t;
@@ -360,7 +339,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       };
     });
   }, [logFocus]);
-
   const setMinutes = useCallback((minutes: number) => {
     const sec = minutes * 60;
     setTimer((t) =>
@@ -369,9 +347,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         : t,
     );
   }, []);
-
   useTaskReminders(signedOut, toast);
-
   const value = useMemo<FocusApi>(
     () => ({
       timer,
@@ -401,7 +377,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setMinutes,
     ],
   );
-
   return (
     <FocusContext.Provider value={value}>
       {children}
@@ -409,7 +384,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     </FocusContext.Provider>
   );
 }
-
 /**
  * While the app is open, pops a notification + toast when a task's reminder time comes.
  * Checks open tasks every few minutes; each reminder fires once per browser.
@@ -422,13 +396,12 @@ function useTaskReminders(
     if (signedOut) return;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const WINDOW_MS = 6 * 60 * 1000;
-
     const check = async () => {
       timers.forEach(clearTimeout);
       timers = [];
-      const res = await api<{ tasks: Task[] }>(
-        "/api/tasks?status=inbox,today,scheduled",
-      ).catch(() => null);
+      const res = await api<{
+        tasks: Task[];
+      }>("/api/tasks?status=inbox,today,scheduled").catch(() => null);
       if (!res) return;
       const fired = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
       const nowMs = Date.now();
@@ -454,7 +427,6 @@ function useTaskReminders(
         );
       }
     };
-
     void check();
     const id = setInterval(check, 5 * 60 * 1000);
     return () => {

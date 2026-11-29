@@ -1,6 +1,7 @@
+"use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import type { ReactNode } from "react";
 import { TraitIcon } from "../art/TraitIcon";
-
 /**
  * The one empty state used on every tab: a line glyph in a dashed ring, a title, one line of
  * help and an optional action. `glyph` is a trait key or badge glyph name from core/art.ts.
@@ -20,6 +21,7 @@ export function EmptyState({
   action?: ReactNode;
   className?: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <div className={`card empty ${className}`}>
       {artNode ?? (
@@ -27,7 +29,7 @@ export function EmptyState({
           <TraitIcon trait={glyph} size={28} color="currentColor" />
         </span>
       )}
-      <p className="empty-title">{title}</p>
+      <p className="empty-title">{<LocaleText text={title} />}</p>
       {children && <p className="max-w-sm">{children}</p>}
       {action}
     </div>

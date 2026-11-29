@@ -1,9 +1,12 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import type { ReactNode } from "react";
-
-export type SubNavItem<K extends string> = { key: K; label: ReactNode; count?: number; danger?: boolean };
-
+export type SubNavItem<K extends string> = {
+  key: K;
+  label: ReactNode;
+  count?: number;
+  danger?: boolean;
+};
 /**
  * Secondary filter bar inside a tab (Habits: Active / Archived, Tasks: smart lists).
  * Same chip on every tab. No sideways scrolling: the chips stretch to the full width,
@@ -22,9 +25,18 @@ export function SubNav<K extends string>({
   label: string;
   className?: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const cols = items.length <= 4 ? items.length : Math.ceil(items.length / 2);
   return (
-    <div role="tablist" aria-label={label} className={`subnav ${className}`} style={{ ["--subnav-cols" as string]: cols, ["--subnav-all" as string]: items.length }}>
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`subnav ${className}`}
+      style={{
+        ["--subnav-cols" as string]: cols,
+        ["--subnav-all" as string]: items.length,
+      }}
+    >
       {items.map((it) => {
         const active = it.key === value;
         return (
@@ -36,8 +48,10 @@ export function SubNav<K extends string>({
             onClick={() => onChange(it.key)}
             className={`subnav-chip ${active ? "subnav-chip-active" : it.danger ? "subnav-chip-danger" : ""}`}
           >
-            <span className="min-w-0">{it.label}</span>
-            {it.count !== undefined && it.count > 0 && <span className="tabular-nums opacity-70">{it.count}</span>}
+            <span className="min-w-0">{<LocaleText text={it.label} />}</span>
+            {it.count !== undefined && it.count > 0 && (
+              <span className="tabular-nums opacity-70">{it.count}</span>
+            )}
           </button>
         );
       })}

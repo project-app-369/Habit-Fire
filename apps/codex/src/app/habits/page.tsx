@@ -1,5 +1,5 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   Archive,
@@ -38,10 +38,8 @@ import {
 } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { api, type Habit } from "@/lib/api";
-
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 const TRACKING = ["binary", "counter", "duration"] as const;
-
 interface FormState {
   title: string;
   icon: string | null;
@@ -56,7 +54,6 @@ interface FormState {
   pomodoroMinutes: number;
   estimatedPomodoros: number;
 }
-
 const EMPTY: FormState = {
   title: "",
   icon: null,
@@ -70,7 +67,6 @@ const EMPTY: FormState = {
   pomodoroMinutes: 25,
   estimatedPomodoros: 0,
 };
-
 function toForm(h: Habit): FormState {
   return {
     title: h.title,
@@ -86,15 +82,14 @@ function toForm(h: Habit): FormState {
     estimatedPomodoros: h.estimatedPomodoros,
   };
 }
-
 function frequencyLabel(rule: string) {
   const days = parseFrequencyRule(rule);
   return days.length === 7
     ? "Every day"
     : days.map((d) => d[0]!.toUpperCase() + d.slice(1)).join(", ");
 }
-
 export default function HabitsPage() {
+  const { t: tx, localeTag } = useLocale();
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -102,23 +97,21 @@ export default function HabitsPage() {
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const focus = useFocus();
-
   const load = useCallback(async () => {
-    const res = await api<{ habits: Habit[] }>("/api/habits?archived=1");
+    const res = await api<{
+      habits: Habit[];
+    }>("/api/habits?archived=1");
     setHabits(res.habits);
   }, []);
-
   useEffect(() => {
     load().catch((e) => toast("error", e.message));
   }, [load, toast]);
-
   // Focus on a duration habit adds minutes; refresh so streaks and progress stay current.
   useEffect(() => {
     const onLogged = () => void load().catch(() => {});
     window.addEventListener(FOCUS_LOGGED_EVENT, onLogged);
     return () => window.removeEventListener(FOCUS_LOGGED_EVENT, onLogged);
   }, [load]);
-
   async function save(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
@@ -151,7 +144,6 @@ export default function HabitsPage() {
       setSaving(false);
     }
   }
-
   async function setArchived(h: Habit, isArchived: boolean) {
     if (saving) return;
     setSaving(true);
@@ -167,11 +159,10 @@ export default function HabitsPage() {
       setSaving(false);
     }
   }
-
   async function remove(h: Habit) {
     if (
       !window.confirm(
-        `Delete "${h.title}" and its history? Archiving keeps the history.`,
+        `${tx("Delete")} "${h.title}"? ${tx("Archiving keeps the history.")}`,
       )
     )
       return;
@@ -180,9 +171,7 @@ export default function HabitsPage() {
     );
     await load();
   }
-
   const visible = (habits ?? []).filter((h) => h.isArchived === showArchived);
-
   return (
     <AppShell
       actions={
@@ -203,12 +192,12 @@ export default function HabitsPage() {
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">
-                {editing === "new" ? "New habit" : "Edit habit"}
+                {editing === "new" ? tx("New habit") : tx("Edit habit")}
               </h2>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                aria-label="Close"
+                aria-label={tx("Close")}
               >
                 <X className="h-4 w-4 text-zinc-400" />
               </button>
@@ -219,9 +208,9 @@ export default function HabitsPage() {
             >
               <input
                 className="input"
-                aria-label="Habit title"
+                aria-label={tx("Habit title")}
                 autoFocus
-                placeholder="e.g. Read 15 pages"
+                placeholder={tx("e.g. Read 15 pages")}
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 required
@@ -230,7 +219,9 @@ export default function HabitsPage() {
             </IconField>
 
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-zinc-400">Days</span>
+              <span className="text-xs text-zinc-400">
+                <LocaleText text={"Days"} />
+              </span>
               <div
                 className="seg"
                 style={
@@ -240,7 +231,7 @@ export default function HabitsPage() {
                   } as React.CSSProperties
                 }
                 role="group"
-                aria-label="Days"
+                aria-label={tx("Days")}
                 data-no-swipe
               >
                 {WEEKDAYS.map((d) => {
@@ -276,7 +267,7 @@ export default function HabitsPage() {
 
             <div className="grid gap-3 lg:grid-cols-2">
               <Segmented
-                label="Tracking"
+                label={tx("Tracking")}
                 className="capitalize"
                 value={form.trackingType}
                 options={TRACKING.map((v) => ({ value: v, label: v }))}
@@ -296,7 +287,7 @@ export default function HabitsPage() {
                 }
               />
               <Segmented
-                label="Effort"
+                label={tx("Effort")}
                 value={form.effort}
                 options={EFFORTS.map((v) => ({
                   value: v,
@@ -305,7 +296,7 @@ export default function HabitsPage() {
                 onChange={(v) => setForm({ ...form, effort: v })}
               />
               <Segmented
-                label="Time"
+                label={tx("Time")}
                 className="capitalize"
                 value={form.timeBucket}
                 options={BUCKETS.map((v) => ({ value: v, label: v }))}
@@ -337,7 +328,7 @@ export default function HabitsPage() {
                 />
               )}
               <WheelPicker
-                label="Minimum version"
+                label={tx("Minimum version")}
                 unit={
                   form.minimumValue > 0 && form.trackingType !== "binary"
                     ? form.trackingType === "duration"
@@ -366,8 +357,8 @@ export default function HabitsPage() {
                 onChange={(v) => setForm({ ...form, minimumValue: v })}
               />
               <WheelPicker
-                label="Pomodoro length"
-                unit="min"
+                label={tx("Pomodoro length")}
+                unit={tx("min")}
                 value={form.pomodoroMinutes}
                 options={numberOptions(
                   numberRange(5, 120, 5, [form.pomodoroMinutes]),
@@ -375,7 +366,7 @@ export default function HabitsPage() {
                 onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
               />
               <WheelPicker
-                label="Daily focus goal"
+                label={tx("Daily focus goal")}
                 unit={form.estimatedPomodoros > 0 ? "🍅" : undefined}
                 value={form.estimatedPomodoros}
                 options={numberOptions(numberRange(0, 20), (n) =>
@@ -385,26 +376,30 @@ export default function HabitsPage() {
               />
             </div>
             <p className="text-xs text-zinc-500">
-              Base reward {effortBaseXp(form.effort)} XP
+              <LocaleText text={"Base reward "} />
+              {effortBaseXp(form.effort)}
+              <LocaleText text={" XP"} />
               {form.traits.length > 0 &&
                 ` (${Object.entries(
                   splitTraitXp(effortBaseXp(form.effort), form.traits),
                 )
                   .map(([k, v]) => `${v} ${getTrait(k)?.short ?? k}`)
                   .join(", ")})`}
-              . The minimum version is for hard days: half the reward, and your
-              streak stays alive. Focus time on a duration habit counts toward
-              its target.
+              <LocaleText
+                text={
+                  ". The minimum version is for hard days: half the reward, and your streak stays alive. Focus time on a duration habit counts toward its target."
+                }
+              />
             </p>
             <button className="btn btn-primary self-start" disabled={saving}>
-              {saving ? "Saving…" : "Save habit"}
+              {saving ? tx("Saving…") : tx("Save habit")}
             </button>
           </fieldset>
         </form>
       )}
 
       <SubNav
-        label="Habit status"
+        label={tx("Habit status")}
         items={[
           {
             key: "active",
@@ -429,8 +424,10 @@ export default function HabitsPage() {
           title={showArchived ? "No archived habits" : "Start your first habit"}
         >
           {showArchived
-            ? "Habits you archive rest here and can be restored any time."
-            : "Start with one small daily habit and pick the traits it builds. Every completion adds XP to them."}
+            ? tx("Habits you archive rest here and can be restored any time.")
+            : tx(
+                "Start with one small daily habit and pick the traits it builds. Every completion adds XP to them.",
+              )}
         </EmptyState>
       ) : (
         <ul className="stagger grid gap-2 lg:grid-cols-2">
@@ -465,8 +462,9 @@ export default function HabitsPage() {
                       {today?.pomodoros ?? 0}
                       {h.estimatedPomodoros > 0 &&
                         `/${h.estimatedPomodoros}`}{" "}
-                      🍅 today · {Math.round((today?.seconds ?? 0) / 60)} min
-                      focus
+                      <LocaleText text={"\uD83C\uDF45 today \u00B7 "} />
+                      {Math.round((today?.seconds ?? 0) / 60)}
+                      <LocaleText text={" min focus"} />
                     </p>
                   )}
                 </div>
@@ -494,7 +492,7 @@ export default function HabitsPage() {
                   {!h.isArchived && (
                     <IconBtn
                       disabled={saving}
-                      label="Edit"
+                      label={tx("Edit")}
                       onClick={() => {
                         setForm(toForm(h));
                         setEditing(h.id);
@@ -516,7 +514,7 @@ export default function HabitsPage() {
                   </IconBtn>
                   <IconBtn
                     disabled={saving}
-                    label="Delete"
+                    label={tx("Delete")}
                     danger
                     onClick={() => remove(h)}
                   >
@@ -531,7 +529,6 @@ export default function HabitsPage() {
     </AppShell>
   );
 }
-
 function IconBtn({
   label,
   onClick,
@@ -545,13 +542,14 @@ function IconBtn({
   children: React.ReactNode;
   disabled?: boolean;
 }) {
+  const { t: tx, localeTag } = useLocale();
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      title={label}
-      aria-label={label}
+      title={tx(label)}
+      aria-label={tx(label)}
       className={`icon-btn ${danger ? "icon-btn-danger" : ""}`}
     >
       {children}

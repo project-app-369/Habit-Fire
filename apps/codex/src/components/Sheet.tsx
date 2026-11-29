@@ -1,10 +1,9 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 const modalStack: string[] = [];
-
 /**
  * Mobile-first overlay: a bottom sheet on phones. On wider screens `variant="drawer"`
  * docks it to the right edge and `variant="dialog"` centres it.
@@ -24,6 +23,7 @@ export function Sheet({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -83,7 +83,6 @@ export function Sheet({
       if (previous?.isConnected) previous.focus();
     };
   }, [open, titleId]);
-
   if (!open || typeof document === "undefined") return null;
   const drawer = variant === "drawer";
   // Portal to <body>: the animated page wrapper has a transform, which would trap `position: fixed`.
@@ -116,13 +115,13 @@ export function Sheet({
             id={titleId}
             className="min-w-0 flex-1 text-sm font-semibold text-zinc-200"
           >
-            {title}
+            {<LocaleText text={title} />}
           </div>
           <button
             type="button"
             onClick={onClose}
             className="icon-btn"
-            aria-label="Close"
+            aria-label={tx("Close")}
           >
             <X className="h-5 w-5" />
           </button>

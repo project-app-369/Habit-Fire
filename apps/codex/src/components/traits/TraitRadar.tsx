@@ -1,6 +1,7 @@
+"use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { TRAITS, radarPoints } from "@habit-fire/core";
 import { TraitIcon } from "../art/TraitIcon";
-
 /** Icons share the exact spoke angle; their centres sit outside the outer ring. */
 export function TraitRadar({
   current,
@@ -15,6 +16,7 @@ export function TraitRadar({
   highlight?: string | null;
   onSelect?: (key: string) => void;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const pad = 50;
   const inner = size - pad * 2;
   const centre = size / 2;
@@ -31,7 +33,7 @@ export function TraitRadar({
       viewBox={`0 0 ${size} ${size}`}
       className="trait-radar h-auto w-full max-w-[340px]"
       role={onSelect ? "group" : "img"}
-      aria-label="Trait profile radar"
+      aria-label={tx("Trait profile radar")}
     >
       {[0.25, 0.5, 0.75, 1].map((r) => (
         <polygon
@@ -93,7 +95,7 @@ export function TraitRadar({
             transform={`translate(${lx} ${ly})`}
             role={onSelect ? "button" : undefined}
             tabIndex={onSelect ? 0 : undefined}
-            aria-label={trait.name}
+            aria-label={tx(trait.name)}
             aria-pressed={onSelect ? highlight === trait.key : undefined}
             onClick={() => onSelect?.(trait.key)}
             onKeyDown={(e) => {
@@ -107,7 +109,7 @@ export function TraitRadar({
             }
             opacity={highlight && highlight !== trait.key ? 0.5 : 1}
           >
-            <title>{trait.name}</title>
+            <title>{tx(trait.name)}</title>
             <circle r={22} fill="transparent" />
             <g transform="translate(-10 -10)">
               <TraitIcon trait={trait.key} size={20} />

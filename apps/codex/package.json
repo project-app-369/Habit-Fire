@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack --port 3002",
     "build": "next build",
     "start": "next start --port 3002",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/i18n.test.cjs"
   },
   "dependencies": {
     "@habit-fire/core": "workspace:*",

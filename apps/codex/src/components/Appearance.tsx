@@ -1,17 +1,14 @@
 "use client";
-
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect } from "react";
 import { patternSvg } from "@habit-fire/core";
 import { api, type AppearanceData } from "@/lib/api";
-
 const CACHE_KEY = "ascend.appearance";
 export const APPEARANCE_REFRESH_EVENT = "ascend:appearance-refresh";
-
 /** Ask the shell to re-read the user's trait colours (e.g. after a completion). */
 export function refreshAppearance() {
   window.dispatchEvent(new Event(APPEARANCE_REFRESH_EVENT));
 }
-
 /**
  * Writes the user's trait colours into CSS variables. The variables are registered with
  * @property in globals.css, so the background and accent glide over a few seconds when
@@ -40,8 +37,8 @@ export function applyAppearance(
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", a.accent);
 }
-
 export function AppearanceSync() {
+  const { t: tx, localeTag } = useLocale();
   useEffect(() => {
     let alive = true;
     try {

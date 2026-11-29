@@ -1,6 +1,7 @@
+"use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { Check, Flag, Gem, Target } from "lucide-react";
 import type { JourneyChapter } from "@habit-fire/core";
-
 export function JourneyMilestones({
   chapter,
   completions,
@@ -8,6 +9,7 @@ export function JourneyMilestones({
   chapter: JourneyChapter;
   completions: number;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const milestones = [
     {
       title: "Bắt đầu hành trình",
@@ -16,7 +18,7 @@ export function JourneyMilestones({
       icon: Flag,
     },
     {
-      title: `${completions} / ${chapter.plan.target} hành động`,
+      title: `${completions} / ${chapter.plan.target} ${tx("actions")}`,
       detail: "Tích lũy từ tasks và habits đã hoàn thành",
       done: completions >= chapter.plan.target,
       icon: Target,
@@ -31,7 +33,7 @@ export function JourneyMilestones({
     },
   ];
   return (
-    <section className="ascend-timeline" aria-label="Cột mốc hành trình">
+    <section className="ascend-timeline" aria-label={tx("Cột mốc hành trình")}>
       {milestones.map((m) => (
         <div
           className={`card ascend-milestone ${m.done ? "is-done" : ""}`}
@@ -39,8 +41,10 @@ export function JourneyMilestones({
         >
           <span>{m.done ? <Check size={20} /> : <m.icon size={19} />}</span>
           <div className="min-w-0">
-            <h3>{m.title}</h3>
-            <p>{m.detail}</p>
+            <h3>{tx(m.title)}</h3>
+            <p>
+              {m.detail === chapter.plan.identity ? m.detail : tx(m.detail)}
+            </p>
           </div>
         </div>
       ))}

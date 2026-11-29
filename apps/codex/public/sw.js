@@ -1,6 +1,6 @@
 // Habit Fire service worker: caches the app shell so it opens offline.
 // API calls always go to the network; offline API calls fail and the UI shows an error toast.
-const CACHE = "ascend-codex-v1";
+const CACHE = "ascend-codex-v2";
 const SHELL = ["/", "/journey", "/habits", "/tasks", "/traits", "/streaks", "/profile", "/shop", "/offline", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname === "/icon.svg") {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/ascend/fonts/") || url.pathname === "/icon.svg") {
     // Static assets are content-hashed: cache first.
     event.respondWith(
       caches.match(request).then(

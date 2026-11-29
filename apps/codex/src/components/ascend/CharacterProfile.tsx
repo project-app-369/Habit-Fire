@@ -1,14 +1,15 @@
 "use client";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import { api, type ProfileData } from "@/lib/api";
 import { AscendAvatar } from "./Crystal";
 import { getTrait } from "@habit-fire/core";
-
 export function CharacterProfile({
   dominantTrait,
 }: {
   dominantTrait?: string;
 }) {
+  const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<ProfileData | null>(null);
   useEffect(() => {
     let alive = true;
@@ -29,14 +30,16 @@ export function CharacterProfile({
     <div className="ascend-character">
       <AscendAvatar size={56} />
       <h2>
-        {data.user.displayName} · Level {data.profile.level.level}
+        {data.user.displayName}
+        <LocaleText text={" \u00B7 Level "} />
+        {data.profile.level.level}
       </h2>
       <span className="ascend-level-tag">
         {dominantTrait
-          ? `${getTrait(dominantTrait)?.short ?? dominantTrait} · dominant`
+          ? `${tx(getTrait(dominantTrait)?.short ?? dominantTrait)} · ${tx("dominant")}`
           : trained
-            ? `${getTrait(trained.key)?.short} build`
-            : "Hành trình mới bắt đầu"}
+            ? `${tx(getTrait(trained.key)?.short ?? "")} · ${tx("build")}`
+            : tx("Hành trình mới bắt đầu")}
       </span>
     </div>
   );

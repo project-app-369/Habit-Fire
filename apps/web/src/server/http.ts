@@ -2,7 +2,9 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
+import { translateServerMessage } from "@habit-fire/core";
 import { ServiceError, getUserForToken, type PublicUser } from "@habit-fire/db";
+import { requestLocale } from "./locale";
 import { getDb } from "./db";
 
 export const SESSION_COOKIE = "hf_session";
@@ -30,18 +32,26 @@ export async function parseBody<S extends ZodTypeAny>(req: Request, schema: S): 
   return schema.parse(json);
 }
 
-export function errorResponse(err: unknown) {
+/** Maps an error to a JSON response; the message is translated into the reader's language. */
+export async function errorResponse(err: unknown) {
+  const locale = await requestLocale().catch(() => "en" as const);
+  const tr = (message: string) => translateServerMessage(locale, message);
   if (err instanceof ServiceError) {
-    return NextResponse.json({ error: { code: err.code, message: err.message } }, { status: err.status });
+    return NextResponse.json({ error: { code: err.code, message: tr(err.message) } }, { status: err.status });
   }
   if (err instanceof ZodError) {
     return NextResponse.json(
-      { error: { code: "bad_request", message: err.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; ") } },
+      {
+        error: {
+          code: "bad_request",
+          message: err.issues.map((i) => `${i.path.join(".") || "body"}: ${tr(i.message)}`).join("; "),
+        },
+      },
       { status: 400 },
     );
   }
   console.error(err);
-  return NextResponse.json({ error: { code: "internal", message: "Something went wrong" } }, { status: 500 });
+  return NextResponse.json({ error: { code: "internal", message: tr("Something went wrong") } }, { status: 500 });
 }
 
 type Handler<C> = (req: Request, ctx: C) => Promise<Response | unknown>;
@@ -54,7 +64,7 @@ export function route<C = unknown>(handler: Handler<C>) {
       if (result instanceof Response) return result;
       return NextResponse.json(result ?? { ok: true });
     } catch (err) {
-      return errorResponse(err);
+      return await errorResponse(err);
     }
   };
 }

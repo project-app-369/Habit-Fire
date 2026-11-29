@@ -2,7 +2,19 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
-import { EFFORTS, EFFORT_LABEL, WEEKDAYS, effortBaseXp, getTrait, parseFrequencyRule, splitTraitXp, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
+import {
+  EFFORTS,
+  WEEKDAYS,
+  effortBaseXp,
+  effortLabel,
+  parseFrequencyRule,
+  splitTraitXp,
+  traitShort,
+  type Effort,
+  type Messages,
+  type TraitKey,
+  type WeekdayKey,
+} from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -13,6 +25,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { api, type Habit } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 const TRACKING = ["binary", "counter", "duration"] as const;
@@ -62,9 +75,9 @@ function toForm(h: Habit): FormState {
   };
 }
 
-function frequencyLabel(rule: string) {
+function frequencyLabel(m: Messages, rule: string) {
   const days = parseFrequencyRule(rule);
-  return days.length === 7 ? "Every day" : days.map((d) => d[0]!.toUpperCase() + d.slice(1)).join(", ");
+  return days.length === 7 ? m.habits.everyDay : days.map((d) => m.weekdays.short[d]).join(", ");
 }
 
 export default function HabitsPage() {
@@ -74,6 +87,7 @@ export default function HabitsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const toast = useToast();
   const focus = useFocus();
+  const m = useT();
 
   const load = useCallback(async () => {
     const res = await api<{ habits: Habit[] }>("/api/habits?archived=1");
@@ -93,7 +107,7 @@ export default function HabitsPage() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (form.days.length === 0) return toast("error", "Pick at least one day");
+    if (form.days.length === 0) return toast("error", m.habits.pickDay);
     const body = {
       title: form.title,
       icon: form.icon,
@@ -112,19 +126,22 @@ export default function HabitsPage() {
       else await api(`/api/habits/${editing}`, { method: "PATCH", body });
       setEditing(null);
       await load();
-      toast("info", "Habit saved");
+      toast("info", m.habits.saved);
     } catch (err) {
       toast("error", (err as Error).message);
     }
   }
 
   async function setArchived(h: Habit, isArchived: boolean) {
-    await api(`/api/habits/${h.id}`, { method: "PATCH", body: { isArchived } }).catch((e) => toast("error", e.message));
+    await api(`/api/habits/${h.id}`, {
+      method: "PATCH",
+      body: { isArchived },
+    }).catch((e) => toast("error", e.message));
     await load();
   }
 
   async function remove(h: Habit) {
-    if (!window.confirm(`Delete "${h.title}" and its history? Archiving keeps the history.`)) return;
+    if (!window.confirm(m.habits.confirmDelete(h.title))) return;
     await api(`/api/habits/${h.id}`, { method: "DELETE" }).catch((e) => toast("error", e.message));
     await load();
   }
@@ -141,25 +158,32 @@ export default function HabitsPage() {
             setEditing("new");
           }}
         >
-          <Plus /> New habit
+          <Plus /> {m.habits.newHabit}
         </ShellAction>
       }
     >
       {editing && (
         <form onSubmit={save} className="card flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">{editing === "new" ? "New habit" : "Edit habit"}</h2>
-            <button type="button" onClick={() => setEditing(null)} aria-label="Close">
+            <h2 className="font-semibold">{editing === "new" ? m.habits.newHabit : m.habits.editHabit}</h2>
+            <button type="button" onClick={() => setEditing(null)} aria-label={m.common.close}>
               <X className="h-4 w-4 text-zinc-400" />
             </button>
           </div>
           <IconField value={form.icon} onChange={(icon) => setForm({ ...form, icon })}>
-            <input className="input" placeholder="e.g. Read 15 pages" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={160} />
+            <input
+              className="input"
+              placeholder={m.habits.titlePlaceholder}
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              required
+              maxLength={160}
+            />
           </IconField>
 
           <div className="flex flex-col gap-1">
-            <span className="text-xs text-zinc-400">Days</span>
-            <div className="seg" style={{ "--seg-cols": 7, "--seg-cols-wide": 7 } as React.CSSProperties} role="group" aria-label="Days" data-no-swipe>
+            <span className="text-xs text-zinc-400">{m.habits.days}</span>
+            <div className="seg" style={{ "--seg-cols": 7, "--seg-cols-wide": 7 } as React.CSSProperties} role="group" aria-label={m.habits.days} data-no-swipe>
               {WEEKDAYS.map((d) => {
                 const on = form.days.includes(d);
                 return (
@@ -167,12 +191,17 @@ export default function HabitsPage() {
                     type="button"
                     key={d}
                     aria-pressed={on}
-                    onClick={() => setForm({ ...form, days: on ? form.days.filter((x) => x !== d) : [...form.days, d] })}
-                    aria-label={d}
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        days: on ? form.days.filter((x) => x !== d) : [...form.days, d],
+                      })
+                    }
+                    aria-label={m.weekdays.long[d]}
                     className={`seg-btn ${on ? "seg-on" : ""}`}
                   >
-                    <span className="sm:hidden">{d.slice(0, 2)}</span>
-                    <span className="hidden sm:inline">{d}</span>
+                    <span className="sm:hidden">{m.weekdays.tiny[d]}</span>
+                    <span className="hidden sm:inline">{m.weekdays.short[d]}</span>
                   </button>
                 );
               })}
@@ -182,7 +211,15 @@ export default function HabitsPage() {
           <TraitPicker value={form.traits} onChange={(traits) => setForm({ ...form, traits })} />
 
           <div className="grid gap-3 lg:grid-cols-2">
-            <Segmented label="Tracking" className="capitalize" value={form.trackingType} options={TRACKING.map((v) => ({ value: v, label: v }))} onChange={(v) =>
+            <Segmented
+              label={m.habits.tracking}
+              value={form.trackingType}
+              options={TRACKING.map((v) => ({
+                value: v,
+                label: m.trackingShort[v],
+                title: m.tracking[v],
+              }))}
+              onChange={(v) =>
                 setForm({
                   ...form,
                   trackingType: v,
@@ -190,67 +227,94 @@ export default function HabitsPage() {
                   // Give each measured type a sensible starting target on the dial.
                   targetValue: v === "duration" && form.targetValue < 5 ? 30 : v === "counter" && form.trackingType === "duration" ? 1 : form.targetValue,
                 })
-              } />
-            <Segmented label="Effort" value={form.effort} options={EFFORTS.map((v) => ({ value: v, label: EFFORT_LABEL[v] }))} onChange={(v) => setForm({ ...form, effort: v })} />
-            <Segmented label="Time" className="capitalize" value={form.timeBucket} options={BUCKETS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, timeBucket: v })} />
+              }
+            />
+            <Segmented
+              label={m.habits.effort}
+              value={form.effort}
+              options={EFFORTS.map((v) => ({ value: v, label: m.effort[v] }))}
+              onChange={(v) => setForm({ ...form, effort: v })}
+            />
+            <Segmented
+              label={m.habits.time}
+              value={form.timeBucket}
+              options={BUCKETS.map((v) => ({ value: v, label: m.buckets[v] }))}
+              onChange={(v) => setForm({ ...form, timeBucket: v })}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {form.trackingType !== "binary" && (
               <WheelPicker
-                label={form.trackingType === "duration" ? "Target" : "Target count"}
-                unit={form.trackingType === "duration" ? "min" : "×"}
+                label={form.trackingType === "duration" ? m.habits.target : m.habits.targetCount}
+                unit={form.trackingType === "duration" ? m.common.min : "×"}
                 value={form.targetValue}
                 options={numberOptions(
                   form.trackingType === "duration" ? numberRange(5, 300, 5, [form.targetValue]) : numberRange(1, 100, 1, [form.targetValue]),
                 )}
-                onChange={(v) => setForm({ ...form, targetValue: v, minimumValue: form.minimumValue >= v ? 0 : form.minimumValue })}
+                onChange={(v) =>
+                  setForm({
+                    ...form,
+                    targetValue: v,
+                    minimumValue: form.minimumValue >= v ? 0 : form.minimumValue,
+                  })
+                }
               />
             )}
             <WheelPicker
-              label="Minimum version"
-              unit={form.minimumValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "duration" ? "min" : "×") : undefined}
+              label={m.habits.minimumVersion}
+              unit={form.minimumValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "duration" ? m.common.min : "×") : undefined}
               value={form.minimumValue}
               options={numberOptions(
-                [0, ...numberRange(1, form.trackingType === "binary" ? 10 : Math.max(1, form.targetValue - 1), 1, form.minimumValue ? [form.minimumValue] : [])].filter(
-                  (v) => form.trackingType === "binary" || v < form.targetValue,
-                ),
-                (n) => (n === 0 ? "Off" : String(n)),
+                [
+                  0,
+                  ...numberRange(1, form.trackingType === "binary" ? 10 : Math.max(1, form.targetValue - 1), 1, form.minimumValue ? [form.minimumValue] : []),
+                ].filter((v) => form.trackingType === "binary" || v < form.targetValue),
+                (n) => (n === 0 ? m.common.off : String(n)),
               )}
               onChange={(v) => setForm({ ...form, minimumValue: v })}
             />
             <WheelPicker
-              label="Pomodoro length"
-              unit="min"
+              label={m.habits.pomodoroLength}
+              unit={m.common.min}
               value={form.pomodoroMinutes}
               options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
               onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
             />
             <WheelPicker
-              label="Daily focus goal"
+              label={m.habits.dailyFocusGoal}
               unit={form.estimatedPomodoros > 0 ? "🍅" : undefined}
               value={form.estimatedPomodoros}
-              options={numberOptions(numberRange(0, 20), (n) => (n === 0 ? "Off" : String(n)))}
+              options={numberOptions(numberRange(0, 20), (n) => (n === 0 ? m.common.off : String(n)))}
               onChange={(v) => setForm({ ...form, estimatedPomodoros: v })}
             />
           </div>
           <p className="text-xs text-zinc-500">
-            Base reward {effortBaseXp(form.effort)} XP
-            {form.traits.length > 0 &&
-              ` (${Object.entries(splitTraitXp(effortBaseXp(form.effort), form.traits))
-                .map(([k, v]) => `${v} ${getTrait(k)?.short ?? k}`)
-                .join(", ")})`}
-            . The minimum version is for hard days: half the reward, and your streak stays alive. Focus time on a duration habit counts toward its target.
+            {m.habits.baseReward(
+              effortBaseXp(form.effort),
+              Object.entries(splitTraitXp(effortBaseXp(form.effort), form.traits))
+                .map(([k, v]) => `${v} ${traitShort(m, k)}`)
+                .join(", "),
+            )}{" "}
+            {m.habits.rewardNote}
           </p>
-          <button className="btn btn-primary self-start">Save habit</button>
+          <button className="btn btn-primary self-start">{m.habits.saveHabit}</button>
         </form>
       )}
 
       <SubNav
-        label="Habit status"
+        label={m.habits.status}
         items={[
-          { key: "active", label: "Active", count: (habits ?? []).filter((h) => !h.isArchived).length },
-          { key: "archived", label: "Archived", count: (habits ?? []).filter((h) => h.isArchived).length },
+          {
+            key: "active",
+            label: m.habits.active,
+            count: (habits ?? []).filter((h) => !h.isArchived).length,
+          },
+          {
+            key: "archived",
+            label: m.habits.archived,
+            count: (habits ?? []).filter((h) => h.isArchived).length,
+          },
         ]}
         value={showArchived ? "archived" : "active"}
         onChange={(k) => setShowArchived(k === "archived")}
@@ -259,11 +323,8 @@ export default function HabitsPage() {
       {habits === null ? (
         <div className="skeleton h-40" />
       ) : visible.length === 0 ? (
-        <EmptyState
-          glyph={showArchived ? "scroll" : "repeat"}
-          title={showArchived ? "No archived habits" : "Start your first habit"}
-        >
-          {showArchived ? "Habits you archive rest here and can be restored any time." : "Start with one small daily habit and pick the traits it builds. Every completion adds XP to them."}
+        <EmptyState glyph={showArchived ? "scroll" : "repeat"} title={showArchived ? m.habits.noArchived : m.habits.startFirst}>
+          {showArchived ? m.habits.noArchivedBody : m.habits.startFirstBody}
         </EmptyState>
       ) : (
         <ul className="stagger grid gap-2 lg:grid-cols-2">
@@ -271,54 +332,59 @@ export default function HabitsPage() {
             const today = focus.summary?.byEntity[`habit:${h.id}`];
             const running = focus.timer?.target?.id === h.id;
             return (
-            <li key={h.id} className={`card lift flex min-w-0 items-center justify-between gap-2 sm:gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "card-active" : ""}`}>
-              <div className={`min-w-0 flex-1 ${h.icon ? "" : "pl-1"}`}>
-                <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                  <ItemIcon icon={h.icon} className={`text-xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
-                  <span className="truncate">{h.title}</span>
-                </p>
-                <p className="meta flex flex-wrap items-center gap-x-1.5">
-                  <TraitChips traits={h.traits} size={12} />
-                  {frequencyLabel(h.frequencyRule)} · {h.timeBucket} · {EFFORT_LABEL[h.effort as Effort] ?? h.effort}
-                  {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? " min" : "x"}`}
-                  {h.currentHabitStreak > 0 && ` · ${h.currentHabitStreak}d streak`}
-                </p>
-                {(today || h.estimatedPomodoros > 0) && (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-accent/90">
-                    <Timer className="h-3 w-3" />
-                    {today?.pomodoros ?? 0}
-                    {h.estimatedPomodoros > 0 && `/${h.estimatedPomodoros}`} 🍅 today · {Math.round((today?.seconds ?? 0) / 60)} min focus
+              <li
+                key={h.id}
+                className={`card lift flex min-w-0 items-center justify-between gap-2 sm:gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "card-active" : ""}`}
+              >
+                <div className={`min-w-0 flex-1 ${h.icon ? "" : "pl-1"}`}>
+                  <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                    <ItemIcon icon={h.icon} className={`text-xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
+                    <span className="truncate">{h.title}</span>
                   </p>
-                )}
-              </div>
-              <div className="flex shrink-0 sm:gap-1">
-                {!h.isArchived && (
-                  <IconBtn
-                    label={running ? "Open timer" : "Start focus"}
-                    onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: "habit", id: h.id, title: h.title }, h.pomodoroMinutes))}
-                  >
-                    {running ? <Timer className=" h-4 w-4 text-accent" /> : <Play className="h-4 w-4" />}
+                  <p className="meta flex flex-wrap items-center gap-x-1.5">
+                    <TraitChips traits={h.traits} size={12} />
+                    {frequencyLabel(m, h.frequencyRule)} · {m.buckets[h.timeBucket as keyof typeof m.buckets] ?? h.timeBucket} · {effortLabel(m, h.effort)}
+                    {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? ` ${m.common.min}` : "×"}`}
+                    {h.currentHabitStreak > 0 && ` · ${m.habits.streak(h.currentHabitStreak)}`}
+                  </p>
+                  {(today || h.estimatedPomodoros > 0) && (
+                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-accent/90">
+                      <Timer className="h-3 w-3" />
+                      {m.habits.focusToday(
+                        `${today?.pomodoros ?? 0}${h.estimatedPomodoros > 0 ? `/${h.estimatedPomodoros}` : ""}`,
+                        Math.round((today?.seconds ?? 0) / 60),
+                      )}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 sm:gap-1">
+                  {!h.isArchived && (
+                    <IconBtn
+                      label={running ? m.habits.openTimer : m.habits.startFocus}
+                      onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: "habit", id: h.id, title: h.title }, h.pomodoroMinutes))}
+                    >
+                      {running ? <Timer className=" h-4 w-4 text-accent" /> : <Play className="h-4 w-4" />}
+                    </IconBtn>
+                  )}
+                  {!h.isArchived && (
+                    <IconBtn
+                      label={m.common.edit}
+                      onClick={() => {
+                        setForm(toForm(h));
+                        setEditing(h.id);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </IconBtn>
+                  )}
+                  <IconBtn label={h.isArchived ? m.common.restore : m.common.archive} onClick={() => setArchived(h, !h.isArchived)}>
+                    {h.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                   </IconBtn>
-                )}
-                {!h.isArchived && (
-                  <IconBtn
-                    label="Edit"
-                    onClick={() => {
-                      setForm(toForm(h));
-                      setEditing(h.id);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
+                  <IconBtn label={m.common.delete} danger onClick={() => remove(h)}>
+                    <Trash2 className="h-4 w-4" />
                   </IconBtn>
-                )}
-                <IconBtn label={h.isArchived ? "Restore" : "Archive"} onClick={() => setArchived(h, !h.isArchived)}>
-                  {h.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
-                </IconBtn>
-                <IconBtn label="Delete" danger onClick={() => remove(h)}>
-                  <Trash2 className="h-4 w-4" />
-                </IconBtn>
-              </div>
-            </li>
+                </div>
+              </li>
             );
           })}
         </ul>

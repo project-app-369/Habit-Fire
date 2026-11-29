@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import { LOOP_STAGES, type LoopStage } from "@habit-fire/core";
+import { LOOP_STAGES, stageName, type LoopStage } from "@habit-fire/core";
+import { useT } from "@/lib/i18n";
 
 const index = (stage: LoopStage) => LOOP_STAGES.findIndex((s) => s.key === stage);
 
@@ -8,8 +11,20 @@ const index = (stage: LoopStage) => LOOP_STAGES.findIndex((s) => s.key === stage
  * stages already passed in this lap are tinted, and Resilience carries a dashed halo because
  * any stage can drop back to it.
  */
-export function LoopRing({ stage, size = 300, onSelect, selected }: { stage: LoopStage; size?: number; onSelect?: (s: LoopStage) => void; selected?: LoopStage | null }) {
+export function LoopRing({
+  stage,
+  size = 300,
+  onSelect,
+  selected,
+}: {
+  stage: LoopStage;
+  size?: number;
+  onSelect?: (s: LoopStage) => void;
+  selected?: LoopStage | null;
+}) {
+  const m = useT();
   const current = index(stage);
+  const currentName = stageName(m, LOOP_STAGES[current]?.key ?? stage);
   // Wider than tall so the side labels (Motivation, Acceleration) never clip.
   const w = 380;
   const h = 300;
@@ -22,7 +37,14 @@ export function LoopRing({ stage, size = 300, onSelect, selected }: { stage: Loo
   };
   const circumference = 2 * Math.PI * r;
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ maxWidth: size * 1.25 }} className="mx-auto block" role="img" aria-label={`Growth loop, current stage ${LOOP_STAGES[current]?.name}`}>
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      width="100%"
+      style={{ maxWidth: size * 1.25 }}
+      className="mx-auto block"
+      role="img"
+      aria-label={m.loop.ringLabel(currentName)}
+    >
       <circle cx={cx} cy={c} r={r} fill="none" stroke="var(--line)" strokeWidth={2} />
       <circle
         cx={cx}
@@ -49,7 +71,7 @@ export function LoopRing({ stage, size = 300, onSelect, selected }: { stage: Loo
             onClick={onSelect ? () => onSelect(s.key) : undefined}
             style={onSelect ? { cursor: "pointer" } : undefined}
             role={onSelect ? "button" : undefined}
-            aria-label={onSelect ? s.name : undefined}
+            aria-label={onSelect ? stageName(m, s.key) : undefined}
             tabIndex={onSelect ? 0 : undefined}
             onKeyDown={onSelect ? (e) => (e.key === "Enter" || e.key === " ") && onSelect(s.key) : undefined}
           >
@@ -62,24 +84,17 @@ export function LoopRing({ stage, size = 300, onSelect, selected }: { stage: Loo
               stroke={on || passed || isSel ? "var(--accent)" : "var(--line)"}
               strokeWidth={2}
             />
-            <text
-              x={l.x}
-              y={l.y + 4}
-              textAnchor={anchor}
-              fontSize={12}
-              fontWeight={on ? 700 : 500}
-              className={on || isSel ? "fill-zinc-100" : "fill-zinc-500"}
-            >
-              {s.name}
+            <text x={l.x} y={l.y + 4} textAnchor={anchor} fontSize={12} fontWeight={on ? 700 : 500} className={on || isSel ? "fill-zinc-100" : "fill-zinc-500"}>
+              {stageName(m, s.key)}
             </text>
           </g>
         );
       })}
       <text x={cx} y={c - 4} textAnchor="middle" fontSize={11} letterSpacing={1.5} className="fill-zinc-500" style={{ textTransform: "uppercase" }}>
-        Now
+        {m.loop.now}
       </text>
       <text x={cx} y={c + 18} textAnchor="middle" fontSize={18} fontWeight={700} className="fill-zinc-100">
-        {LOOP_STAGES[current]?.name}
+        {currentName}
       </text>
     </svg>
   );
@@ -87,12 +102,17 @@ export function LoopRing({ stage, size = 300, onSelect, selected }: { stage: Loo
 
 /** Compact loop for the Today screen: eight dots on a line, the current one named. Links to Journey. */
 export function LoopStrip({ stage }: { stage: LoopStage }) {
+  const m = useT();
   const current = index(stage);
+  const currentName = stageName(m, LOOP_STAGES[current]?.key ?? stage);
   return (
-    <Link href="/journey" className="group flex items-center gap-3" aria-label={`Growth loop: ${LOOP_STAGES[current]?.name}. Open Journey`}>
+    <Link href="/journey" className="group flex items-center gap-3" aria-label={m.loop.stripLabel(currentName)}>
       <span className="relative flex flex-1 items-center justify-between" aria-hidden>
         <span className="absolute inset-x-1 top-1/2 h-px -translate-y-1/2 bg-line" />
-        <span className="absolute left-1 top-1/2 h-px -translate-y-1/2 bg-accent/60 transition-[width] duration-700" style={{ width: `calc((100% - 0.5rem) * ${current / 7})` }} />
+        <span
+          className="absolute left-1 top-1/2 h-px -translate-y-1/2 bg-accent/60 transition-[width] duration-700"
+          style={{ width: `calc((100% - 0.5rem) * ${current / 7})` }}
+        />
         {LOOP_STAGES.map((s, i) => (
           <span
             key={s.key}
@@ -102,7 +122,7 @@ export function LoopStrip({ stage }: { stage: LoopStage }) {
           />
         ))}
       </span>
-      <span className="shrink-0 text-xs font-semibold text-zinc-200 group-hover:text-accent">{LOOP_STAGES[current]?.name}</span>
+      <span className="shrink-0 text-xs font-semibold text-zinc-200 group-hover:text-accent">{currentName}</span>
     </Link>
   );
 }

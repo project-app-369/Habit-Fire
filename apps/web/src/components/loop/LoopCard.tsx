@@ -2,13 +2,14 @@
 
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { EFFORT_LABEL, getTrait, type Effort, type LoopStage } from "@habit-fire/core";
+import { effortLabel, getTrait, goalLabel, type LoopStage } from "@habit-fire/core";
 import { ArrowUpRight, CalendarClock, ChevronsUp, Quote } from "lucide-react";
 import { ItemIcon } from "../ui/IconPicker";
 import { TraitChips } from "../traits/TraitPicker";
 import { useToast } from "../Toasts";
 import { api, type LoopData, type QueueItem } from "@/lib/api";
 import { LoopStrip } from "./LoopRing";
+import { useT } from "@/lib/i18n";
 
 /**
  * The growth loop on Today: where the user is, and the one thing that stage asks for.
@@ -27,6 +28,7 @@ export function LoopCard({
   onComplete: (item: QueueItem, minimum?: boolean) => void;
   onChanged: () => void;
 }) {
+  const m = useT();
   const stage = loop.stage as LoopStage;
   const step = loop.nextStep ? queue.find((q) => q.kind === loop.nextStep!.kind && q.id === loop.nextStep!.id) : undefined;
   const focusColor = loop.chapter?.focusTraits[0] ? getTrait(loop.chapter.focusTraits[0])?.color : undefined;
@@ -36,19 +38,40 @@ export function LoopCard({
       <LoopStrip stage={stage} />
       <div className="border-t border-line pt-3">
         {stage === "inspiration" && (
-          <Prompt title="Start with what moves you" action={<Link href="/journey?add=inspiration" className="btn btn-primary px-3 py-1.5 text-xs">Save an inspiration</Link>}>
-            A quote, an image or a person you look up to. It sets the direction for your first chapter.
+          <Prompt
+            title={m.loopCard.inspirationTitle}
+            action={
+              <Link href="/journey?add=inspiration" className="btn btn-primary px-3 py-1.5 text-xs">
+                {m.loopCard.saveInspiration}
+              </Link>
+            }
+          >
+            {m.loopCard.inspirationBody}
           </Prompt>
         )}
         {stage === "aspiration" && (
-          <Prompt title="Who are you becoming?" action={<Link href="/journey?new=chapter" className="btn btn-primary px-3 py-1.5 text-xs">Start a chapter</Link>}>
-            Pick up to three traits and one goal you can measure. Everything you do today will count toward it.
+          <Prompt
+            title={m.loopCard.aspirationTitle}
+            action={
+              <Link href="/journey?new=chapter" className="btn btn-primary px-3 py-1.5 text-xs">
+                {m.loopCard.startChapter}
+              </Link>
+            }
+          >
+            {m.loopCard.aspirationBody}
           </Prompt>
         )}
         {stage === "resilience" && <Comeback loop={loop} queue={queue} busy={busy} onComplete={onComplete} onChanged={onChanged} />}
         {stage === "achievement" && loop.chapter && (
-          <Prompt title={`Goal reached: ${loop.chapter.title}`} action={<Link href="/journey" className="btn btn-primary px-3 py-1.5 text-xs">Review and celebrate</Link>}>
-            {loop.chapter.goalLabel} done in {loop.chapter.daysIn} days. Write a short review to close the chapter and open the next one.
+          <Prompt
+            title={m.loopCard.goalReached(loop.chapter.title)}
+            action={
+              <Link href="/journey" className="btn btn-primary px-3 py-1.5 text-xs">
+                {m.loopCard.reviewCelebrate}
+              </Link>
+            }
+          >
+            {m.loopCard.goalReachedBody(goalLabel(m, loop.chapter), loop.chapter.daysIn)}
           </Prompt>
         )}
         {(stage === "motivation" || stage === "discipline" || stage === "persistence" || stage === "acceleration") && (
@@ -64,7 +87,7 @@ export function LoopCard({
                 <span className="meter">
                   <span className="bar-fill meter-fill" style={{ width: `${Math.round(loop.chapter.progress.ratio * 100)}%` }} />
                 </span>
-                {stage === "motivation" && loop.chapter.why && <span className="text-xs text-zinc-400">Why: {loop.chapter.why}</span>}
+                {stage === "motivation" && loop.chapter.why && <span className="text-xs text-zinc-400">{m.loopCard.why(loop.chapter.why)}</span>}
               </Link>
             )}
             {step ? (
@@ -72,28 +95,28 @@ export function LoopCard({
                 <div className="flex min-w-0 items-center gap-2">
                   <ItemIcon icon={step.icon} className="text-lg" />
                   <div className="min-w-0">
-                    <p className="meta">Next small step</p>
+                    <p className="meta">{m.loopCard.nextStep}</p>
                     <p className="truncate text-sm font-medium text-zinc-100">{step.title}</p>
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-1.5">
                   {step.kind === "habit" && step.minimumValue != null && (
                     <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(step, true)}>
-                      Minimum
+                      {m.today.minimum}
                     </button>
                   )}
                   {(step.kind === "task" || step.trackingType === "binary") && (
                     <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(step)}>
-                      Done
+                      {m.common.done}
                     </button>
                   )}
                 </div>
               </div>
             ) : (
               <p className="text-sm text-zinc-300">
-                Everything planned is done.{" "}
+                {m.loopCard.allDone}{" "}
                 <Link href="/journey" className="text-accent hover:underline">
-                  See what has added up
+                  {m.loopCard.seeAddedUp}
                 </Link>
               </p>
             )}
@@ -138,13 +161,14 @@ function Comeback({
   onChanged: () => void;
 }) {
   const toast = useToast();
+  const m = useT();
   const [planned, setPlanned] = useState<Set<string>>(new Set());
   const days = loop.slip.daysAway;
   async function plan(habitId: string) {
     try {
       await api("/api/comeback", { body: { habitId, inDays: 1 } });
       setPlanned((p) => new Set(p).add(habitId));
-      toast("info", "Planned for tomorrow. It will be waiting in Today.");
+      toast("info", m.loopCard.plannedTomorrow);
       onChanged();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -153,13 +177,13 @@ function Comeback({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="font-medium text-zinc-100">{loop.slip.reason === "streak_lost" ? "The streak paused. You didn't." : `${days} days away. Welcome back.`}</p>
-        <p className="mt-1 text-xs text-zinc-400">Your XP, levels and badges are all still here. Start smaller than usual: one minimum version rebuilds the rhythm.</p>
+        <p className="font-medium text-zinc-100">{loop.slip.reason === "streak_lost" ? m.loopCard.streakPaused : m.loopCard.daysAway(days)}</p>
+        <p className="mt-1 text-xs text-zinc-400">{m.loopCard.comebackBody}</p>
       </div>
       <ul className="flex flex-col gap-2">
         {loop.slip.habits.map((h) => {
           const item = queue.find((q) => q.kind === "habit" && q.id === h.id);
-          const unit = h.trackingType === "duration" ? " min" : "";
+          const unit = h.trackingType === "duration" ? ` ${m.common.min}` : "";
           return (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 text-sm text-zinc-200">
@@ -169,16 +193,21 @@ function Comeback({
               <span className="flex shrink-0 gap-1.5">
                 {planned.has(h.id) ? (
                   <span className="flex items-center gap-1 text-xs text-zinc-400">
-                    <CalendarClock className="h-3.5 w-3.5" /> Tomorrow
+                    <CalendarClock className="h-3.5 w-3.5" /> {m.loopCard.tomorrow}
                   </span>
                 ) : (
                   <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => plan(h.id)}>
-                    Plan return
+                    {m.loopCard.planReturn}
                   </button>
                 )}
                 {item && !item.done && (
-                  <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(item, h.minimumValue != null)}>
-                    {h.minimumValue != null ? `Minimum (${h.minimumValue}${unit})` : "Do it now"}
+                  <button
+                    type="button"
+                    className="btn btn-primary px-3 py-1.5 text-xs"
+                    disabled={busy}
+                    onClick={() => onComplete(item, h.minimumValue != null)}
+                  >
+                    {h.minimumValue != null ? m.loopCard.minimumValue(`${h.minimumValue}${unit}`) : m.loopCard.doItNow}
                   </button>
                 )}
               </span>
@@ -193,13 +222,16 @@ function Comeback({
 /** Acceleration: a habit has been steady for three weeks. One tap raises the challenge. */
 export function LevelUpCards({ items, onChanged }: { items: LoopData["accelerations"]; onChanged: () => void }) {
   const toast = useToast();
+  const m = useT();
   const [busy, setBusy] = useState<string | null>(null);
   if (items.length === 0) return null;
   async function act(habitId: string, accept: boolean) {
     setBusy(habitId);
     try {
-      await api(`/api/habits/${habitId}/level-up`, { method: accept ? "POST" : "DELETE" });
-      if (accept) toast("info", "Levelled up. The new target starts today.");
+      await api(`/api/habits/${habitId}/level-up`, {
+        method: accept ? "POST" : "DELETE",
+      });
+      if (accept) toast("info", m.loopCard.leveledUp);
       onChanged();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -210,11 +242,11 @@ export function LevelUpCards({ items, onChanged }: { items: LoopData["accelerati
   return (
     <section className="card flex flex-col gap-3 p-4">
       <h2 className="eyebrow">
-        <ChevronsUp className="h-3.5 w-3.5" /> Ready for more
+        <ChevronsUp className="h-3.5 w-3.5" /> {m.loopCard.readyForMore}
       </h2>
       {items.slice(0, 2).map((a) => {
-        const unit = a.trackingType === "duration" ? " min" : "";
-        const change = a.kind === "target" ? `${a.from}${unit} → ${a.to}${unit}` : `${EFFORT_LABEL[a.from as Effort]} → ${EFFORT_LABEL[a.to as Effort]}`;
+        const unit = a.trackingType === "duration" ? ` ${m.common.min}` : "";
+        const change = a.kind === "target" ? `${a.from}${unit} → ${a.to}${unit}` : `${effortLabel(m, String(a.from))} → ${effortLabel(m, String(a.to))}`;
         return (
           <div key={a.habitId} className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-2">
@@ -222,19 +254,17 @@ export function LevelUpCards({ items, onChanged }: { items: LoopData["accelerati
                 <ItemIcon icon={a.icon} className="text-lg" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-zinc-100">{a.title}</p>
-                  <p className="text-xs text-zinc-400">
-                    Done in full on {Math.round(a.ratio * 100)}% of days for 3 weeks. Try {change}?
-                  </p>
+                  <p className="text-xs text-zinc-400">{m.loopCard.levelUpBody(Math.round(a.ratio * 100), change)}</p>
                 </div>
               </div>
               <TraitChips traits={a.traits} size={12} />
             </div>
             <div className="flex justify-end gap-1.5">
               <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy === a.habitId} onClick={() => act(a.habitId, false)}>
-                Not now
+                {m.loopCard.notNow}
               </button>
               <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" disabled={busy === a.habitId} onClick={() => act(a.habitId, true)}>
-                <ArrowUpRight className="h-3.5 w-3.5" /> Level up
+                <ArrowUpRight className="h-3.5 w-3.5" /> {m.loopCard.levelUp}
               </button>
             </div>
           </div>

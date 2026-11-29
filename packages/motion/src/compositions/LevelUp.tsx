@@ -4,16 +4,32 @@ import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
 import { C, DISPLAY_FONT } from "../theme";
 
-export type LevelUpProps = { level: number; color?: string; backdrop?: boolean };
+export type LevelUpProps = {
+  level: number;
+  color?: string;
+  backdrop?: boolean;
+  heading?: string;
+  caption?: string;
+};
 
 /** Personal level up: rings pulse out and the new level number lands in the middle. */
-export function LevelUp({ level, color = C.accent, backdrop }: LevelUpProps) {
+export function LevelUp({
+  level,
+  color = C.accent,
+  backdrop,
+  heading,
+  caption,
+}: LevelUpProps) {
   return (
     <Stage backdrop={backdrop} color={color}>
       <Rings color={color} start={4} />
       <Confetti colors={[color, C.coin, C.text]} seed="lvl" start={10} />
       <LevelNumber level={level} color={color} />
-      <Title text="Level up" sub={`You reached personal level ${level}`} start={12} />
+      <Title
+        text={heading ?? "Level up"}
+        sub={caption ?? `You reached personal level ${level}`}
+        start={12}
+      />
     </Stage>
   );
 }

@@ -20,7 +20,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { EFFORTS, EFFORT_LABEL, REPEAT_LABELS, REPEAT_RULES, addDays, formatMinutes, relativeDayLabel, remainingMinutes, type Subtask } from "@habit-fire/core";
+import { EFFORTS, REPEAT_RULES, addDays, relativeDay, remainingMinutes, type Subtask } from "@habit-fire/core";
+import { useI18n } from "@/lib/i18n";
 import { Sheet } from "@/components/Sheet";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
@@ -30,13 +31,13 @@ import { TraitPicker } from "@/components/traits/TraitPicker";
 import type { Project, Task } from "@/lib/api";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, localTime, todayLocal, type TaskPatch } from "./taskUi";
 
-/** Labels read with the row title "Reminder · before due". */
+/** Labels (m.tasks.reminderOffsets) read with the row title "Reminder · before due". */
 const REMINDER_OFFSETS = [
-  { key: "0", label: "At due", min: 0 },
-  { key: "10", label: "10 min", min: 10 },
-  { key: "30", label: "30 min", min: 30 },
-  { key: "60", label: "1 hour", min: 60 },
-  { key: "1440", label: "1 day", min: 1440 },
+  { key: "0", min: 0 },
+  { key: "10", min: 10 },
+  { key: "30", min: 30 },
+  { key: "60", min: 60 },
+  { key: "1440", min: 1440 },
 ];
 
 const PRIORITY_DOT: Record<number, string> = { 3: "bg-red-500", 2: "bg-coin", 1: "bg-info", 0: "border border-zinc-500" };
@@ -65,6 +66,8 @@ export function TaskDetail({
   onRekindle: (t: Task) => void;
 }) {
   const focus = useFocus();
+  const { m, fmt } = useI18n();
+  const formatMinutes = m.common.duration;
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [newSub, setNewSub] = useState("");
@@ -139,37 +142,29 @@ export function TaskDetail({
       variant="drawer"
       title={
         <span className="eyebrow">
-          {t.status === "completed"
-            ? "Completed"
-            : t.status === "extinguished"
-              ? "Expired"
-              : t.status === "inbox"
-                ? "Inbox"
-                : t.status === "today"
-                  ? "Today"
-                  : "Scheduled"}
+          {m.tasks.status[t.status] ?? m.tasks.status.scheduled}
           {t.repeatRule && <Repeat className="h-3.5 w-3.5" />}
         </span>
       }
       footer={
         <div className="flex items-center justify-between gap-2">
           <button type="button" className="btn btn-ghost text-red-300" onClick={() => onDelete(t)}>
-            <Trash2 className="h-4 w-4" /> Delete
+            <Trash2 className="h-4 w-4" /> {m.common.delete}
           </button>
           <div className="flex gap-2">
             {t.status === "extinguished" && (
               <button type="button" className="btn btn-ghost" onClick={() => onRekindle(t)}>
-                <RotateCcw className="h-4 w-4 text-accent" /> Restore
+                <RotateCcw className="h-4 w-4 text-accent" /> {m.common.restore}
               </button>
             )}
             {t.status === "completed" && t.completedOn && (
               <button type="button" className="btn btn-ghost" onClick={() => onUndo(t)}>
-                <RotateCcw className="h-4 w-4" /> Undo
+                <RotateCcw className="h-4 w-4" /> {m.common.undo}
               </button>
             )}
             {!closed && (
               <button type="button" className="btn btn-primary" onClick={() => onComplete(t)}>
-                <Check className="h-4 w-4" /> Complete
+                <Check className="h-4 w-4" /> {m.tasks.complete}
               </button>
             )}
           </div>
@@ -182,7 +177,7 @@ export function TaskDetail({
             type="button"
             disabled={closed}
             onClick={() => onComplete(t)}
-            aria-label="Complete task"
+            aria-label={m.tasks.completeTask}
             className={`mt-2.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${PRIORITY_STYLE[t.priority]?.ring} ${t.status === "completed" ? "bg-accent" : ""}`}
           >
             {t.status === "completed" && <Check className="h-3.5 w-3.5 text-base" />}
@@ -197,7 +192,7 @@ export function TaskDetail({
                 onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
                 onBlur={saveTitle}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), (e.target as HTMLTextAreaElement).blur())}
-                aria-label="Title"
+                aria-label={m.tasks.title}
               />
             </IconField>
           </div>
@@ -207,15 +202,15 @@ export function TaskDetail({
         <section className="rounded-xl border border-line bg-base/60 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-              <Timer className="h-4 w-4 text-accent" /> Pomodoro
+              <Timer className="h-4 w-4 text-accent" /> {m.tasks.pomodoro}
             </div>
             <span className="text-xs text-zinc-500">
-              {t.completedPomodoros}/{t.estimatedPomodoros} done · {formatMinutes(remainingMinutes(t))} left
+              {m.tasks.pomodoroLine(t.completedPomodoros, t.estimatedPomodoros, formatMinutes(remainingMinutes(t)))}
             </span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <WheelPicker
-              label="Estimate"
+              label={m.tasks.estimate}
               rows={3}
               unit="🍅"
               value={t.estimatedPomodoros}
@@ -223,9 +218,9 @@ export function TaskDetail({
               onChange={(v) => patch({ estimatedPomodoros: v })}
             />
             <WheelPicker
-              label="Length each"
+              label={m.tasks.lengthEach}
               rows={3}
-              unit="min"
+              unit={m.common.min}
               value={t.pomodoroMinutes}
               options={numberOptions(numberRange(5, 120, 5, [t.pomodoroMinutes]))}
               onChange={(v) => patch({ pomodoroMinutes: v })}
@@ -243,7 +238,7 @@ export function TaskDetail({
                   else focus.start({ kind: "task", id: t.id, title: t.title }, t.pomodoroMinutes);
                 }}
               >
-                <Play className="h-4 w-4" /> {timerOnThis ? "Open timer" : "Start focus"}
+                <Play className="h-4 w-4" /> {timerOnThis ? m.tasks.openTimer : m.tasks.startFocus}
               </button>
             )}
           </div>
@@ -251,35 +246,42 @@ export function TaskDetail({
 
         {/* Planning rows */}
         <section className="flex flex-col divide-y divide-line rounded-xl border border-line">
-          <Row icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label="Due">
+          <Row icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label={m.tasks.due}>
             <div className="flex flex-wrap items-center justify-end gap-1.5">
-              {dueDay && <span className={`text-xs ${overdue ? "font-semibold text-red-400" : "text-zinc-400"}`}>{relativeDayLabel(dueDay, today)}</span>}
-              <input type="date" className="input w-auto py-1" value={dueDay} onChange={(e) => setDue(e.target.value || null)} aria-label="Due date" />
+              {dueDay && <span className={`text-xs ${overdue ? "font-semibold text-red-400" : "text-zinc-400"}`}>{relativeDay(m, fmt, dueDay, today)}</span>}
+              <input
+                type="date"
+                lang={fmt.tag}
+                className="input w-auto py-1"
+                value={dueDay}
+                onChange={(e) => setDue(e.target.value || null)}
+                aria-label={m.tasks.dueDate}
+              />
             </div>
           </Row>
           {dueDay && (
             <div className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="text-sm text-zinc-400">Due time</span>
-              <TimeWheel value={time} onChange={(v) => setDue(dueDay, v)} name="Due time" />
+              <span className="text-sm text-zinc-400">{m.tasks.dueTime}</span>
+              <TimeWheel value={time} onChange={(v) => setDue(dueDay, v)} name={m.tasks.dueTime} />
             </div>
           )}
           <div className="px-3 py-2">
             <Segmented
-              ariaLabel="Quick due date"
+              ariaLabel={m.tasks.quickDue}
               size="sm"
               value={dueDay === today ? "today" : dueDay === addDays(today, 1) ? "tomorrow" : dueDay === addDays(today, 7) ? "week" : dueDay ? "other" : "none"}
               options={[
-                { value: "today", label: "Today" },
-                { value: "tomorrow", label: "Tomorrow" },
-                { value: "week", label: "Next week" },
-                { value: "none", label: "No date" },
+                { value: "today", label: m.tasks.today },
+                { value: "tomorrow", label: m.tasks.tomorrow },
+                { value: "week", label: m.tasks.nextWeek },
+                { value: "none", label: m.tasks.noDate },
               ]}
               onChange={(v) => setDue(v === "today" ? today : v === "tomorrow" ? addDays(today, 1) : v === "week" ? addDays(today, 7) : null)}
             />
           </div>
-          <Stack icon={<Flag className={`h-4 w-4 ${PRIORITY_STYLE[t.priority]?.flag}`} />} label="Priority">
+          <Stack icon={<Flag className={`h-4 w-4 ${PRIORITY_STYLE[t.priority]?.flag}`} />} label={m.tasks.priority}>
             <Segmented
-              ariaLabel="Priority"
+              ariaLabel={m.tasks.priority}
               size="sm"
               value={t.priority}
               options={[3, 2, 1, 0].map((p) => ({
@@ -287,23 +289,28 @@ export function TaskDetail({
                 label: (
                   <>
                     <span className={`h-2 w-2 shrink-0 rounded-full ${PRIORITY_DOT[p]}`} />
-                    <span className={p > 0 ? PRIORITY_STYLE[p]!.text : ""}>{PRIORITY_STYLE[p]!.label}</span>
+                    <span className={p > 0 ? PRIORITY_STYLE[p]!.text : ""}>{m.priority[p]}</span>
                   </>
                 ),
               }))}
               onChange={(p) => patch({ priority: p })}
             />
           </Stack>
-          <Stack icon={<Bell className="h-4 w-4" />} label={t.dueAt ? "Reminder · before due" : "Reminder"}>
+          <Stack icon={<Bell className="h-4 w-4" />} label={t.dueAt ? m.tasks.reminderBefore : m.tasks.reminder}>
             <Segmented
-              ariaLabel="Reminder"
+              ariaLabel={m.tasks.reminder}
               size="sm"
               maxPerRowWide={4}
               value={reminderKey}
               options={[
-                { value: "none", label: "None" },
-                ...(t.dueAt ? REMINDER_OFFSETS.map((r) => ({ value: r.key, label: r.label })) : []),
-                { value: "custom", label: "Custom" },
+                { value: "none", label: m.common.none },
+                ...(t.dueAt
+                  ? REMINDER_OFFSETS.map((r) => ({
+                      value: r.key,
+                      label: m.tasks.reminderOffsets[r.key]!,
+                    }))
+                  : []),
+                { value: "custom", label: m.tasks.custom },
               ]}
               onChange={(v) => {
                 if (v === "none") return patch({ reminderAt: null });
@@ -316,34 +323,50 @@ export function TaskDetail({
               <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
                 <input
                   type="date"
+                  lang={fmt.tag}
                   className="input w-auto py-1"
                   value={localDay(t.reminderAt)}
-                  onChange={(e) => e.target.value && patch({ reminderAt: dayToIso(e.target.value, localTime(t.reminderAt!)) })}
-                  aria-label="Reminder date"
+                  onChange={(e) =>
+                    e.target.value &&
+                    patch({
+                      reminderAt: dayToIso(e.target.value, localTime(t.reminderAt!)),
+                    })
+                  }
+                  aria-label={m.tasks.reminderDate}
                 />
-                <TimeWheel value={localTime(t.reminderAt)} onChange={(v) => patch({ reminderAt: dayToIso(localDay(t.reminderAt!), v) })} name="Reminder time" />
+                <TimeWheel
+                  value={localTime(t.reminderAt)}
+                  onChange={(v) => patch({ reminderAt: dayToIso(localDay(t.reminderAt!), v) })}
+                  name={m.tasks.reminderTime}
+                />
               </div>
             )}
           </Stack>
-          <Stack icon={<Repeat className="h-4 w-4" />} label="Repeat">
+          <Stack icon={<Repeat className="h-4 w-4" />} label={m.tasks.repeat}>
             <Segmented
-              ariaLabel="Repeat"
+              ariaLabel={m.tasks.repeat}
               size="sm"
               maxPerRow={3}
               value={t.repeatRule ?? ""}
-              options={[{ value: "", label: "Never" }, ...REPEAT_RULES.map((r) => ({ value: r as string, label: REPEAT_LABELS[r] }))]}
+              options={[
+                { value: "", label: m.tasks.never },
+                ...REPEAT_RULES.map((r) => ({
+                  value: r as string,
+                  label: m.repeat[r],
+                })),
+              ]}
               onChange={(v) => patch({ repeatRule: (v || null) as Task["repeatRule"] })}
             />
           </Stack>
-          <Stack icon={<Folder className="h-4 w-4" />} label="Project">
+          <Stack icon={<Folder className="h-4 w-4" />} label={m.tasks.project}>
             <Segmented
-              ariaLabel="Project"
+              ariaLabel={m.tasks.project}
               size="sm"
               maxPerRow={3}
               maxPerRowWide={4}
               value={t.projectId ?? ""}
               options={[
-                { value: "", label: "Inbox" },
+                { value: "", label: m.tasks.inbox },
                 ...projects.map((p) => ({
                   value: p.id,
                   label: (
@@ -358,7 +381,7 @@ export function TaskDetail({
               onChange={(v) => patch({ projectId: v || null })}
             />
           </Stack>
-          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-coin text-coin" : ""}`} />} label="Most important">
+          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-coin text-coin" : ""}`} />} label={m.tasks.mostImportant}>
             <button
               type="button"
               role="switch"
@@ -369,12 +392,15 @@ export function TaskDetail({
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-zinc-100 transition-all ${t.isMit ? "left-[22px]" : "left-0.5"}`} />
             </button>
           </Row>
-          <Stack icon={<Gauge className="h-4 w-4" />} label="Effort">
+          <Stack icon={<Gauge className="h-4 w-4" />} label={m.tasks.effort}>
             <Segmented
-              ariaLabel="Effort"
+              ariaLabel={m.tasks.effort}
               size="sm"
               value={t.effort}
-              options={EFFORTS.map((x) => ({ value: x as string, label: EFFORT_LABEL[x] }))}
+              options={EFFORTS.map((x) => ({
+                value: x as string,
+                label: m.effort[x],
+              }))}
               onChange={(v) => patch({ effort: v })}
             />
           </Stack>
@@ -386,7 +412,7 @@ export function TaskDetail({
         {/* Subtasks */}
         <section>
           <h3 className="mb-2 eyebrow">
-            <ListChecks className="h-4 w-4" /> Subtasks{" "}
+            <ListChecks className="h-4 w-4" /> {m.tasks.subtasks}{" "}
             {subtasks.length > 0 && (
               <span className="normal-case tracking-normal">
                 {doneSubs}/{subtasks.length}
@@ -400,7 +426,7 @@ export function TaskDetail({
                   type="button"
                   onClick={() => patch({ subtasks: subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}
                   className={`tap flex h-4 w-4 shrink-0 items-center justify-center rounded border ${s.done ? "border-accent bg-accent" : "border-zinc-600"}`}
-                  aria-label={s.done ? "Untick subtask" : "Tick subtask"}
+                  aria-label={s.done ? m.tasks.untick : m.tasks.tick}
                 >
                   {s.done && <Check className="h-3 w-3 text-base" />}
                 </button>
@@ -409,7 +435,7 @@ export function TaskDetail({
                   type="button"
                   onClick={() => patch({ subtasks: subtasks.filter((x) => x.id !== s.id) })}
                   className="tap rounded p-1 text-zinc-600 hover:text-zinc-300 sm:opacity-0 sm:group-hover:opacity-100"
-                  aria-label="Remove subtask"
+                  aria-label={m.tasks.removeSubtask}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -419,13 +445,13 @@ export function TaskDetail({
           <div className="mt-1 flex gap-2">
             <input
               className="input"
-              placeholder="Add a subtask"
+              placeholder={m.tasks.addSubtask}
               value={newSub}
               maxLength={200}
               onChange={(e) => setNewSub(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addSub()}
             />
-            <button type="button" className="btn btn-ghost shrink-0" onClick={addSub} aria-label="Add subtask">
+            <button type="button" className="btn btn-ghost shrink-0" onClick={addSub} aria-label={m.tasks.addSubtaskBtn}>
               <Plus className="h-4 w-4" />
             </button>
           </div>
@@ -434,11 +460,11 @@ export function TaskDetail({
         {/* Notes */}
         <section>
           <h3 className="mb-2 eyebrow">
-            <StickyNote className="h-4 w-4" /> Notes
+            <StickyNote className="h-4 w-4" /> {m.tasks.notes}
           </h3>
           <textarea
             className="input min-h-24 resize-y"
-            placeholder="Details, links, ideas…"
+            placeholder={m.tasks.notesPlaceholder}
             value={notes}
             maxLength={5000}
             onChange={(e) => setNotes(e.target.value)}
@@ -449,7 +475,7 @@ export function TaskDetail({
         {/* Tags */}
         <section>
           <h3 className="mb-2 eyebrow">
-            <Hash className="h-4 w-4" /> Tags
+            <Hash className="h-4 w-4" /> {m.tasks.tags}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             {t.tags.map((tag) => (
@@ -458,7 +484,7 @@ export function TaskDetail({
                 <button
                   type="button"
                   onClick={() => patch({ tags: t.tags.filter((x) => x !== tag) })}
-                  aria-label={`Remove ${tag}`}
+                  aria-label={m.tasks.removeTag(tag)}
                   className="text-zinc-500 hover:text-zinc-200"
                 >
                   <X className="h-3 w-3" />
@@ -467,7 +493,7 @@ export function TaskDetail({
             ))}
             <input
               className="input w-36 py-1"
-              placeholder="Add tag"
+              placeholder={m.tasks.addTag}
               value={newTag}
               maxLength={30}
               onChange={(e) => setNewTag(e.target.value)}

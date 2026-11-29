@@ -4,7 +4,12 @@ import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
 import { C, BODY_FONT } from "../theme";
 
-export type ChapterCompleteProps = { title: string; colors?: string[]; backdrop?: boolean };
+export type ChapterCompleteProps = {
+  title: string;
+  colors?: string[];
+  backdrop?: boolean;
+  heading?: string;
+};
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const STAGES = 8;
@@ -13,14 +18,14 @@ const STAGES = 8;
  * The growth loop draws itself stage by stage in the chapter's trait colours. The last stage
  * (goal achieved) lands with a pulse, then the ring keeps going back to the start: the next chapter.
  */
-export function ChapterComplete({ title, colors = [C.accent], backdrop }: ChapterCompleteProps) {
+export function ChapterComplete({ title, colors = [C.accent], backdrop, heading }: ChapterCompleteProps) {
   const palette = colors.length > 0 ? colors : [C.accent];
   return (
     <Stage backdrop={backdrop}>
       <LoopRing colors={palette} />
       <Rings color={palette[0]} start={30} count={2} />
       <Confetti colors={[...palette, C.coin]} seed="chapter" start={32} count={26} />
-      <Title text="Chapter complete" sub={title} start={30} size={54} />
+      <Title text={heading ?? "Chapter complete"} sub={title} start={30} size={54} />
     </Stage>
   );
 }

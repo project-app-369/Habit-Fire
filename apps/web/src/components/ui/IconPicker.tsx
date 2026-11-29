@@ -2,13 +2,29 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, X } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 /** Emoji offered in the picker. Nothing is assigned automatically: the user picks one, or none. */
-export const ICON_GROUPS: { name: string; icons: string[] }[] = [
-  { name: "Health", icons: ["💧", "🏃", "🚶", "🚴", "🏊", "💪", "🧘", "🥗", "🍎", "😴", "🛏️", "🦷", "💊", "🚭"] },
-  { name: "Mind", icons: ["📚", "🧠", "✍️", "📝", "🎯", "🧩", "🗣️", "🙏", "🌱", "☀️", "🌙", "❤️"] },
-  { name: "Work", icons: ["💻", "📧", "📞", "📈", "💰", "📅", "⏰", "🚀", "🏆", "⭐", "✅", "🔥"] },
-  { name: "Home & fun", icons: ["🧹", "🧺", "🍳", "🛒", "🌿", "🐶", "👨‍👩‍👧", "🎨", "🎸", "🎹", "🎮", "📷"] },
+export const ICON_GROUPS: {
+  name: "health" | "mind" | "work" | "home";
+  icons: string[];
+}[] = [
+  {
+    name: "health",
+    icons: ["💧", "🏃", "🚶", "🚴", "🏊", "💪", "🧘", "🥗", "🍎", "😴", "🛏️", "🦷", "💊", "🚭"],
+  },
+  {
+    name: "mind",
+    icons: ["📚", "🧠", "✍️", "📝", "🎯", "🧩", "🗣️", "🙏", "🌱", "☀️", "🌙", "❤️"],
+  },
+  {
+    name: "work",
+    icons: ["💻", "📧", "📞", "📈", "💰", "📅", "⏰", "🚀", "🏆", "⭐", "✅", "🔥"],
+  },
+  {
+    name: "home",
+    icons: ["🧹", "🧺", "🍳", "🛒", "🌿", "🐶", "👨‍👩‍👧", "🎨", "🎸", "🎹", "🎮", "📷"],
+  },
 ];
 
 /** The user's chosen icon before a title, or nothing at all. */
@@ -36,6 +52,7 @@ export function IconField({
   children: ReactNode;
   compact?: boolean;
 }) {
+  const m = useT();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
   const panel = useRef<HTMLDivElement>(null);
@@ -61,8 +78,8 @@ export function IconField({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={value ? `Icon ${value}. Change icon` : "Choose an icon"}
-          title={value ? "Change icon" : "Choose an icon (optional)"}
+          aria-label={value ? m.icons.iconLabel(value) : m.icons.choose}
+          title={value ? m.icons.change : m.icons.chooseOptional}
           className={`icon-trigger ${compact ? "icon-trigger-sm" : ""} ${value ? "" : "icon-trigger-empty"} ${open ? "icon-trigger-open" : ""}`}
         >
           {value ? <span className="text-xl leading-none">{value}</span> : <ImagePlus className="h-4 w-4" />}
@@ -70,20 +87,20 @@ export function IconField({
         <div className="min-w-0 flex-1">{children}</div>
       </div>
       {open && (
-        <div ref={panel} className="icon-panel animate-fade" role="dialog" aria-label="Choose an icon" data-no-swipe>
+        <div ref={panel} className="icon-panel animate-fade" role="dialog" aria-label={m.icons.choose} data-no-swipe>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-zinc-400">Pick an icon, or leave it empty</span>
+            <span className="text-xs text-zinc-400">{m.icons.pickOrEmpty}</span>
             <button
               type="button"
               onClick={() => pick(null)}
               className={`tap-chip inline-flex items-center gap-1 rounded-full border px-3 text-xs ${value ? "border-line text-zinc-400" : "border-accent text-accent"}`}
             >
-              <X className="h-3 w-3" /> No icon
+              <X className="h-3 w-3" /> {m.icons.noIcon}
             </button>
           </div>
           {ICON_GROUPS.map((g) => (
             <div key={g.name} className="flex flex-col gap-1">
-              <span className="meta">{g.name}</span>
+              <span className="meta">{m.icons.groups[g.name]}</span>
               <div className="icon-grid">
                 {g.icons.map((ic) => (
                   <button
@@ -103,7 +120,7 @@ export function IconField({
           <div className="flex items-center gap-2">
             <input
               className="input py-1"
-              placeholder="Or type any emoji"
+              placeholder={m.icons.typeAny}
               value={custom}
               maxLength={16}
               onChange={(e) => setCustom(e.target.value)}
@@ -113,10 +130,10 @@ export function IconField({
                 e.preventDefault();
                 if (custom.trim()) pick(custom.trim());
               }}
-              aria-label="Custom icon"
+              aria-label={m.icons.custom}
             />
             <button type="button" className="btn btn-ghost shrink-0" disabled={!custom.trim()} onClick={() => custom.trim() && pick(custom.trim())}>
-              Use
+              {m.common.use}
             </button>
           </div>
         </div>

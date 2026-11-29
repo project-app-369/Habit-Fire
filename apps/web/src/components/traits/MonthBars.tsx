@@ -1,8 +1,6 @@
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+"use client";
 
-export function monthShort(month: string) {
-  return MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
-}
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Month-over-month XP for one trait: one bar per month, the current month shows its
@@ -19,6 +17,8 @@ export function MonthBars({
   height?: number;
   showLabels?: boolean;
 }) {
+  const { m: t, fmt } = useI18n();
+  const monthShort = (month: string) => fmt.month(month);
   const max = Math.max(1, ...months.map((m) => Math.max(m.xp, m.projected ?? 0)));
   return (
     <div className="flex flex-col gap-1">
@@ -27,9 +27,26 @@ export function MonthBars({
           const h = (m.xp / max) * 100;
           const p = m.projected != null ? (Math.max(m.projected, m.xp) / max) * 100 : 0;
           return (
-            <div key={m.month} className="relative flex h-full flex-1 items-end" title={`${monthShort(m.month)}: ${m.xp} XP${m.projected != null ? ` (on pace for ${m.projected})` : ""}`}>
-              {m.projected != null && p > h && <span className="absolute inset-x-0 bottom-0 rounded-t-[3px] border border-dashed" style={{ height: `${p}%`, borderColor: color, opacity: 0.45 }} />}
-              <span className="bar-rise relative w-full rounded-t-[3px]" style={{ height: `${Math.max(h, m.xp > 0 ? 3 : 1.5)}%`, background: m.xp > 0 ? color : "var(--line)", opacity: i === months.length - 1 ? 1 : 0.55 + (i / months.length) * 0.4, animationDelay: `${i * 40}ms` }} />
+            <div
+              key={m.month}
+              className="relative flex h-full flex-1 items-end"
+              title={`${monthShort(m.month)}: ${m.xp} XP${m.projected != null ? t.traitsPage.onPace(m.projected) : ""}`}
+            >
+              {m.projected != null && p > h && (
+                <span
+                  className="absolute inset-x-0 bottom-0 rounded-t-[3px] border border-dashed"
+                  style={{ height: `${p}%`, borderColor: color, opacity: 0.45 }}
+                />
+              )}
+              <span
+                className="bar-rise relative w-full rounded-t-[3px]"
+                style={{
+                  height: `${Math.max(h, m.xp > 0 ? 3 : 1.5)}%`,
+                  background: m.xp > 0 ? color : "var(--line)",
+                  opacity: i === months.length - 1 ? 1 : 0.55 + (i / months.length) * 0.4,
+                  animationDelay: `${i * 40}ms`,
+                }}
+              />
             </div>
           );
         })}

@@ -1,4 +1,4 @@
-import { getTrait } from "@habit-fire/core";
+import { getTrait, traitName, type Messages } from "@habit-fire/core";
 import { STREAK_MILESTONES } from "@habit-fire/motion/constants";
 import type { CompletionResult, TodayState } from "@/lib/api";
 import type { Celebration } from "./CelebrationProvider";
@@ -19,9 +19,9 @@ export function celebrationsFromResult(res: CompletionResult): Celebration[] {
 }
 
 /** Everyday progress worth a line of text, not a clip. */
-export function quietNotes(res: CompletionResult): string[] {
-  const notes = res.traitGains.filter((g) => g.leveledUp && !g.evolvedTo).map((g) => `${g.name} reached level ${g.level}`);
-  if (res.chapterGoalReached) notes.push(`Chapter goal reached: ${res.chapterGoalReached.title}. Review it on Journey.`);
+export function quietNotes(m: Messages, res: CompletionResult): string[] {
+  const notes = res.traitGains.filter((g) => g.leveledUp && !g.evolvedTo).map((g) => m.toasts.traitLevel(traitName(m, g.trait), g.level));
+  if (res.chapterGoalReached) notes.push(m.toasts.chapterGoal(res.chapterGoalReached.title));
   return notes;
 }
 
@@ -30,7 +30,13 @@ export function quietNotes(res: CompletionResult): string[] {
  * and a complete day. Complete days only get the clip when they are a milestone themselves
  * (the first one, the seventh); otherwise `onQuiet` gets a short note.
  */
-export function celebrationsFromStateChange(before: TodayState | null, after: TodayState, milestoneDay = false, onQuiet?: (text: string) => void): Celebration[] {
+export function celebrationsFromStateChange(
+  m: Messages,
+  before: TodayState | null,
+  after: TodayState,
+  milestoneDay = false,
+  onQuiet?: (text: string) => void,
+): Celebration[] {
   if (!before) return [];
   const out: Celebration[] = [];
   const wasComplete = before.day.dueCount > 0 && before.day.completedCount >= before.day.dueCount;
@@ -42,7 +48,7 @@ export function celebrationsFromStateChange(before: TodayState | null, after: To
       .filter((c): c is string => !!c)
       .slice(0, 4);
     if (milestoneDay) out.push({ kind: "perfect", done: after.day.completedCount, colors });
-    else onQuiet?.(`Complete day: all ${after.day.completedCount} done`);
+    else onQuiet?.(m.toasts.completeDay(after.day.completedCount));
   }
   const s = after.streakIncludingToday;
   if (s > before.streakIncludingToday && (STREAK_MILESTONES as readonly number[]).includes(s)) out.push({ kind: "streak", days: s });

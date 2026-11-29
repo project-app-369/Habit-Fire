@@ -4,7 +4,14 @@ import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
 import { C } from "../theme";
 
-export type ComebackProps = { daysAway: number; count: number; color?: string; backdrop?: boolean };
+export type ComebackProps = {
+  daysAway: number;
+  count: number;
+  color?: string;
+  backdrop?: boolean;
+  heading?: string;
+  caption?: string;
+};
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -12,13 +19,28 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
  * A row of active days, a dashed gap for the days away, then today's dot lands and the line
  * picks up again. Quieter than other milestones: one pulse, no confetti.
  */
-export function Comeback({ daysAway, count, color = C.accent, backdrop }: ComebackProps) {
-  const sub = count > 1 ? `Comeback number ${count}. Returning is the skill.` : "Returning is the skill.";
+export function Comeback({
+  daysAway,
+  count,
+  color = C.accent,
+  backdrop,
+  heading,
+  caption,
+}: ComebackProps) {
+  const sub =
+    count > 1
+      ? `Comeback number ${count}. Returning is the skill.`
+      : "Returning is the skill.";
   return (
     <Stage backdrop={backdrop}>
       <Track daysAway={daysAway} color={color} />
       <Rings color={color} start={30} count={1} />
-      <Title text="Welcome back" sub={sub} start={28} size={56} />
+      <Title
+        text={heading ?? "Welcome back"}
+        sub={caption ?? sub}
+        start={28}
+        size={56}
+      />
     </Stage>
   );
 }

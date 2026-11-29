@@ -3,9 +3,12 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput,
 import { useAuth } from "../lib/auth";
 import { API_URL } from "../lib/api";
 import { colors, radius } from "../lib/theme";
+import { useT } from "../lib/i18n";
+import { LanguagePicker } from "../lib/LanguagePicker";
 
 export default function LoginScreen() {
   const { signIn, register } = useAuth();
+  const m = useT();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,16 +32,16 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Text style={styles.logo}>◆</Text>
-      <Text style={styles.title}>Habit Fire</Text>
-      <Text style={styles.subtitle}>Build the traits you want, one habit at a time.</Text>
+      <Text style={styles.title}>{m.common.appName}</Text>
+      <Text style={styles.subtitle}>{m.common.tagline}</Text>
 
       <View style={styles.card}>
         {mode === "register" && (
-          <TextInput style={styles.input} placeholder="Name" placeholderTextColor={colors.dim} value={name} onChangeText={setName} />
+          <TextInput style={styles.input} placeholder={m.login.name} placeholderTextColor={colors.dim} value={name} onChangeText={setName} />
         )}
         <TextInput
           style={styles.input}
-          placeholder="Email"
+          placeholder={m.login.email}
           placeholderTextColor={colors.dim}
           autoCapitalize="none"
           keyboardType="email-address"
@@ -47,7 +50,7 @@ export default function LoginScreen() {
         />
         <TextInput
           style={styles.input}
-          placeholder="Password"
+          placeholder={m.login.password}
           placeholderTextColor={colors.dim}
           secureTextEntry
           value={password}
@@ -55,14 +58,15 @@ export default function LoginScreen() {
         />
         {error && <Text style={styles.error}>{error}</Text>}
         <Pressable style={[styles.button, busy && { opacity: 0.6 }]} onPress={submit} disabled={busy}>
-          <Text style={styles.buttonText}>{mode === "login" ? "Sign in" : "Create account"}</Text>
+          <Text style={styles.buttonText}>{mode === "login" ? m.login.signIn : m.login.createAccount}</Text>
         </Pressable>
       </View>
 
       <Pressable onPress={() => setMode(mode === "login" ? "register" : "login")}>
-        <Text style={styles.link}>{mode === "login" ? "New here? Create an account" : "Have an account? Sign in"}</Text>
+        <Text style={styles.link}>{mode === "login" ? m.login.toRegister : m.login.toLogin}</Text>
       </Pressable>
-      <Text style={styles.server}>Server: {API_URL}</Text>
+      <LanguagePicker />
+      <Text style={styles.server}>{m.mobile.server(API_URL)}</Text>
     </KeyboardAvoidingView>
   );
 }

@@ -3,9 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { TRAIT_KEYS } from "@habit-fire/core";
 import { OrbitDecoration } from "@/components/art/Decoration";
+import { LanguagePicker } from "@/components/LanguagePicker";
 import { api, ApiError } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
 export default function LoginPage() {
+  const { m, locale } = useI18n();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,11 +25,13 @@ export default function LoginPage() {
         await api("/api/auth/login", { body: { email, password } });
       } else {
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        await api("/api/auth/register", { body: { email, password, displayName, timezone } });
+        await api("/api/auth/register", {
+          body: { email, password, displayName, timezone, locale },
+        });
       }
       window.location.href = "/";
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server");
+      setError(err instanceof ApiError ? err.message : m.common.couldNotReachServer);
       setBusy(false);
     }
   }
@@ -36,22 +41,22 @@ export default function LoginPage() {
       <div className="flex flex-col items-center gap-3 text-center">
         <OrbitDecoration weights={Object.fromEntries(TRAIT_KEYS.map((k, i) => [k, 3 + ((i * 5) % 8)]))} className="h-36 w-36" />
         <h1 className="font-display text-3xl font-bold">Habit Fire</h1>
-        <p className="text-sm text-zinc-400">Build the traits you want, one habit at a time.</p>
+        <p className="text-sm text-zinc-400">{m.common.tagline}</p>
       </div>
 
       <form onSubmit={submit} className="card animate-rise flex flex-col gap-3 p-5">
         {mode === "register" && (
           <label className="flex flex-col gap-1 text-xs text-zinc-400">
-            Name
+            {m.login.name}
             <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={60} autoComplete="nickname" />
           </label>
         )}
         <label className="flex flex-col gap-1 text-xs text-zinc-400">
-          Email
+          {m.login.email}
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
         <label className="flex flex-col gap-1 text-xs text-zinc-400">
-          Password
+          {m.login.password}
           <input
             className="input"
             type="password"
@@ -64,7 +69,7 @@ export default function LoginPage() {
         </label>
         {error && <p className="text-sm text-red-400">{error}</p>}
         <button className="btn btn-primary mt-1" disabled={busy}>
-          {busy ? "…" : mode === "login" ? "Sign in" : "Create account"}
+          {busy ? "…" : mode === "login" ? m.login.signIn : m.login.createAccount}
         </button>
       </form>
 
@@ -76,8 +81,10 @@ export default function LoginPage() {
           setError(null);
         }}
       >
-        {mode === "login" ? "New here? Create an account" : "Already have an account? Sign in"}
+        {mode === "login" ? m.login.toRegister : m.login.toLogin}
       </button>
+
+      <LanguagePicker label={false} className="mx-auto w-full max-w-xs" />
     </main>
   );
 }

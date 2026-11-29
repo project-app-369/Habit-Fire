@@ -3,30 +3,34 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, LayoutGrid, ListTodo, Radar, Repeat, User } from "lucide-react";
-import { TRAITS } from "@habit-fire/core";
+import { CalendarDays, LayoutGrid, ListTodo, Radar, Repeat, UserRound } from "lucide-react";
+import { TRAITS, traitName } from "@habit-fire/core";
+import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
 import { TraitIcon } from "./art/TraitIcon";
 
-const NAV = [
-  { href: "/", label: "Today", icon: LayoutGrid },
-  { href: "/habits", label: "Habits", icon: Repeat },
-  { href: "/tasks", label: "Tasks", icon: ListTodo },
-  { href: "/traits", label: "Traits", icon: Radar },
-  { href: "/streaks", label: "Streaks", icon: CalendarDays },
-  { href: "/profile", label: "Profile", icon: User },
+type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey";
+
+const NAV: { href: string; key: NavKey; icon: typeof LayoutGrid }[] = [
+  { href: "/", key: "today", icon: LayoutGrid },
+  { href: "/habits", key: "habits", icon: Repeat },
+  { href: "/tasks", key: "tasks", icon: ListTodo },
+  { href: "/traits", key: "traits", icon: Radar },
+  { href: "/streaks", key: "streaks", icon: CalendarDays },
 ];
 
 /** Pages outside the tab bar: their title, and the tab that stays highlighted. */
-const SUBPAGES: Record<string, { title: string; tab: string }> = {
-  "/shop": { title: "Rewards", tab: "/profile" },
-  "/journey": { title: "Journey", tab: "/" },
+const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
+  // Profile opens from the avatar in the top bar, so no tab stays lit there.
+  "/profile": { title: "profile", tab: null },
+  "/shop": { title: "rewards", tab: null },
+  "/journey": { title: "journey", tab: "/" },
 };
 
 const isActive = (href: string, pathname: string) => {
-  const owner = SUBPAGES[pathname]?.tab;
-  if (owner) return href === owner;
+  const sub = SUBPAGES[pathname];
+  if (sub) return href === sub.tab;
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 };
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
@@ -189,10 +193,11 @@ export function BrandMark({ className = "" }: { className?: string }) {
 
 /** Foot of the sidebar: the eight traits as a quiet legend that links to the Traits tab. */
 function SidebarTraits() {
+  const m = useT();
   return (
-    <Link href="/traits" className="sidebar-traits" aria-label="Your traits">
+    <Link href="/traits" className="sidebar-traits" aria-label={m.nav.yourTraits}>
       {TRAITS.map((t) => (
-        <span key={t.key} title={t.name}>
+        <span key={t.key} title={traitName(m, t.key)}>
           <TraitIcon trait={t.key} size={16} />
         </span>
       ))}
@@ -213,7 +218,10 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   const mobile = useIndicator("mobile", pathname);
   const swipe = useSwipeNav(pathname);
   useTabHotkeys();
-  const title = SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.label ?? "Habit Fire";
+  const user = useAccountLocaleSync();
+  const m = useT();
+  const titleKey = SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.key;
+  const title = titleKey ? m.nav[titleKey] : "Habit Fire";
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
@@ -225,24 +233,19 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   return (
     <div className="app-frame">
       <AppearanceSync />
-      <aside className={`${firstMount ? "animate-side-in" : ""} sidebar`} aria-label="Sidebar">
-        <Link href="/" className="sidebar-brand" aria-label="Habit Fire, Today">
+      <aside className={`${firstMount ? "animate-side-in" : ""} sidebar`} aria-label={m.nav.sidebar}>
+        <Link href="/" className="sidebar-brand" aria-label={m.nav.homeToday}>
           <span className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
             <BrandMark className="h-6 w-6" />
           </span>
-          <span className="sidebar-label font-display text-lg font-semibold leading-none text-zinc-50">Habit Fire</span>
+          <span className="sidebar-label font-display text-lg font-semibold leading-tight text-zinc-50">Habit Fire</span>
         </Link>
 
-        <nav ref={side.container} aria-label="Main" className="sidebar-nav">
-          {side.box && (
-            <span
-              className={`side-indicator ${glide(side.animate)}`}
-              style={{ top: side.box.top, height: side.box.height }}
-              aria-hidden
-            />
-          )}
-          {NAV.map(({ href, label, icon: Icon }, i) => {
+        <nav ref={side.container} aria-label={m.nav.main} className="sidebar-nav">
+          {side.box && <span className={`side-indicator ${glide(side.animate)}`} style={{ top: side.box.top, height: side.box.height }} aria-hidden />}
+          {NAV.map(({ href, key, icon: Icon }, i) => {
             const active = isActive(href, pathname);
+            const label = m.nav[key];
             return (
               <Link
                 key={href}
@@ -272,13 +275,20 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 <BrandMark className="h-6 w-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase leading-none tracking-wider text-zinc-500">Habit Fire</p>
-                <h1 key={title} className="animate-title font-display mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
+                <p className="truncate text-[11px] font-medium uppercase leading-tight tracking-wider text-zinc-500">Habit Fire</p>
+                <h1
+                  key={title}
+                  className="animate-title font-display mt-0.5 truncate text-xl font-bold leading-snug text-zinc-50 sm:text-2xl"
+                  style={{ ["--dir" as string]: dir }}
+                >
                   {title}
                 </h1>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {actions}
+              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
+            </div>
           </header>
         </div>
 
@@ -295,7 +305,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
 
       <nav
         ref={mobile.container}
-        aria-label="Main"
+        aria-label={m.nav.main}
         className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-base/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
         {mobile.box && (
@@ -305,8 +315,9 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
             aria-hidden
           />
         )}
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {NAV.map(({ href, key, icon: Icon }) => {
           const active = isActive(href, pathname);
+          const label = m.nav.short[key as keyof typeof m.nav.short];
           return (
             <Link
               key={href}
@@ -325,5 +336,31 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
         })}
       </nav>
     </div>
+  );
+}
+
+/** Initials of a display name: "Nguyễn Văn Thái" → "NT", "Thái" → "TH". */
+export function initials(name: string | undefined): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  const first = Array.from(words[0]!);
+  const last = Array.from(words.at(-1)!);
+  return (words.length > 1 ? first[0]! + last[0]! : first.slice(0, 2).join("")).toLocaleUpperCase();
+}
+
+/** The account's picture in the top bar. It is the way into Profile (and sign out lives there). */
+function ProfileAvatar({ name, active, label }: { name?: string; active: boolean; label: string }) {
+  const text = initials(name);
+  return (
+    <Link
+      href="/profile"
+      className="profile-avatar"
+      data-active={active}
+      aria-current={active ? "page" : undefined}
+      aria-label={name ? `${label}: ${name}` : label}
+      title={name ?? label}
+    >
+      {text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />}
+    </Link>
   );
 }

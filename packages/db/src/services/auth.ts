@@ -47,6 +47,7 @@ export type PublicUser = {
   timezone: string;
   dayResetHour: number;
   minimalistMode: boolean;
+  locale: string | null;
 };
 
 export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
@@ -57,6 +58,7 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     timezone: u.timezone,
     dayResetHour: u.dayResetHour,
     minimalistMode: u.minimalistMode,
+    locale: u.locale,
   };
 }
 
@@ -76,7 +78,7 @@ export async function registerUser(db: Db, input: RegisterInput, now = new Date(
   const user = await db.transaction(async (tx) => {
     const [u] = await tx
       .insert(users)
-      .values({ email: input.email, passwordHash, displayName: input.displayName, timezone })
+      .values({ email: input.email, passwordHash, displayName: input.displayName, timezone, locale: input.locale ?? null })
       .returning();
     const today = resolveLogicalDate(now, timezone, u!.dayResetHour);
     await tx.insert(playerProfiles).values({ userId: u!.id, lastSettledDate: addDays(today, -1) });

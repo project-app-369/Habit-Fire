@@ -3,20 +3,42 @@ import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { FocusProvider } from "@/components/focus/FocusProvider";
 import { CelebrationProvider } from "@/components/celebrate/CelebrationProvider";
-import { Instrument_Sans, Sora } from "next/font/google";
+import { Be_Vietnam_Pro, Lexend } from "next/font/google";
+import { messagesFor } from "@habit-fire/core";
+import { I18nProvider } from "@/lib/i18n";
+import { requestLocale } from "@/server/locale";
 import "./globals.css";
 
-// Geometric display face for titles and big numbers; a clean humanist sans for everything else.
-const display = Sora({ subsets: ["latin", "latin-ext"], weight: ["500", "600", "700"], variable: "--font-display-face", display: "swap" });
-const body = Instrument_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-body", display: "swap" });
+// Both faces ship the full Vietnamese set (ă â ê ô ơ ư đ and every stacked tone mark), so
+// headings, numbers and body text never fall back to another font mid-word.
+// Lexend: geometric display face for titles and big numbers. Be Vietnam Pro: body text.
+const display = Lexend({
+  subsets: ["latin", "latin-ext", "vietnamese"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display-face",
+  display: "swap",
+});
+const body = Be_Vietnam_Pro({
+  subsets: ["latin", "latin-ext", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+  display: "swap",
+});
 
-export const metadata: Metadata = {
-  title: "Habit Fire",
-  description: "Habits and tasks that build your personal traits: fitness, focus, knowledge, resilience and more.",
-  applicationName: "Habit Fire",
-  appleWebApp: { capable: true, title: "Habit Fire", statusBarStyle: "black-translucent" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const m = messagesFor(await requestLocale());
+  return {
+    title: "Habit Fire",
+    description: m.common.tagline,
+    applicationName: "Habit Fire",
+    appleWebApp: {
+      capable: true,
+      title: "Habit Fire",
+      statusBarStyle: "black-translucent",
+    },
+    icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#0e1116",
@@ -25,19 +47,22 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await requestLocale();
   return (
-    <html lang="en" className={`dark ${display.variable} ${body.variable}`}>
+    <html lang={locale} className={`dark ${display.variable} ${body.variable}`}>
       <body className="min-h-screen antialiased">
-        <ToastProvider>
-          <CelebrationProvider>
-            <FocusProvider>{children}</FocusProvider>
-          </CelebrationProvider>
-        </ToastProvider>
+        <I18nProvider initialLocale={locale}>
+          <ToastProvider>
+            <CelebrationProvider>
+              <FocusProvider>{children}</FocusProvider>
+            </CelebrationProvider>
+          </ToastProvider>
+        </I18nProvider>
         <ServiceWorker />
       </body>
     </html>

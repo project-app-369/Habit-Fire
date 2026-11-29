@@ -6,6 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import { LONG_BREAK_EVERY, LONG_BREAK_MINUTES, SHORT_BREAK_MINUTES } from "@habit-fire/core";
 import { api, type FocusLogResult, type FocusSummary } from "./api";
 import { useAuth } from "./auth";
+import { activeMessages } from "./locale";
 
 export type FocusTarget = { kind: "task" | "habit"; id: string; title: string } | null;
 export type FocusPhase = "focus" | "short" | "long";
@@ -57,13 +58,20 @@ async function scheduleEnd(t: TimerState | null) {
   const seconds = Math.max(1, Math.round((t.endsAt - Date.now()) / 1000));
   const { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") return;
+  const m = activeMessages();
   await Notifications.scheduleNotificationAsync({
     identifier: NOTIFY_ID,
     content:
       t.phase === "focus"
-        ? { title: "Pomodoro done 🍅", body: t.target ? `Nice work on "${t.target.title}". Time for a break.` : "Time for a break." }
-        : { title: "Break over", body: "Ready for the next pomodoro?" },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds },
+        ? {
+            title: m.focus.pomodoroDone,
+            body: t.target ? m.mobile.pomodoroBody(t.target.title) : m.mobile.breakTime,
+          }
+        : { title: m.focus.breakOver, body: m.focus.breakOverBody },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds,
+    },
   }).catch(() => {});
 }
 

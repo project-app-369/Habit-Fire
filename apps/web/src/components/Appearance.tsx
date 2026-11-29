@@ -33,7 +33,7 @@ export function applyAppearance(a: Pick<AppearanceData, "stops" | "accent" | "in
   root.setProperty("--mix-c", `${(2 + 13 * weight(2) * k).toFixed(1)}%`);
   const svg = patternSvg(a.pattern, "#ffffff");
   root.setProperty("--pattern", svg ? `url("data:image/svg+xml,${encodeURIComponent(svg)}")` : "none");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0e1116");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f6f7f9");
 }
 
 export function AppearanceSync() {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { createDbClient } from "../client.js";
-import { chapters, users } from "../schema.js";
+import { chapters, moodCheckins, users } from "../schema.js";
 import { createChapter, createInspiration } from "../services/journey.js";
 import { registerUser } from "../services/auth.js";
 import { createHabit, createProject, createTask } from "../services/crud.js";
@@ -59,6 +59,17 @@ if (existing) {
 if (userId && process.env.SEED_HISTORY !== "0") {
   const added = await seedDemoHistory(db, userId);
   console.log(added ? "Back-filled 240 days of demo history" : "Demo history already present");
+}
+if (userId && process.env.SEED_HISTORY !== "0" && !(await db.query.moodCheckins.findFirst({ where: eq(moodCheckins.userId, userId) }))) {
+  // Ninety days of mood check-ins, mostly okay-to-good, skipping some days like a real person.
+  const rows = [];
+  for (let i = 1; i <= 90; i++) {
+    if (i % 4 === 0) continue;
+    const date = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+    rows.push({ userId, logicalDate: date, mood: 3 + ((i * 7) % 5) });
+  }
+  await db.insert(moodCheckins).values(rows).onConflictDoNothing();
+  console.log("Seeded demo mood check-ins");
 }
 if (userId && !(await db.query.chapters.findFirst({ where: eq(chapters.userId, userId) }))) {
   const quotes = [

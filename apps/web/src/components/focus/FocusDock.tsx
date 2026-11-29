@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { ChevronDown, Coffee, Pause, Play, SkipForward, Square, Timer } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase } from "./FocusProvider";
@@ -60,6 +61,8 @@ export function FocusDock() {
   const PHASE_LABEL = m.focus.phase;
   const formatMinutes = m.common.duration;
   const { timer, remaining, running, sheetOpen, setSheetOpen } = f;
+  // The Focus tab draws the timer itself.
+  const onFocusTab = usePathname() === "/focus";
 
   useEffect(() => {
     if (!timer) return;
@@ -71,13 +74,13 @@ export function FocusDock() {
   }, [timer, remaining]);
 
   // Leave room at the bottom of the page so the mini player never hides the last rows.
-  const docked = !!timer;
+  const docked = !!timer && !onFocusTab;
   useEffect(() => {
     document.body.toggleAttribute("data-focus-dock", docked);
     return () => document.body.removeAttribute("data-focus-dock");
   }, [docked]);
 
-  if (!timer) return null;
+  if (!timer || onFocusTab) return null;
   const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
   const isBreak = timer.phase !== "focus";
   const ready = timer.phase === "focus" && !timer.startedAt;
@@ -85,8 +88,8 @@ export function FocusDock() {
   return (
     <>
       {!sheetOpen && (
-        <div className="animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
-          <div className="card flex items-center gap-3 px-3 py-2 shadow-2xl shadow-black/60">
+        <div className="animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:right-6 sm:w-80">
+          <div className="card flex items-center gap-3 px-3 py-2 shadow-xl">
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
@@ -121,7 +124,7 @@ export function FocusDock() {
 
       {sheetOpen && (
         <div
-          className="animate-fade fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+          className="animate-fade fixed inset-0 z-[60] flex items-end justify-center bg-zinc-50/30 backdrop-blur-sm sm:items-center"
           onClick={() => setSheetOpen(false)}
         >
           <div

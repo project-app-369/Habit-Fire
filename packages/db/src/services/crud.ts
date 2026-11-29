@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { resolveLogicalDate } from "@habit-fire/core";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { HABIT_COLORS, resolveLogicalDate } from "@habit-fire/core";
 import type {
   CreateHabitInput,
   CreateProjectInput,
@@ -28,9 +28,15 @@ export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimate
   Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros">>;
 
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
+  // No colour picked: take the next palette colour so neighbouring habits never look alike.
+  let color = input.color ?? null;
+  if (!color) {
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(habits).where(eq(habits.userId, userId));
+    color = HABIT_COLORS[n % HABIT_COLORS.length]!;
+  }
   const [row] = await db
     .insert(habits)
-    .values({ ...input, icon: input.icon ?? null, minimumValue: input.minimumValue ?? null, userId })
+    .values({ ...input, icon: input.icon ?? null, color, minimumValue: input.minimumValue ?? null, userId })
     .returning();
   return row!;
 }

@@ -3,58 +3,42 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, UserRound } from "lucide-react";
-import { TRAITS, traitName } from "@habit-fire/core";
+import { CalendarDays, House, ListTodo, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
-import { AppearanceSync } from "./Appearance";
-import { TraitIcon } from "./art/TraitIcon";
 
-type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey" | "settings";
+type NavKey = "today" | "habits" | "focus" | "tasks";
 
-/** Sidebar tabs (tablets and up), in number-key order. `phone: false` keeps a tab off the bottom bar. */
-const NAV: { href: string; key: NavKey; icon: typeof LayoutGrid; phone?: false }[] = [
-  { href: "/", key: "today", icon: LayoutGrid },
-  { href: "/habits", key: "habits", icon: Repeat },
+/** The four tabs, on every screen size: a floating pill at the bottom, icons only. */
+const NAV: { href: string; key: NavKey; icon: typeof House }[] = [
+  { href: "/", key: "today", icon: House },
+  { href: "/habits", key: "habits", icon: CalendarDays },
+  { href: "/focus", key: "focus", icon: Timer },
   { href: "/tasks", key: "tasks", icon: ListTodo },
-  { href: "/traits", key: "traits", icon: Radar },
-  { href: "/journey", key: "journey", icon: Compass },
-  // Five tabs fit a 340px phone; Streaks opens from Traits and Profile there.
-  { href: "/streaks", key: "streaks", icon: CalendarDays, phone: false },
 ];
-/** Bottom bar on phones. */
-const PHONE_NAV = NAV.filter((n) => n.phone !== false);
 
-/** Pages outside the tab bar: their title, and the tab that stays highlighted. */
-const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
-  // Profile opens from the avatar in the top bar, so no tab stays lit there.
-  "/profile": { title: "profile", tab: null },
-  "/shop": { title: "rewards", tab: null },
-  "/settings": { title: "settings", tab: null },
+/** Pages outside the tab bar keep no tab lit; their title comes from the general nav labels. */
+const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | "traits" | "journey"> = {
+  "/profile": "profile",
+  "/settings": "settings",
+  "/shop": "rewards",
+  "/streaks": "streaks",
+  "/traits": "traits",
+  "/journey": "journey",
 };
 
-const isActive = (href: string, pathname: string) => {
-  const sub = SUBPAGES[pathname];
-  if (sub) return href === sub.tab;
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-};
+const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
 
-type Box = { left: number; top: number; width: number; height: number };
+type Box = { left: number; width: number };
 
 /*
- * Every page renders its own <AppShell>, so the shell remounts on each tab switch.
- * Module-level memory survives client-side navigation and lets the new shell know
- * where the user came from: which way to slide the page, and where the nav
- * indicator was so it can glide to its new spot instead of jumping.
+ * Every page renders its own <AppShell>, so the shell remounts on each tab switch. Module-level
+ * memory survives client-side navigation: which way to slide the page, and where the nav
+ * highlight was so it can glide to its new spot instead of jumping.
  */
-const memory: { tab: number; boxes: Record<string, Box | undefined>; mounted: boolean } = {
-  tab: -1,
-  boxes: {},
-  mounted: false,
-};
+const memory: { tab: number; box?: Box; mounted: boolean } = { tab: -1, mounted: false };
 
-/** Direction of travel for the page that is mounting: 1 = moving right in the tab bar, -1 = left, 0 = first load / same tab. */
 function useDirection(pathname: string) {
   const [dir] = useState(() => {
     const next = tabIndex(pathname);
@@ -67,21 +51,20 @@ function useDirection(pathname: string) {
   return dir;
 }
 
-/** Measures the active nav link; starts from the previous tab's position and glides to the new one. */
-function useIndicator(name: string, pathname: string) {
+/** Soft plate behind the active tab; starts where the previous tab was and glides over. */
+function useIndicator(pathname: string) {
   const container = useRef<HTMLElement>(null);
-  const [box, setBox] = useState<Box | undefined>(() => memory.boxes[name]);
+  const [box, setBox] = useState<Box | undefined>(() => memory.box);
   const [animate, setAnimate] = useState(false);
 
   useLayoutEffect(() => {
     const measure = () => {
       const el = container.current?.querySelector<HTMLElement>("[data-active='true']");
-      const next = el && el.offsetWidth > 0 ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : undefined;
-      memory.boxes[name] = next;
+      const next = el && el.offsetWidth > 0 ? { left: el.offsetLeft, width: el.offsetWidth } : undefined;
+      memory.box = next;
       return next;
     };
     const target = measure();
-    // Paint the old position first, then move on the next frame so the CSS transition runs.
     const frame = requestAnimationFrame(() => {
       setAnimate(true);
       setBox(target);
@@ -91,13 +74,11 @@ function useIndicator(name: string, pathname: string) {
       setBox(measure());
     };
     window.addEventListener("resize", onResize);
-    // Fonts swapping in change label widths; re-measure once they are ready.
-    document.fonts?.ready.then(onResize).catch(() => {});
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
     };
-  }, [name, pathname]);
+  }, [pathname]);
 
   return { container, box, animate };
 }
@@ -129,8 +110,8 @@ function useSwipeNav(pathname: string) {
       const dx = t.clientX - s.x;
       const dy = t.clientY - s.y;
       if (Date.now() - s.t > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-      const here = PHONE_NAV.findIndex((n) => isActive(n.href, pathname));
-      const target = here < 0 ? undefined : PHONE_NAV[here + (dx < 0 ? 1 : -1)];
+      const here = tabIndex(pathname);
+      const target = here < 0 ? undefined : NAV[here + (dx < 0 ? 1 : -1)];
       if (target) router.push(target.href);
     },
   };
@@ -140,7 +121,7 @@ function tapFeedback() {
   if (!prefersReducedMotion()) navigator.vibrate?.(8);
 }
 
-/** Header action, identical size and type on every tab. Use `primary` only for the tab's main "create" action. */
+/** Header action, identical size on every tab. Use `primary` only for the tab's main "create" action. */
 export function ShellAction({
   children,
   onClick,
@@ -161,7 +142,7 @@ export function ShellAction({
   );
 }
 
-/** Read-only header value (e.g. coin balance) with the same footprint as a ShellAction. */
+/** Read-only header value with the same footprint as a ShellAction. */
 export function ShellStat({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <span className="shell-action shell-stat" title={label} aria-label={label}>
@@ -170,7 +151,7 @@ export function ShellStat({ children, label }: { children: ReactNode; label?: st
   );
 }
 
-/** Desktop: number keys 1–6 jump straight to a tab (ignored while typing). */
+/** Desktop: number keys 1–4 jump straight to a tab (ignored while typing). */
 function useTabHotkeys() {
   const router = useRouter();
   useEffect(() => {
@@ -179,14 +160,14 @@ function useTabHotkeys() {
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= NAV.length) router.push(NAV[n - 1].href);
+      if (n >= 1 && n <= NAV.length) router.push(NAV[n - 1]!.href);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [router]);
 }
 
-/** App mark: three rising bars, one per stage of growth, in the user's accent colour. */
+/** App mark: three rising bars in the accent colour. */
 export function BrandMark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
@@ -197,103 +178,41 @@ export function BrandMark({ className = "" }: { className?: string }) {
   );
 }
 
-/** Foot of the sidebar: the eight traits as a quiet legend that links to the Traits tab. */
-function SidebarTraits() {
-  const m = useT();
-  return (
-    <Link href="/traits" className="sidebar-traits" aria-label={m.nav.yourTraits}>
-      {TRAITS.map((t) => (
-        <span key={t.key} title={traitName(m, t.key)}>
-          <TraitIcon trait={t.key} size={16} />
-        </span>
-      ))}
-    </Link>
-  );
-}
-
 /**
- * The same chrome on every tab. Phones: sticky top bar (logo, tab title, one action slot) and a
- * fixed bottom tab bar. Tablets and up: a fixed sidebar on the left (icon rail on tablets, full
- * labels from 1024px) and the top bar keeps only the title and actions.
- * The title always comes from the tab itself so every tab reads the same way.
+ * The same light chrome on every tab: a slim top bar (title, actions, avatar) and a floating
+ * pill of five icons at the bottom, on phones and desktop alike. `title` overrides the tab name.
  */
-export function AppShell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+export function AppShell({ children, actions, title: titleOverride }: { children: ReactNode; actions?: ReactNode; title?: ReactNode }) {
   const pathname = usePathname();
   const dir = useDirection(pathname);
-  const side = useIndicator("side", pathname);
-  const mobile = useIndicator("mobile", pathname);
+  const nav = useIndicator(pathname);
   const swipe = useSwipeNav(pathname);
   useTabHotkeys();
   const user = useAccountLocaleSync();
   const m = useT();
-  const titleKey = SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.key;
-  const title = titleKey ? m.nav[titleKey] : "Habit Fire";
-  // The chrome only fades in on the very first load, not on every tab switch.
+  const sub = SUBPAGES[pathname];
+  const tab = NAV[tabIndex(pathname)];
+  const title = titleOverride ?? (sub ? m.nav[sub] : tab ? m.lite.nav[tab.key] : "Habit Fire");
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
     memory.mounted = true;
   }, []);
 
-  const glide = (on: boolean) => (on ? "nav-glide" : "");
-
   return (
     <div className="app-frame">
-      <AppearanceSync />
-      <aside className={`${firstMount ? "animate-side-in" : ""} sidebar`} aria-label={m.nav.sidebar}>
-        <Link href="/" className="sidebar-brand" aria-label={m.nav.homeToday}>
-          <span className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-            <BrandMark className="h-6 w-6" />
-          </span>
-          <span className="sidebar-label font-display text-lg font-semibold leading-tight text-zinc-50">Habit Fire</span>
-        </Link>
-
-        <nav ref={side.container} aria-label={m.nav.main} className="sidebar-nav">
-          {side.box && <span className={`side-indicator ${glide(side.animate)}`} style={{ top: side.box.top, height: side.box.height }} aria-hidden />}
-          {NAV.map(({ href, key, icon: Icon }, i) => {
-            const active = isActive(href, pathname);
-            const label = m.nav[key];
-            return (
-              <Link
-                key={href}
-                href={href}
-                data-active={active}
-                aria-current={active ? "page" : undefined}
-                aria-keyshortcuts={String(i + 1)}
-                title={`${label} (${i + 1})`}
-                className={`side-link ${active ? "side-link-active" : ""}`}
-              >
-                <Icon className="side-icon" strokeWidth={active ? 2.4 : 2} />
-                <span className="sidebar-label-rail">{label}</span>
-                <kbd className="side-kbd">{i + 1}</kbd>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <SidebarTraits />
-      </aside>
-
-      <div className="shell-x flex min-h-dvh w-full min-w-0 flex-col pb-nav">
-        <div className={`${firstMount ? "animate-fade" : ""} shell-bar bar-rule sticky top-0 z-30 mb-4 bg-base/85 backdrop-blur-md sm:mb-6`}>
+      <div className="shell-x mx-auto flex min-h-dvh w-full max-w-5xl min-w-0 flex-col pb-nav">
+        <div className={`${firstMount ? "animate-fade" : ""} shell-bar sticky top-0 z-30 mb-3 bg-base/85 backdrop-blur-md sm:mb-5`}>
           <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:hidden">
-                <BrandMark className="h-6 w-6" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-medium uppercase leading-tight tracking-wider text-zinc-500">Habit Fire</p>
-                <h1
-                  key={title}
-                  className="animate-title font-display mt-0.5 truncate text-xl font-bold leading-snug text-zinc-50 sm:text-2xl"
-                  style={{ ["--dir" as string]: dir }}
-                >
-                  {title}
-                </h1>
-              </div>
-            </div>
+            <h1
+              key={typeof title === "string" ? title : pathname}
+              className="animate-title font-display min-w-0 truncate text-2xl font-bold leading-snug text-zinc-50"
+              style={{ ["--dir" as string]: dir }}
+            >
+              {title}
+            </h1>
             <div className="flex shrink-0 items-center gap-2">
               {actions}
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop" || pathname === "/settings"} label={m.nav.openProfile} />
+              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/settings"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -309,35 +228,24 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
         </main>
       </div>
 
-      <nav
-        ref={mobile.container}
-        aria-label={m.nav.main}
-        className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-base/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
-      >
-        {mobile.box && (
-          <span
-            className={`mobile-indicator ${glide(mobile.animate)}`}
-            style={{ left: mobile.box.left + mobile.box.width / 2 - 26, top: mobile.box.top + 6, width: 52 }}
-            aria-hidden
-          />
-        )}
-        {PHONE_NAV.map(({ href, key, icon: Icon }) => {
-          // Streaks has no phone tab, so Traits stays lit there.
-          const active = isActive(href, pathname) || (href === "/traits" && pathname.startsWith("/streaks"));
-          const label = m.nav.short[key as keyof typeof m.nav.short];
+      <nav ref={nav.container} aria-label={m.nav.main} className="pill-nav">
+        {nav.box && <span className={`pill-indicator ${nav.animate ? "nav-glide" : ""}`} style={{ left: nav.box.left, width: nav.box.width }} aria-hidden />}
+        {NAV.map(({ href, key, icon: Icon }, i) => {
+          const active = isActive(href, pathname);
+          const label = m.lite.nav[key];
           return (
             <Link
               key={href}
               href={href}
               data-active={active}
               aria-current={active ? "page" : undefined}
+              aria-label={label}
+              aria-keyshortcuts={String(i + 1)}
+              title={label}
               onClick={active ? undefined : tapFeedback}
-              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${
-                active ? "text-accent" : "text-zinc-500"
-              }`}
+              className="pill-link"
             >
-              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
-              {label}
+              <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.4 : 2} />
             </Link>
           );
         })}
@@ -355,7 +263,7 @@ export function initials(name: string | undefined): string {
   return (words.length > 1 ? first[0]! + last[0]! : first.slice(0, 2).join("")).toLocaleUpperCase();
 }
 
-/** The account's picture in the top bar. It is the way into Profile (and sign out lives there). */
+/** The account's picture in the top bar: the way into Profile and Settings. */
 function ProfileAvatar({ name, active, label }: { name?: string; active: boolean; label: string }) {
   const text = initials(name);
   return (

@@ -1,4 +1,6 @@
-import { getTrait } from "@habit-fire/core";
+import { HABIT_COLORS, getTrait } from "@habit-fire/core";
+
+export { HABIT_COLORS };
 
 /**
  * Colour tokens for places that need a value in JS (inline styles, SVG).
@@ -6,13 +8,13 @@ import { getTrait } from "@habit-fire/core";
  * so it is referenced as a CSS variable rather than a fixed hex.
  */
 export const C = {
-  bg: "#0e1116",
-  surface: "#151a22",
-  line: "#262c38",
+  bg: "#f6f7f9",
+  surface: "#ffffff",
+  line: "#e7e9ee",
   muted: "#a1a1aa",
   dim: "#71717a",
-  coin: "#f2c75c",
-  info: "#7dd3fc",
+  coin: "#d99a00",
+  info: "#1fb8b0",
   accent: "var(--accent)",
 } as const;
 
@@ -27,7 +29,7 @@ export const HEAT = [
 
 /** Day rhythm colours on the history grid, built from the same ramp. */
 export const RHYTHM_COLOR: Record<string, string> = {
-  none: "#262c38",
+  none: "#eceef2",
   started: HEAT[1],
   steady: HEAT[2],
   strong: HEAT[3],
@@ -37,3 +39,18 @@ export const RHYTHM_COLOR: Record<string, string> = {
 export function traitColor(key: string): string {
   return getTrait(key)?.color ?? C.muted;
 }
+
+
+/** A habit's colour: the one the user picked, else a stable palette pick from its id. */
+export function habitColor(h: { id: string; color?: string | null }): string {
+  if (h.color) return h.color;
+  let n = 0;
+  for (let i = 0; i < h.id.length; i++) n = (n * 31 + h.id.charCodeAt(i)) >>> 0;
+  return HABIT_COLORS[n % HABIT_COLORS.length]!;
+}
+
+/** Seven mood faces, awful → amazing. */
+export const MOOD_COLORS = ["#ff5d5d", "#ff8a3d", "#f5b014", "#a3b1c2", "#8bd36b", "#34c27a", "#3d9bff"] as const;
+
+/** Missed or empty day in a calendar grid: quiet grey, never red. */
+export const EMPTY_DAY = "var(--day-empty)";

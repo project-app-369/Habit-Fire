@@ -29,9 +29,18 @@ export const itemIconSchema = z
   .nullable()
   .transform((v) => (v ? v : null));
 
+/** Habit colour as "#rrggbb"; null falls back to the palette. */
+export const habitColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/)
+  .nullable()
+  .transform((v) => (v ? v.toLowerCase() : null));
+
 const habitFields = {
   title: z.string().trim().min(1).max(160),
   icon: itemIconSchema,
+  color: habitColorSchema,
   frequencyRule: frequencyRuleSchema,
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
@@ -48,6 +57,7 @@ export const createHabitSchema = z
   .object({
     title: habitFields.title,
     icon: habitFields.icon.optional(),
+    color: habitFields.color.optional(),
     frequencyRule: habitFields.frequencyRule.default("daily"),
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
@@ -250,3 +260,7 @@ export type CreateChapterInput = z.infer<typeof createChapterSchema>;
 export type UpdateChapterInput = z.infer<typeof updateChapterSchema>;
 export type CompleteChapterInput = z.infer<typeof completeChapterSchema>;
 export type ComebackInput = z.infer<typeof comebackSchema>;
+
+/** Mood check-in: 1 (awful) to 7 (great). */
+export const moodSchema = z.object({ mood: z.number().int().min(1).max(7) });
+export type MoodInput = z.infer<typeof moodSchema>;

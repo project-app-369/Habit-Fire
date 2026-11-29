@@ -78,7 +78,8 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
 };
 
 /** Lists shown as chips on phones; the rest live in the Lists sheet. */
-const CHIP_LISTS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "all", "completed"];
+// Four everyday lists as chips; the rest live in the Lists sheet.
+const CHIP_LISTS: SmartListKey[] = ["today", "next7", "inbox", "completed"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
@@ -261,12 +262,6 @@ export default function TasksPage() {
     }));
   }, [visible, isClosedList, today, m, fmt]);
 
-  const summary = useMemo(() => {
-    const minutes = visible.reduce((s, t) => s + remainingMinutes(t), 0);
-    const pomos = visible.reduce((s, t) => s + Math.max(t.estimatedPomodoros - t.completedPomodoros, 0), 0);
-    return { minutes, pomos, count: visible.length };
-  }, [visible]);
-
   const listLabel = (k: ListKey) => {
     if (k.startsWith("project:")) return projects.find((p) => p.id === k.slice(8))?.name ?? m.tasks.project;
     if (k.startsWith("tag:")) return `#${k.slice(4)}`;
@@ -324,30 +319,6 @@ export default function TasksPage() {
             />
           </div>
 
-          {/* Summary header */}
-          <section className="card grid grid-cols-3 divide-x divide-line overflow-hidden">
-            <SummaryStat
-              label={m.tasks.estimated}
-              value={isClosedList ? "—" : formatMinutes(summary.minutes)}
-              hint={isClosedList ? undefined : m.tasks.pomosLeft(summary.pomos)}
-            />
-            <SummaryStat label={isClosedList ? m.tasks.tasksLabel : m.tasks.toComplete} value={String(summary.count)} hint={listLabel(list)} />
-            <button
-              type="button"
-              className="text-left transition-colors hover:bg-base/60"
-              onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}
-            >
-              <SummaryStat
-                label={m.tasks.focusToday}
-                value={formatMinutes(focus.summary ? Math.round(focus.summary.seconds / 60) : 0)}
-                hint={
-                  <span className="inline-flex items-center gap-1 text-accent">
-                    <Timer className="h-3 w-3" /> {focus.summary?.pomodoros ?? 0} 🍅 · {focus.timer ? m.tasks.open : m.tasks.start}
-                  </span>
-                }
-              />
-            </button>
-          </section>
 
           {!isClosedList && <QuickAdd list={list} today={today} projects={projects} onCreated={(t) => setOpen((o) => [t, ...(o ?? [])])} />}
 
@@ -399,9 +370,6 @@ export default function TasksPage() {
               ))}
             </div>
           )}
-          <p className="px-1 text-center text-[11px] text-zinc-600">
-            {m.tasks.tipBefore} <code>!3</code> {m.tasks.tipPriority} <code>*4</code> {m.tasks.tipPomos} <code>#tag</code> {m.tasks.tipTag}
-          </p>
         </div>
       </div>
 
@@ -426,15 +394,6 @@ export default function TasksPage() {
   );
 }
 
-function SummaryStat({ label, value, hint }: { label: string; value: string; hint?: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5 px-3 py-3 sm:px-4">
-      <span className="eyebrow leading-tight">{label}</span>
-      <span className="stat-value truncate text-xl sm:text-2xl">{value}</span>
-      {hint && <span className="truncate text-[11px] text-zinc-500">{hint}</span>}
-    </div>
-  );
-}
 
 function ListNav({
   list,

@@ -3,6 +3,7 @@ import type {
   getActivity,
   getAppearance,
   getJourney,
+  getHabitHistory,
   getTraitOverview,
   getFocusSummary,
   logFocusSession,
@@ -45,6 +46,8 @@ export type LoopData = TodayState["loop"];
 export type ChapterData = NonNullable<JourneyData["chapter"]>;
 export type InspirationData = JourneyData["inspirations"][number];
 export type ChapterCompleteResult = Jsonify<Awaited<ReturnType<typeof completeChapter>>>;
+export type HistoryData = Jsonify<Awaited<ReturnType<typeof getHabitHistory>>>;
+export type HistoryHabit = HistoryData["habits"][number];
 export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 export class ApiError extends Error {

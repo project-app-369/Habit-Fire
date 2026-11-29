@@ -1,64 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
-import { badgeText, effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
-import { Check, Flag, Minus, Play, Plus, Shield, Star, Timer, TrendingUp } from "lucide-react";
+import { Check, Flame, Play, Plus, Smile, Timer } from "lucide-react";
 import { AppShell } from "./AppShell";
-import { ItemIcon } from "./ui/IconPicker";
-import { EmptyState } from "./ui/EmptyState";
-import { OrbitDecoration } from "./art/Decoration";
-import { CoinIcon } from "./art/Coin";
-import { TraitIcon } from "./art/TraitIcon";
-import { TraitChips } from "./traits/TraitPicker";
-import { refreshAppearance } from "./Appearance";
+import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
-import { useCelebrate } from "./celebrate/CelebrationProvider";
-import { celebrationsFromResult, celebrationsFromStateChange, quietNotes } from "./celebrate/fromResult";
-import { LevelUpCards, LoopCard } from "./loop/LoopCard";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
-import { RHYTHM_COLOR } from "@/lib/palette";
-import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { prefersReducedMotion } from "./motion";
+import { habitColor } from "@/lib/palette";
+import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 
-const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
-
+/**
+ * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
+ * tasks, and a one-tap mood check-in. Few words; icons, numbers and colour do the talking.
+ */
 export function TodayHub() {
   const [state, setState] = useState<TodayState | null>(null);
+  const [mood, setMood] = useState<number | null>(null);
+  const [moodOpen, setMoodOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [floaters, setFloaters] = useState<{ id: number; itemId: string; text: string }[]>([]);
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
-  const m = useT();
-  const mRef = useRef(m);
-  mRef.current = m;
-  const playCelebration = useCelebrate();
-  const stateRef = useRef<TodayState | null>(null);
-  // Set while a completion is in flight so the following reload can spot a complete day or streak milestone.
-  const watchChange = useRef(false);
-  // A complete day only gets the full clip when it unlocked a complete-day badge (the 1st, the 7th).
-  const milestoneDay = useRef(false);
+  const { m, fmt } = useI18n();
 
   const load = useCallback(async () => {
     try {
-      const next = await api<TodayState>("/api/state");
-      if (watchChange.current) {
-        watchChange.current = false;
-        celebrationsFromStateChange(mRef.current, stateRef.current, next, milestoneDay.current, (text) => toast("xp", text)).forEach(playCelebration);
-        milestoneDay.current = false;
-      }
-      stateRef.current = next;
-      setState(next);
+      setState(await api<TodayState>("/api/state"));
     } catch (err) {
       toast("error", (err as Error).message);
     }
-  }, [toast, playCelebration]);
+  }, [toast]);
 
   useEffect(() => {
     void load();
+    api<{ mood: number | null }>("/api/mood")
+      .then((r) => setMood(r.mood))
+      .catch(() => {});
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
-    // Focus on a duration habit adds minutes (and can complete it).
     window.addEventListener(FOCUS_LOGGED_EVENT, onFocus);
     return () => {
       window.removeEventListener("focus", onFocus);
@@ -66,50 +47,12 @@ export function TodayHub() {
     };
   }, [load]);
 
-  function celebrate(itemId: string, res: CompletionResult) {
-    const id = Date.now();
-    const gains = res.traitGains.map((g) => `${traitShort(m, g.trait)} +${g.xp}`).join(" · ");
-    setFloaters((f) => [
-      ...f,
-      {
-        id,
-        itemId,
-        text: gains ? `+${res.xpAwarded} XP · ${gains}` : `+${res.xpAwarded} XP`,
-      },
-    ]);
-    setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 1600);
-    if (res.momentumMultiplier > 1) toast("xp", res.momentumMultiplier >= 1.5 ? m.toasts.momentum150 : m.toasts.momentum125);
-    for (const g of res.traitGains) if (g.gated && g.xp > 0) toast("info", m.toasts.atGate(traitName(m, g.trait)));
-    for (const q of res.questsCompleted) toast("quest", m.toasts.questComplete(questTitle(m, q), q.rewardXp, q.rewardCoins));
-    for (const b of res.badgesUnlocked) toast("achievement", m.toasts.badgeEarned(badgeText(m, b).name, b.rewardCoins));
-    for (const note of quietNotes(m, res)) toast("info", note);
-    milestoneDay.current = res.badgesUnlocked.some((b) => b.key.startsWith("complete_"));
-    celebrationsFromResult(res).forEach(playCelebration);
-    watchChange.current = true;
-    refreshAppearance();
-  }
-
-  async function toggle(item: QueueItem, minimum = false) {
+  async function run(item: QueueItem, action: () => Promise<unknown>) {
     if (busyId) return;
     setBusyId(item.id);
+    if (!prefersReducedMotion()) navigator.vibrate?.(8);
     try {
-      if (item.done) {
-        await api("/api/completions", {
-          method: "DELETE",
-          body: { entityType: item.kind, entityId: item.id },
-        });
-        refreshAppearance();
-      } else {
-        const res = await api<CompletionResult>("/api/completions", {
-          body: {
-            entityType: item.kind,
-            entityId: item.id,
-            idempotencyKey: newKey(),
-            isMinimum: minimum,
-          },
-        });
-        celebrate(item.id, res);
-      }
+      await action();
       await load();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -118,19 +61,27 @@ export function TodayHub() {
     }
   }
 
-  async function progress(item: QueueItem, delta: number) {
-    if (busyId) return;
-    setBusyId(item.id);
+  const toggle = (item: QueueItem) =>
+    run(item, () =>
+      item.done
+        ? api("/api/completions", { method: "DELETE", body: { entityType: item.kind, entityId: item.id } })
+        : api("/api/completions", { body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey() } }),
+    );
+
+  /** Counter/duration habits: a tap adds one step until the target is reached; a tap on a done one undoes it. */
+  const tapHabit = (item: QueueItem) => {
+    if (item.trackingType === "binary" || item.done) return toggle(item);
+    const step = item.trackingType === "duration" ? 5 : 1;
+    return run(item, () => api(`/api/habits/${item.id}/progress`, { body: { delta: step } }));
+  };
+
+  async function pickMood(next: number) {
+    setMood(next);
+    setMoodOpen(false);
     try {
-      const res = await api<ProgressResult>(`/api/habits/${item.id}/progress`, {
-        body: { delta },
-      });
-      if (res.completion) celebrate(item.id, res.completion);
-      await load();
+      await api("/api/mood", { body: { mood: next } });
     } catch (err) {
       toast("error", (err as Error).message);
-    } finally {
-      setBusyId(null);
     }
   }
 
@@ -147,433 +98,193 @@ export function TodayHub() {
     }
   }
 
+  const moodButton = (
+    <button type="button" className="mood-trigger" onClick={() => setMoodOpen(true)} aria-label={m.lite.moodOpen} title={m.lite.moodOpen}>
+      {mood ? <MoodFace mood={mood} size={40} /> : <Smile className="h-6 w-6" strokeWidth={2.2} />}
+    </button>
+  );
+
   if (!state) {
     return (
-      <AppShell>
-        <div className="skeleton h-40" />
+      <AppShell actions={moodButton}>
+        <div className="skeleton h-28" />
         <div className="skeleton h-64" />
       </AppShell>
     );
   }
 
-  const { day, profile } = state;
-  const habitsByBucket = BUCKETS.map((key) => ({
-    key,
-    label: m.buckets[key],
-    items: state.queue.filter((q) => q.kind === "habit" && q.timeBucket === key),
-  })).filter((b) => b.items.length > 0);
-  const taskItems = state.queue.filter((q) => q.kind === "task");
-
-  // Traits in play today: those linked to today's queue.
-  const todayTraits = new Map<string, { due: number; done: number }>();
-  for (const q of state.queue) {
-    for (const t of q.traits) {
-      const e = todayTraits.get(t) ?? { due: 0, done: 0 };
-      e.due++;
-      if (q.done) e.done++;
-      todayTraits.set(t, e);
-    }
-  }
-  const traitCards = state.traits.filter((t) => todayTraits.has(t.key));
-  const weights = Object.fromEntries(state.traits.map((t) => [t.key, t.xp]));
+  const habits = state.queue.filter((q) => q.kind === "habit");
+  const tasks = state.queue.filter((q) => q.kind === "task");
+  const doneCount = state.queue.filter((q) => q.done).length;
 
   return (
-    <AppShell>
-      {/* Phones: hero, traits and quests, then the queue. Wide screens: hero and queue on the left, traits and quests beside them. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
-            <section className="card relative overflow-hidden p-4 sm:p-5">
-              <OrbitDecoration weights={weights} className="absolute -right-14 -top-14 h-44 w-44" />
-              <div className="relative flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="meta">{m.today.rhythm}</p>
-                    <p
-                      className="font-display text-2xl font-semibold"
-                      style={{
-                        color: day.rhythm === "none" ? undefined : RHYTHM_COLOR[day.rhythm],
-                      }}
-                    >
-                      {rhythmLabel(m, day.rhythm)}
-                    </p>
-                    <p className="mt-0.5 text-xs text-zinc-400">
-                      {m.today.doneOfShort(day.completedCount, day.dueCount)}
-                      {day.xpMultiplier > 1 && <span className="text-coin"> · XP x{day.xpMultiplier}</span>}
-                    </p>
-                  </div>
-                  <RhythmRing ratio={day.ratio} color={RHYTHM_COLOR[day.rhythm] ?? "var(--accent)"} />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-xs text-zinc-400">
-                    <span className="font-semibold text-zinc-200">{m.common.level(profile.level.level)}</span>
-                    <span>
-                      {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
-                    </span>
-                  </div>
-                  <div className="meter meter-lg mt-1.5">
-                    <div
-                      className="bar-fill meter-fill"
-                      style={{
-                        width: `${Math.round(profile.level.progress * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                  <Stat icon={<Flag className="h-4 w-4 text-accent" />} label={m.common.streakLabel} value={m.common.daysShort(state.streakIncludingToday)} />
-                  <Stat icon={<CoinIcon size={16} />} label={m.common.coinsLabel} value={profile.coins} />
-                  <Stat icon={<Shield className="h-4 w-4 text-info" />} label={m.common.shieldsLabel} value={profile.streakShields} />
-                  {state.momentum && (
-                    <span className="animate-pop rounded bg-coin/10 px-2 py-0.5 text-xs font-semibold text-coin">
-                      {state.momentumCount >= 4 ? m.rhythm.momentum150 : m.rhythm.momentum125}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </section>
-          <LoopCard loop={state.loop} queue={state.queue} busy={busyId !== null} onComplete={toggle} onChanged={load} />
-          <LevelUpCards items={state.loop.accelerations} onChanged={load} />
+    <AppShell title={<span className="capitalize">{fmt.weekdayDate(state.today)}</span>} actions={moodButton}>
+      <section className="card flex items-center gap-4 p-4 sm:p-5">
+        <div className="flex items-center gap-2" title={m.lite.keptGoing}>
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#fff1e6] text-[#ff8a3d]">
+            <Flame className="h-6 w-6" strokeWidth={2.4} />
+          </span>
+          <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">{state.streakIncludingToday}</span>
         </div>
+        <div className="h-10 w-px bg-line" aria-hidden />
+        <div className="flex items-center gap-2" title={m.lite.doneToday(doneCount, state.queue.length)}>
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,white)] text-accent">
+            <Check className="h-6 w-6" strokeWidth={2.6} />
+          </span>
+          <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">
+            {doneCount}
+            <span className="text-lg font-semibold text-zinc-500">/{state.queue.length}</span>
+          </span>
+        </div>
+        <p className="motto ml-auto hidden max-w-[16rem] text-right sm:block">{m.lite.motto}</p>
+      </section>
+      <p className="motto -mt-1 px-1 sm:hidden">{m.lite.motto}</p>
 
-        {(traitCards.length > 0 || state.quests.length > 0) && (
-          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
-            {traitCards.length > 0 && (
-              <section className="card flex flex-col gap-3 p-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="eyebrow">
-                    <TrendingUp className="h-3.5 w-3.5" /> {m.today.trainingToday}
-                  </h2>
-                  <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
-                    {m.today.allTraits}
-                  </Link>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-                  {traitCards.map((t) => {
-                    const def = getTrait(t.key)!;
-                    const e = todayTraits.get(t.key)!;
-                    return (
-                      <div key={t.key} className="flex items-center gap-3" style={{ "--meter-color": def.color } as CSSProperties}>
-                        <span className="trait-chip h-8 w-8 shrink-0 justify-center" style={{ "--trait": def.color } as CSSProperties}>
-                          <TraitIcon trait={t.key} size={18} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <span className="truncate font-medium text-zinc-100">{traitShort(m, t.key)}</span>
-                            <span className="shrink-0 text-[11px] text-zinc-500">
-                              {m.common.lv(t.level)} · {tierName(m, t.tier)}
-                              {t.gated && ` · ${m.today.atGate}`}
-                            </span>
-                          </div>
-                          <div className="meter mt-1">
-                            <div
-                              className="bar-fill meter-fill"
-                              style={{
-                                width: `${Math.round(t.progress * 100)}%`,
-                              }}
-                            />
-                          </div>
-                          <p className="mt-1 text-[11px] text-zinc-500">{m.today.traitToday(e.done, e.due, t.thisWeekDays)}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+      <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+          {habits.map((item) => (
+            <HabitTile key={item.id} item={item} busy={busyId === item.id} onTap={tapHabit} />
+          ))}
+          <Link href="/habits" className="habit-tile justify-center text-zinc-500" aria-label={m.lite.newHabit} title={m.lite.newHabit}>
+            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-dashed border-zinc-700">
+              <Plus className="h-6 w-6" />
+            </span>
+            {habits.length === 0 && <span className="text-xs font-medium">{m.lite.newHabit}</span>}
+          </Link>
+        </div>
+      </section>
 
-            {state.quests.length > 0 && (
-              <section className="card flex flex-col gap-3 p-4">
-                <h2 className="eyebrow">
-                  <Flag className="h-3.5 w-3.5" /> {m.today.quests}
-                </h2>
-                {state.quests.map((q) => {
-                  const color = q.trait ? getTrait(q.trait)?.color : undefined;
-                  return (
-                    <div
-                      key={q.id}
-                      className={`flex items-center gap-3 ${q.completed ? "opacity-60" : ""}`}
-                      style={color ? ({ "--meter-color": color } as CSSProperties) : undefined}
-                    >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-zinc-400">
-                        {q.completed ? (
-                          <Check className="h-4 w-4 text-coin" />
-                        ) : q.trait ? (
-                          <TraitIcon trait={q.trait} size={16} />
-                        ) : (
-                          <Flag className="h-4 w-4" />
-                        )}
-                      </span>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <div className="flex items-center justify-between gap-2 text-sm">
-                          <span className={q.questType === "weekly" ? "font-semibold text-zinc-100" : "text-zinc-200"}>
-                            {q.questType === "weekly" && <span className="meta mr-1.5">{m.today.weekly}</span>}
-                            {questTitle(m, {
-                              ...q,
-                              metric: q.metric as QuestMetric,
-                            })}
-                          </span>
-                          <span className="shrink-0 text-xs text-zinc-500">
-                            {q.progressCount}/{q.targetCount}
-                          </span>
-                        </div>
-                        <div className="meter">
-                          <div
-                            className="bar-fill meter-fill"
-                            style={{
-                              width: `${(q.progressCount / q.targetCount) * 100}%`,
-                            }}
-                          />
-                        </div>
-                        <span className="text-[11px] text-zinc-500">
-                          {m.common.plusXp(q.rewardXp)} · {m.common.plusCoins(q.rewardCoins)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-          </div>
+      <section className="card flex flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
+        {tasks.map((item) => (
+          <TaskRow key={item.id} item={item} busy={busyId === item.id} onToggle={toggle} />
+        ))}
+        <form onSubmit={quickAdd} className="flex items-center gap-3 px-2 py-1.5">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center text-zinc-500">
+            <Plus className="h-5 w-5" />
+          </span>
+          <input
+            className="min-h-10 w-full bg-transparent text-[1rem] text-zinc-100 outline-none placeholder:text-zinc-500 sm:text-sm"
+            placeholder={m.lite.addTask}
+            aria-label={m.lite.addTask}
+            value={quickTitle}
+            onChange={(e) => setQuickTitle(e.target.value)}
+            maxLength={200}
+          />
+        </form>
+        {state.inboxCount > 0 && (
+          <Link href="/tasks" className="px-3 pb-1 text-xs text-zinc-500 hover:text-zinc-300">
+            {m.today.inboxWaiting(state.inboxCount)}
+          </Link>
         )}
+      </section>
 
-        <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
-          {state.queue.length === 0 && (
-            <EmptyState glyph="calendar" title={m.today.nothingPlanned}>
-              {m.today.nothingPlannedBody}
-            </EmptyState>
-          )}
-
-          {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5`}>
-            {habitsByBucket.map((bucket) => (
-              <section key={bucket.key} className="stagger flex flex-col gap-2">
-                <h2 className="eyebrow">{bucket.label}</h2>
-                <div className="grid gap-2">
-                  {bucket.items.map((item) => (
-                    <QueueRow
-                      key={item.id}
-                      item={item}
-                      busy={busyId === item.id}
-                      floater={floaters.find((f) => f.itemId === item.id)?.text}
-                      onToggle={toggle}
-                      onProgress={progress}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-
-          {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5`}>
-            {habitsByBucket.map((bucket) => (
-              <section key={bucket.key} className="stagger flex flex-col gap-2">
-                <h2 className="eyebrow">{bucket.label}</h2>
-                <div className="grid gap-2">
-                  {bucket.items.map((item) => (
-                    <QueueRow
-                      key={item.id}
-                      item={item}
-                      busy={busyId === item.id}
-                      floater={floaters.find((f) => f.itemId === item.id)?.text}
-                      onToggle={toggle}
-                      onProgress={progress}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-
-          <section className="stagger flex flex-col gap-2">
-            <h2 className="eyebrow">{m.today.tasks}</h2>
-            {taskItems.length > 0 && (
-              <div className={`grid gap-2`}>
-                {taskItems.map((item) => (
-                  <QueueRow
-                    key={item.id}
-                    item={item}
-                    busy={busyId === item.id}
-                    floater={floaters.find((f) => f.itemId === item.id)?.text}
-                    onToggle={toggle}
-                    onProgress={progress}
-                  />
-                ))}
-              </div>
-            )}
-            <form onSubmit={quickAdd} className={`flex gap-2`}>
-              <input
-                className="input"
-                placeholder={m.today.addTaskPlaceholder}
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                maxLength={200}
-              />
-              <button className="btn btn-ghost" aria-label={m.today.addTask}>
-                <Plus className="h-4 w-4" />
-              </button>
-            </form>
-            {state.inboxCount > 0 && (
-              <Link href="/tasks" className="text-xs text-zinc-500 hover:text-zinc-300">
-                {m.today.inboxWaiting(state.inboxCount)}
-              </Link>
-            )}
-          </section>
-        </div>
-      </div>
+      <MoodCheckIn open={moodOpen} current={mood} onPick={pickMood} onClose={() => setMoodOpen(false)} />
     </AppShell>
   );
 }
 
-function RhythmRing({ ratio, color }: { ratio: number; color: string }) {
-  const r = 22;
+/** Round icon in the habit's colour. Filled once done; measured habits get a progress ring. */
+export function HabitDot({
+  icon,
+  title,
+  on,
+  size = 52,
+  progress,
+}: {
+  icon?: string | null;
+  title: string;
+  on: boolean;
+  size?: number;
+  progress?: number;
+}) {
+  const r = size / 2 + 3;
   const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(1, ratio));
   return (
-    <svg width={56} height={56} viewBox="0 0 56 56" className="shrink-0 text-zinc-200" aria-hidden>
-      <circle cx={28} cy={28} r={r} fill="none" stroke="var(--line)" strokeWidth={5} />
-      <circle
-        cx={28}
-        cy={28}
-        r={r}
-        fill="none"
-        stroke={color}
-        strokeWidth={5}
-        strokeLinecap="round"
-        strokeDasharray={`${c * pct} ${c}`}
-        transform="rotate(-90 28 28)"
-        style={{ transition: "stroke-dasharray 600ms ease" }}
-      />
-      <text x={28} y={32} textAnchor="middle" fontSize={12} fontWeight={600} fill="currentColor">
-        {Math.round(pct * 100)}%
-      </text>
-    </svg>
-  );
-}
-
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
-  return (
-    <span className="flex items-center gap-1.5" title={label}>
-      {icon}
-      <span className="stat-value text-[1rem]">{value}</span>
-      <span className="text-xs text-zinc-500">{label}</span>
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <span className="habit-dot h-full w-full" data-on={on} style={{ fontSize: icon ? size * 0.46 : size * 0.4 }}>
+        {icon ?? Array.from(title.trim())[0]?.toLocaleUpperCase()}
+      </span>
+      {progress !== undefined && !on && (
+        <svg className="pointer-events-none absolute -rotate-90" style={{ inset: -5 }} width={size + 10} height={size + 10} aria-hidden>
+          <circle
+            cx={size / 2 + 5}
+            cy={size / 2 + 5}
+            r={r}
+            fill="none"
+            stroke="var(--hc)"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeDasharray={`${c * Math.min(1, progress)} ${c}`}
+            style={{ transition: "stroke-dasharray 0.4s var(--ease-out)" }}
+          />
+        </svg>
+      )}
     </span>
   );
 }
 
-function QueueRow({
-  item,
-  busy,
-  floater,
-  onToggle,
-  onProgress,
-}: {
-  item: QueueItem;
-  busy: boolean;
-  floater?: string;
-  onToggle: (item: QueueItem, minimum?: boolean) => void;
-  onProgress: (item: QueueItem, delta: number) => void;
-}) {
-  const focus = useFocus();
-  const m = useT();
-  const running = focus.timer?.target?.id === item.id;
-  const measured = item.kind === "habit" && item.trackingType !== "binary";
-  const unit = item.trackingType === "duration" ? m.common.min : "";
-  const step = item.trackingType === "duration" ? 5 : 1;
-
+function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTap: (item: QueueItem) => void }) {
+  const { m } = useI18n();
+  const measured = item.trackingType !== "binary";
+  const color = habitColor(item);
   return (
-    <div
-      className={`card lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 sm:py-3 ${
-        item.done ? "text-zinc-500 opacity-70" : "text-zinc-100"
-      } ${running ? "card-active" : ""}`}
+    <button
+      type="button"
+      className="habit-tile"
+      data-done={item.done}
+      disabled={busy}
+      onClick={() => onTap(item)}
+      style={{ "--hc": color } as CSSProperties}
+      aria-pressed={item.done}
+      aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
     >
-      {floater && (
-        <span className="animate-float-up pointer-events-none absolute right-4 top-0 max-w-[90%] truncate text-xs font-semibold text-coin">{floater}</span>
-      )}
+      <HabitDot icon={item.icon} title={item.title} on={item.done} progress={measured ? item.progressValue / item.targetValue : undefined} />
+      <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-zinc-100">{item.title}</span>
+      <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color }}>
+        {measured && !item.done ? (
+          `${item.progressValue}/${item.targetValue}${item.trackingType === "duration" ? m.common.min : ""}`
+        ) : item.habitStreak > 0 ? (
+          <>
+            <Flame className="h-3 w-3" strokeWidth={2.6} />
+            {item.habitStreak}
+          </>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onToggle: (item: QueueItem) => void }) {
+  const focus = useFocus();
+  const { m } = useI18n();
+  const running = focus.timer?.target?.id === item.id;
+  return (
+    <div className={`flex items-center gap-3 rounded-xl px-2 py-1.5 ${item.done ? "opacity-55" : ""}`}>
       <button
         type="button"
-        onClick={() => onToggle(item)}
+        className="check-round"
+        data-on={item.done}
         disabled={busy}
-        className="flex min-w-0 flex-1 basis-0 items-center gap-3 text-left"
+        onClick={() => onToggle(item)}
         aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
       >
-        <span
-          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
-            item.done ? "animate-check border-accent bg-accent text-black" : "border-zinc-600 bg-base"
-          }`}
-        >
-          {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-        </span>
-        <ItemIcon icon={item.icon} className="text-xl" />
-        <span className="min-w-0">
-          <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
-            {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
-            {item.title}
-          </span>
-          <span className="meta flex flex-wrap items-center gap-x-1.5">
-            <TraitChips traits={item.traits} size={12} />
-            {item.kind === "habit" && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
-            {item.minimumDone && <span>· {m.today.minimumTag}</span>}
-            {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}
-          </span>
-          {measured && (
-            <span className="meter mt-1.5 w-40 max-w-full">
-              <span
-                className="bar-fill meter-fill"
-                style={{
-                  width: `${Math.min(100, (item.progressValue / item.targetValue) * 100)}%`,
-                }}
-              />
-            </span>
-          )}
-        </span>
+        {item.done && <Check className="h-3.5 w-3.5" strokeWidth={3.2} />}
       </button>
-
-      <div className={`flex shrink-0 items-center gap-1.5 ${measured && !item.done ? "w-full justify-end" : ""}`}>
-        {measured && !item.done && (
-          <>
-            <button
-              type="button"
-              className="btn btn-ghost px-2 py-1"
-              disabled={busy || item.progressValue <= 0}
-              onClick={() => onProgress(item, -step)}
-              aria-label={m.today.decrease}
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className="min-w-16 text-center text-xs text-zinc-400">
-              {item.progressValue}/{item.targetValue}
-              {unit && ` ${unit}`}
-            </span>
-            <button type="button" className="btn btn-ghost px-2 py-1" disabled={busy} onClick={() => onProgress(item, step)} aria-label={m.today.increase}>
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </>
-        )}
-        {item.kind === "habit" && item.minimumValue != null && !item.done && (
-          <button
-            type="button"
-            className="btn btn-ghost px-2 py-1 text-[11px]"
-            disabled={busy}
-            onClick={() => onToggle(item, true)}
-            title={m.today.minimumHint(`${item.minimumValue}${unit ? ` ${unit}` : ""}`)}
-          >
-            {m.today.minimum}
-          </button>
-        )}
-        {!item.done && (
-          <button
-            type="button"
-            className={`icon-btn rounded-full ${running ? "animate-pulse-soft text-accent" : ""}`}
-            onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: item.kind, id: item.id, title: item.title }, item.pomodoroMinutes))}
-            aria-label={running ? m.today.openTimer : m.today.startFocusOn(item.title)}
-            title={running ? m.today.openTimer : m.today.focusMinutes(item.pomodoroMinutes)}
-          >
-            {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          </button>
-        )}
-        <span className="tier">{effortLabel(m, item.effort)}</span>
-      </div>
+      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`}>
+        {item.icon && <span className="mr-1.5">{item.icon}</span>}
+        {item.title}
+      </span>
+      {!item.done && (
+        <button
+          type="button"
+          className={`stepper-btn ${running ? "text-accent" : ""}`}
+          onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: item.kind, id: item.id, title: item.title }, item.pomodoroMinutes))}
+          aria-label={running ? m.today.openTimer : m.today.startFocusOn(item.title)}
+          title={m.today.focusMinutes(item.pomodoroMinutes)}
+        >
+          {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
+      )}
     </div>
   );
 }

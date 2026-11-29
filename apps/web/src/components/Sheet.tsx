@@ -42,14 +42,14 @@ export function Sheet({
   // Portal to <body>: the animated page wrapper has a transform, which would trap `position: fixed`.
   return createPortal(
     <div
-      className={`animate-fade fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-[2px] ${drawer ? "sm:items-stretch sm:justify-end" : "justify-center sm:items-center"}`}
+      className={`animate-fade fixed inset-0 z-50 flex items-end bg-zinc-50/25 backdrop-blur-[2px] ${drawer ? "sm:items-stretch sm:justify-end" : "justify-center sm:items-center"}`}
       onClick={onClose}
       data-no-swipe
     >
       <div
         role="dialog"
         aria-modal="true"
-        className={`card flex max-h-[88dvh] w-full flex-col rounded-b-none border-b-0 shadow-2xl shadow-black/70 ${
+        className={`card flex max-h-[88dvh] w-full flex-col rounded-b-none border-b-0 shadow-2xl ${
           drawer ? "drawer sm:max-h-none sm:w-[420px] sm:rounded-none sm:border-y-0 sm:border-r-0" : "sheet-up sm:max-w-md sm:rounded-b-xl sm:border-b"
         }`}
         onClick={(e) => e.stopPropagation()}

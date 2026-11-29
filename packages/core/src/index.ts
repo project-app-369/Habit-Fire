@@ -12,4 +12,5 @@ export * from "./quests.js";
 export * from "./tasks.js";
 export * from "./art.js";
 export * from "./loop.js";
+export * from "./colors.js";
 export * from "./i18n/index.js";

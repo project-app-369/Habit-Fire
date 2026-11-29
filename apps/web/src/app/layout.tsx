@@ -34,14 +34,14 @@ export async function generateMetadata(): Promise<Metadata> {
     appleWebApp: {
       capable: true,
       title: "Habit Fire",
-      statusBarStyle: "black-translucent",
+      statusBarStyle: "default",
     },
     icons: { icon: "/icon.svg", apple: "/icon.svg" },
   };
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0e1116",
+  themeColor: "#f6f7f9",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -54,7 +54,7 @@ export default async function RootLayout({
 }>) {
   const locale = await requestLocale();
   return (
-    <html lang={locale} className={`dark ${display.variable} ${body.variable}`}>
+    <html lang={locale} className={`${display.variable} ${body.variable}`}>
       <body className="min-h-screen antialiased">
         <I18nProvider initialLocale={locale}>
           <ToastProvider>

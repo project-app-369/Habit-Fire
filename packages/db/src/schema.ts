@@ -83,6 +83,8 @@ export const habits = pgTable(
     title: text("title").notNull(),
     /** Emoji the user picked to show before the title; null = no icon. */
     icon: text("icon"),
+    /** Colour the habit is drawn in ("#rrggbb"); null = picked from the palette by id. */
+    color: text("color"),
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
     targetValue: integer("target_value").notNull().default(1),
@@ -347,4 +349,18 @@ export const chapters = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("chapters_user_idx").on(t.userId, t.status)],
+);
+
+/** How the user felt, one check-in per logical day (1 = awful … 7 = great). The last tap wins. */
+export const moodCheckins = pgTable(
+  "mood_checkins",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    logicalDate: date("logical_date").notNull(),
+    mood: integer("mood").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.logicalDate] })],
 );

@@ -43,6 +43,13 @@
       "when": 1796200000000,
       "tag": "0005_user_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0006_focus_mode",
+      "breakpoints": true
     }
   ]
 }

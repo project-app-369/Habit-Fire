@@ -1,20 +1,15 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { TRAITS, badgeText, tierName, traitShort } from "@habit-fire/core";
-import { ChevronRight, Flag, LogOut, Settings, Shield } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
-import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
-import { ProfileSilhouette } from "@/components/art/Decoration";
-import { CoinIcon } from "@/components/art/Coin";
+import { CalendarCheck, CheckCircle2, Flame, LogOut, Repeat, Settings, Trophy } from "lucide-react";
+import { AppShell, initials } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
-import { RHYTHM_COLOR } from "@/lib/palette";
-import { DayHistory } from "@/components/DayHistory";
 import { useI18n } from "@/lib/i18n";
 
+/** Profile, focus edition: who you are and a handful of lifetime numbers. No levels, coins or badges. */
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
@@ -31,184 +26,62 @@ export default function ProfilePage() {
     window.location.href = "/login";
   }
 
+  const settings = (
+    <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
+      <Settings className="h-5 w-5" />
+    </Link>
+  );
+
   if (!data) {
     return (
-      <AppShell>
+      <AppShell actions={settings}>
         <div className="skeleton h-48" />
       </AppShell>
     );
   }
 
   const { profile, stats } = data;
-  // Today already has a completion → the streak includes today (same as the Today screen).
   const streak = profile.currentStreak + ((data.heatmap.at(-1)?.ratio ?? 0) > 0 ? 1 : 0);
-  const maxLevel = Math.max(5, ...data.traits.map((t) => t.level));
-  const strongest = [...data.traits]
-    .filter((t) => t.xp > 0)
-    .sort((a, b) => b.xp - a.xp)
-    .slice(0, 2);
-  const globalBadges = data.badges.filter((b) => b.group !== "trait");
-  const traitBadges = data.badges.filter((b) => b.group === "trait");
-  const earned = data.badges.filter((b) => b.unlockedAt).length;
 
   return (
-    <AppShell
-      actions={
-        <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
-          <Settings className="h-5 w-5" />
-        </Link>
-      }
-    >
-      <section className="card relative overflow-hidden p-4 sm:p-5">
-        <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
-        <div className="relative flex min-w-0 flex-col gap-2">
-          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="font-display -mt-1 text-2xl font-semibold">{m.common.level(profile.level.level)}</p>
-          <p className="-mt-1 text-xs text-zinc-400">
-            {strongest.length > 0 ? m.profile.strongestIn(m.common.list(strongest.map((t) => traitShort(m, t.key)))) : m.profile.growHint}
-          </p>
-          <div className="meter meter-lg max-w-sm">
-            <div className="bar-fill meter-fill" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
-          </div>
-          <p className="text-xs text-zinc-400">{m.profile.xpLine(profile.totalXp, profile.level.nextLevelXp - profile.level.currentLevelXp)}</p>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <span className="flex items-center gap-1.5">
-              <Flag className="h-4 w-4 text-accent" /> {m.common.daysShort(streak)}{" "}
-              <span className="text-xs text-zinc-500">{m.profile.best(Math.max(profile.longestStreak, streak))}</span>
-            </span>
-            <span className="flex items-center gap-1.5" title={m.common.coinsLabel}>
-              <CoinIcon size={16} /> {profile.coins}
-            </span>
-            <span className="flex items-center gap-1.5" title={m.common.streakShields}>
-              <Shield className="h-4 w-4 text-info" /> {profile.streakShields}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="card flex flex-col gap-3 p-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="eyebrow">{m.profile.traits}</h2>
-            <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
-              {m.profile.trends}
-            </Link>
-          </div>
-          <ul className="grid grid-cols-4 gap-x-2 gap-y-3">
-            {data.traits.map((t) => (
-              <li key={t.key} className="flex flex-col items-center gap-1 text-center">
-                <TraitEmblem trait={t.key} tier={t.tier} size={52} locked={t.xp === 0} />
-                <span className="text-[11px] font-medium text-zinc-200">{traitShort(m, t.key)}</span>
-                <span className="-mt-1 text-[10px] text-zinc-500">
-                  {m.common.lv(t.level)} · {tierName(m, t.tier)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="card grid grid-cols-2 content-start gap-3 p-4 text-sm">
-          <h2 className="col-span-2 eyebrow">{m.profile.lifetime}</h2>
-          <Metric label={m.profile.metrics.habitCompletions} value={stats.totalHabitCompletions} />
-          <Metric label={m.profile.metrics.tasksCompleted} value={stats.totalTasksCompleted} />
-          <Metric label={m.profile.metrics.completeDays} value={stats.completeDays} />
-          <Metric label={m.profile.metrics.questsCompleted} value={stats.questsCompleted} />
-          <Metric label={m.profile.metrics.traitsDeveloped} value={stats.traitsDeveloped} />
-          <Metric label={m.profile.metrics.highestTier} value={stats.highestTier} suffix={tierName(m, stats.highestTier)} />
-        </div>
-      </section>
-
-      <section className="card flex flex-col gap-3 p-4">
-        <h2 className="flex items-center justify-between eyebrow">
-          {m.profile.history}
-          <Link href="/streaks" className="normal-case tracking-normal text-accent hover:underline">
-            {m.profile.exploreStreaks}
-          </Link>
-        </h2>
-        <DayHistory days={data.heatmap} />
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
-          {Object.entries(RHYTHM_COLOR).map(([rhythm, color]) => (
-            <span key={rhythm} className="flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} /> {m.rhythm.legend[rhythm as keyof typeof m.rhythm.legend]}
-            </span>
-          ))}
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-info" /> {m.profile.shieldUsed}
-          </span>
-        </div>
-      </section>
-
-      <section className="card flex flex-col gap-4 p-4">
-        <h2 className="eyebrow">{m.profile.badges(earned, data.badges.length)}</h2>
-        <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {globalBadges.map((b) => {
-            const text = badgeText(m, b);
-            return (
-              <li key={b.key} className={`flex items-center gap-3 rounded-lg border border-line p-2.5 ${b.unlockedAt ? "" : "opacity-60"}`}>
-                <Emblem glyph={b.glyph} tier={b.rank} color={RANK_COLORS[b.rank] ?? RANK_COLORS[0]} size={44} locked={!b.unlockedAt} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{text.name}</span>
-                  <span className="block text-xs text-zinc-500">{m.profile.badgeReward(text.description, b.rewardCoins)}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="flex flex-col gap-2">
-          <h3 className="meta">{m.profile.evolutionBadges}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {TRAITS.map((def) => {
-              const mine = traitBadges.filter((b) => b.trait === def.key).sort((a, b) => a.rank - b.rank);
-              return (
-                <li
-                  key={def.key}
-                  className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2"
-                  style={{ "--trait": def.color } as CSSProperties}
-                >
-                  <span className="w-20 shrink-0 text-xs text-zinc-300">{traitShort(m, def.key)}</span>
-                  <span className="flex flex-1 items-center justify-between gap-1">
-                    {mine.map((b) => (
-                      <span key={b.key} title={`${badgeText(m, b).name}${b.unlockedAt ? "" : m.profile.locked}`}>
-                        <Emblem glyph={def.key} tier={b.rank} color={def.color} size={30} locked={!b.unlockedAt} />
-                      </span>
-                    ))}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      <Link href="/shop" className="card lift flex items-center gap-3 p-4">
-        <CoinIcon size={22} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{m.profile.rewardsTitle}</span>
-          <span className="block text-xs text-zinc-500">{m.profile.rewardsBody}</span>
+    <AppShell actions={settings}>
+      <section className="card flex items-center gap-4 p-4 sm:p-5">
+        <span className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,white)] text-lg font-bold text-accent">
+          {initials(data.user.displayName)}
         </span>
-        <ChevronRight className="h-4 w-4 text-zinc-500" />
-      </Link>
-
-      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="truncate text-xs text-zinc-500">{data.user.email}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-semibold text-zinc-50">{data.user.displayName}</p>
+          <p className="truncate text-sm text-zinc-500">{data.user.email}</p>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={logout}>
-          <LogOut className="h-4 w-4" /> {m.profile.signOut}
-        </button>
       </section>
+
+      <p className="motto px-1">{m.lite.motto}</p>
+
+      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        <Metric icon={<Flame className="h-5 w-5" />} color="#ff8a3d" label={m.common.streakLabel} value={streak} />
+        <Metric icon={<Trophy className="h-5 w-5" />} color="#f5b014" label={m.profile.best(Math.max(profile.longestStreak, streak))} value={Math.max(profile.longestStreak, streak)} />
+        <Metric icon={<Repeat className="h-5 w-5" />} color="#34c27a" label={m.profile.metrics.habitCompletions} value={stats.totalHabitCompletions} />
+        <Metric icon={<CheckCircle2 className="h-5 w-5" />} color="#3d9bff" label={m.profile.metrics.tasksCompleted} value={stats.totalTasksCompleted} />
+        <Metric icon={<CalendarCheck className="h-5 w-5" />} color="#a86bff" label={m.profile.metrics.completeDays} value={stats.completeDays} />
+      </section>
+
+      <button type="button" className="btn btn-ghost self-start" onClick={logout}>
+        <LogOut className="h-4 w-4" /> {m.profile.signOut}
+      </button>
     </AppShell>
   );
 }
 
-function Metric({ label, value, suffix }: { label: string; value: number; suffix?: string }) {
+function Metric({ icon, color, label, value }: { icon: React.ReactNode; color: string; label: string; value: number }) {
   return (
-    <div>
-      <p className="stat-value text-2xl">
+    <div className="card flex flex-col gap-2 p-3.5" title={label}>
+      <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ color, background: `color-mix(in srgb, ${color} 14%, white)` }}>
+        {icon}
+      </span>
+      <span className="font-display text-2xl font-bold tabular-nums text-zinc-50">
         <CountUp value={value} />
-        {suffix && <span className="ml-1 text-xs font-medium text-zinc-500">{suffix}</span>}
-      </p>
-      <p className="text-xs text-zinc-500">{label}</p>
+      </span>
+      <span className="-mt-1.5 truncate text-xs text-zinc-500">{label}</span>
     </div>
   );
 }

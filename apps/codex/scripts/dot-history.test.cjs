@@ -16,6 +16,14 @@ const compiled = ts.transpileModule(
 ).outputText;
 vm.runInNewContext(compiled, { exports: box, require });
 const { dotWeeks } = box;
+const { dotView } = box;
+
+test("week and month periods select fitted calendars while year histories keep columns", () => {
+  assert.equal(dotView("2026-11-23", "2026-11-29"), "week");
+  assert.equal(dotView("2024-02-01", "2024-02-29"), "month");
+  assert.equal(dotView("2026-11-01", "2026-11-30"), "month");
+  assert.equal(dotView("2026-01-01", "2026-12-31"), "year");
+});
 
 test("year dots preserve every date and Monday-first weekday alignment", () => {
   const weeks = dotWeeks("2026-01-01", "2026-12-31");

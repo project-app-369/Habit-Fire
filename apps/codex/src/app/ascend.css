@@ -1428,3 +1428,63 @@ select {
     overflow-wrap: anywhere;
   }
 }
+.dot-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
+  width: 100%;
+}
+.dot-calendar-weekday {
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #9399a4;
+  padding-bottom: 3px;
+}
+.dot-calendar-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 0;
+}
+.dot-calendar-cell > span {
+  font-size: 9px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: #a4aab4;
+}
+.dot-view-month .dot-calendar .history-dot {
+  width: clamp(5px, 4cqw, 12px);
+  height: clamp(5px, 4cqw, 12px);
+  aspect-ratio: 1;
+  flex: none;
+}
+.dot-view-week .dot-calendar {
+  gap: 4px;
+}
+.dot-view-week .dot-calendar .history-dot {
+  width: clamp(8px, 6cqw, 20px);
+  height: clamp(8px, 6cqw, 20px);
+  aspect-ratio: 1;
+  flex: none;
+}
+.dot-view-week .dot-calendar-cell {
+  gap: 5px;
+  padding: 5px 0;
+}
+.dot-period-caption {
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: #a4aab4;
+  text-transform: none;
+}
+.dot-view-week .dot-history-viewport,
+.dot-view-month .dot-history-viewport {
+  overflow: visible;
+  padding: 2px;
+  box-sizing: border-box;
+}

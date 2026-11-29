@@ -1,5 +1,12 @@
 import { addDays, diffDays, weekStartOf } from "@habit-fire/core";
 
+export type DotView = "week" | "month" | "year";
+/** Short periods use a readable calendar; long histories retain weekly columns. */
+export function dotView(from: string, to: string): DotView {
+  const days = diffDays(from, to) + 1;
+  return days <= 7 ? "week" : days <= 42 ? "month" : "year";
+}
+
 /** Monday-first columns, including empty boundary cells so weekdays never shift. */
 export function dotWeeks(from: string, to: string): (string | null)[][] {
   const valid = (date: string) =>

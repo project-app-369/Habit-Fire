@@ -1,5 +1,11 @@
 # Codex history and mobile interaction update
 
+## Period sizing refinement
+
+Week and month views now use their own fitted layouts across habit cards, habit details, Profile and Day History. A week displays seven days horizontally. A month uses a Monday-first calendar with date captions and four to six week rows. Dots scale with their containing card, including two-column mobile grids. Neither short-period view uses the horizontal year-strip layout. Annual habit history retains its scrolling seven-dot columns; annual day history still fits in two bands. Custom ranges up to seven days use the week layout, up to 42 days use the calendar, and longer ranges use weekly columns.
+
+Arrow keys follow the visible orientation: one day horizontally and seven days vertically for week/month calendars. Year columns keep their previous navigation. At 320px the week showed seven dates and November showed all 30 dates with no page overflow, including in the two-column grid. The year strip retained 53 columns with seven day positions each. November 29 → ArrowLeft selected November 28. No browser console errors were observed. Type checks, 100 workspace tests and a Codex production build accompany this refinement.
+
 ## Direction from the supplied references
 
 Use calm charcoal surfaces, clear metric hierarchy, compact calendar marks and color at meaningful states. The dominant trait continues to set accents, heatmap intensity and focus feedback. Cards retain the ASCEND display typography and Vietnamese body font. Everyday check-ins use a short check animation; they do not replay a page entrance or a milestone celebration.

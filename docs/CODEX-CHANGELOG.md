@@ -1,5 +1,9 @@
 # Codex change record
 
+## Fitted week and month streaks
+
+Week streaks now use a seven-day row; month streaks use a fitted calendar with localized weekdays and dates. Dot sizes adapt to full-width cards and narrow two-column grids. Year history retains weekly columns. Shared sizing applies to habit details and day history as well. See [period sizing verification](CODEX-INTERACTION-DESIGN.md#period-sizing-refinement).
+
 ## Task rows and isolated focus clock
 
 Extended component-local updates to tasks and focus: stable row identities, memoized rows, per-task mutation locks, ordered autosave, explicit save feedback and a separate countdown context. Corrected task date-input persistence, compact mobile header controls, long focus titles and remaining localized labels. See [task/focus verification and local status](CODEX-TASK-FOCUS-QA.md).

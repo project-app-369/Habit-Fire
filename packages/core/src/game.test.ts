@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { addDays, diffDays, isHabitDueOn, isValidFrequencyRule, weekStartOf, weekdayOf } from "./calendar.js";
 import { settleDay } from "./streak.js";
-import { findNewAchievements, getShopItem } from "./catalog.js";
-import { generateDailyQuests, generateWeeklyBoss, questMatches } from "./quests.js";
+import { BADGES, findNewBadges, getShopItem } from "./catalog.js";
+import { generateDailyQuests, generateWeeklyChallenge, questMatches } from "./quests.js";
 import { createHabitSchema } from "./schemas.js";
 
 describe("calendar", () => {
@@ -33,9 +33,9 @@ describe("streak settlement", () => {
 
   it("extends the streak when anything was completed", () => {
     const r = settleDay(base, { date: "2026-11-27", dueCount: 4, completedCount: 1 });
-    expect(r.outcome).toBe("lit");
+    expect(r.outcome).toBe("kept");
     expect(r.currentStreak).toBe(4);
-    expect(r.stage).toBe("spark");
+    expect(r.rhythm).toBe("started");
   });
 
   it("consumes a shield on a missed day instead of breaking", () => {
@@ -62,45 +62,55 @@ describe("streak settlement", () => {
     const r = settleDay({ currentStreak: 6, longestStreak: 6, streakShields: 0 }, { date: "d", dueCount: 1, completedCount: 1 });
     expect(r.shieldEarned).toBe(true);
     expect(r.streakShields).toBe(1);
-    expect(r.stage).toBe("inferno");
+    expect(r.rhythm).toBe("complete");
     const capped = settleDay({ currentStreak: 13, longestStreak: 13, streakShields: 3 }, { date: "d", dueCount: 1, completedCount: 1 });
     expect(capped.streakShields).toBe(3);
   });
 });
 
-describe("catalog & achievements", () => {
+describe("catalog & badges", () => {
   it("looks up shop items", () => {
     expect(getShopItem("streak_shield")?.consumable).toBe(true);
     expect(getShopItem("nope")).toBeUndefined();
   });
 
-  it("unlocks only new achievements", () => {
-    const stats = { level: 5, longestStreak: 8, totalTasksCompleted: 1, totalHabitCompletions: 0, infernoDays: 0, questsCompleted: 0 };
-    const keys = findNewAchievements(stats, ["first_spark"]).map((a) => a.key);
-    expect(keys).toEqual(["streak_7", "level_5"]);
+  it("unlocks only new badges", () => {
+    const stats = { level: 5, longestStreak: 8, totalTasksCompleted: 1, totalHabitCompletions: 0, completeDays: 0, questsCompleted: 0, traitsDeveloped: 3, highestTier: 1 };
+    const keys = findNewBadges(stats, ["first_step"]).map((a) => a.key);
+    expect(keys).toEqual(["streak_7", "level_5", "balanced_3"]);
+  });
+
+  it("has one badge per trait per tier above Novice", () => {
+    expect(BADGES.filter((b) => b.group === "trait")).toHaveLength(8 * 5);
+    expect(new Set(BADGES.map((b) => b.key)).size).toBe(BADGES.length);
   });
 });
 
 describe("quests", () => {
   it("generates deterministic daily quests", () => {
-    const params = { seed: "u1:2026-11-27", dueToday: 5, attributesInPlay: ["focus", "mind"] as const, hasTasks: true };
-    const a = generateDailyQuests({ ...params, attributesInPlay: [...params.attributesInPlay] });
-    const b = generateDailyQuests({ ...params, attributesInPlay: [...params.attributesInPlay] });
+    const params = { seed: "u1:2026-11-27", dueToday: 5, traitsInPlay: ["focus", "knowledge"], hasTasks: true };
+    const a = generateDailyQuests(params);
+    const b = generateDailyQuests(params);
     expect(a).toEqual(b);
     expect(a).toHaveLength(3);
     expect(a[0]!.targetCount).toBe(3);
+    expect(a[1]!.metric.kind).toBe("complete_trait");
   });
 
-  it("sizes the weekly boss", () => {
-    expect(generateWeeklyBoss({ seed: "x", weeklyPlanned: 20 }).targetCount).toBe(14);
-    expect(generateWeeklyBoss({ seed: "x", weeklyPlanned: 0 }).targetCount).toBe(5);
+  it("aims the weekly challenge at the trait with the least recent XP", () => {
+    const q = generateWeeklyChallenge({ weeklyPlanned: 20, plannedByTrait: { focus: 10, fitness: 6, charisma: 1 }, recentXpByTrait: { focus: 300, fitness: 40 } });
+    expect(q.metric).toEqual({ kind: "complete_trait", trait: "fitness" });
+    expect(q.targetCount).toBe(4);
+    expect(generateWeeklyChallenge({ weeklyPlanned: 20, plannedByTrait: {}, recentXpByTrait: {} }).targetCount).toBe(14);
+    expect(generateWeeklyChallenge({ weeklyPlanned: 0, plannedByTrait: {}, recentXpByTrait: {} }).targetCount).toBe(5);
   });
 
   it("matches completions to quest metrics", () => {
-    const fact = { entityType: "task" as const, attribute: "craft" as const, isMit: true };
+    const fact = { entityType: "task" as const, traits: ["creativity", "focus"], isMit: true };
     expect(questMatches({ kind: "complete_mit" }, fact)).toBe(true);
     expect(questMatches({ kind: "complete_habits" }, fact)).toBe(false);
-    expect(questMatches({ kind: "complete_attribute", attribute: "craft" }, fact)).toBe(true);
+    expect(questMatches({ kind: "complete_trait", trait: "focus" }, fact)).toBe(true);
+    expect(questMatches({ kind: "complete_trait", trait: "charisma" }, fact)).toBe(false);
   });
 });
 
@@ -113,7 +123,10 @@ describe("schemas", () => {
     expect(createHabitSchema.parse({ title: "Read", icon: "" }).icon).toBeNull();
     expect(createHabitSchema.safeParse({ title: "Read", icon: "x".repeat(17) }).success).toBe(false);
     expect(
-      createHabitSchema.safeParse({ title: "Run", trackingType: "duration", targetValue: 30, stokeValue: 40 }).success,
+      createHabitSchema.safeParse({ title: "Run", trackingType: "duration", targetValue: 30, minimumValue: 40 }).success,
     ).toBe(false);
+    expect(createHabitSchema.parse({ title: "Run", traits: ["fitness", "fitness", "energy"] }).traits).toEqual(["fitness", "energy"]);
+    expect(createHabitSchema.safeParse({ title: "Run", traits: ["fitness", "energy", "focus", "charisma"] }).success).toBe(false);
+    expect(createHabitSchema.safeParse({ title: "Run", traits: ["vitality"] }).success).toBe(false);
   });
 });

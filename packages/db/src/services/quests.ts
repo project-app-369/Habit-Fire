@@ -2,12 +2,13 @@ import { and, eq, gte, isNull, lte } from "drizzle-orm";
 import {
   addDays,
   generateDailyQuests,
-  generateWeeklyBoss,
+  generateWeeklyChallenge,
+  isTraitKey,
   questMatches,
   weekStartOf,
-  type AttributeTag,
   type CompletionFact,
   type QuestTemplate,
+  type TraitKey,
 } from "@habit-fire/core";
 import type { Tx } from "../client.js";
 import { completionLogs, habits, tasks, userQuests } from "../schema.js";
@@ -16,18 +17,21 @@ import { habitsDueOn } from "./day.js";
 
 export type QuestRow = typeof userQuests.$inferSelect;
 
-async function factsBetween(tx: Tx, userId: string, from: string, to: string): Promise<CompletionFact[]> {
+type LoggedFact = CompletionFact & { traitXp: Record<string, number | undefined> };
+
+async function factsBetween(tx: Tx, userId: string, from: string, to: string): Promise<LoggedFact[]> {
   const logs = await tx
     .select({
       entityType: completionLogs.entityType,
-      attribute: completionLogs.attributeTag,
+      traits: completionLogs.traits,
       isMit: completionLogs.isMit,
+      traitXp: completionLogs.traitXp,
     })
     .from(completionLogs)
     .where(
       and(eq(completionLogs.userId, userId), gte(completionLogs.logicalDate, from), lte(completionLogs.logicalDate, to)),
     );
-  return logs as CompletionFact[];
+  return logs as LoggedFact[];
 }
 
 async function insertQuest(
@@ -48,20 +52,20 @@ async function insertQuest(
     targetCount: template.targetCount,
     progressCount: progress,
     rewardXp: template.rewardXp,
-    rewardSparks: template.rewardSparks,
+    rewardCoins: template.rewardCoins,
     expiresAt,
   });
 }
 
-/** Creates today's daily quests and this week's boss if they don't exist yet. */
+/** Creates today's daily quests and this week's challenge if they don't exist yet. */
 export async function ensureQuests(tx: Tx, user: UserRow, today: string, now: Date) {
   const weekStart = weekStartOf(today);
   const existing = await tx.query.userQuests.findMany({
     where: and(eq(userQuests.userId, user.id), gte(userQuests.periodKey, weekStart)),
   });
   const hasDaily = existing.some((q) => q.questType === "daily" && q.periodKey === today);
-  const hasBoss = existing.some((q) => q.questType === "weekly_boss" && q.periodKey === weekStart);
-  if (hasDaily && hasBoss) return;
+  const hasWeekly = existing.some((q) => q.questType === "weekly" && q.periodKey === weekStart);
+  if (hasDaily && hasWeekly) return;
 
   const habitList = await tx.query.habits.findMany({ where: eq(habits.userId, user.id) });
   const todayTasks = await tx.query.tasks.findMany({
@@ -70,16 +74,11 @@ export async function ensureQuests(tx: Tx, user: UserRow, today: string, now: Da
   const dueHabits = habitsDueOn(habitList, user, today);
 
   if (!hasDaily) {
-    const attributes = Array.from(
-      new Set<AttributeTag>([
-        ...dueHabits.map((h) => h.attributeTag as AttributeTag),
-        ...todayTasks.map((t) => t.attributeTag as AttributeTag),
-      ]),
-    );
+    const traits = Array.from(new Set([...dueHabits.flatMap((h) => h.traits), ...todayTasks.flatMap((t) => t.traits)]));
     const templates = generateDailyQuests({
       seed: `${user.id}:${today}`,
       dueToday: dueHabits.length + todayTasks.length,
-      attributesInPlay: attributes,
+      traitsInPlay: traits,
       hasTasks: todayTasks.length > 0,
     });
     const facts = await factsBetween(tx, user.id, today, today);
@@ -87,17 +86,31 @@ export async function ensureQuests(tx: Tx, user: UserRow, today: string, now: Da
     for (const t of templates) await insertQuest(tx, user.id, today, t, facts, expiresAt);
   }
 
-  if (!hasBoss) {
+  if (!hasWeekly) {
     let weeklyPlanned = todayTasks.length;
-    for (let i = 0; i < 7; i++) weeklyPlanned += habitsDueOn(habitList, user, addDays(weekStart, i)).length;
-    const template = generateWeeklyBoss({ seed: `${user.id}:${weekStart}`, weeklyPlanned });
+    const plannedByTrait: Partial<Record<TraitKey, number>> = {};
+    const count = (traits: string[]) => {
+      for (const t of traits) if (isTraitKey(t)) plannedByTrait[t] = (plannedByTrait[t] ?? 0) + 1;
+    };
+    todayTasks.forEach((t) => count(t.traits));
+    for (let i = 0; i < 7; i++) {
+      const due = habitsDueOn(habitList, user, addDays(weekStart, i));
+      weeklyPlanned += due.length;
+      due.forEach((h) => count(h.traits));
+    }
+    // Recent XP per trait (last 4 weeks) so the challenge can aim at the trait that needs it most.
+    const recentXpByTrait: Partial<Record<TraitKey, number>> = {};
+    for (const f of await factsBetween(tx, user.id, addDays(today, -27), today)) {
+      for (const [k, v] of Object.entries(f.traitXp ?? {})) if (isTraitKey(k)) recentXpByTrait[k] = (recentXpByTrait[k] ?? 0) + (v ?? 0);
+    }
+    const template = generateWeeklyChallenge({ weeklyPlanned, plannedByTrait, recentXpByTrait });
     const facts = await factsBetween(tx, user.id, weekStart, today);
     const expiresAt = new Date(now.getTime() + (7 - (Date.parse(today) - Date.parse(weekStart)) / 86_400_000) * 86_400_000);
     await insertQuest(tx, user.id, weekStart, template, facts, expiresAt);
   }
 }
 
-/** Active quests: today's dailies and this week's boss. */
+/** Active quests: today's dailies and this week's challenge. */
 export async function activeQuests(tx: Tx, userId: string, today: string): Promise<QuestRow[]> {
   const weekStart = weekStartOf(today);
   const rows = await tx.query.userQuests.findMany({

@@ -1,8 +1,8 @@
-export type FlameStage = "cold_ash" | "spark" | "ember" | "blaze" | "inferno";
+/** How full a logical day is: share of planned items done. Replaces the old flame stages. */
+export type DayRhythm = "none" | "started" | "steady" | "strong" | "complete";
 
-export type DifficultyTier = "spark" | "ember" | "flame" | "inferno";
-
-export type AttributeTag = "vitality" | "focus" | "craft" | "mind";
+/** How demanding one habit or task is. Sets its base XP and coins. */
+export type Effort = "easy" | "medium" | "hard" | "intense";
 
 export type HabitTrackingType = "binary" | "counter" | "duration";
 
@@ -10,26 +10,19 @@ export type TimeBucket = "morning" | "afternoon" | "evening" | "anytime";
 
 export type TaskStatus = "inbox" | "today" | "scheduled" | "completed" | "extinguished";
 
-export interface AttributeXp {
-  vitality: number;
-  focus: number;
-  craft: number;
-  mind: number;
-}
-
-export interface FlameStageInfo {
-  stage: FlameStage;
+export interface DayRhythmInfo {
+  rhythm: DayRhythm;
   label: string;
   xpMultiplier: number;
-  sparksBonusRate: number;
+  coinBonusRate: number;
   keepsStreakAlive: boolean;
 }
 
 export interface CompletionReward {
   baseXp: number;
-  stageMultiplier: number;
-  comboMultiplier: number;
-  stokeMultiplier: number;
+  rhythmMultiplier: number;
+  momentumMultiplier: number;
+  minimumMultiplier: number;
   xpAwarded: number;
-  sparksAwarded: number;
+  coinsAwarded: number;
 }

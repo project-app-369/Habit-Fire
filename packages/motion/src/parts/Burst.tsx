@@ -1,78 +1,66 @@
-import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Easing, interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { C } from "../theme";
 
-/** Light rays that fan out behind the hero art and slowly turn. */
-export function Rays({ color = C.gold, start = 0, rays = 12 }: { color?: string; start?: number; rays?: number }) {
-  const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
-  const r = Math.max(width, height) * 0.75;
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
-      aria-hidden
-      style={{
-        position: "absolute",
-        inset: 0,
-        opacity: interpolate(frame - start, [0, 10, 60], [0, 0.32, 0.16], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-        rotate: `${interpolate(frame - start, [0, 90], [0, 40])}deg`,
-        scale: interpolate(frame - start, [0, 14], [0.2, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.16, 1, 0.3, 1) }),
-      }}
-    >
-      <defs>
-        <radialGradient id="ray-fade">
-          <stop offset="0" stopColor={color} stopOpacity="0.9" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      {Array.from({ length: rays }, (_, i) => {
-        const a = (i / rays) * Math.PI * 2;
-        const w = Math.PI / rays / 2.2;
-        const p1 = [Math.cos(a - w) * r, Math.sin(a - w) * r];
-        const p2 = [Math.cos(a + w) * r, Math.sin(a + w) * r];
-        return <polygon key={i} points={`0,0 ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}`} fill="url(#ray-fade)" />;
-      })}
-    </svg>
-  );
-}
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-/** One expanding ring, like heat leaving the forge. */
-export function Shockwave({ color = C.ember, start = 0, duration = 22 }: { color?: string; start?: number; duration?: number }) {
+/** Thin concentric rings that expand once from the centre: a clean "pulse", no glow. */
+export function Rings({ color = C.accent, start = 0, count = 3 }: { color?: string; start?: number; count?: number }) {
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
-  const size = width * 0.9;
   return (
-    <div
-      aria-hidden
-      style={{
-        position: "absolute",
-        left: "50%",
-        top: "50%",
-        width: size,
-        height: size,
-        marginLeft: -size / 2,
-        marginTop: -size / 2,
-        borderRadius: "50%",
-        border: `6px solid ${color}`,
-        boxShadow: `0 0 40px ${color}`,
-        opacity: interpolate(frame - start, [0, 4, duration], [0, 0.9, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-        scale: interpolate(frame - start, [0, duration], [0.15, 1.1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.16, 1, 0.3, 1) }),
-      }}
-    />
+    <>
+      {Array.from({ length: count }, (_, i) => {
+        const t = frame - start - i * 5;
+        const size = width * 0.95;
+        return (
+          <div
+            key={i}
+            aria-hidden
+            style={{
+              position: "absolute",
+              left: "50%",
+              top: "42%",
+              width: size,
+              height: size,
+              marginLeft: -size / 2,
+              marginTop: -size / 2,
+              borderRadius: "50%",
+              border: `${3 - i * 0.6}px solid ${color}`,
+              opacity: interpolate(t, [0, 4, 26], [0, 0.6, 0], clamp),
+              scale: interpolate(t, [0, 26], [0.2, 1], { ...clamp, easing: Easing.bezier(0.16, 1, 0.3, 1) }),
+            }}
+          />
+        );
+      })}
+    </>
   );
 }
 
-/** Soft radial glow under the art. */
-export function Glow({ color = C.ember, intensity = 0.45 }: { color?: string; intensity?: number }) {
+/** Flat geometric confetti (squares, circles, triangles) in the given colours. */
+export function Confetti({ colors, seed, start = 0, count = 28 }: { colors: string[]; seed: string; start?: number; count?: number }) {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
   return (
-    <div
-      aria-hidden
-      style={{
-        position: "absolute",
-        inset: 0,
-        background: `radial-gradient(circle at 50% 52%, ${color}${Math.round(intensity * 255).toString(16).padStart(2, "0")} 0%, transparent 55%)`,
-      }}
-    />
+    <svg width={width} height={height} style={{ position: "absolute", inset: 0 }} aria-hidden>
+      {Array.from({ length: count }, (_, i) => {
+        const a = random(`${seed}-a-${i}`) * Math.PI * 2;
+        const dist = 120 + random(`${seed}-d-${i}`) * width * 0.38;
+        const t = interpolate(frame - start, [0, 30], [0, 1], { ...clamp, easing: Easing.bezier(0.16, 1, 0.3, 1) });
+        const x = width / 2 + Math.cos(a) * dist * t;
+        const y = height * 0.42 + Math.sin(a) * dist * t + (frame - start) * 0.9 * t;
+        const s = 6 + random(`${seed}-s-${i}`) * 8;
+        const color = colors[i % colors.length]!;
+        const opacity = interpolate(frame - start, [0, 4, 50, 70], [0, 1, 0.9, 0], clamp);
+        const rot = (frame - start) * (random(`${seed}-r-${i}`) * 8 - 4);
+        const shape = i % 3;
+        return (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${rot})`} opacity={opacity}>
+            {shape === 0 && <rect x={-s / 2} y={-s / 2} width={s} height={s} rx={1.5} fill={color} />}
+            {shape === 1 && <circle r={s / 2} fill={color} />}
+            {shape === 2 && <path d={`M0 ${-s / 1.6}L${s / 1.8} ${s / 2.4}H${-s / 1.8}Z`} fill={color} />}
+          </g>
+        );
+      })}
+    </svg>
   );
 }

@@ -1,14 +1,14 @@
 import { and, count, eq, inArray, lt, lte, sql } from "drizzle-orm";
 import {
   addDays,
-  calculateFlameStage,
+  calculateDayRhythm,
   diffDays,
   isHabitDueOn,
   resolveLogicalDate,
   settleDay,
 } from "@habit-fire/core";
 import type { Db, Executor, Tx } from "../client.js";
-import { completionLogs, dailyFlames, habits, playerProfiles, tasks, users } from "../schema.js";
+import { completionLogs, dailyRecords, habits, playerProfiles, tasks, users } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { ensureQuests } from "./quests.js";
 
@@ -86,27 +86,27 @@ export async function computeTodayCounts(db: Executor, user: UserRow, today: str
 }
 
 /** Writes the live snapshot for today; settlement later finalises its outcome. */
-export async function refreshTodayFlame(db: Executor, user: UserRow, today: string): Promise<DayCounts> {
+export async function refreshTodayRecord(db: Executor, user: UserRow, today: string): Promise<DayCounts> {
   const counts = await computeTodayCounts(db, user, today);
-  const stage = calculateFlameStage(counts.ratio).stage;
+  const rhythm = calculateDayRhythm(counts.ratio).rhythm;
   await db
-    .insert(dailyFlames)
+    .insert(dailyRecords)
     .values({
       userId: user.id,
       logicalDate: today,
       dueCount: counts.dueCount,
       completedCount: counts.completedCount,
       completionRatio: counts.ratio,
-      stage,
+      rhythm,
       outcome: "pending",
     })
     .onConflictDoUpdate({
-      target: [dailyFlames.userId, dailyFlames.logicalDate],
+      target: [dailyRecords.userId, dailyRecords.logicalDate],
       set: {
         dueCount: counts.dueCount,
         completedCount: counts.completedCount,
         completionRatio: counts.ratio,
-        stage,
+        rhythm,
       },
     });
   return counts;
@@ -152,8 +152,8 @@ async function settlePastDays(tx: Tx, user: UserRow, profile: ProfileRow, today:
     last = addDays(yesterday, -MAX_SETTLE_DAYS);
   }
 
-  const snapshots = await tx.query.dailyFlames.findMany({
-    where: and(eq(dailyFlames.userId, user.id), lte(dailyFlames.logicalDate, yesterday), sql`${dailyFlames.logicalDate} > ${last}`),
+  const snapshots = await tx.query.dailyRecords.findMany({
+    where: and(eq(dailyRecords.userId, user.id), lte(dailyRecords.logicalDate, yesterday), sql`${dailyRecords.logicalDate} > ${last}`),
   });
   const byDate = new Map(snapshots.map((s) => [s.logicalDate, s]));
 
@@ -163,19 +163,19 @@ async function settlePastDays(tx: Tx, user: UserRow, profile: ProfileRow, today:
     const result = settleDay(state, { date: d, ...counts });
     state = { currentStreak: result.currentStreak, longestStreak: result.longestStreak, streakShields: result.streakShields };
     await tx
-      .insert(dailyFlames)
+      .insert(dailyRecords)
       .values({
         userId: user.id,
         logicalDate: d,
         dueCount: counts.dueCount,
         completedCount: counts.completedCount,
         completionRatio: result.completionRatio,
-        stage: result.stage,
+        rhythm: result.rhythm,
         outcome: result.outcome,
       })
       .onConflictDoUpdate({
-        target: [dailyFlames.userId, dailyFlames.logicalDate],
-        set: { completionRatio: result.completionRatio, stage: result.stage, outcome: result.outcome },
+        target: [dailyRecords.userId, dailyRecords.logicalDate],
+        set: { completionRatio: result.completionRatio, rhythm: result.rhythm, outcome: result.outcome },
       });
   }
 
@@ -214,7 +214,7 @@ async function maintainTasks(tx: Tx, user: UserRow, today: string, now: Date) {
 
 /**
  * Brings a user's world up to date: settles finished days, rolls tasks forward,
- * generates today's quests and refreshes today's flame. Safe to call on every request.
+ * generates today's quests and refreshes today's record. Safe to call on every request.
  */
 export async function ensureDayReady(db: Db, userId: string, now = new Date()) {
   return db.transaction(async (tx) => {
@@ -224,7 +224,7 @@ export async function ensureDayReady(db: Db, userId: string, now = new Date()) {
     profile = await settlePastDays(tx, user, profile, today);
     await maintainTasks(tx, user, today, now);
     await ensureQuests(tx, user, today, now);
-    const counts = await refreshTodayFlame(tx, user, today);
+    const counts = await refreshTodayRecord(tx, user, today);
     return { user, profile, today, counts };
   });
 }

@@ -1,6 +1,9 @@
 import { MAX_STREAK_SHIELDS } from "./streak.js";
+import { MAX_TIER, TIERS, TRAITS, getTrait, tierDef, type TraitKey } from "./traits.js";
 
-export type ShopCategory = "flame_skin" | "shield" | "soundscape";
+// ---------------------------------------------------------------- rewards shop
+
+export type ShopCategory = "pattern" | "shield" | "soundscape";
 
 export interface ShopItem {
   key: string;
@@ -8,114 +11,119 @@ export interface ShopItem {
   name: string;
   description: string;
   price: number;
-  /** Consumables can be bought repeatedly (up to maxOwned); cosmetics only once. */
+  /** Consumables can be bought repeatedly (up to a cap); everything else only once. */
   consumable: boolean;
-  /** CSS colors used by clients to render a flame skin. */
-  colors?: { core: string; glow: string };
 }
 
-export const DEFAULT_FLAME_SKIN = "classic_ember";
+/** Background pattern every account starts with (no pattern, just the trait gradient). */
+export const DEFAULT_PATTERN = "plain";
 
 export const SHOP_ITEMS: readonly ShopItem[] = [
-  {
-    key: "classic_ember",
-    category: "flame_skin",
-    name: "Classic Ember",
-    description: "The flame every forge starts with.",
-    price: 0,
-    consumable: false,
-    colors: { core: "#ff6b2c", glow: "#ffb84d" },
-  },
-  {
-    key: "verdant_wisp",
-    category: "flame_skin",
-    name: "Verdant Wisp",
-    description: "A calm green flame for steady growers.",
-    price: 150,
-    consumable: false,
-    colors: { core: "#22c55e", glow: "#a3e635" },
-  },
-  {
-    key: "azure_inferno",
-    category: "flame_skin",
-    name: "Azure Inferno",
-    description: "The blue flame of a perfect day, kept forever.",
-    price: 250,
-    consumable: false,
-    colors: { core: "#38bdf8", glow: "#a5f3fc" },
-  },
-  {
-    key: "void_flame",
-    category: "flame_skin",
-    name: "Void Flame",
-    description: "A violet flame forged in the deepest night.",
-    price: 400,
-    consumable: false,
-    colors: { core: "#a855f7", glow: "#f0abfc" },
-  },
+  { key: "plain", category: "pattern", name: "Plain", description: "Just your trait colours, nothing on top.", price: 0, consumable: false },
+  { key: "dots", category: "pattern", name: "Dot grid", description: "A quiet dot grid over your background.", price: 120, consumable: false },
+  { key: "contours", category: "pattern", name: "Contours", description: "Topographic lines, like a map of your progress.", price: 200, consumable: false },
+  { key: "waves", category: "pattern", name: "Waves", description: "Soft parallel waves that drift with your colours.", price: 200, consumable: false },
+  { key: "constellation", category: "pattern", name: "Constellation", description: "Your trait profile drawn as a star map.", price: 350, consumable: false },
   {
     key: "streak_shield",
     category: "shield",
-    name: "Streak Shield",
-    description: `Saves your streak on one missed day. Hold up to ${MAX_STREAK_SHIELDS}.`,
+    name: "Streak shield",
+    description: `Saves your daily streak on one missed day. Hold up to ${MAX_STREAK_SHIELDS}.`,
     price: 120,
     consumable: true,
   },
-  {
-    key: "forge_rain",
-    category: "soundscape",
-    name: "Forge Rain",
-    description: "Rain on the forge roof for focus sessions.",
-    price: 80,
-    consumable: false,
-  },
-  {
-    key: "crackling_hearth",
-    category: "soundscape",
-    name: "Crackling Hearth",
-    description: "A slow fire for evening routines.",
-    price: 80,
-    consumable: false,
-  },
+  { key: "soft_rain", category: "soundscape", name: "Soft rain", description: "Steady rain for focus sessions.", price: 80, consumable: false },
+  { key: "brown_noise", category: "soundscape", name: "Brown noise", description: "A low, even hum that hides distractions.", price: 80, consumable: false },
 ];
 
 export function getShopItem(key: string): ShopItem | undefined {
   return SHOP_ITEMS.find((i) => i.key === key);
 }
 
+// ---------------------------------------------------------------- badges
+
 export interface PlayerStats {
   level: number;
   longestStreak: number;
   totalTasksCompleted: number;
   totalHabitCompletions: number;
-  infernoDays: number;
+  completeDays: number;
   questsCompleted: number;
+  /** Number of traits at Developing tier or above. */
+  traitsDeveloped: number;
+  /** Highest tier reached by any trait. */
+  highestTier: number;
 }
 
-export interface AchievementDef {
+export type BadgeGroup = "milestone" | "streak" | "level" | "balance" | "trait";
+
+export interface BadgeDef {
   key: string;
+  group: BadgeGroup;
   name: string;
   description: string;
-  rewardSparks: number;
-  isUnlocked: (s: PlayerStats) => boolean;
+  rewardCoins: number;
+  /** Glyph drawn inside the badge (see art.ts BADGE_GLYPHS); trait badges use the trait icon. */
+  glyph: string;
+  /** Badge frame: tier index for trait badges, otherwise a fixed rank 0-3. */
+  rank: number;
+  trait?: TraitKey;
+  isUnlocked?: (s: PlayerStats) => boolean;
 }
 
-export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  { key: "first_spark", name: "First Spark", description: "Complete your first habit or task.", rewardSparks: 10, isUnlocked: (s) => s.totalHabitCompletions + s.totalTasksCompleted >= 1 },
-  { key: "streak_7", name: "Week Ablaze", description: "Reach a 7-day streak.", rewardSparks: 50, isUnlocked: (s) => s.longestStreak >= 7 },
-  { key: "streak_30", name: "Moon of Embers", description: "Reach a 30-day streak.", rewardSparks: 200, isUnlocked: (s) => s.longestStreak >= 30 },
-  { key: "streak_100", name: "Eternal Flame", description: "Reach a 100-day streak.", rewardSparks: 750, isUnlocked: (s) => s.longestStreak >= 100 },
-  { key: "level_5", name: "Apprentice Smith", description: "Reach level 5.", rewardSparks: 50, isUnlocked: (s) => s.level >= 5 },
-  { key: "level_10", name: "Journeyman Smith", description: "Reach level 10.", rewardSparks: 150, isUnlocked: (s) => s.level >= 10 },
-  { key: "tasks_10", name: "Taskbreaker", description: "Complete 10 tasks.", rewardSparks: 30, isUnlocked: (s) => s.totalTasksCompleted >= 10 },
-  { key: "tasks_100", name: "Siegebreaker", description: "Complete 100 tasks.", rewardSparks: 250, isUnlocked: (s) => s.totalTasksCompleted >= 100 },
-  { key: "habits_50", name: "Ritualist", description: "Log 50 habit completions.", rewardSparks: 100, isUnlocked: (s) => s.totalHabitCompletions >= 50 },
-  { key: "inferno_1", name: "Blue Flame", description: "Finish every item in a day.", rewardSparks: 25, isUnlocked: (s) => s.infernoDays >= 1 },
-  { key: "inferno_7", name: "Seven Infernos", description: "Have 7 perfect days.", rewardSparks: 120, isUnlocked: (s) => s.infernoDays >= 7 },
-  { key: "quests_10", name: "Questwright", description: "Complete 10 quests.", rewardSparks: 80, isUnlocked: (s) => s.questsCompleted >= 10 },
+export const GLOBAL_BADGES: readonly BadgeDef[] = [
+  { key: "first_step", group: "milestone", name: "First step", description: "Complete your first habit or task.", rewardCoins: 10, glyph: "flag", rank: 0, isUnlocked: (s) => s.totalHabitCompletions + s.totalTasksCompleted >= 1 },
+  { key: "streak_7", group: "streak", name: "One good week", description: "Reach a 7-day streak.", rewardCoins: 50, glyph: "calendar", rank: 1, isUnlocked: (s) => s.longestStreak >= 7 },
+  { key: "streak_30", group: "streak", name: "Month of momentum", description: "Reach a 30-day streak.", rewardCoins: 200, glyph: "calendar", rank: 2, isUnlocked: (s) => s.longestStreak >= 30 },
+  { key: "streak_100", group: "streak", name: "Hundred days", description: "Reach a 100-day streak.", rewardCoins: 750, glyph: "calendar", rank: 3, isUnlocked: (s) => s.longestStreak >= 100 },
+  { key: "level_5", group: "level", name: "Level 5", description: "Reach personal level 5.", rewardCoins: 50, glyph: "chevrons", rank: 1, isUnlocked: (s) => s.level >= 5 },
+  { key: "level_10", group: "level", name: "Level 10", description: "Reach personal level 10.", rewardCoins: 150, glyph: "chevrons", rank: 2, isUnlocked: (s) => s.level >= 10 },
+  { key: "tasks_10", group: "milestone", name: "Getting things done", description: "Complete 10 tasks.", rewardCoins: 30, glyph: "check", rank: 0, isUnlocked: (s) => s.totalTasksCompleted >= 10 },
+  { key: "tasks_100", group: "milestone", name: "Finisher", description: "Complete 100 tasks.", rewardCoins: 250, glyph: "check", rank: 2, isUnlocked: (s) => s.totalTasksCompleted >= 100 },
+  { key: "habits_50", group: "milestone", name: "Routine builder", description: "Log 50 habit completions.", rewardCoins: 100, glyph: "repeat", rank: 1, isUnlocked: (s) => s.totalHabitCompletions >= 50 },
+  { key: "complete_1", group: "milestone", name: "Complete day", description: "Finish every planned item in a day.", rewardCoins: 25, glyph: "sun", rank: 0, isUnlocked: (s) => s.completeDays >= 1 },
+  { key: "complete_7", group: "milestone", name: "Seven complete days", description: "Have 7 complete days.", rewardCoins: 120, glyph: "sun", rank: 2, isUnlocked: (s) => s.completeDays >= 7 },
+  { key: "quests_10", group: "milestone", name: "Quest keeper", description: "Complete 10 quests.", rewardCoins: 80, glyph: "scroll", rank: 1, isUnlocked: (s) => s.questsCompleted >= 10 },
+  { key: "balanced_3", group: "balance", name: "Well-rounded", description: "Evolve 3 different traits to Developing.", rewardCoins: 120, glyph: "radar", rank: 1, isUnlocked: (s) => s.traitsDeveloped >= 3 },
+  { key: "balanced_6", group: "balance", name: "Many-sided", description: "Evolve 6 different traits to Developing.", rewardCoins: 300, glyph: "radar", rank: 3, isUnlocked: (s) => s.traitsDeveloped >= 6 },
 ];
 
-export function findNewAchievements(stats: PlayerStats, alreadyUnlocked: Iterable<string>): AchievementDef[] {
+export function traitBadgeKey(trait: TraitKey, tier: number): string {
+  return `tier:${trait}:${tier}`;
+}
+
+/** One badge per trait per evolution tier above Novice. Unlocked when the trait evolves. */
+export const TRAIT_BADGES: readonly BadgeDef[] = TRAITS.flatMap((t) =>
+  TIERS.filter((tier) => tier.index > 0).map((tier) => ({
+    key: traitBadgeKey(t.key, tier.index),
+    group: "trait" as const,
+    name: `${t.short} · ${tier.name}`,
+    description: `Evolve ${t.name} to ${tier.name}.`,
+    rewardCoins: tier.rewardCoins,
+    glyph: t.key,
+    rank: tier.index,
+    trait: t.key,
+  })),
+);
+
+export const BADGES: readonly BadgeDef[] = [...GLOBAL_BADGES, ...TRAIT_BADGES];
+
+export function getBadge(key: string): BadgeDef | undefined {
+  return BADGES.find((b) => b.key === key);
+}
+
+export function findNewBadges(stats: PlayerStats, alreadyUnlocked: Iterable<string>): BadgeDef[] {
   const owned = new Set(alreadyUnlocked);
-  return ACHIEVEMENTS.filter((a) => !owned.has(a.key) && a.isUnlocked(stats));
+  return GLOBAL_BADGES.filter((b) => !owned.has(b.key) && b.isUnlocked?.(stats));
+}
+
+/** Badge keys a trait earns by sitting at `tier` (every tier up to it). */
+export function traitBadgesUpTo(trait: TraitKey, tier: number): string[] {
+  const keys: string[] = [];
+  for (let i = 1; i <= Math.min(tier, MAX_TIER); i++) keys.push(traitBadgeKey(trait, i));
+  return keys;
+}
+
+export function describeTier(trait: TraitKey, tier: number): string {
+  return `${getTrait(trait)?.short ?? trait} · ${tierDef(tier).name}`;
 }

@@ -6,7 +6,7 @@ import {
   CalendarDays,
   Check,
   Flag,
-  Flame,
+  Gauge,
   Folder,
   Hash,
   ListChecks,
@@ -20,12 +20,13 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { REPEAT_LABELS, REPEAT_RULES, addDays, formatMinutes, relativeDayLabel, remainingMinutes, type Subtask } from "@habit-fire/core";
+import { EFFORTS, EFFORT_LABEL, REPEAT_LABELS, REPEAT_RULES, addDays, formatMinutes, relativeDayLabel, remainingMinutes, type Subtask } from "@habit-fire/core";
 import { Sheet } from "@/components/Sheet";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
 import { TimeWheel, WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField } from "@/components/ui/IconPicker";
+import { TraitPicker } from "@/components/traits/TraitPicker";
 import type { Project, Task } from "@/lib/api";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, localTime, todayLocal, type TaskPatch } from "./taskUi";
 
@@ -38,9 +39,7 @@ const REMINDER_OFFSETS = [
   { key: "1440", label: "1 day", min: 1440 },
 ];
 
-const PRIORITY_DOT: Record<number, string> = { 3: "bg-red-500", 2: "bg-gold", 1: "bg-inferno", 0: "border border-zinc-500" };
-const TIERS = ["spark", "ember", "flame", "inferno"] as const;
-const ATTRS = ["vitality", "focus", "craft", "mind"] as const;
+const PRIORITY_DOT: Record<number, string> = { 3: "bg-red-500", 2: "bg-coin", 1: "bg-info", 0: "border border-zinc-500" };
 
 function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2);
@@ -143,7 +142,7 @@ export function TaskDetail({
           {t.status === "completed"
             ? "Completed"
             : t.status === "extinguished"
-              ? "Burnt out"
+              ? "Expired"
               : t.status === "inbox"
                 ? "Inbox"
                 : t.status === "today"
@@ -160,7 +159,7 @@ export function TaskDetail({
           <div className="flex gap-2">
             {t.status === "extinguished" && (
               <button type="button" className="btn btn-ghost" onClick={() => onRekindle(t)}>
-                <Flame className="h-4 w-4 text-ember" /> Rekindle
+                <RotateCcw className="h-4 w-4 text-accent" /> Restore
               </button>
             )}
             {t.status === "completed" && t.completedOn && (
@@ -184,9 +183,9 @@ export function TaskDetail({
             disabled={closed}
             onClick={() => onComplete(t)}
             aria-label="Complete task"
-            className={`mt-2.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${PRIORITY_STYLE[t.priority]?.ring} ${t.status === "completed" ? "bg-ember" : ""}`}
+            className={`mt-2.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${PRIORITY_STYLE[t.priority]?.ring} ${t.status === "completed" ? "bg-accent" : ""}`}
           >
-            {t.status === "completed" && <Check className="h-3.5 w-3.5 text-obsidian" />}
+            {t.status === "completed" && <Check className="h-3.5 w-3.5 text-base" />}
           </button>
           <div className="min-w-0 flex-1">
             <IconField value={t.icon} onChange={(icon) => patch({ icon })}>
@@ -205,10 +204,10 @@ export function TaskDetail({
         </div>
 
         {/* Pomodoro block */}
-        <section className="rounded-xl border border-slag bg-obsidian/60 p-3">
+        <section className="rounded-xl border border-line bg-base/60 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-              <Timer className="h-4 w-4 text-ember" /> Pomodoro
+              <Timer className="h-4 w-4 text-accent" /> Pomodoro
             </div>
             <span className="text-xs text-zinc-500">
               {t.completedPomodoros}/{t.estimatedPomodoros} done · {formatMinutes(remainingMinutes(t))} left
@@ -251,7 +250,7 @@ export function TaskDetail({
         </section>
 
         {/* Planning rows */}
-        <section className="flex flex-col divide-y divide-slag rounded-xl border border-slag">
+        <section className="flex flex-col divide-y divide-line rounded-xl border border-line">
           <Row icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label="Due">
             <div className="flex flex-wrap items-center justify-end gap-1.5">
               {dueDay && <span className={`text-xs ${overdue ? "font-semibold text-red-400" : "text-zinc-400"}`}>{relativeDayLabel(dueDay, today)}</span>}
@@ -359,37 +358,29 @@ export function TaskDetail({
               onChange={(v) => patch({ projectId: v || null })}
             />
           </Stack>
-          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-gold text-gold" : ""}`} />} label="Most important">
+          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-coin text-coin" : ""}`} />} label="Most important">
             <button
               type="button"
               role="switch"
               aria-checked={t.isMit}
               onClick={() => patch({ isMit: !t.isMit })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${t.isMit ? "bg-gold" : "bg-slag"}`}
+              className={`relative h-6 w-11 rounded-full transition-colors ${t.isMit ? "bg-coin" : "bg-line"}`}
             >
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-zinc-100 transition-all ${t.isMit ? "left-[22px]" : "left-0.5"}`} />
             </button>
           </Row>
-          <Stack icon={<Flame className="h-4 w-4" />} label="Reward">
-            <div className="flex flex-col gap-2">
-              <Segmented
-                ariaLabel="Difficulty"
-                size="sm"
-                className="capitalize"
-                value={t.difficultyTier}
-                options={TIERS.map((x) => ({ value: x as string, label: x }))}
-                onChange={(v) => patch({ difficultyTier: v })}
-              />
-              <Segmented
-                ariaLabel="Attribute"
-                size="sm"
-                className="capitalize"
-                value={t.attributeTag}
-                options={ATTRS.map((x) => ({ value: x as string, label: x }))}
-                onChange={(v) => patch({ attributeTag: v })}
-              />
-            </div>
+          <Stack icon={<Gauge className="h-4 w-4" />} label="Effort">
+            <Segmented
+              ariaLabel="Effort"
+              size="sm"
+              value={t.effort}
+              options={EFFORTS.map((x) => ({ value: x as string, label: EFFORT_LABEL[x] }))}
+              onChange={(v) => patch({ effort: v })}
+            />
           </Stack>
+          <div className="px-1 py-2">
+            <TraitPicker value={t.traits} onChange={(traits) => patch({ traits })} />
+          </div>
         </section>
 
         {/* Subtasks */}
@@ -404,14 +395,14 @@ export function TaskDetail({
           </h3>
           <ul className="flex flex-col gap-1">
             {subtasks.map((s) => (
-              <li key={s.id} className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-obsidian">
+              <li key={s.id} className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-base">
                 <button
                   type="button"
                   onClick={() => patch({ subtasks: subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}
-                  className={`tap flex h-4 w-4 shrink-0 items-center justify-center rounded border ${s.done ? "border-ember bg-ember" : "border-zinc-600"}`}
+                  className={`tap flex h-4 w-4 shrink-0 items-center justify-center rounded border ${s.done ? "border-accent bg-accent" : "border-zinc-600"}`}
                   aria-label={s.done ? "Untick subtask" : "Tick subtask"}
                 >
-                  {s.done && <Check className="h-3 w-3 text-obsidian" />}
+                  {s.done && <Check className="h-3 w-3 text-base" />}
                 </button>
                 <span className={`flex-1 text-sm ${s.done ? "text-zinc-500 line-through" : "text-zinc-200"}`}>{s.title}</span>
                 <button
@@ -462,7 +453,7 @@ export function TaskDetail({
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             {t.tags.map((tag) => (
-              <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-slag px-2.5 py-1 text-xs text-zinc-300">
+              <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-line px-2.5 py-1 text-xs text-zinc-300">
                 #{tag}
                 <button
                   type="button"

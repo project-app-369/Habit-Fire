@@ -162,7 +162,7 @@ export function IconRow({ value, onChange }: { value: string | null; onChange: (
 
 const styles = StyleSheet.create({
   label: { ...type.eyebrow },
-  box: { borderWidth: 1, borderColor: colors.slag, borderRadius: 12, backgroundColor: colors.obsidian, overflow: "hidden" },
+  box: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.bg, overflow: "hidden" },
   band: {
     position: "absolute",
     left: 4,
@@ -170,9 +170,9 @@ const styles = StyleSheet.create({
     height: ITEM,
     borderRadius: 9,
     borderWidth: 1,
-    borderColor: "rgba(255,107,44,0.4)",
-    backgroundColor: "rgba(255,107,44,0.1)",
-    shadowColor: colors.ember,
+    borderColor: "rgba(139,147,255,0.4)",
+    backgroundColor: "rgba(139,147,255,0.1)",
+    shadowColor: colors.accent,
     shadowOpacity: 0.5,
     shadowRadius: 8,
   },
@@ -180,8 +180,8 @@ const styles = StyleSheet.create({
   value: { color: colors.dim, fontSize: 16, fontVariant: ["tabular-nums"] },
   valueOn: { color: colors.text, fontWeight: "800" },
   unitWrap: { position: "absolute", right: 12, justifyContent: "center" },
-  unit: { color: colors.ember, fontSize: 11, fontWeight: "700" },
+  unit: { color: colors.accent, fontSize: 11, fontWeight: "700" },
   icons: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   iconCell: { width: 42, height: 40, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  iconOn: { backgroundColor: "rgba(255,107,44,0.15)", borderWidth: 1, borderColor: colors.ember },
+  iconOn: { backgroundColor: "rgba(139,147,255,0.15)", borderWidth: 1, borderColor: colors.accent },
 });

@@ -31,8 +31,8 @@ export function toLocalInput(d: string | null): string {
 
 export const PRIORITY_STYLE: Record<number, { ring: string; text: string; flag: string; label: string }> = {
   3: { ring: "border-red-500", text: "text-red-400", flag: "fill-red-500 text-red-500", label: "High" },
-  2: { ring: "border-gold", text: "text-gold", flag: "fill-gold text-gold", label: "Medium" },
-  1: { ring: "border-inferno", text: "text-inferno", flag: "fill-inferno text-inferno", label: "Low" },
+  2: { ring: "border-coin", text: "text-coin", flag: "fill-coin text-coin", label: "Medium" },
+  1: { ring: "border-info", text: "text-info", flag: "fill-info text-info", label: "Low" },
   0: { ring: "border-zinc-600", text: "text-zinc-500", flag: "text-zinc-500", label: "None" },
 };
 
@@ -45,7 +45,7 @@ export function PomodoroDots({ done, estimate, max = 8, size = "sm" }: { done: n
   return (
     <span className="inline-flex items-center gap-0.5" aria-label={`${done} of ${estimate} pomodoros`}>
       {Array.from({ length: shown }, (_, i) => (
-        <span key={i} className={`${dot} rounded-full ${i < done ? "bg-ember" : "border border-ember/60"}`} />
+        <span key={i} className={`${dot} rounded-full ${i < done ? "bg-accent" : "border border-accent/60"}`} />
       ))}
       {total > max && <span className="ml-0.5 text-[10px] text-zinc-500">+{total - max}</span>}
     </span>
@@ -55,6 +55,6 @@ export function PomodoroDots({ done, estimate, max = 8, size = "sm" }: { done: n
 export type TaskPatch = Partial<
   Pick<
     Task,
-    "title" | "icon" | "notes" | "status" | "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "dueAt" | "reminderAt" | "repeatRule" | "tags" | "subtasks" | "isMit" | "projectId" | "difficultyTier" | "attributeTag"
+    "title" | "icon" | "notes" | "status" | "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "dueAt" | "reminderAt" | "repeatRule" | "tags" | "subtasks" | "isMit" | "projectId" | "effort" | "traits"
   >
 >;

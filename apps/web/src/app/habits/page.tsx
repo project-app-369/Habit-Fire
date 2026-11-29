@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
-import { WEEKDAYS, parseFrequencyRule, type WeekdayKey } from "@habit-fire/core";
+import { EFFORTS, EFFORT_LABEL, WEEKDAYS, effortBaseXp, getTrait, parseFrequencyRule, splitTraitXp, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { GameArt, HERO_FOR } from "@/components/GameArt";
+import { TraitChips, TraitPicker } from "@/components/traits/TraitPicker";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
@@ -14,11 +14,8 @@ import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPi
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { api, type Habit } from "@/lib/api";
 
-const TIERS = ["spark", "ember", "flame", "inferno"] as const;
-const ATTRS = ["vitality", "focus", "craft", "mind"] as const;
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 const TRACKING = ["binary", "counter", "duration"] as const;
-const TIER_XP: Record<string, number> = { spark: 10, ember: 25, flame: 50, inferno: 100 };
 
 interface FormState {
   title: string;
@@ -26,10 +23,10 @@ interface FormState {
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
   targetValue: number;
-  /** 0 = no stoke version. */
-  stokeValue: number;
-  difficultyTier: (typeof TIERS)[number];
-  attributeTag: (typeof ATTRS)[number];
+  /** 0 = no minimum version. */
+  minimumValue: number;
+  effort: Effort;
+  traits: TraitKey[];
   timeBucket: (typeof BUCKETS)[number];
   pomodoroMinutes: number;
   estimatedPomodoros: number;
@@ -41,9 +38,9 @@ const EMPTY: FormState = {
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
-  stokeValue: 0,
-  difficultyTier: "ember",
-  attributeTag: "focus",
+  minimumValue: 0,
+  effort: "medium",
+  traits: [],
   timeBucket: "anytime",
   pomodoroMinutes: 25,
   estimatedPomodoros: 0,
@@ -56,9 +53,9 @@ function toForm(h: Habit): FormState {
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: h.trackingType as FormState["trackingType"],
     targetValue: h.targetValue,
-    stokeValue: h.stokeValue ?? 0,
-    difficultyTier: h.difficultyTier as FormState["difficultyTier"],
-    attributeTag: h.attributeTag as FormState["attributeTag"],
+    minimumValue: h.minimumValue ?? 0,
+    effort: h.effort as Effort,
+    traits: h.traits as TraitKey[],
     timeBucket: h.timeBucket as FormState["timeBucket"],
     pomodoroMinutes: h.pomodoroMinutes,
     estimatedPomodoros: h.estimatedPomodoros,
@@ -103,9 +100,9 @@ export default function HabitsPage() {
       frequencyRule: form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
-      stokeValue: form.stokeValue > 0 ? form.stokeValue : null,
-      difficultyTier: form.difficultyTier,
-      attributeTag: form.attributeTag,
+      minimumValue: form.minimumValue > 0 ? form.minimumValue : null,
+      effort: form.effort,
+      traits: form.traits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
       estimatedPomodoros: Number(form.estimatedPomodoros),
@@ -182,18 +179,19 @@ export default function HabitsPage() {
             </div>
           </div>
 
+          <TraitPicker value={form.traits} onChange={(traits) => setForm({ ...form, traits })} />
+
           <div className="grid gap-3 lg:grid-cols-2">
             <Segmented label="Tracking" className="capitalize" value={form.trackingType} options={TRACKING.map((v) => ({ value: v, label: v }))} onChange={(v) =>
                 setForm({
                   ...form,
                   trackingType: v,
-                  stokeValue: 0,
+                  minimumValue: 0,
                   // Give each measured type a sensible starting target on the dial.
                   targetValue: v === "duration" && form.targetValue < 5 ? 30 : v === "counter" && form.trackingType === "duration" ? 1 : form.targetValue,
                 })
               } />
-            <Segmented label="Difficulty" className="capitalize" value={form.difficultyTier} options={TIERS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, difficultyTier: v })} />
-            <Segmented label="Attribute" className="capitalize" value={form.attributeTag} options={ATTRS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, attributeTag: v })} />
+            <Segmented label="Effort" value={form.effort} options={EFFORTS.map((v) => ({ value: v, label: EFFORT_LABEL[v] }))} onChange={(v) => setForm({ ...form, effort: v })} />
             <Segmented label="Time" className="capitalize" value={form.timeBucket} options={BUCKETS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, timeBucket: v })} />
           </div>
 
@@ -206,20 +204,20 @@ export default function HabitsPage() {
                 options={numberOptions(
                   form.trackingType === "duration" ? numberRange(5, 300, 5, [form.targetValue]) : numberRange(1, 100, 1, [form.targetValue]),
                 )}
-                onChange={(v) => setForm({ ...form, targetValue: v, stokeValue: form.stokeValue >= v ? 0 : form.stokeValue })}
+                onChange={(v) => setForm({ ...form, targetValue: v, minimumValue: form.minimumValue >= v ? 0 : form.minimumValue })}
               />
             )}
             <WheelPicker
-              label="Stoke (small version)"
-              unit={form.stokeValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "duration" ? "min" : "×") : undefined}
-              value={form.stokeValue}
+              label="Minimum version"
+              unit={form.minimumValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "duration" ? "min" : "×") : undefined}
+              value={form.minimumValue}
               options={numberOptions(
-                [0, ...numberRange(1, form.trackingType === "binary" ? 10 : Math.max(1, form.targetValue - 1), 1, form.stokeValue ? [form.stokeValue] : [])].filter(
+                [0, ...numberRange(1, form.trackingType === "binary" ? 10 : Math.max(1, form.targetValue - 1), 1, form.minimumValue ? [form.minimumValue] : [])].filter(
                   (v) => form.trackingType === "binary" || v < form.targetValue,
                 ),
                 (n) => (n === 0 ? "Off" : String(n)),
               )}
-              onChange={(v) => setForm({ ...form, stokeValue: v })}
+              onChange={(v) => setForm({ ...form, minimumValue: v })}
             />
             <WheelPicker
               label="Pomodoro length"
@@ -237,7 +235,12 @@ export default function HabitsPage() {
             />
           </div>
           <p className="text-xs text-zinc-500">
-            Base reward {TIER_XP[form.difficultyTier]} XP. Stoke lets you do a smaller version on hard days for half the reward while keeping your streak. Focus time on a duration habit counts toward its target.
+            Base reward {effortBaseXp(form.effort)} XP
+            {form.traits.length > 0 &&
+              ` (${Object.entries(splitTraitXp(effortBaseXp(form.effort), form.traits))
+                .map(([k, v]) => `${v} ${getTrait(k)?.short ?? k}`)
+                .join(", ")})`}
+            . The minimum version is for hard days: half the reward, and your streak stays alive. Focus time on a duration habit counts toward its target.
           </p>
           <button className="btn btn-primary self-start">Save habit</button>
         </form>
@@ -257,19 +260,10 @@ export default function HabitsPage() {
         <div className="skeleton h-40" />
       ) : visible.length === 0 ? (
         <EmptyState
-          art={showArchived ? "item_quest_scroll" : undefined}
-          artNode={
-            showArchived ? undefined : (
-              <div className="grid grid-cols-4 gap-1">
-                {Object.values(HERO_FOR).map((k) => (
-                  <GameArt key={k} name={k} size={64} />
-                ))}
-              </div>
-            )
-          }
-          title={showArchived ? "No archived habits" : "Light your first habit"}
+          glyph={showArchived ? "scroll" : "repeat"}
+          title={showArchived ? "No archived habits" : "Start your first habit"}
         >
-          {showArchived ? "Habits you archive rest here and can be restored any time." : "Start with one small daily habit. Each attribute has its own hero."}
+          {showArchived ? "Habits you archive rest here and can be restored any time." : "Start with one small daily habit and pick the traits it builds. Every completion adds XP to them."}
         </EmptyState>
       ) : (
         <ul className="stagger grid gap-2 lg:grid-cols-2">
@@ -283,13 +277,14 @@ export default function HabitsPage() {
                   <ItemIcon icon={h.icon} className={`text-xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
                   <span className="truncate">{h.title}</span>
                 </p>
-                <p className="meta">
-                  {frequencyLabel(h.frequencyRule)} · {h.timeBucket} · {h.attributeTag} · {h.difficultyTier}
+                <p className="meta flex flex-wrap items-center gap-x-1.5">
+                  <TraitChips traits={h.traits} size={12} />
+                  {frequencyLabel(h.frequencyRule)} · {h.timeBucket} · {EFFORT_LABEL[h.effort as Effort] ?? h.effort}
                   {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? " min" : "x"}`}
                   {h.currentHabitStreak > 0 && ` · ${h.currentHabitStreak}d streak`}
                 </p>
                 {(today || h.estimatedPomodoros > 0) && (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ember/90">
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-accent/90">
                     <Timer className="h-3 w-3" />
                     {today?.pomodoros ?? 0}
                     {h.estimatedPomodoros > 0 && `/${h.estimatedPomodoros}`} 🍅 today · {Math.round((today?.seconds ?? 0) / 60)} min focus
@@ -302,7 +297,7 @@ export default function HabitsPage() {
                     label={running ? "Open timer" : "Start focus"}
                     onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: "habit", id: h.id, title: h.title }, h.pomodoroMinutes))}
                   >
-                    {running ? <Timer className="animate-flicker h-4 w-4 text-ember" /> : <Play className="h-4 w-4" />}
+                    {running ? <Timer className=" h-4 w-4 text-accent" /> : <Play className="h-4 w-4" />}
                   </IconBtn>
                 )}
                 {!h.isArchived && (

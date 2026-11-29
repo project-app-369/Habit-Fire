@@ -3,12 +3,11 @@
  * and Remotion Studio (src/studio.ts, for previews and rendering promo clips).
  */
 export { LevelUp, type LevelUpProps } from "./compositions/LevelUp";
-export { BossDefeated, type BossDefeatedProps } from "./compositions/BossDefeated";
+export { TraitLevelUp, type TraitLevelUpProps } from "./compositions/TraitLevelUp";
+export { Evolution, type EvolutionProps } from "./compositions/Evolution";
 export { PerfectDay, type PerfectDayProps } from "./compositions/PerfectDay";
 export { StreakMilestone, type StreakMilestoneProps } from "./compositions/StreakMilestone";
-export { ForgeLoop, type ForgeLoopProps } from "./compositions/ForgeLoop";
 export { Promo, type PromoProps } from "./compositions/Promo";
 export { C as motionColors } from "./theme";
-export { art, DEFAULT_ART_BASE } from "./art";
 
-export { CELEBRATION, FORGE_LOOP, STREAK_MILESTONES } from "./constants";
+export { CELEBRATION, STREAK_MILESTONES } from "./constants";

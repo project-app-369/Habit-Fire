@@ -20,11 +20,11 @@ export function clock(sec: number) {
 export function TimerRing({ size, stroke, progress, phase, children }: { size: number; stroke: number; progress: number; phase: FocusPhase; children?: React.ReactNode }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const color = phase === "focus" ? "var(--ember-orange)" : "var(--inferno-blue)";
+  const color = phase === "focus" ? "var(--accent)" : "var(--info)";
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border-slag)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border-line)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -76,20 +76,20 @@ export function FocusDock() {
           <div className="card flex items-center gap-3 px-3 py-2 shadow-2xl shadow-black/60">
             <button type="button" onClick={() => setSheetOpen(true)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Open focus timer">
               <TimerRing size={40} stroke={4} progress={progress} phase={timer.phase}>
-                {isBreak ? <Coffee className="h-4 w-4 text-inferno" /> : <Timer className="h-4 w-4 text-ember" />}
+                {isBreak ? <Coffee className="h-4 w-4 text-info" /> : <Timer className="h-4 w-4 text-accent" />}
               </TimerRing>
               <span className="min-w-0">
-                <span className={`block font-mono text-lg font-bold tabular-nums ${isBreak ? "text-inferno" : "text-zinc-100"}`}>{clock(remaining)}</span>
+                <span className={`block font-mono text-lg font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-100"}`}>{clock(remaining)}</span>
                 <span className="block truncate text-[11px] text-zinc-500">
                   {PHASE_LABEL[timer.phase]}
                   {timer.target ? ` · ${timer.target.title}` : ""}
                 </span>
               </span>
             </button>
-            <button type="button" className="tap rounded-full p-2 text-zinc-300 hover:bg-obsidian" onClick={running ? f.pause : f.resume} aria-label={running ? "Pause" : "Start"}>
+            <button type="button" className="tap rounded-full p-2 text-zinc-300 hover:bg-base" onClick={running ? f.pause : f.resume} aria-label={running ? "Pause" : "Start"}>
               {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
             </button>
-            <button type="button" className="tap rounded-full p-2 text-zinc-500 hover:bg-obsidian" onClick={f.stop} aria-label="Stop timer">
+            <button type="button" className="tap rounded-full p-2 text-zinc-500 hover:bg-base" onClick={f.stop} aria-label="Stop timer">
               <Square className="h-4 w-4" />
             </button>
           </div>
@@ -104,18 +104,18 @@ export function FocusDock() {
             className="sheet-up card relative flex max-h-dvh w-full flex-col items-center gap-5 rounded-b-none px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 sm:max-w-md sm:rounded-b-xl sm:pb-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto h-1 w-10 rounded-full bg-slag sm:hidden" aria-hidden />
+            <div className="mx-auto h-1 w-10 rounded-full bg-line sm:hidden" aria-hidden />
             <div className="flex w-full items-center justify-between">
-              <p className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-inferno" : "text-ember"}`}>{PHASE_LABEL[timer.phase]}</p>
+              <p className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{PHASE_LABEL[timer.phase]}</p>
               <button type="button" className="icon-btn" onClick={() => setSheetOpen(false)} aria-label="Minimise" title="Keep running in the background">
                 <ChevronDown className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="max-w-full truncate text-center text-base font-semibold text-zinc-200">{timer.target?.title ?? "Free focus"}</p>
+            <p className="max-w-full truncate text-center text-[1rem] font-semibold text-zinc-200">{timer.target?.title ?? "Free focus"}</p>
 
             <TimerRing size={232} stroke={10} progress={progress} phase={timer.phase}>
-              <span className={`font-mono text-5xl font-bold tabular-nums ${isBreak ? "text-inferno" : "text-zinc-50"}`}>{clock(remaining)}</span>
+              <span className={`font-mono text-5xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
               <span className="mt-1 text-xs text-zinc-500">{running ? "running" : ready ? "ready" : "paused"}</span>
             </TimerRing>
 
@@ -137,7 +137,7 @@ export function FocusDock() {
               </button>
               <button
                 type="button"
-                className={`btn h-16 w-16 rounded-full p-0 ${isBreak ? "bg-inferno text-obsidian" : "btn-primary"}`}
+                className={`btn h-16 w-16 rounded-full p-0 ${isBreak ? "bg-info text-base" : "btn-primary"}`}
                 onClick={running ? f.pause : f.resume}
                 aria-label={running ? "Pause" : "Start"}
               >
@@ -148,7 +148,7 @@ export function FocusDock() {
               </button>
             </div>
 
-            <div className="flex w-full items-center justify-between border-t border-slag pt-4 text-xs text-zinc-500">
+            <div className="flex w-full items-center justify-between border-t border-line pt-4 text-xs text-zinc-500">
               <span>
                 Run: {"🍅".repeat(Math.min(timer.cycle, 8)) || "no pomodoros yet"}
               </span>

@@ -52,7 +52,7 @@ export function Sheet({
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slag sm:hidden" aria-hidden />
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
         <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-2 sm:pt-4">
           <div className="min-w-0 flex-1 text-sm font-semibold text-zinc-200">{title}</div>
           <button type="button" onClick={onClose} className="icon-btn" aria-label="Close">
@@ -60,7 +60,7 @@ export function Sheet({
           </button>
         </div>
         <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
-        {footer && <div className="shrink-0 border-t border-slag px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{footer}</div>}
+        {footer && <div className="shrink-0 border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </div>,
     document.body,

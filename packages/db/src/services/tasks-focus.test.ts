@@ -22,7 +22,7 @@ async function newUser() {
   return (await registerUser(db, { email, password: "correct-horse", displayName: "Tasker", timezone: "Asia/Saigon" }, T0)).user.id;
 }
 
-const base = { difficultyTier: "ember" as const, attributeTag: "craft" as const, isMit: false };
+const base = { effort: "medium" as const, traits: ["creativity"] as ("fitness" | "focus" | "creativity" | "knowledge")[], isMit: false };
 
 beforeAll(async () => {
   db = createDbClient(url, { max: 5 });
@@ -85,7 +85,7 @@ describe("repeating tasks", () => {
       },
       T0,
     );
-    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isStokeFallback: false }, T0);
+    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
 
     const next = await db.query.tasks.findFirst({ where: eq(tasks.repeatFromId, t.id) });
     expect(next).toBeDefined();
@@ -102,7 +102,7 @@ describe("repeating tasks", () => {
     const userId = await newUser();
     // T0 is a Friday, so the next weekday is Monday.
     const t = await createTask(db, userId, { ...base, title: "Standup", status: "today", dueAt: T0.toISOString(), repeatRule: "weekdays" }, T0);
-    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isStokeFallback: false }, T0);
+    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
     const next = await db.query.tasks.findFirst({ where: and(eq(tasks.repeatFromId, t.id), eq(tasks.userId, userId)) });
     expect(next!.dueAt!.toISOString()).toBe(daysLater(3).toISOString());
   });
@@ -134,9 +134,9 @@ describe("focus sessions", () => {
       frequencyRule: "daily",
       trackingType: "duration",
       targetValue: 25,
-      stokeValue: null,
-      difficultyTier: "ember",
-      attributeTag: "mind",
+      minimumValue: null,
+      effort: "medium",
+      traits: ["knowledge"],
       timeBucket: "anytime",
     });
     const res = await logFocusSession(db, userId, { entityType: "habit", entityId: h.id, plannedSec: 1500, durationSec: 1500, completed: true }, T0);

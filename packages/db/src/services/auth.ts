@@ -82,7 +82,7 @@ export async function registerUser(db: Db, input: RegisterInput, now = new Date(
     await tx.insert(playerProfiles).values({ userId: u!.id, lastSettledDate: addDays(today, -1) });
     await tx
       .insert(inventoryItems)
-      .values({ userId: u!.id, itemKey: "classic_ember", category: "flame_skin" });
+      .values({ userId: u!.id, itemKey: "plain", category: "pattern" });
     return u!;
   });
 

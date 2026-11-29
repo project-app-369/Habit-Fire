@@ -23,5 +23,3 @@ Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
 
-# Copied from assets/svg by apps/web/scripts/sync-game-assets.mjs
-apps/web/public/game/

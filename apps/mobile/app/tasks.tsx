@@ -24,7 +24,7 @@ import { syncTaskReminder } from "../lib/reminders";
 import { colors, type, radius } from "../lib/theme";
 
 const CHIPS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "completed"];
-const PRIORITY_COLOR: Record<number, string> = { 3: "#EF4444", 2: colors.gold, 1: colors.inferno, 0: colors.line };
+const PRIORITY_COLOR: Record<number, string> = { 3: "#EF4444", 2: colors.coin, 1: colors.info, 0: colors.line };
 const PRIORITY_LABEL: Record<number, string> = { 3: "High", 2: "Med", 1: "Low", 0: "None" };
 
 const localDay = (d: string | Date) => {
@@ -44,7 +44,7 @@ function Dots({ done, estimate }: { done: number; estimate: number }) {
   return (
     <View style={{ flexDirection: "row", gap: 3, alignItems: "center" }}>
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={[styles.dot, i < done ? { backgroundColor: colors.ember } : { borderWidth: 1, borderColor: colors.ember }]} />
+        <View key={i} style={[styles.dot, i < done ? { backgroundColor: colors.accent } : { borderWidth: 1, borderColor: colors.accent }]} />
       ))}
     </View>
   );
@@ -182,14 +182,14 @@ export default function TasksScreen() {
   const label = SMART_LISTS.find((s) => s.key === list)!.label;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.obsidian }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.chips}>
         <Pressable style={styles.chip} onPress={() => setListsOpen(true)} accessibilityLabel="All lists">
           <Text style={styles.chipText}>☰</Text>
         </Pressable>
         {!CHIPS.includes(list) && (
           <View style={[styles.chip, styles.chipOn]}>
-            <Text style={[styles.chipText, { color: colors.ember }]}>{label}</Text>
+            <Text style={[styles.chipText, { color: colors.accent }]}>{label}</Text>
           </View>
         )}
         {CHIPS.map((k) => {
@@ -198,7 +198,7 @@ export default function TasksScreen() {
           const danger = k === "overdue" && s.count > 0;
           return (
             <Pressable key={k} onPress={() => setList(k)} style={[styles.chip, on && styles.chipOn, danger && !on && { borderColor: "rgba(239,68,68,0.5)" }]}>
-              <Text style={[styles.chipText, on && { color: colors.ember }, danger && !on && { color: "#FCA5A5" }]}>
+              <Text style={[styles.chipText, on && { color: colors.accent }, danger && !on && { color: "#FCA5A5" }]}>
                 {SMART_LISTS.find((x) => x.key === k)!.label}
                 {!CLOSED_LISTS.includes(k) && s.count > 0 ? `  ${s.count}` : ""}
               </Text>
@@ -213,7 +213,7 @@ export default function TasksScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor={colors.ember}
+            tintColor={colors.accent}
             onRefresh={async () => {
               setRefreshing(true);
               await Promise.all([loadOpen(), loadClosed()]);
@@ -243,14 +243,14 @@ export default function TasksScreen() {
                 returnKeyType="done"
               />
               <Pressable style={styles.addBtn} onPress={addTask} accessibilityLabel="Add task">
-                <Text style={{ color: colors.obsidian, fontWeight: "800", fontSize: 18 }}>+</Text>
+                <Text style={{ color: colors.bg, fontWeight: "800", fontSize: 18 }}>+</Text>
               </Pressable>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
               <Text style={styles.meta}>🍅</Text>
               {Array.from({ length: 8 }, (_, i) => (
                 <Pressable key={i} hitSlop={6} onPress={() => setEstimate(estimate === i + 1 ? 0 : i + 1)} accessibilityLabel={`${i + 1} pomodoros`}>
-                  <View style={[styles.estDot, i < estimate && { backgroundColor: colors.ember, borderColor: colors.ember }]} />
+                  <View style={[styles.estDot, i < estimate && { backgroundColor: colors.accent, borderColor: colors.accent }]} />
                 </Pressable>
               ))}
               {estimate > 0 && <Text style={[styles.meta, { marginLeft: 4 }]}>{formatMinutes(estimate * 25)}</Text>}
@@ -276,10 +276,10 @@ export default function TasksScreen() {
                 const subs = t.subtasks as Subtask[];
                 const running = focus.timer?.target?.id === t.id;
                 return (
-                  <View key={t.id} style={[styles.row, running && { borderColor: colors.ember }, done && { opacity: 0.55 }]}>
+                  <View key={t.id} style={[styles.row, running && { borderColor: colors.accent }, done && { opacity: 0.55 }]}>
                     <Pressable hitSlop={8} onPress={() => (done ? undo(t) : t.status === "extinguished" ? setSelectedId(t.id) : complete(t))}>
                       <View style={[styles.check, { borderColor: PRIORITY_COLOR[t.priority] }, done && styles.checkOn]}>
-                        {done && <Text style={{ color: colors.obsidian, fontWeight: "900" }}>✓</Text>}
+                        {done && <Text style={{ color: colors.bg, fontWeight: "900" }}>✓</Text>}
                       </View>
                     </Pressable>
                     <Pressable style={{ flex: 1, gap: 3 }} onPress={() => setSelectedId(t.id)}>
@@ -303,7 +303,7 @@ export default function TasksScreen() {
                     </Pressable>
                     {!done && t.status !== "extinguished" && (
                       <Pressable hitSlop={8} onPress={() => startFocus(t)} accessibilityLabel="Start focus">
-                        <Text style={{ color: running ? colors.ember : colors.dim, fontSize: 18 }}>{running ? "⏱" : "▶"}</Text>
+                        <Text style={{ color: running ? colors.accent : colors.dim, fontSize: 18 }}>{running ? "⏱" : "▶"}</Text>
                       </Pressable>
                     )}
                   </View>
@@ -327,13 +327,13 @@ export default function TasksScreen() {
               return (
                 <Pressable
                   key={s.key}
-                  style={[styles.listItem, on && { backgroundColor: colors.obsidian }]}
+                  style={[styles.listItem, on && { backgroundColor: colors.bg }]}
                   onPress={() => {
                     setList(s.key);
                     setListsOpen(false);
                   }}
                 >
-                  <Text style={[styles.text, on && { color: colors.ember }, s.key === "overdue" && st.count > 0 && { color: "#F87171" }]}>{s.label}</Text>
+                  <Text style={[styles.text, on && { color: colors.accent }, s.key === "overdue" && st.count > 0 && { color: "#F87171" }]}>{s.label}</Text>
                   {!CLOSED_LISTS.includes(s.key) && (
                     <Text style={styles.meta}>
                       {st.minutes > 0 ? `${formatMinutes(st.minutes)}   ` : ""}
@@ -357,7 +357,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
     <View style={{ flex: 1, gap: 2 }}>
       <Text style={styles.label}>{label}</Text>
       <Text style={styles.statValue}>{value}</Text>
-      {accent && <Text style={[styles.meta, { color: colors.ember }]}>{accent}</Text>}
+      {accent && <Text style={[styles.meta, { color: colors.accent }]}>{accent}</Text>}
     </View>
   );
 }
@@ -464,7 +464,7 @@ function TaskSheet({
               { l: "Next week", d: addDays(today, 7) },
             ].map((q) => (
               <Pressable key={q.l} onPress={() => onPatch(t, { dueAt: dayToIso(q.d) })} style={[styles.pill, due === q.d && styles.pillOn]}>
-                <Text style={[styles.meta, due === q.d && { color: colors.ember }]}>{q.l}</Text>
+                <Text style={[styles.meta, due === q.d && { color: colors.accent }]}>{q.l}</Text>
               </Pressable>
             ))}
             {due && (
@@ -505,7 +505,7 @@ function TaskSheet({
           <Field label="REPEAT">
             {[null, ...REPEAT_RULES].map((r) => (
               <Pressable key={r ?? "never"} onPress={() => onPatch(t, { repeatRule: r })} style={[styles.pill, t.repeatRule === r && styles.pillOn]}>
-                <Text style={[styles.meta, t.repeatRule === r && { color: colors.ember }]}>{r ? REPEAT_LABELS[r] : "Never"}</Text>
+                <Text style={[styles.meta, t.repeatRule === r && { color: colors.accent }]}>{r ? REPEAT_LABELS[r] : "Never"}</Text>
               </Pressable>
             ))}
           </Field>
@@ -517,7 +517,7 @@ function TaskSheet({
             {subs.map((s) => (
               <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Pressable hitSlop={8} onPress={() => onPatch(t, { subtasks: subs.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}>
-                  <View style={[styles.subCheck, s.done && styles.checkOn]}>{s.done && <Text style={{ color: colors.obsidian, fontSize: 10, fontWeight: "900" }}>✓</Text>}</View>
+                  <View style={[styles.subCheck, s.done && styles.checkOn]}>{s.done && <Text style={{ color: colors.bg, fontSize: 10, fontWeight: "900" }}>✓</Text>}</View>
                 </Pressable>
                 <Text style={[styles.text, { flex: 1 }, s.done && { color: colors.dim, textDecorationLine: "line-through" }]}>{s.title}</Text>
                 <Pressable hitSlop={8} onPress={() => onPatch(t, { subtasks: subs.filter((x) => x.id !== s.id) })}>
@@ -612,11 +612,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 48 },
   chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  chip: { borderWidth: 1, borderColor: colors.slag, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipOn: { borderColor: colors.ember, backgroundColor: "rgba(255,107,44,0.15)" },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chipOn: { borderColor: colors.accent, backgroundColor: "rgba(139,147,255,0.15)" },
   chipText: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 14 },
-  block: { backgroundColor: colors.obsidian, borderColor: colors.slag, borderWidth: 1, borderRadius: 12, padding: 12 },
+  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 14 },
+  block: { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12 },
   label: { ...type.eyebrow },
   statValue: { color: colors.text, fontSize: 20, fontWeight: "800" },
   section: { ...type.eyebrow, marginTop: 4 },
@@ -629,22 +629,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: colors.forge,
-    borderColor: colors.slag,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.card,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   check: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  checkOn: { backgroundColor: colors.ember, borderColor: colors.ember },
+  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   subCheck: { width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
   dot: { width: 7, height: 7, borderRadius: 4 },
   estDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.line },
   input: {
     flex: 1,
-    backgroundColor: colors.obsidian,
-    borderColor: colors.slag,
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.control,
     color: colors.text,
@@ -652,23 +652,23 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
   },
-  addBtn: { backgroundColor: colors.ember, borderRadius: radius.control, width: 46, alignItems: "center", justifyContent: "center" },
-  small: { borderWidth: 1, borderColor: colors.slag, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: 6 },
-  pill: { borderWidth: 1, borderColor: colors.slag, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  pillOn: { borderColor: colors.ember, backgroundColor: "rgba(255,107,44,0.12)" },
-  primary: { backgroundColor: colors.ember, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 10 },
-  primaryText: { color: colors.obsidian, fontWeight: "800" },
+  addBtn: { backgroundColor: colors.accent, borderRadius: radius.control, width: 46, alignItems: "center", justifyContent: "center" },
+  small: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: 6 },
+  pill: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  pillOn: { borderColor: colors.accent, backgroundColor: "rgba(139,147,255,0.12)" },
+  primary: { backgroundColor: colors.accent, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 10 },
+  primaryText: { color: colors.bg, fontWeight: "800" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)" },
   sheet: {
-    backgroundColor: colors.forge,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    borderColor: colors.slag,
+    borderColor: colors.border,
     borderWidth: 1,
     paddingHorizontal: 18,
     paddingTop: 8,
     maxHeight: "75%",
   },
-  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.slag, marginBottom: 12 },
+  grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 12 },
   listItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14, paddingHorizontal: 8, borderRadius: radius.control },
 });

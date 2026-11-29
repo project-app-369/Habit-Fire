@@ -1,32 +1,34 @@
-import type { AttributeTag } from "./types.js";
+import { getTrait, isTraitKey, type TraitKey } from "./traits.js";
 
 /**
  * What a quest counts. Progress is recomputed from completions, so quests never drift.
- *  - complete_any:       N completions of any kind
- *  - complete_attribute: N completions tagged with an attribute
- *  - complete_habits:    N habit completions
- *  - complete_tasks:     N task completions
- *  - complete_mit:       complete N tasks flagged as MIT
+ *  - complete_any:    N completions of any kind
+ *  - complete_trait:  N completions that train a trait
+ *  - complete_habits: N habit completions
+ *  - complete_tasks:  N task completions
+ *  - complete_mit:    complete N tasks flagged as most important
  */
 export type QuestMetric =
   | { kind: "complete_any" }
-  | { kind: "complete_attribute"; attribute: AttributeTag }
+  | { kind: "complete_trait"; trait: TraitKey }
   | { kind: "complete_habits" }
   | { kind: "complete_tasks" }
   | { kind: "complete_mit" };
 
+export type QuestType = "daily" | "weekly";
+
 export interface QuestTemplate {
-  questType: "daily" | "weekly_boss";
+  questType: QuestType;
   title: string;
   metric: QuestMetric;
   targetCount: number;
   rewardXp: number;
-  rewardSparks: number;
+  rewardCoins: number;
 }
 
 export interface CompletionFact {
   entityType: "habit" | "task";
-  attribute: AttributeTag;
+  traits: readonly string[];
   isMit: boolean;
 }
 
@@ -34,8 +36,8 @@ export function questMatches(metric: QuestMetric, fact: CompletionFact): boolean
   switch (metric.kind) {
     case "complete_any":
       return true;
-    case "complete_attribute":
-      return fact.attribute === metric.attribute;
+    case "complete_trait":
+      return fact.traits.includes(metric.trait);
     case "complete_habits":
       return fact.entityType === "habit";
     case "complete_tasks":
@@ -44,13 +46,6 @@ export function questMatches(metric: QuestMetric, fact: CompletionFact): boolean
       return fact.entityType === "task" && fact.isMit;
   }
 }
-
-const ATTRIBUTE_LABEL: Record<AttributeTag, string> = {
-  vitality: "Vitality",
-  focus: "Focus",
-  craft: "Craft",
-  mind: "Mind",
-};
 
 /** Small deterministic PRNG so the same user+day always gets the same quests. */
 function seededRandom(seed: string): () => number {
@@ -68,14 +63,16 @@ function seededRandom(seed: string): () => number {
   };
 }
 
+const traitName = (k: TraitKey) => getTrait(k)?.short ?? k;
+
 /**
- * Builds 3 daily quests sized to the user's day.
- * `dueToday` is how many habits+tasks the user has planned for the day.
+ * Three daily quests sized to the user's day.
+ * `dueToday` is how many habits+tasks are planned; `traitsInPlay` the traits those items train.
  */
 export function generateDailyQuests(params: {
   seed: string;
   dueToday: number;
-  attributesInPlay: AttributeTag[];
+  traitsInPlay: string[];
   hasTasks: boolean;
 }): QuestTemplate[] {
   const rand = seededRandom(params.seed);
@@ -85,73 +82,94 @@ export function generateDailyQuests(params: {
   const anyTarget = Math.max(1, Math.min(planned, Math.ceil(planned * 0.6)));
   quests.push({
     questType: "daily",
-    title: `Stoke the forge: complete ${anyTarget} item${anyTarget > 1 ? "s" : ""}`,
+    title: `Get going: complete ${anyTarget} item${anyTarget > 1 ? "s" : ""}`,
     metric: { kind: "complete_any" },
     targetCount: anyTarget,
     rewardXp: 20 + anyTarget * 5,
-    rewardSparks: 5 + anyTarget,
+    rewardCoins: 5 + anyTarget,
   });
 
-  const attrs = params.attributesInPlay.length > 0 ? params.attributesInPlay : (["focus"] as AttributeTag[]);
-  const attribute = attrs[Math.floor(rand() * attrs.length)]!;
-  quests.push({
-    questType: "daily",
-    title: `Temper your ${ATTRIBUTE_LABEL[attribute]}: complete 2 ${ATTRIBUTE_LABEL[attribute]} items`,
-    metric: { kind: "complete_attribute", attribute },
-    targetCount: 2,
-    rewardXp: 30,
-    rewardSparks: 8,
-  });
-
-  if (params.hasTasks && rand() < 0.5) {
+  const traits = params.traitsInPlay.filter(isTraitKey);
+  if (traits.length > 0) {
+    const trait = traits[Math.floor(rand() * traits.length)]!;
     quests.push({
       questType: "daily",
-      title: "Strike while hot: finish your MIT",
-      metric: { kind: "complete_mit" },
-      targetCount: 1,
-      rewardXp: 35,
-      rewardSparks: 10,
+      title: `Train ${traitName(trait)}: complete 2 ${traitName(trait)} items`,
+      metric: { kind: "complete_trait", trait },
+      targetCount: 2,
+      rewardXp: 30,
+      rewardCoins: 8,
     });
   } else {
     quests.push({
       questType: "daily",
-      title: "Keep the rituals: complete 2 habits",
+      title: "Clear the list: complete 2 tasks",
+      metric: { kind: "complete_tasks" },
+      targetCount: 2,
+      rewardXp: 30,
+      rewardCoins: 8,
+    });
+  }
+
+  if (params.hasTasks && rand() < 0.5) {
+    quests.push({
+      questType: "daily",
+      title: "First things first: finish your most important task",
+      metric: { kind: "complete_mit" },
+      targetCount: 1,
+      rewardXp: 35,
+      rewardCoins: 10,
+    });
+  } else {
+    quests.push({
+      questType: "daily",
+      title: "Keep the routine: complete 2 habits",
       metric: { kind: "complete_habits" },
       targetCount: 2,
       rewardXp: 25,
-      rewardSparks: 6,
+      rewardCoins: 6,
     });
   }
 
   return quests;
 }
 
-/** Weekly bosses. `key` matches the boss sprite in the shared asset bundle (assets/). */
-export const WEEKLY_BOSSES = [
-  { key: "procrastination_wyrm", name: "The Procrastination Wyrm" },
-  { key: "slag_golem", name: "The Slag Golem" },
-  { key: "ash_wraith", name: "The Ash Wraith" },
-  { key: "burnout_hydra", name: "The Burnout Hydra" },
-] as const;
-
-const BOSS_NAMES = WEEKLY_BOSSES.map((b) => b.name);
-
-/** Finds the weekly boss named in a boss quest title, e.g. "Weekly Boss: The Slag Golem (12 HP)". */
-export function bossFromQuestTitle(title: string): (typeof WEEKLY_BOSSES)[number] | undefined {
-  return WEEKLY_BOSSES.find((b) => title.includes(b.name));
+/**
+ * The weekly challenge targets the trait that needs it most: among traits the user's
+ * week actually trains, the one with the least recent XP (so the challenge nudges balance).
+ * `plannedByTrait` counts this week's planned items per trait.
+ */
+export function generateWeeklyChallenge(params: {
+  weeklyPlanned: number;
+  plannedByTrait: Partial<Record<TraitKey, number>>;
+  recentXpByTrait: Partial<Record<TraitKey, number>>;
+}): QuestTemplate {
+  const candidates = (Object.entries(params.plannedByTrait) as [TraitKey, number][]).filter(([, n]) => n >= 2);
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => (params.recentXpByTrait[a[0]] ?? 0) - (params.recentXpByTrait[b[0]] ?? 0) || b[1] - a[1] || a[0].localeCompare(b[0]));
+    const [trait, planned] = candidates[0]!;
+    const target = Math.max(3, Math.round(planned * 0.7));
+    return {
+      questType: "weekly",
+      title: `Weekly focus: ${traitName(trait)} · ${target} items`,
+      metric: { kind: "complete_trait", trait },
+      targetCount: target,
+      rewardXp: 120 + target * 6,
+      rewardCoins: 40 + target * 2,
+    };
+  }
+  const target = Math.max(5, Math.round(params.weeklyPlanned * 0.7));
+  return {
+    questType: "weekly",
+    title: `Weekly goal: ${target} items`,
+    metric: { kind: "complete_any" },
+    targetCount: target,
+    rewardXp: 150 + target * 5,
+    rewardCoins: 50 + target,
+  };
 }
 
-/** One weekly boss whose HP is roughly 70% of a week's planned items. */
-export function generateWeeklyBoss(params: { seed: string; weeklyPlanned: number }): QuestTemplate {
-  const rand = seededRandom(params.seed);
-  const name = BOSS_NAMES[Math.floor(rand() * BOSS_NAMES.length)]!;
-  const hp = Math.max(5, Math.round(params.weeklyPlanned * 0.7));
-  return {
-    questType: "weekly_boss",
-    title: `Weekly Boss: ${name} (${hp} HP)`,
-    metric: { kind: "complete_any" },
-    targetCount: hp,
-    rewardXp: 150 + hp * 5,
-    rewardSparks: 50 + hp,
-  };
+/** Trait a weekly challenge is about, if any. */
+export function questTrait(metric: QuestMetric): TraitKey | null {
+  return metric.kind === "complete_trait" ? metric.trait : null;
 }

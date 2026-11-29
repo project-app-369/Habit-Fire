@@ -6,8 +6,14 @@
  */
 import { Player, type PlayerRef } from "@remotion/player";
 import { useEffect, useRef } from "react";
-import { BossDefeated, CELEBRATION, LevelUp, PerfectDay, StreakMilestone } from "@habit-fire/motion";
+import { CELEBRATION, Evolution, LevelUp, PerfectDay, StreakMilestone, TraitLevelUp } from "@habit-fire/motion";
 import type { Celebration } from "./CelebrationProvider";
+
+/** The current background accent, so clips match the trait colours the app is wearing. */
+function accent(): string {
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  return v || "#8b93ff";
+}
 
 export default function CelebrationPlayer({ celebration, onEnded }: { celebration: Celebration; onEnded: () => void }) {
   const ref = useRef<PlayerRef>(null);
@@ -36,12 +42,16 @@ export default function CelebrationPlayer({ celebration, onEnded }: { celebratio
 
   switch (celebration.kind) {
     case "level":
-      return <Player {...common} component={LevelUp} inputProps={{ level: celebration.level }} />;
-    case "boss":
-      return <Player {...common} component={BossDefeated} inputProps={{ bossKey: celebration.bossKey, bossName: celebration.bossName }} />;
+      return <Player {...common} component={LevelUp} inputProps={{ level: celebration.level, color: accent() }} />;
+    case "trait":
+      return <Player {...common} component={TraitLevelUp} inputProps={{ trait: celebration.trait, level: celebration.level, tier: celebration.tier }} />;
+    case "evolution":
+      return <Player {...common} component={Evolution} inputProps={{ trait: celebration.trait, tier: celebration.tier }} />;
     case "perfect":
-      return <Player {...common} component={PerfectDay} inputProps={{ done: celebration.done }} />;
+      return (
+        <Player {...common} component={PerfectDay} inputProps={{ done: celebration.done, colors: celebration.colors?.length ? celebration.colors : [accent()] }} />
+      );
     case "streak":
-      return <Player {...common} component={StreakMilestone} inputProps={{ days: celebration.days }} />;
+      return <Player {...common} component={StreakMilestone} inputProps={{ days: celebration.days, color: accent() }} />;
   }
 }

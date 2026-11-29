@@ -5,7 +5,7 @@ const PUBLIC_PATHS = ["/login", "/manifest.webmanifest", "/sw.js", "/icon.svg", 
 /** Sends visitors without a session cookie to the login page. The API checks sessions itself. */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/api") || pathname.startsWith("/_next") || pathname.startsWith("/game/") || PUBLIC_PATHS.includes(pathname)) {
+  if (pathname.startsWith("/api") || pathname.startsWith("/_next") || PUBLIC_PATHS.includes(pathname)) {
     return NextResponse.next();
   }
   if (!req.cookies.get("hf_session")) {

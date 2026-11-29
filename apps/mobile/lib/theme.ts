@@ -1,13 +1,16 @@
 import type { TextStyle } from "react-native";
 
-/** Habit Fire palette: the same tokens as the web app (apps/web globals.css :root) and packages/motion. */
+/**
+ * Habit Fire palette: the same tokens as the web app (apps/web globals.css :root) and packages/motion.
+ * The web accent follows the user's dominant trait; mobile uses the neutral accent and trait colours on chips.
+ */
 export const colors = {
-  obsidian: "#0B0C10",
-  forge: "#14161D",
-  slag: "#262936",
-  ember: "#FF6B2C",
-  gold: "#FFB84D",
-  inferno: "#38BDF8",
+  bg: "#0E1116",
+  surface: "#151A22",
+  border: "#262C38",
+  accent: "#8B93FF",
+  coin: "#F2C75C",
+  info: "#7DD3FC",
   text: "#F4F4F5",
   muted: "#A1A1AA",
   dim: "#71717A",

@@ -85,7 +85,7 @@ export const SMART_LISTS = [
   { key: "planned", label: "Planned" },
   { key: "all", label: "All Open" },
   { key: "completed", label: "Completed" },
-  { key: "extinguished", label: "Burnt Out" },
+  { key: "extinguished", label: "Expired" },
 ] as const;
 export type SmartListKey = (typeof SMART_LISTS)[number]["key"];
 

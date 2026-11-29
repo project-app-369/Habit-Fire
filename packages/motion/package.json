@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Remotion compositions for Habit Fire: celebrations played in-app with @remotion/player, and promo clips rendered from Remotion Studio.",
+  "description": "Remotion compositions for Habit Fire: trait celebrations played in-app with @remotion/player, and promo clips rendered from Remotion Studio.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -13,11 +13,12 @@
   "scripts": {
     "studio": "remotion studio src/studio.ts",
     "render:promo": "remotion render src/studio.ts Promo out/habit-fire-promo.mp4",
-    "render:stills": "remotion still src/studio.ts LevelUp out/level-up.png --frame=40 && remotion still src/studio.ts BossDefeated out/boss-defeated.png --frame=45 && remotion still src/studio.ts PerfectDay out/perfect-day.png --frame=45 && remotion still src/studio.ts StreakMilestone out/streak-milestone.png --frame=45",
+    "render:stills": "remotion still src/studio.ts LevelUp out/level-up.png --frame=40 && remotion still src/studio.ts TraitLevelUp out/trait-level-up.png --frame=40 && remotion still src/studio.ts Evolution out/evolution.png --frame=45 && remotion still src/studio.ts PerfectDay out/perfect-day.png --frame=45 && remotion still src/studio.ts StreakMilestone out/streak-milestone.png --frame=45",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "remotion": "4.0.547"
+    "remotion": "4.0.547",
+    "@habit-fire/core": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

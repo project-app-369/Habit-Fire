@@ -1,50 +1,49 @@
 import { Easing, interpolate, useCurrentFrame } from "remotion";
-import { art, DEFAULT_ART_BASE } from "../art";
-import { Embers } from "../parts/Embers";
-import { Glow, Rays, Shockwave } from "../parts/Burst";
-import { Hero } from "../parts/Hero";
+import { Confetti, Rings } from "../parts/Burst";
 import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
 import { C, DISPLAY_FONT } from "../theme";
 
-export type LevelUpProps = { level: number; artBase?: string; backdrop?: boolean };
+export type LevelUpProps = { level: number; color?: string; backdrop?: boolean };
 
-/** XP crystal bursts, the new level number slams in. */
-export function LevelUp({ level, artBase = DEFAULT_ART_BASE, backdrop }: LevelUpProps) {
+/** Personal level up: rings pulse out and the new level number lands in the middle. */
+export function LevelUp({ level, color = C.accent, backdrop }: LevelUpProps) {
   return (
-    <Stage backdrop={backdrop}>
-      <Glow color={C.inferno} intensity={0.35} />
-      <Rays color={C.inferno} start={4} />
-      <Shockwave color={C.inferno} start={6} />
-      <Shockwave color={C.gold} start={14} duration={26} />
-      <Embers seed="lvl" color={C.inferno} count={22} />
-      <Hero src={art(artBase, "item_xp_crystal")} size={220} start={0} top="38%" />
-      <LevelNumber level={level} />
-      <Title text="LEVEL UP" sub={`You reached level ${level}`} start={10} color={C.inferno} />
+    <Stage backdrop={backdrop} color={color}>
+      <Rings color={color} start={4} />
+      <Confetti colors={[color, C.coin, C.text]} seed="lvl" start={10} />
+      <LevelNumber level={level} color={color} />
+      <Title text="Level up" sub={`You reached personal level ${level}`} start={12} />
     </Stage>
   );
 }
 
-function LevelNumber({ level }: { level: number }) {
+function LevelNumber({ level, color }: { level: number; color: string }) {
   const frame = useCurrentFrame();
+  const size = 230;
   return (
-    <div
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        top: "44%",
-        textAlign: "center",
-        fontFamily: DISPLAY_FONT,
-        fontWeight: 700,
-        fontSize: 120,
-        color: C.text,
-        textShadow: `0 0 30px ${C.inferno}, 6px 6px 0 #000`,
-        opacity: interpolate(frame, [14, 18], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-        scale: interpolate(frame, [14, 24], [2.4, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) }),
-      }}
-    >
-      {level}
+    <div style={{ position: "absolute", left: "50%", top: "42%", width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 }}>
+      <svg width={size} height={size} viewBox="0 0 100 100" style={{ position: "absolute", inset: 0 }} aria-hidden>
+        <circle cx="50" cy="50" r="44" fill={C.surface} stroke={C.line} strokeWidth="2" />
+        <circle cx="50" cy="50" r="44" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={interpolate(frame, [0, 22], [1, 0], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) })} transform="rotate(-90 50 50)" />
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: DISPLAY_FONT,
+          fontWeight: 700,
+          fontSize: 96,
+          color: C.text,
+          opacity: interpolate(frame, [12, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
+          scale: String(interpolate(frame, [12, 22], [1.8, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) })),
+        }}
+      >
+        {level}
+      </div>
     </div>
   );
 }

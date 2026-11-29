@@ -5,6 +5,7 @@ import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem
 import { colors, type, radius } from "../lib/theme";
 import { useRouter } from "expo-router";
 import { useFocus } from "../lib/focus";
+import { EFFORT_LABEL, getTrait, type Effort } from "@habit-fire/core";
 
 const BUCKETS = [
   { key: "morning", label: "Morning" },
@@ -40,15 +41,16 @@ export default function TodayScreen() {
   function celebrate(res: CompletionResult) {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const extras = [
-      res.comboMultiplier > 1 ? `combo x${res.comboMultiplier}` : null,
+      ...res.traitGains.map((g) => (g.evolvedTo ? `${g.name} evolved to ${g.evolvedTo.name}` : g.leveledUp ? `${g.name} level ${g.level}` : `${g.name} +${g.xp}`)),
+      res.momentumMultiplier > 1 ? `momentum x${res.momentumMultiplier}` : null,
       ...res.questsCompleted.map((q) => `quest: ${q.title}`),
-      ...res.achievementsUnlocked.map((a) => `achievement: ${a.name}`),
-      res.leveledUp ? `LEVEL ${res.level}!` : null,
+      ...res.badgesUnlocked.map((b) => `badge: ${b.name}`),
+      res.leveledUp ? `Level ${res.level}!` : null,
     ].filter(Boolean);
-    flash(`+${res.xpAwarded} XP · +${res.sparksAwarded} ✦${extras.length ? `  ·  ${extras.join(" · ")}` : ""}`);
+    flash(`+${res.xpAwarded} XP · +${res.coinsAwarded} coins${extras.length ? `  ·  ${extras.join(" · ")}` : ""}`);
   }
 
-  async function toggle(item: QueueItem, stoke = false) {
+  async function toggle(item: QueueItem, minimum = false) {
     if (busy) return;
     setBusy(item.id);
     try {
@@ -58,7 +60,7 @@ export default function TodayScreen() {
       } else {
         celebrate(
           await api<CompletionResult>("/api/completions", {
-            body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey(), isStokeFallback: stoke },
+            body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey(), isMinimum: minimum },
           }),
         );
       }
@@ -96,16 +98,16 @@ export default function TodayScreen() {
   if (!state) {
     return (
       <View style={styles.screen}>
-        <Text style={styles.muted}>Lighting the forge…</Text>
+        <Text style={styles.muted}>Loading your day…</Text>
       </View>
     );
   }
 
-  const { flame, profile } = state;
-  const inferno = flame.stage === "inferno";
+  const { day, profile } = state;
+  const training = state.traits.filter((t) => state.queue.some((q) => q.traits.includes(t.key)));
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.obsidian }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {banner && (
         <View style={styles.banner}>
           <Text style={styles.bannerText}>{banner}</Text>
@@ -116,7 +118,7 @@ export default function TodayScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor={colors.ember}
+            tintColor={colors.accent}
             onRefresh={async () => {
               setRefreshing(true);
               await load();
@@ -126,21 +128,19 @@ export default function TodayScreen() {
         }
       >
         <View style={styles.card}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-            <Text style={{ fontSize: 22 + flame.ratio * 30, color: inferno ? colors.inferno : profile.flameSkin.colors.core }}>
-              {flame.stage === "cold_ash" ? "🪨" : inferno ? "💙" : "🔥"}
-            </Text>
+          <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.label}>FLAME STAGE</Text>
-              <Text style={[styles.stage, inferno && { color: colors.inferno }]}>{flame.label}</Text>
+              <Text style={styles.label}>TODAY&apos;S RHYTHM</Text>
+              <Text style={styles.stage}>{day.label}</Text>
               <Text style={styles.muted}>
-                {flame.completedCount}/{flame.dueCount} · {Math.round(flame.ratio * 100)}% ignited
+                {day.completedCount}/{day.dueCount} done{day.xpMultiplier > 1 ? ` · XP x${day.xpMultiplier}` : ""}
               </Text>
             </View>
+            <Text style={[styles.stat, { fontSize: 22 }]}>{Math.round(day.ratio * 100)}%</Text>
           </View>
           <View style={{ marginTop: 14 }}>
             <View style={styles.rowBetween}>
-              <Text style={styles.bold}>⚡ LVL {profile.level.level}</Text>
+              <Text style={styles.bold}>Level {profile.level.level}</Text>
               <Text style={styles.muted}>
                 {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
               </Text>
@@ -150,11 +150,34 @@ export default function TodayScreen() {
             </View>
           </View>
           <View style={[styles.rowBetween, { marginTop: 12 }]}>
-            <Text style={styles.stat}>🔥 {state.streakIncludingToday}d</Text>
-            <Text style={styles.stat}>✦ {profile.sparksBalance}</Text>
-            <Text style={styles.stat}>🛡 {profile.streakShields}</Text>
+            <Text style={styles.stat}>{state.streakIncludingToday}d streak</Text>
+            <Text style={[styles.stat, { color: colors.coin }]}>{profile.coins} coins</Text>
+            <Text style={[styles.stat, { color: colors.info }]}>{profile.streakShields} shields</Text>
           </View>
         </View>
+
+        {training.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.label}>TRAINING TODAY</Text>
+            {training.map((t) => {
+              const def = getTrait(t.key)!;
+              return (
+                <View key={t.key} style={{ marginTop: 10 }}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.bold, { color: def.color }]}>{def.short}</Text>
+                    <Text style={styles.muted}>
+                      Lv {t.level} · {t.tierName}
+                      {t.gated ? " · at gate" : ""}
+                    </Text>
+                  </View>
+                  <View style={[styles.track, { height: 5 }]}>
+                    <View style={[styles.fill, { width: `${Math.round(t.progress * 100)}%`, backgroundColor: def.color }]} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
 
         {state.quests.length > 0 && (
           <View style={styles.card}>
@@ -162,7 +185,7 @@ export default function TodayScreen() {
             {state.quests.map((q) => (
               <View key={q.id} style={{ marginTop: 8, opacity: q.completed ? 0.55 : 1 }}>
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.text, { flex: 1 }, q.questType === "weekly_boss" && { color: colors.ember, fontWeight: "700" }]}>
+                  <Text style={[styles.text, { flex: 1 }, q.questType === "weekly" && { fontWeight: "700" }]}>
                     {q.completed ? "✓ " : ""}
                     {q.title}
                   </Text>
@@ -174,7 +197,7 @@ export default function TodayScreen() {
                   <View
                     style={[
                       styles.fill,
-                      { width: `${(q.progressCount / q.targetCount) * 100}%`, backgroundColor: q.questType === "weekly_boss" ? "#EF4444" : colors.gold },
+                      { width: `${(q.progressCount / q.targetCount) * 100}%`, backgroundColor: (q.trait && getTrait(q.trait)?.color) || colors.coin },
                     ]}
                   />
                 </View>
@@ -214,7 +237,7 @@ export default function TodayScreen() {
               returnKeyType="done"
             />
             <Pressable style={styles.addBtn} onPress={addTask}>
-              <Text style={{ color: colors.obsidian, fontWeight: "800", fontSize: 18 }}>+</Text>
+              <Text style={{ color: colors.bg, fontWeight: "800", fontSize: 18 }}>+</Text>
             </Pressable>
           </View>
         </View>
@@ -232,7 +255,7 @@ function Row({
 }: {
   item: QueueItem;
   busy: boolean;
-  onToggle: (i: QueueItem, stoke?: boolean) => void;
+  onToggle: (i: QueueItem, minimum?: boolean) => void;
   onProgress: (i: QueueItem, d: number) => void;
 }) {
   const measured = item.kind === "habit" && item.trackingType !== "binary";
@@ -243,7 +266,7 @@ function Row({
   return (
     <View style={[styles.row, item.done && { opacity: 0.55 }]}>
       <Pressable style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }} onPress={() => onToggle(item)} disabled={busy}>
-        <View style={[styles.check, item.done && styles.checkOn]}>{item.done && <Text style={{ color: colors.obsidian, fontWeight: "900" }}>✓</Text>}</View>
+        <View style={[styles.check, item.done && styles.checkOn]}>{item.done && <Text style={{ color: colors.bg, fontWeight: "900" }}>✓</Text>}</View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.text, item.done && { textDecorationLine: "line-through" }]} numberOfLines={1}>
             {item.icon ? `${item.icon} ` : ""}
@@ -251,7 +274,7 @@ function Row({
             {item.title}
           </Text>
           <Text style={styles.meta}>
-            {item.attribute.toUpperCase()} · {item.tier.toUpperCase()}
+            {[...item.traits.map((t) => getTrait(t)?.short ?? t), EFFORT_LABEL[item.effort as Effort] ?? item.effort].join(" · ").toUpperCase()}
             {measured ? ` · ${item.progressValue}/${item.targetValue}` : ""}
             {item.habitStreak > 0 ? ` · ${item.habitStreak}d` : ""}
           </Text>
@@ -276,12 +299,12 @@ function Row({
             router.navigate("/focus");
           }}
         >
-          <Text style={{ color: running ? colors.ember : colors.muted }}>{running ? "⏱" : "▶"}</Text>
+          <Text style={{ color: running ? colors.accent : colors.muted }}>{running ? "⏱" : "▶"}</Text>
         </Pressable>
       )}
-      {item.kind === "habit" && item.stokeValue != null && !item.done && (
+      {item.kind === "habit" && item.minimumValue != null && !item.done && (
         <Pressable style={styles.small} onPress={() => onToggle(item, true)} disabled={busy}>
-          <Text style={[styles.meta, { color: colors.gold }]}>Stoke</Text>
+          <Text style={[styles.meta, { color: colors.coin }]}>Min</Text>
         </Pressable>
       )}
     </View>
@@ -289,11 +312,11 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.obsidian, alignItems: "center", justifyContent: "center" },
+  screen: { flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   content: { padding: 16, gap: 16, paddingBottom: 48 },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 16 },
+  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 16 },
   label: { ...type.eyebrow },
-  stage: { color: colors.ember, fontSize: 20, fontWeight: "800" },
+  stage: { color: colors.accent, fontSize: 20, fontWeight: "800" },
   text: { color: colors.text, fontSize: 15 },
   bold: { color: colors.text, fontWeight: "700" },
   muted: { ...type.muted },
@@ -301,44 +324,44 @@ const styles = StyleSheet.create({
   stat: { color: colors.text, fontWeight: "700", fontSize: 15 },
   section: { ...type.eyebrow },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  track: { height: 8, backgroundColor: colors.obsidian, borderRadius: 999, overflow: "hidden", marginTop: 6 },
-  fill: { height: "100%", backgroundColor: colors.ember },
+  track: { height: 8, backgroundColor: colors.bg, borderRadius: 999, overflow: "hidden", marginTop: 6 },
+  fill: { height: "100%", backgroundColor: colors.accent },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: colors.forge,
-    borderColor: colors.slag,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.card,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   check: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  checkOn: { backgroundColor: colors.ember, borderColor: colors.ember },
-  small: { borderWidth: 1, borderColor: colors.slag, borderRadius: radius.control, paddingHorizontal: 10, paddingVertical: 6 },
+  checkOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  small: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.control, paddingHorizontal: 10, paddingVertical: 6 },
   input: {
     flex: 1,
-    backgroundColor: colors.forge,
-    borderColor: colors.slag,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.control,
     color: colors.text,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  addBtn: { backgroundColor: colors.ember, borderRadius: radius.control, width: 46, alignItems: "center", justifyContent: "center" },
+  addBtn: { backgroundColor: colors.accent, borderRadius: radius.control, width: 46, alignItems: "center", justifyContent: "center" },
   banner: {
     position: "absolute",
     top: 8,
     left: 16,
     right: 16,
     zIndex: 10,
-    backgroundColor: colors.forge,
-    borderColor: colors.gold,
+    backgroundColor: colors.surface,
+    borderColor: colors.coin,
     borderWidth: 1,
     borderRadius: radius.control,
     padding: 10,
   },
-  bannerText: { color: colors.gold, fontWeight: "700", textAlign: "center" },
+  bannerText: { color: colors.coin, fontWeight: "700", textAlign: "center" },
 });

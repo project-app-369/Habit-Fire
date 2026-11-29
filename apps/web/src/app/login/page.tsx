@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ForgeHero } from "@/components/celebrate/ForgeHero";
+import { TRAIT_KEYS } from "@habit-fire/core";
+import { OrbitDecoration } from "@/components/art/Decoration";
 import { api, ApiError } from "@/lib/api";
 
 export default function LoginPage() {
@@ -33,9 +34,9 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
       <div className="flex flex-col items-center gap-3 text-center">
-        <ForgeHero />
+        <OrbitDecoration weights={Object.fromEntries(TRAIT_KEYS.map((k, i) => [k, 3 + ((i * 5) % 8)]))} className="h-36 w-36" />
         <h1 className="font-display text-3xl font-bold">Habit Fire</h1>
-        <p className="text-sm text-zinc-400">Every completion feeds the flame.</p>
+        <p className="text-sm text-zinc-400">Build the traits you want, one habit at a time.</p>
       </div>
 
       <form onSubmit={submit} className="card animate-rise flex flex-col gap-3 p-5">

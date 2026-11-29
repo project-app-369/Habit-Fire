@@ -1,31 +1,59 @@
 import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
 import {
-  ACHIEVEMENTS,
+  BADGES,
   addDays,
-  calculateFlameStage,
+  calculateDayRhythm,
   calculateLevelFromXp,
-  getShopItem,
-  DEFAULT_FLAME_SKIN,
+  momentumLabel,
+  questTrait,
+  tierDef,
+  TRAIT_KEYS,
 } from "@habit-fire/core";
 import type { Db } from "../client.js";
-import { achievements, completionLogs, dailyFlames, habitDayProgress, habits, tasks } from "../schema.js";
-import { ensureDayReady, habitsDueOn } from "./day.js";
+import { badges, completionLogs, dailyRecords, habitDayProgress, habits, tasks } from "../schema.js";
+import { ensureDayReady, habitsDueOn, type ProfileRow } from "./day.js";
 import { activeQuests } from "./quests.js";
-import { playerStats } from "./progression.js";
+import { loadTraitActivity, loadTraitRows, playerStats, traitStatuses } from "./progression.js";
 import { toPublicUser } from "./auth.js";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
-function flameSkin(key: string) {
-  const item = getShopItem(key) ?? getShopItem(DEFAULT_FLAME_SKIN)!;
-  return { key: item.key, name: item.name, colors: item.colors! };
+function publicProfile(profile: ProfileRow) {
+  return {
+    totalXp: profile.totalXp,
+    level: calculateLevelFromXp(profile.totalXp),
+    coins: profile.coins,
+    currentStreak: profile.currentStreak,
+    longestStreak: profile.longestStreak,
+    streakShields: profile.streakShields,
+    activePattern: profile.activePattern,
+  };
 }
 
-/** Everything the Ignition Hub needs in one call. */
+/** Compact per-trait summary (level, tier, XP) for the Today and Profile screens. */
+async function traitSnapshot(db: Db, userId: string, today: string) {
+  const [rows, activity] = await Promise.all([loadTraitRows(db, userId), loadTraitActivity(db, userId, today)]);
+  const statuses = traitStatuses(rows, activity, today);
+  return TRAIT_KEYS.map((key) => {
+    const s = statuses[key];
+    return {
+      key,
+      xp: s.xp,
+      level: s.level.level,
+      progress: s.level.progress,
+      tier: s.tier,
+      tierName: tierDef(s.tier).name,
+      gated: s.gated,
+      thisWeekDays: s.consistency.thisWeekDays,
+    };
+  });
+}
+
+/** Everything the Today screen needs in one call. */
 export async function getTodayState(db: Db, userId: string, now = new Date()) {
   const { user, profile, today, counts } = await ensureDayReady(db, userId, now);
 
-  const [habitList, todayTasks, logs, progress, inboxCount, quests, recent] = await Promise.all([
+  const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits] = await Promise.all([
     db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt)] }),
     db.query.tasks.findMany({
       where: and(
@@ -49,6 +77,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
       .select({ n: count() })
       .from(completionLogs)
       .where(and(eq(completionLogs.userId, userId), gte(completionLogs.createdAt, new Date(now.getTime() - COMBO_WINDOW_MS)))),
+    traitSnapshot(db, userId, today),
   ]);
 
   const logByEntity = new Map(logs.map((l) => [`${l.entityType}:${l.entityId}`, l]));
@@ -62,12 +91,12 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         id: h.id,
         title: h.title,
         icon: h.icon,
-        tier: h.difficultyTier,
-        attribute: h.attributeTag,
+        effort: h.effort,
+        traits: h.traits,
         timeBucket: h.timeBucket,
         trackingType: h.trackingType,
         targetValue: h.targetValue,
-        stokeValue: h.stokeValue,
+        minimumValue: h.minimumValue,
         progressValue: progressByHabit.get(h.id) ?? 0,
         habitStreak: h.currentHabitStreak,
         pomodoroMinutes: h.pomodoroMinutes,
@@ -75,7 +104,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         completedPomodoros: 0,
         isMit: false,
         done: Boolean(log),
-        stoked: log?.isStokeFallback ?? false,
+        minimumDone: log?.isMinimum ?? false,
         xpAwarded: log?.xpAwarded ?? null,
       };
     }),
@@ -86,12 +115,12 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         id: t.id,
         title: t.title,
         icon: t.icon,
-        tier: t.difficultyTier,
-        attribute: t.attributeTag,
+        effort: t.effort,
+        traits: t.traits,
         timeBucket: "anytime",
         trackingType: "binary",
         targetValue: 1,
-        stokeValue: null,
+        minimumValue: null,
         progressValue: 0,
         habitStreak: 0,
         pomodoroMinutes: t.pomodoroMinutes,
@@ -100,30 +129,24 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         isMit: t.isMit,
         dueAt: t.dueAt,
         done: t.status === "completed",
-        stoked: false,
+        minimumDone: false,
         xpAwarded: log?.xpAwarded ?? null,
       };
     }),
   ];
 
-  const flame = calculateFlameStage(counts.ratio);
+  const rhythm = calculateDayRhythm(counts.ratio);
+  const momentumCount = Number(recent[0]?.n ?? 0);
   return {
     user: toPublicUser(user),
     today,
-    flame: { ...flame, ratio: counts.ratio, dueCount: counts.dueCount, completedCount: counts.completedCount },
-    profile: {
-      totalXp: profile.totalXp,
-      level: calculateLevelFromXp(profile.totalXp),
-      sparksBalance: profile.sparksBalance,
-      currentStreak: profile.currentStreak,
-      longestStreak: profile.longestStreak,
-      streakShields: profile.streakShields,
-      attributeXp: profile.attributeXp,
-      flameSkin: flameSkin(profile.activeFlameSkin),
-    },
+    day: { ...rhythm, ratio: counts.ratio, dueCount: counts.dueCount, completedCount: counts.completedCount },
+    profile: publicProfile(profile),
+    traits,
     // A day that already has a completion keeps the streak alive; show it optimistically.
     streakIncludingToday: profile.currentStreak + (counts.completedCount > 0 ? 1 : 0),
-    comboCount: Number(recent[0]?.n ?? 0),
+    momentumCount,
+    momentum: momentumLabel(momentumCount),
     inboxCount: Number(inboxCount[0]?.n ?? 0),
     queue,
     quests: quests.map((q) => ({
@@ -133,51 +156,49 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
       targetCount: q.targetCount,
       progressCount: q.progressCount,
       rewardXp: q.rewardXp,
-      rewardSparks: q.rewardSparks,
+      rewardCoins: q.rewardCoins,
+      trait: questTrait(q.metric),
       completed: Boolean(q.completedAt),
     })),
   };
 }
 
-/** Character sheet: level, attributes, stats, achievements and an 84-day flame heatmap. */
+/** Profile: personal level, lifetime stats, badges and an 84-day history of day rhythms. */
 export async function getProfile(db: Db, userId: string, now = new Date()) {
   const { user, profile, today } = await ensureDayReady(db, userId, now);
   const from = addDays(today, -83);
-  const [flames, owned, stats] = await Promise.all([
-    db.query.dailyFlames.findMany({
-      where: and(eq(dailyFlames.userId, userId), gte(dailyFlames.logicalDate, from)),
-      orderBy: [asc(dailyFlames.logicalDate)],
+  const [records, owned, stats, traits] = await Promise.all([
+    db.query.dailyRecords.findMany({
+      where: and(eq(dailyRecords.userId, userId), gte(dailyRecords.logicalDate, from)),
+      orderBy: [asc(dailyRecords.logicalDate)],
     }),
-    db.query.achievements.findMany({ where: eq(achievements.userId, userId) }),
+    db.query.badges.findMany({ where: eq(badges.userId, userId) }),
     playerStats(db, profile),
+    traitSnapshot(db, userId, today),
   ]);
-  const flameByDate = new Map(flames.map((f) => [f.logicalDate, f]));
+  const byDate = new Map(records.map((f) => [f.logicalDate, f]));
   const heatmap = [];
   for (let d = from; d <= today; d = addDays(d, 1)) {
-    const f = flameByDate.get(d);
-    heatmap.push({ date: d, stage: f?.stage ?? null, ratio: f?.completionRatio ?? 0, outcome: f?.outcome ?? null });
+    const f = byDate.get(d);
+    heatmap.push({ date: d, rhythm: f?.rhythm ?? null, ratio: f?.completionRatio ?? 0, outcome: f?.outcome ?? null });
   }
   const unlockedAt = new Map(owned.map((a) => [a.key, a.unlockedAt]));
   return {
     user: toPublicUser(user),
     today,
-    profile: {
-      totalXp: profile.totalXp,
-      level: calculateLevelFromXp(profile.totalXp),
-      sparksBalance: profile.sparksBalance,
-      currentStreak: profile.currentStreak,
-      longestStreak: profile.longestStreak,
-      streakShields: profile.streakShields,
-      attributeXp: profile.attributeXp,
-      flameSkin: flameSkin(profile.activeFlameSkin),
-    },
+    profile: publicProfile(profile),
+    traits,
     stats,
     heatmap,
-    achievements: ACHIEVEMENTS.map((a) => ({
+    badges: BADGES.map((a) => ({
       key: a.key,
+      group: a.group,
       name: a.name,
       description: a.description,
-      rewardSparks: a.rewardSparks,
+      rewardCoins: a.rewardCoins,
+      glyph: a.glyph,
+      rank: a.rank,
+      trait: a.trait ?? null,
       unlockedAt: unlockedAt.get(a.key) ?? null,
     })),
   };

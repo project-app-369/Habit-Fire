@@ -11,7 +11,7 @@ import { HEAT } from "@/lib/palette";
 
 const MIN_MINUTES = numberOptions(numberRange(5, 180, 5));
 
-/** Dot colours for focus levels 0..4 (GitHub-style ramp in ember tones). */
+/** Dot colours for focus levels 0..4 (GitHub-style ramp in the accent colour). */
 const LEVEL_COLORS = HEAT;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -217,7 +217,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                   setWeekday(i);
                   onLensChange("weekday");
                 }}
-                className={`flex items-center leading-none transition-colors hover:text-zinc-200 ${lens === "weekday" && weekday === i ? "text-ember" : ""}`}
+                className={`flex items-center leading-none transition-colors hover:text-zinc-200 ${lens === "weekday" && weekday === i ? "text-accent" : ""}`}
                 style={{ height: DOT }}
                 title={`Highlight every ${w}`}
               >
@@ -238,7 +238,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                 <span key={i} className="relative" style={{ width: DOT }}>
                   {m && (
                     <span
-                      className={`absolute left-0 top-0 cursor-default whitespace-nowrap transition-colors hover:text-zinc-100 ${hoverMonth === m.month ? "text-ember" : ""}`}
+                      className={`absolute left-0 top-0 cursor-default whitespace-nowrap transition-colors hover:text-zinc-100 ${hoverMonth === m.month ? "text-accent" : ""}`}
                       onMouseEnter={() => setHoverMonth(m.month)}
                       onMouseLeave={() => setHoverMonth(null)}
                     >
@@ -279,9 +279,9 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                             onFocus={(e) => showHover(e, day, ri, band)}
                             onBlur={() => setHover(null)}
                             onClick={() => setPinned(isPinned ? null : day.date)}
-                            className={`relative block rounded-[3px] outline-none transition-all duration-300 ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-gold ${
+                            className={`relative block rounded-[3px] outline-none transition-all duration-300 ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-coin ${
                               on ? "opacity-100" : "scale-[0.7] opacity-20"
-                            } ${lit && level >= 3 ? "animate-glow" : ""} ${isPinned ? "z-10 scale-125 ring-2 ring-gold" : ""} ${
+                            } ${lit && level >= 3 ? "animate-pulse-soft" : ""} ${isPinned ? "z-10 scale-125 ring-2 ring-coin" : ""} ${
                               isToday && !isPinned ? "ring-1 ring-zinc-400/70" : ""
                             }`}
                             style={{
@@ -304,7 +304,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
             </div>
             {hover && hover.band === band && (
               <div
-                className="animate-fade pointer-events-none absolute z-20 w-max max-w-56 -translate-x-1/2 rounded-lg border border-slag bg-obsidian/95 px-2.5 py-1.5 text-[11px] shadow-xl"
+                className="animate-fade pointer-events-none absolute z-20 w-max max-w-56 -translate-x-1/2 rounded-lg border border-line bg-base/95 px-2.5 py-1.5 text-[11px] shadow-xl"
                 style={{
                   left: hover.x,
                   top: hover.row >= 3 ? hover.y + 18 - 52 : hover.y + 18 + DOT + 6,
@@ -312,7 +312,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
               >
                 <p className="font-semibold text-zinc-100">{longDate(hover.day.date)}</p>
                 <p className="text-zinc-400">
-                  <span className="text-ember">{minutesOf(hover.day)} min</span> focus · {hover.day.completedCount} done
+                  <span className="text-accent">{minutesOf(hover.day)} min</span> focus · {hover.day.completedCount} done
                 </p>
               </div>
             )}
@@ -381,10 +381,10 @@ function ExploreBar(props: {
 }) {
   const { lens, onLensChange } = props;
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-slag bg-obsidian/60 p-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-base/60 p-3">
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1 text-xs font-semibold text-zinc-300">
-          <Compass className="h-3.5 w-3.5 text-gold" /> Explore
+          <Compass className="h-3.5 w-3.5 text-coin" /> Explore
         </span>
         <Segmented ariaLabel="Explore lens" size="sm" value={lens} options={LENSES.map((l) => ({ value: l.key, label: l.label }))} onChange={onLensChange} />
       </div>
@@ -448,7 +448,7 @@ function ExploreBar(props: {
         {props.summary ? (
           <>
             <span className="font-semibold text-zinc-200">{props.summary.days}</span> days highlighted ·{" "}
-            <span className="font-semibold text-ember">{props.summary.minutes.toLocaleString()}</span> focus min. Hover a month to spotlight it, click a dot for details.
+            <span className="font-semibold text-accent">{props.summary.minutes.toLocaleString()}</span> focus min. Hover a month to spotlight it, click a dot for details.
           </>
         ) : (
           "Pick a lens to highlight days. Hover a month or click a weekday label to spotlight it, click a dot for details."
@@ -475,7 +475,7 @@ function DayDetail({
   const maxFocus = Math.max(60, ...focus.map(([, m]) => m));
 
   return (
-    <div className="animate-rise grid gap-4 rounded-lg border border-gold/30 bg-obsidian/60 p-4 sm:grid-cols-[1fr_1fr]">
+    <div className="animate-rise grid gap-4 rounded-lg border border-coin/30 bg-base/60 p-4 sm:grid-cols-[1fr_1fr]">
       <div className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -485,11 +485,11 @@ function DayDetail({
               {day.taskCount > 0 && ` · ${day.taskCount} task${day.taskCount > 1 ? "s" : ""}`}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-forge hover:text-zinc-200" aria-label="Close day details">
+          <button type="button" onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-surface hover:text-zinc-200" aria-label="Close day details">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="stat-value text-3xl text-ember">
+        <p className="stat-value text-3xl text-accent">
           {day.focusMinutes} <span className="text-sm font-medium text-zinc-400">focus min</span>
         </p>
         <div className="flex flex-col gap-1.5">
@@ -500,7 +500,7 @@ function DayDetail({
                 <span className="truncate">{habitTitle.get(id) ?? "Habit"}</span>
                 <span className="text-zinc-500">{minutes} min</span>
               </div>
-              <div className="meter mt-1 bg-forge">
+              <div className="meter mt-1 bg-surface">
                 <div className="bar-fill meter-fill" style={{ width: `${(minutes / maxFocus) * 100}%` }} />
               </div>
             </div>
@@ -512,20 +512,20 @@ function DayDetail({
         <ul className="stagger flex flex-wrap gap-1.5">
           {day.habitIds.length === 0 && <li className="text-zinc-500">No habits completed.</li>}
           {day.habitIds.map((id) => (
-            <li key={id} className="rounded-full border border-slag bg-forge px-2 py-0.5 text-zinc-300">
+            <li key={id} className="rounded-full border border-line bg-surface px-2 py-0.5 text-zinc-300">
               {habitTitle.get(id) ?? "Habit"}
             </li>
           ))}
         </ul>
         {week && (
           <p className="mt-1 text-zinc-400">
-            Week: <span className={week.met ? "font-semibold text-gold" : ""}>{week.activeDays}/{week.target} active days</span>
+            Week: <span className={week.met ? "font-semibold text-coin" : ""}>{week.activeDays}/{week.target} active days</span>
             {week.met ? " ✓" : week.inProgress ? " (in progress)" : ""}
           </p>
         )}
         {month && (
           <p className="text-zinc-400">
-            Month: <span className={month.met ? "font-semibold text-inferno" : ""}>{month.activeDays}/{month.target} active days</span>
+            Month: <span className={month.met ? "font-semibold text-info" : ""}>{month.activeDays}/{month.target} active days</span>
             {month.met ? " ✓" : month.inProgress ? " (in progress)" : ""}
           </p>
         )}

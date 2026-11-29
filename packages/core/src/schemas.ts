@@ -1,9 +1,15 @@
 import { z } from "zod";
 import { isValidFrequencyRule } from "./calendar.js";
 import { REPEAT_RULES } from "./tasks.js";
+import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
 
-export const difficultyTierSchema = z.enum(["spark", "ember", "flame", "inferno"]);
-export const attributeTagSchema = z.enum(["vitality", "focus", "craft", "mind"]);
+export const effortSchema = z.enum(["easy", "medium", "hard", "intense"]);
+export const traitKeySchema = z.enum(TRAIT_KEYS);
+/** Traits a habit or task trains: 0 to 3, de-duplicated. */
+export const traitListSchema = z
+  .array(traitKeySchema)
+  .max(MAX_TRAITS_PER_ITEM)
+  .transform((list) => Array.from(new Set(list)));
 export const habitTrackingTypeSchema = z.enum(["binary", "counter", "duration"]);
 export const timeBucketSchema = z.enum(["morning", "afternoon", "evening", "anytime"]);
 export const taskStatusSchema = z.enum(["inbox", "today", "scheduled", "completed", "extinguished"]);
@@ -28,9 +34,10 @@ const habitFields = {
   frequencyRule: frequencyRuleSchema,
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
-  stokeValue: z.number().int().positive().max(100_000).nullable(),
-  difficultyTier: difficultyTierSchema,
-  attributeTag: attributeTagSchema,
+  /** Smaller fallback target ("minimum version") that still keeps the streak. */
+  minimumValue: z.number().int().positive().max(100_000).nullable(),
+  effort: effortSchema,
+  traits: traitListSchema,
   timeBucket: timeBucketSchema,
   pomodoroMinutes: z.number().int().min(5).max(120),
   estimatedPomodoros: z.number().int().min(0).max(20),
@@ -43,16 +50,16 @@ export const createHabitSchema = z
     frequencyRule: habitFields.frequencyRule.default("daily"),
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
-    stokeValue: habitFields.stokeValue.optional(),
-    difficultyTier: habitFields.difficultyTier.default("ember"),
-    attributeTag: habitFields.attributeTag.default("focus"),
+    minimumValue: habitFields.minimumValue.optional(),
+    effort: habitFields.effort.default("medium"),
+    traits: habitFields.traits.default([]),
     timeBucket: habitFields.timeBucket.default("anytime"),
     pomodoroMinutes: habitFields.pomodoroMinutes.default(25),
     estimatedPomodoros: habitFields.estimatedPomodoros.default(0),
   })
-  .refine((h) => h.stokeValue == null || h.stokeValue < h.targetValue || h.trackingType === "binary", {
-    message: "Stoke value must be smaller than the target",
-    path: ["stokeValue"],
+  .refine((h) => h.minimumValue == null || h.minimumValue < h.targetValue || h.trackingType === "binary", {
+    message: "The minimum must be smaller than the target",
+    path: ["minimumValue"],
   });
 
 export const updateHabitSchema = z
@@ -87,8 +94,8 @@ export const createTaskSchema = z.object({
   icon: itemIconSchema.optional(),
   notes: z.string().max(5000).optional(),
   status: z.enum(["inbox", "today", "scheduled"]).default("inbox"),
-  difficultyTier: difficultyTierSchema.default("ember"),
-  attributeTag: attributeTagSchema.default("craft"),
+  effort: effortSchema.default("medium"),
+  traits: traitListSchema.default([]),
   isMit: z.boolean().default(false),
   dueAt: z.string().datetime().optional(),
   projectId: z.string().uuid().optional(),
@@ -107,8 +114,8 @@ export const updateTaskSchema = z
     icon: itemIconSchema,
     notes: z.string().max(5000).nullable(),
     status: z.enum(["inbox", "today", "scheduled"]),
-    difficultyTier: difficultyTierSchema,
-    attributeTag: attributeTagSchema,
+    effort: effortSchema,
+    traits: traitListSchema,
     isMit: z.boolean(),
     dueAt: z.string().datetime().nullable(),
     projectId: z.string().uuid().nullable(),
@@ -136,14 +143,14 @@ export const createProjectSchema = z.object({
   colorHex: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
-    .default("#FF6B2C"),
+    .default("#8B93FF"),
 });
 
 export const recordCompletionSchema = z.object({
   entityType: z.enum(["habit", "task"]),
   entityId: z.string().uuid(),
   idempotencyKey: z.string().uuid(),
-  isStokeFallback: z.boolean().default(false),
+  isMinimum: z.boolean().default(false),
   occurredAt: z.string().datetime().optional(),
 });
 
@@ -173,7 +180,7 @@ export const updateSettingsSchema = z
   .partial();
 
 export const purchaseSchema = z.object({ itemKey: z.string().min(1).max(64) });
-export const equipSkinSchema = z.object({ itemKey: z.string().min(1).max(64) });
+export const equipPatternSchema = z.object({ itemKey: z.string().min(1).max(64) });
 
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;

@@ -322,7 +322,7 @@ export default function TasksScreen() {
                     </Pressable>
                     <Pressable style={{ flex: 1, gap: 3 }} onPress={() => setSelectedId(t.id)}>
                       <Text style={[styles.text, done && { textDecorationLine: "line-through" }]} numberOfLines={1}>
-                        {t.icon ? `${t.icon} ` : ""}
+                        {t.icon && !t.icon.startsWith("i:") ? `${t.icon} ` : ""}
                         {t.isMit ? "⭐ " : ""}
                         {t.title}
                       </Text>

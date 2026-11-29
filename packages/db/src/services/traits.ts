@@ -53,11 +53,15 @@ export async function getAppearance(db: Db, userId: string, now = new Date()) {
 
 /**
  * The Traits screen: every trait's XP, level, evolution gate, weekly streak, month-over-month
- * XP for the last 6 months and its 30-day trend, plus which habits and tasks train it.
+ * XP for the last 24 months (so a year can be compared with the year before) and its 30-day
+ * trend, plus which habits and tasks train it.
  */
+/** Months of per-trait XP on the Traits screen: two years, for the 1-year vs year-before view. */
+export const TRAIT_HISTORY_MONTHS = 24;
+
 export async function getTraitOverview(db: Db, userId: string, now = new Date()) {
   const { today, profile } = await ensureDayReady(db, userId, now);
-  const firstMonth = `${recentMonths(today, 6)[0]}-01`;
+  const firstMonth = `${recentMonths(today, TRAIT_HISTORY_MONTHS)[0]}-01`;
   const from = firstMonth < addDays(today, -59) ? firstMonth : addDays(today, -59);
 
   const [days, rows, activity, owned, habitList, openTasks, evidence, chapter] = await Promise.all([
@@ -72,7 +76,7 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
   ]);
 
   const statuses = traitStatuses(rows, activity, today);
-  const insights = buildInsights(days, today, 6);
+  const insights = buildInsights(days, today, TRAIT_HISTORY_MONTHS);
   const appearance = computeAppearance(days, lifetimeXp(rows), today);
   const ownedKeys = new Set(owned.map((b) => b.key));
 

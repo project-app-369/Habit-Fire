@@ -3,25 +3,38 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { TRAIT_WEEK_TARGET, appearanceCaption, getTrait, tierName, traitName, traitShort } from "@habit-fire/core";
-import { Check, ChevronDown, Lock } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Segmented } from "@/components/ui/Segmented";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitEmblem } from "@/components/art/TraitIcon";
 import { CoinIcon } from "@/components/art/Coin";
-import { TraitRadar } from "@/components/traits/TraitRadar";
+import { TraitRadar, COMPARE_STYLES, type RadarSeries } from "@/components/traits/TraitRadar";
+import { MonthChips, MonthLegend, RadarLegend, TraitDeltas } from "@/components/traits/MonthCompare";
 import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type RadarMode = "recent" | "levels";
+type RadarMode = "months" | "period" | "levels";
+type Period = "30d" | "3m" | "6m" | "12m";
+const PERIODS: Period[] = ["30d", "3m", "6m", "12m"];
+const PERIOD_MONTHS: Record<Exclude<Period, "30d">, number> = { "3m": 3, "6m": 6, "12m": 12 };
+/** Month chips show the most recent half year; older months feed the 1-year comparison. */
+const CHIP_MONTHS = 6;
+
+/** XP a trait earned in a month; the running month counts at its projected pace so it compares fairly. */
+function monthXp(p: { xp: number; projected?: number }) {
+  return Math.max(p.xp, p.projected ?? 0);
+}
 
 export default function TraitsPage() {
   const [data, setData] = useState<TraitOverview | null>(null);
-  const [mode, setMode] = useState<RadarMode>("recent");
+  const [mode, setMode] = useState<RadarMode>("months");
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [period, setPeriod] = useState<Period>("3m");
   const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
   const { m, fmt } = useI18n();
@@ -32,15 +45,62 @@ export default function TraitsPage() {
       .catch((err: Error) => toast("error", err.message));
   }, [toast]);
 
-  const radar = useMemo(() => {
+  const allMonths = data?.months ?? [];
+  const months = useMemo(() => allMonths.slice(-CHIP_MONTHS), [allMonths]);
+  const currentMonth = months.at(-1) ?? "";
+  // Default comparison: this month against the two before it.
+  const selected = useMemo(() => picked ?? months.slice(-3), [picked, months]);
+  const focusMonth = [...selected].sort().at(-1) ?? currentMonth;
+  const againstMonth = [...selected].sort().at(-2) ?? null;
+
+  /** trait -> month -> XP, with the running month at its projected pace. */
+  const monthValues = useMemo(() => {
+    const out: Record<string, Record<string, number>> = {};
+    for (const t of data?.traits ?? []) out[t.key] = Object.fromEntries(t.months.map((p) => [p.month, monthXp(p)]));
+    return out;
+  }, [data]);
+
+  /** trait -> XP in the chosen period (a) and the same-length period before it (b). */
+  const periodValues = useMemo(() => {
+    const out: Record<string, { a: number; b: number }> = {};
+    for (const t of data?.traits ?? []) {
+      if (period === "30d") {
+        out[t.key] = { a: t.trend.last30, b: t.trend.prev30 };
+        continue;
+      }
+      const n = PERIOD_MONTHS[period];
+      const sum = (list: string[]) => list.reduce((acc, mo) => acc + (monthValues[t.key]?.[mo] ?? 0), 0);
+      out[t.key] = { a: sum(allMonths.slice(-n)), b: sum(allMonths.slice(-2 * n, -n)) };
+    }
+    return out;
+  }, [data, period, allMonths, monthValues]);
+
+  const radar = useMemo((): RadarSeries[] | null => {
     if (!data) return null;
     if (mode === "levels") {
       const max = Math.max(5, ...data.traits.map((t) => t.level.level));
-      return { current: data.traits.map((t) => t.level.level / max), previous: undefined };
+      return [{ key: "levels", values: data.traits.map((t) => t.level.level / max), main: true }];
     }
-    const max = Math.max(1, ...data.traits.flatMap((t) => [t.trend.last30, t.trend.prev30]));
-    return { current: data.traits.map((t) => t.trend.last30 / max), previous: data.traits.map((t) => t.trend.prev30 / max) };
-  }, [data, mode]);
+    if (mode === "period") {
+      const max = Math.max(1, ...Object.values(periodValues).flatMap((v) => [v.a, v.b]));
+      const scale = (v: number) => Math.sqrt(v / max);
+      return [
+        { key: "before", values: data.traits.map((t) => scale(periodValues[t.key]?.b ?? 0)), ...COMPARE_STYLES[0] },
+        { key: "now", values: data.traits.map((t) => scale(periodValues[t.key]?.a ?? 0)), main: true },
+      ];
+    }
+    // Square-root scale: one big trait no longer squashes the others into the centre.
+    const max = Math.max(1, ...data.traits.flatMap((t) => selected.map((mo) => monthValues[t.key]?.[mo] ?? 0)));
+    const scale = (v: number) => Math.sqrt(v / max);
+    const newestFirst = [...selected].sort().reverse();
+    return newestFirst
+      .map((mo, i): RadarSeries => ({
+        key: mo,
+        values: data.traits.map((t) => scale(monthValues[t.key]?.[mo] ?? 0)),
+        ...(i === 0 ? { main: true } : COMPARE_STYLES[Math.min(i - 1, COMPARE_STYLES.length - 1)]),
+      }))
+      .reverse();
+  }, [data, mode, selected, monthValues, periodValues]);
 
   if (!data || !radar) {
     return (
@@ -57,7 +117,14 @@ export default function TraitsPage() {
   const easing = data.traits.filter((t) => t.trend.direction === "down").map((t) => traitShort(m, t.key));
 
   return (
-    <AppShell>
+    <AppShell
+      actions={
+        // Phones have no Streaks tab; it opens from here instead.
+        <Link href="/streaks" className="shell-action sm:hidden" aria-label={m.nav.streaks} title={m.nav.streaks}>
+          <CalendarDays className="h-5 w-5" />
+        </Link>
+      }
+    >
       {started.length === 0 ? (
         <EmptyState
           glyph="radar"
@@ -85,20 +152,58 @@ export default function TraitsPage() {
               </div>
               <TrendBadge trend={data.overall} />
             </div>
-            <TraitRadar current={radar.current} previous={radar.previous} highlight={open} onSelect={(k) => setOpen(k)} />
+            <TraitRadar series={radar} highlight={open} onSelect={(k) => setOpen(k)} />
+            {mode === "months" && <MonthLegend selected={selected} current={currentMonth} />}
+            {mode === "period" && (
+              <RadarLegend
+                items={[
+                  { key: "now", label: m.traitsPage.periods[period].now, tag: period === "30d" ? undefined : m.traitsPage.paceTag },
+                  { key: "before", label: m.traitsPage.periods[period].before, styleIndex: 0 },
+                ]}
+              />
+            )}
             <Segmented
               ariaLabel={m.traitsPage.radarView}
               size="sm"
               className="w-full"
               value={mode}
               options={[
-                { value: "recent", label: m.traitsPage.last30 },
+                { value: "months", label: m.traitsPage.byMonth },
+                { value: "period", label: m.traitsPage.byPeriod },
                 { value: "levels", label: m.traitsPage.levels },
               ]}
               onChange={setMode}
             />
-            <p className="text-center text-[11px] text-zinc-500">{mode === "recent" ? m.traitsPage.recentNote : m.traitsPage.levelsNote}</p>
-            {(rising.length > 0 || easing.length > 0) && (
+            {mode === "months" && <MonthChips months={months} selected={selected} current={currentMonth} onChange={setPicked} />}
+            {mode === "period" && (
+              <Segmented
+                label={<span className="text-[11px] text-zinc-500">{m.traitsPage.periodLabel}</span>}
+                ariaLabel={m.traitsPage.periodLabel}
+                size="sm"
+                className="w-full"
+                value={period}
+                options={PERIODS.map((p) => ({ value: p, label: m.traitsPage.periods[p].short }))}
+                onChange={setPeriod}
+              />
+            )}
+            <p className="text-center text-[11px] text-zinc-500">
+              {mode === "months" ? m.traitsPage.monthsNote : mode === "period" ? m.traitsPage.periodNote : m.traitsPage.levelsNote}
+            </p>
+            {mode === "months" && againstMonth && (
+              <TraitDeltas
+                title={m.traitsPage.versus(fmt.month(`${focusMonth}-01`), fmt.month(`${againstMonth}-01`))}
+                values={Object.fromEntries(
+                  Object.entries(monthValues).map(([k, v]) => [k, { a: v[focusMonth] ?? 0, b: v[againstMonth] ?? 0 }]),
+                )}
+              />
+            )}
+            {mode === "period" && Object.values(periodValues).every((v) => v.b === 0) && (
+              <p className="text-center text-[11px] text-zinc-400">{m.traitsPage.noEarlierData(m.traitsPage.periods[period].before.toLowerCase())}</p>
+            )}
+            {mode === "period" && (
+              <TraitDeltas title={m.traitsPage.versus(m.traitsPage.periods[period].now, m.traitsPage.periods[period].before.toLowerCase())} values={periodValues} />
+            )}
+            {mode === "levels" && (rising.length > 0 || easing.length > 0) && (
               <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
                 {rising.length > 0 && (
                   <p className="text-zinc-300">
@@ -119,7 +224,7 @@ export default function TraitsPage() {
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between">
               <h2 className="eyebrow">{m.traitsPage.allTraits}</h2>
-              <span className="text-[11px] text-zinc-500">{m.traitsPage.range(fmt.month(data.months[0]!), fmt.month(data.months.at(-1)!))}</span>
+              <span className="text-[11px] text-zinc-500">{m.traitsPage.range(fmt.month(months[0]!), fmt.month(months.at(-1)!))}</span>
             </div>
             <ul className="stagger flex flex-col gap-2">
               {sorted.map((t) => (
@@ -174,7 +279,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
 
           <div className="flex flex-col gap-2">
             <h3 className="meta">{m.traitsPage.monthByMonth}</h3>
-            <MonthBars months={t.months} color={def.color} />
+            <MonthBars months={t.months.slice(-CHIP_MONTHS)} color={def.color} />
             <p className="text-[11px] text-zinc-500">
               {m.traitsPage.thisMonth(thisMonth.xp)}
               {thisMonth.projected != null && thisMonth.projected > thisMonth.xp && m.traitsPage.onPace(thisMonth.projected)}
@@ -235,9 +340,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                   {t.evidence.returns > 0 && <span className="text-xs text-zinc-500">{m.traitsPage.cameBack(t.evidence.returns)}</span>}
                   {t.evidence.minimumCompletions > 0 && (
                     <span className="text-xs text-zinc-500">{m.traitsPage.minimumKept(t.evidence.minimumCompletions)}</span>
-                  )}
-                  {t.evidence.minimumCompletions > 0 && (
-                    <span className="text-xs text-zinc-500"> · {t.evidence.minimumCompletions} minimum days kept it alive</span>
                   )}
                 </p>
                 <ul className="mt-1.5 grid gap-1">

@@ -3,29 +3,34 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, LayoutGrid, ListTodo, Radar, Repeat, UserRound } from "lucide-react";
+import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, UserRound } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
 import { TraitIcon } from "./art/TraitIcon";
 
-type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey";
+type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey" | "settings";
 
-const NAV: { href: string; key: NavKey; icon: typeof LayoutGrid }[] = [
+/** Sidebar tabs (tablets and up), in number-key order. `phone: false` keeps a tab off the bottom bar. */
+const NAV: { href: string; key: NavKey; icon: typeof LayoutGrid; phone?: false }[] = [
   { href: "/", key: "today", icon: LayoutGrid },
   { href: "/habits", key: "habits", icon: Repeat },
   { href: "/tasks", key: "tasks", icon: ListTodo },
   { href: "/traits", key: "traits", icon: Radar },
-  { href: "/streaks", key: "streaks", icon: CalendarDays },
+  { href: "/journey", key: "journey", icon: Compass },
+  // Five tabs fit a 340px phone; Streaks opens from Traits and Profile there.
+  { href: "/streaks", key: "streaks", icon: CalendarDays, phone: false },
 ];
+/** Bottom bar on phones. */
+const PHONE_NAV = NAV.filter((n) => n.phone !== false);
 
 /** Pages outside the tab bar: their title, and the tab that stays highlighted. */
 const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
   // Profile opens from the avatar in the top bar, so no tab stays lit there.
   "/profile": { title: "profile", tab: null },
   "/shop": { title: "rewards", tab: null },
-  "/journey": { title: "journey", tab: "/" },
+  "/settings": { title: "settings", tab: null },
 };
 
 const isActive = (href: string, pathname: string) => {
@@ -124,7 +129,8 @@ function useSwipeNav(pathname: string) {
       const dx = t.clientX - s.x;
       const dy = t.clientY - s.y;
       if (Date.now() - s.t > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-      const target = NAV[tabIndex(pathname) + (dx < 0 ? 1 : -1)];
+      const here = PHONE_NAV.findIndex((n) => isActive(n.href, pathname));
+      const target = here < 0 ? undefined : PHONE_NAV[here + (dx < 0 ? 1 : -1)];
       if (target) router.push(target.href);
     },
   };
@@ -287,7 +293,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {actions}
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
+              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop" || pathname === "/settings"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -315,8 +321,9 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
             aria-hidden
           />
         )}
-        {NAV.map(({ href, key, icon: Icon }) => {
-          const active = isActive(href, pathname);
+        {PHONE_NAV.map(({ href, key, icon: Icon }) => {
+          // Streaks has no phone tab, so Traits stays lit there.
+          const active = isActive(href, pathname) || (href === "/traits" && pathname.startsWith("/streaks"));
           const label = m.nav.short[key as keyof typeof m.nav.short];
           return (
             <Link

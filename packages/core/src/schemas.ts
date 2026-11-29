@@ -42,6 +42,12 @@ const habitFields = {
   timeBucket: timeBucketSchema,
   pomodoroMinutes: z.number().int().min(5).max(120),
   estimatedPomodoros: z.number().int().min(0).max(20),
+  /** Notes on the habit's detail page; empty string clears them. */
+  notes: z
+    .string()
+    .max(4000)
+    .nullable()
+    .transform((v) => (v && v.trim() ? v : null)),
 };
 
 export const createHabitSchema = z
@@ -57,6 +63,7 @@ export const createHabitSchema = z
     timeBucket: habitFields.timeBucket.default("anytime"),
     pomodoroMinutes: habitFields.pomodoroMinutes.default(25),
     estimatedPomodoros: habitFields.estimatedPomodoros.default(0),
+    notes: habitFields.notes.optional(),
   })
   .refine((h) => h.minimumValue == null || h.minimumValue < h.targetValue || h.trackingType === "binary", {
     message: "The minimum must be smaller than the target",

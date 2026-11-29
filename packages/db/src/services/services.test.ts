@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { createDbClient, type Db } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { getUserForToken, loginUser, registerUser } from "./auth.js";
-import { createHabit, createTask, updateHabit } from "./crud.js";
+import { createHabit, createTask, habitHistory, updateHabit } from "./crud.js";
 import { recordCompletion, recordHabitProgress, undoCompletion } from "./completions.js";
 import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
@@ -12,7 +12,7 @@ import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
 import { ServiceError } from "./errors.js";
 import { completionLogs, habits, playerProfiles, traitProgress } from "../schema.js";
-import { addDays, traitLevelThreshold } from "@habit-fire/core";
+import { addDays, traitLevelThreshold, updateHabitSchema } from "@habit-fire/core";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
 let db: Db;
@@ -250,6 +250,19 @@ describe("shop", () => {
     expect(state.queue.find((q) => q.id === t.id)?.icon).toBe("🗓️");
     expect(state.queue.find((q) => q.id === plain.id)?.icon).toBeNull();
     expect((await updateHabit(db, user.id, h.id, { icon: null })).icon).toBeNull();
+  });
+
+  it("keeps notes on a habit and reports which days each habit was done", async () => {
+    const { user } = await newUser();
+    const h = await habitAtT0(user.id, { title: "Run", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["fitness"], timeBucket: "anytime" });
+    expect((await updateHabit(db, user.id, h.id, { notes: "5 km loop" })).notes).toBe("5 km loop");
+    expect((await updateHabit(db, user.id, h.id, updateHabitSchema.parse({ notes: "  " }))).notes).toBeNull();
+    await complete(user.id, "habit", h.id, T0);
+    await complete(user.id, "habit", h.id, daysLater(2));
+    const hist = await habitHistory(db, user.id, 7, daysLater(2));
+    expect(hist.today).toBe(addDays("2026-11-27", 2));
+    expect(hist.done[h.id]).toEqual(["2026-11-27", "2026-11-29"]);
+    expect((await habitHistory(db, user.id, 1, daysLater(2))).done[h.id]).toEqual(["2026-11-29"]);
   });
 });
 

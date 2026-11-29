@@ -1,0 +1,96 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { addDays, isHabitDueOn } from "@habit-fire/core";
+import { useToast } from "@/components/Toasts";
+import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
+import { api, newKey, type Habit } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+
+interface History {
+  today: string;
+  from: string;
+  done: Record<string, string[]>;
+}
+
+/** Habits plus the days each was done, and a check toggle that completes or undoes today. */
+export function useHabits(historyDays = 120) {
+  const [habits, setHabits] = useState<Habit[] | null>(null);
+  const [history, setHistory] = useState<History | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const toast = useToast();
+  const m = useT();
+
+  const load = useCallback(async () => {
+    const [h, hist] = await Promise.all([
+      api<{ habits: Habit[] }>("/api/habits?archived=1"),
+      api<History>(`/api/habits/history?days=${historyDays}`),
+    ]);
+    setHabits(h.habits);
+    setHistory(hist);
+  }, [historyDays]);
+
+  useEffect(() => {
+    load().catch((e: Error) => toast("error", e.message));
+  }, [load, toast]);
+
+  // Focus on a duration habit adds minutes; refresh so streaks and progress stay current.
+  useEffect(() => {
+    const onLogged = () => void load().catch(() => {});
+    window.addEventListener(FOCUS_LOGGED_EVENT, onLogged);
+    return () => window.removeEventListener(FOCUS_LOGGED_EVENT, onLogged);
+  }, [load]);
+
+  const doneSets = useMemo(() => {
+    const out = new Map<string, Set<string>>();
+    for (const [id, dates] of Object.entries(history?.done ?? {})) out.set(id, new Set(dates));
+    return out;
+  }, [history]);
+  const doneOf = useCallback((id: string) => doneSets.get(id) ?? new Set<string>(), [doneSets]);
+  const doneToday = useCallback((id: string) => !!history && doneOf(id).has(history.today), [history, doneOf]);
+
+  /**
+   * Current streak from the history: due days done in a row, ending today if it is done,
+   * otherwise yesterday (today still counts as open). Days the habit isn't scheduled are skipped.
+   */
+  const streakOf = useCallback(
+    (h: Habit) => {
+      if (!history) return h.currentHabitStreak;
+      const done = doneOf(h.id);
+      let d = done.has(history.today) ? history.today : addDays(history.today, -1);
+      let n = 0;
+      while (d >= history.from) {
+        if (done.has(d)) n++;
+        else if (isHabitDueOn(h.frequencyRule, d)) break;
+        d = addDays(d, -1);
+      }
+      return n;
+    },
+    [history, doneOf],
+  );
+
+  const toggle = useCallback(
+    async (h: Habit) => {
+      if (busy || !history) return;
+      setBusy(h.id);
+      try {
+        if (doneToday(h.id)) {
+          await api("/api/completions", { method: "DELETE", body: { entityType: "habit", entityId: h.id } });
+        } else {
+          const res = await api<{ xpAwarded?: number }>("/api/completions", {
+            body: { entityType: "habit", entityId: h.id, idempotencyKey: newKey(), isMinimum: false },
+          });
+          if (res.xpAwarded) toast("info", m.habits.checkedXp(h.title, res.xpAwarded));
+        }
+        await load();
+      } catch (err) {
+        toast("error", (err as Error).message);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [busy, history, doneToday, load, toast, m],
+  );
+
+  return { habits, history, today: history?.today ?? "", load, doneOf, doneToday, streakOf, toggle, busy, setHabits };
+}

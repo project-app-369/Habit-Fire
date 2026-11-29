@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import { badgeText, effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
-import { Check, Eye, EyeOff, Flag, Minus, Play, Plus, Shield, Star, Timer, TrendingUp } from "lucide-react";
-import { AppShell, ShellAction } from "./AppShell";
+import { Check, Flag, Minus, Play, Plus, Shield, Star, Timer, TrendingUp } from "lucide-react";
+import { AppShell } from "./AppShell";
 import { ItemIcon } from "./ui/IconPicker";
 import { EmptyState } from "./ui/EmptyState";
 import { OrbitDecoration } from "./art/Decoration";
@@ -147,16 +147,6 @@ export function TodayHub() {
     }
   }
 
-  async function toggleMinimalist() {
-    if (!state) return;
-    const minimalistMode = !state.user.minimalistMode;
-    setState({ ...state, user: { ...state.user, minimalistMode } });
-    await api("/api/settings", {
-      method: "PATCH",
-      body: { minimalistMode },
-    }).catch(() => {});
-  }
-
   if (!state) {
     return (
       <AppShell>
@@ -166,7 +156,6 @@ export function TodayHub() {
     );
   }
 
-  const minimal = state.user.minimalistMode;
   const { day, profile } = state;
   const habitsByBucket = BUCKETS.map((key) => ({
     key,
@@ -189,23 +178,10 @@ export function TodayHub() {
   const weights = Object.fromEntries(state.traits.map((t) => [t.key, t.xp]));
 
   return (
-    <AppShell
-      actions={
-        <ShellAction onClick={toggleMinimalist}>
-          {minimal ? <Eye /> : <EyeOff />}
-          {minimal ? m.today.details : m.today.minimal}
-        </ShellAction>
-      }
-    >
+    <AppShell>
       {/* Phones: hero, traits and quests, then the queue. Wide screens: hero and queue on the left, traits and quests beside them. */}
-      <div className={minimal ? "flex flex-col gap-4" : "grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start"}>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
-          {minimal ? (
-            <section className="card flex items-center justify-between p-4 text-sm text-zinc-300">
-              <span>{m.today.doneOf(day.completedCount, day.dueCount)}</span>
-              <span>{m.today.dayStreak(state.streakIncludingToday)}</span>
-            </section>
-          ) : (
             <section className="card relative overflow-hidden p-4 sm:p-5">
               <OrbitDecoration weights={weights} className="absolute -right-14 -top-14 h-44 w-44" />
               <div className="relative flex flex-col gap-4">
@@ -255,12 +231,11 @@ export function TodayHub() {
                 </div>
               </div>
             </section>
-          )}
           <LoopCard loop={state.loop} queue={state.queue} busy={busyId !== null} onComplete={toggle} onChanged={load} />
-          {!minimal && <LevelUpCards items={state.loop.accelerations} onChanged={load} />}
+          <LevelUpCards items={state.loop.accelerations} onChanged={load} />
         </div>
 
-        {!minimal && (traitCards.length > 0 || state.quests.length > 0) && (
+        {(traitCards.length > 0 || state.quests.length > 0) && (
           <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
             {traitCards.length > 0 && (
               <section className="card flex flex-col gap-3 p-4">
@@ -369,7 +344,7 @@ export function TodayHub() {
           )}
 
           {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5 ${minimal ? "lg:grid-cols-2" : ""}`}>
+          <div className={`grid items-start gap-x-4 gap-y-5`}>
             {habitsByBucket.map((bucket) => (
               <section key={bucket.key} className="stagger flex flex-col gap-2">
                 <h2 className="eyebrow">{bucket.label}</h2>
@@ -378,7 +353,6 @@ export function TodayHub() {
                     <QueueRow
                       key={item.id}
                       item={item}
-                      minimal={minimal}
                       busy={busyId === item.id}
                       floater={floaters.find((f) => f.itemId === item.id)?.text}
                       onToggle={toggle}
@@ -391,7 +365,7 @@ export function TodayHub() {
           </div>
 
           {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5 ${minimal ? "lg:grid-cols-2" : ""}`}>
+          <div className={`grid items-start gap-x-4 gap-y-5`}>
             {habitsByBucket.map((bucket) => (
               <section key={bucket.key} className="stagger flex flex-col gap-2">
                 <h2 className="eyebrow">{bucket.label}</h2>
@@ -400,7 +374,6 @@ export function TodayHub() {
                     <QueueRow
                       key={item.id}
                       item={item}
-                      minimal={minimal}
                       busy={busyId === item.id}
                       floater={floaters.find((f) => f.itemId === item.id)?.text}
                       onToggle={toggle}
@@ -415,12 +388,11 @@ export function TodayHub() {
           <section className="stagger flex flex-col gap-2">
             <h2 className="eyebrow">{m.today.tasks}</h2>
             {taskItems.length > 0 && (
-              <div className={`grid gap-2 ${minimal ? "lg:grid-cols-2" : ""}`}>
+              <div className={`grid gap-2`}>
                 {taskItems.map((item) => (
                   <QueueRow
                     key={item.id}
                     item={item}
-                    minimal={minimal}
                     busy={busyId === item.id}
                     floater={floaters.find((f) => f.itemId === item.id)?.text}
                     onToggle={toggle}
@@ -429,7 +401,7 @@ export function TodayHub() {
                 ))}
               </div>
             )}
-            <form onSubmit={quickAdd} className={`flex gap-2 ${minimal ? "lg:max-w-[calc(50%-0.25rem)]" : ""}`}>
+            <form onSubmit={quickAdd} className={`flex gap-2`}>
               <input
                 className="input"
                 placeholder={m.today.addTaskPlaceholder}
@@ -491,14 +463,12 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
 
 function QueueRow({
   item,
-  minimal,
   busy,
   floater,
   onToggle,
   onProgress,
 }: {
   item: QueueItem;
-  minimal: boolean;
   busy: boolean;
   floater?: string;
   onToggle: (item: QueueItem, minimum?: boolean) => void;
@@ -534,17 +504,17 @@ function QueueRow({
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
         </span>
-        {!minimal && <ItemIcon icon={item.icon} className="text-xl" />}
+        <ItemIcon icon={item.icon} className="text-xl" />
         <span className="min-w-0">
           <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
             {item.title}
           </span>
           <span className="meta flex flex-wrap items-center gap-x-1.5">
-            {!minimal && <TraitChips traits={item.traits} size={12} />}
+            <TraitChips traits={item.traits} size={12} />
             {item.kind === "habit" && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
             {item.minimumDone && <span>· {m.today.minimumTag}</span>}
-            {item.done && item.xpAwarded != null && !minimal && <span>· +{item.xpAwarded} XP</span>}
+            {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}
           </span>
           {measured && (
             <span className="meter mt-1.5 w-40 max-w-full">
@@ -602,7 +572,7 @@ function QueueRow({
             {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
         )}
-        {!minimal && <span className="tier">{effortLabel(m, item.effort)}</span>}
+        <span className="tier">{effortLabel(m, item.effort)}</span>
       </div>
     </div>
   );

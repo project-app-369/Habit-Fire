@@ -788,11 +788,21 @@ body[data-focus-dock] main {
     width 0.42s var(--ease-spring),
     height 0.42s var(--ease-spring);
 }
+/* Phones: the active tab glows (soft light behind the icon, glowing icon), no pill or box. */
 .mobile-indicator {
   position: absolute;
-  height: 2rem;
+  height: 2.25rem;
+  margin-top: -0.125rem;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.bottom-nav [data-active="true"] svg {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.bottom-nav [data-active="true"] {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 @media (min-width: 1024px) {
@@ -1435,4 +1445,24 @@ body[data-focus-dock] main {
 }
 .gate-step[data-met="true"] {
   color: #e4e4e7;
+}
+
+/* Floating layout switcher on Habits: above the phone bottom bar, bottom-right on wider screens. */
+.layout-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 0.75rem);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+@media (min-width: 640px) {
+  .layout-fab {
+    right: 1.5rem;
+    bottom: 1.5rem;
+  }
+}
+body[data-focus-dock] .layout-fab {
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem);
 }

@@ -11,7 +11,9 @@ export type Celebration =
   | { kind: "trait"; trait: string; level: number; tier: number }
   | { kind: "evolution"; trait: string; tier: number; tierName: string }
   | { kind: "perfect"; done: number; colors?: string[] }
-  | { kind: "streak"; days: number };
+  | { kind: "streak"; days: number }
+  | { kind: "chapter"; title: string; colors?: string[] }
+  | { kind: "comeback"; daysAway: number; count: number };
 
 const Player = dynamic(() => import("./CelebrationPlayer"), { ssr: false });
 
@@ -28,6 +30,10 @@ export function celebrationText(c: Celebration): string {
       return `Complete day! All ${c.done} done`;
     case "streak":
       return `${c.days}-day streak!`;
+    case "chapter":
+      return `Chapter complete: ${c.title}`;
+    case "comeback":
+      return `Welcome back after ${c.daysAway} days`;
   }
 }
 

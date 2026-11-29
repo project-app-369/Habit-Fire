@@ -396,7 +396,7 @@ export async function loopSummary(db: Executor, user: UserRow, profile: ProfileR
 /** The Journey screen: the loop, chapters, the inspiration wall and what has added up. */
 export async function getJourney(db: Db, userId: string, now = new Date()) {
   const { user, profile, today, counts } = await ensureDayReady(db, userId, now);
-  const [summary, inspirationList, past, dates, totals] = await Promise.all([
+  const [summary, inspirationList, past, dates, totals, statuses] = await Promise.all([
     loopSummary(db, user, profile, today, counts),
     listInspirations(db, userId),
     db.query.chapters.findMany({ where: and(eq(chapters.userId, userId), eq(chapters.status, "completed")), orderBy: [desc(chapters.completedOn)] }),
@@ -409,6 +409,7 @@ export async function getJourney(db: Db, userId: string, now = new Date()) {
       .select({ n: count(), minimum: sql<number>`count(*) filter (where ${completionLogs.isMinimum})` })
       .from(completionLogs)
       .where(eq(completionLogs.userId, userId)),
+    loadStatuses(db, userId, today),
   ]);
 
   const activeDates = dates.map((r) => r.d);
@@ -430,6 +431,7 @@ export async function getJourney(db: Db, userId: string, now = new Date()) {
     stages: LOOP_STAGES,
     ...summary,
     inspirations: inspirationList,
+    traitLevels: Object.fromEntries(TRAIT_KEYS.map((k) => [k, { level: statuses[k].level.level, tier: statuses[k].tier }])) as Record<TraitKey, { level: number; tier: number }>,
     pastChapters: past.map((c) => chapterView(c, c.goalTarget, today)),
     persistence: {
       currentStreak: profile.currentStreak + (counts.completedCount > 0 ? 1 : 0),

@@ -14,7 +14,8 @@ import { TraitChips } from "./traits/TraitPicker";
 import { refreshAppearance } from "./Appearance";
 import { useToast } from "./Toasts";
 import { useCelebrate } from "./celebrate/CelebrationProvider";
-import { celebrationsFromResult, celebrationsFromStateChange } from "./celebrate/fromResult";
+import { celebrationsFromResult, celebrationsFromStateChange, quietNotes } from "./celebrate/fromResult";
+import { LevelUpCards, LoopCard } from "./loop/LoopCard";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
@@ -38,13 +39,16 @@ export function TodayHub() {
   const stateRef = useRef<TodayState | null>(null);
   // Set while a completion is in flight so the following reload can spot a complete day or streak milestone.
   const watchChange = useRef(false);
+  // A complete day only gets the full clip when it unlocked a complete-day badge (the 1st, the 7th).
+  const milestoneDay = useRef(false);
 
   const load = useCallback(async () => {
     try {
       const next = await api<TodayState>("/api/state");
       if (watchChange.current) {
         watchChange.current = false;
-        celebrationsFromStateChange(stateRef.current, next).forEach(playCelebration);
+        celebrationsFromStateChange(stateRef.current, next, milestoneDay.current, (text) => toast("xp", text)).forEach(playCelebration);
+        milestoneDay.current = false;
       }
       stateRef.current = next;
       setState(next);
@@ -74,6 +78,8 @@ export function TodayHub() {
     for (const g of res.traitGains) if (g.gated && g.xp > 0) toast("info", `${g.name} is at an evolution gate. XP is banked until you meet it.`);
     for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title} (+${q.rewardXp} XP, +${q.rewardCoins} coins)`);
     for (const b of res.badgesUnlocked) toast("achievement", `Badge earned: ${b.name}${b.rewardCoins ? ` (+${b.rewardCoins} coins)` : ""}`);
+    for (const note of quietNotes(res)) toast("info", note);
+    milestoneDay.current = res.badgesUnlocked.some((b) => b.key.startsWith("complete_"));
     celebrationsFromResult(res).forEach(playCelebration);
     watchChange.current = true;
     refreshAppearance();
@@ -175,6 +181,7 @@ export function TodayHub() {
     >
       {/* Phones: hero, traits and quests, then the queue. Wide screens: hero and queue on the left, traits and quests beside them. */}
       <div className={minimal ? "flex flex-col gap-4" : "grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start"}>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
         {minimal ? (
           <section className="card flex items-center justify-between p-4 text-sm text-zinc-300">
             <span>
@@ -183,7 +190,7 @@ export function TodayHub() {
             <span>{state.streakIncludingToday} day streak</span>
           </section>
         ) : (
-          <section className="card relative overflow-hidden p-4 sm:p-5 lg:col-start-1 lg:row-start-1">
+          <section className="card relative overflow-hidden p-4 sm:p-5">
             <OrbitDecoration weights={weights} className="absolute -right-14 -top-14 h-44 w-44" />
             <div className="relative flex flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
@@ -219,6 +226,9 @@ export function TodayHub() {
             </div>
           </section>
         )}
+        <LoopCard loop={state.loop} queue={state.queue} busy={busyId !== null} onComplete={toggle} onChanged={load} />
+        {!minimal && <LevelUpCards items={state.loop.accelerations} onChanged={load} />}
+        </div>
 
         {!minimal && (traitCards.length > 0 || state.quests.length > 0) && (
           <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">

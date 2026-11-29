@@ -21,6 +21,7 @@ const NAV = [
 /** Pages outside the tab bar: their title, and the tab that stays highlighted. */
 const SUBPAGES: Record<string, { title: string; tab: string }> = {
   "/shop": { title: "Rewards", tab: "/profile" },
+  "/journey": { title: "Journey", tab: "/" },
 };
 
 const isActive = (href: string, pathname: string) => {

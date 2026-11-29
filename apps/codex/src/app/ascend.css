@@ -1,0 +1,510 @@
+/* ASCEND concept skin. This file belongs only to apps/codex. */
+:root {
+  --bg: #130d1c;
+  --surface: #21182c;
+  --line: #4a355c;
+  --text: #f9f1ff;
+  --accent: #d395ff;
+  --coin: #e8bbff;
+  --info: #c5b2ec;
+  --trait-a: #9e4ed9;
+  --trait-b: #6b2e8c;
+  --trait-c: #c47de9;
+  --heat-0: #352740;
+  --ring-accent: 0 0 0 1px #c785ee88;
+  --ring-accent-strong: 0 0 0 2px #d395ffb3;
+}
+body {
+  background: radial-gradient(ellipse at 50% -10%, #53206166, transparent 48%),
+    radial-gradient(ellipse at 100% 100%, #3c195838, transparent 50%), #130d1c;
+}
+.font-display,
+h1,
+.ascend-welcome h2,
+.ascend-level-card h3,
+.ascend-focus-quest h2,
+.ascend-character h2,
+.ascend-combo-banner h2 {
+  font-family: Georgia, "Times New Roman", serif;
+}
+.card {
+  border-radius: 1rem;
+  border-color: #72518677;
+  background: linear-gradient(145deg, #302039cc, #1d1528f5 65%);
+  box-shadow:
+    inset 0 1px 0 #edc2ff0b,
+    0 6px 24px #08040d26;
+}
+.card.lift:hover {
+  border-color: #bd85de88;
+}
+.btn {
+  border-radius: 0.75rem;
+}
+.btn-primary,
+.shell-action-primary {
+  background: linear-gradient(180deg, #c57eef, #8f45bc);
+  color: #fff7ff;
+  border: 1px solid #dda9ff88;
+  box-shadow:
+    inset 0 1px 0 #ffffff38,
+    0 4px 16px #9b42d122;
+}
+.btn-primary:hover {
+  background: linear-gradient(180deg, #d091f7, #9e51cf);
+  box-shadow: 0 4px 20px #a64ad938;
+}
+.meter {
+  background: #4c3a58;
+  border-radius: 1rem;
+}
+.meter-fill {
+  background: linear-gradient(90deg, #9a4ed0, #d69afb);
+  box-shadow: 0 0 9px #bd72e522;
+}
+.sidebar {
+  background: linear-gradient(180deg, #1f1329f5, #130d1cf5);
+  border-color: #6e4b804d;
+}
+.sidebar-brand {
+  gap: 0.6rem;
+}
+.sidebar-brand .sidebar-label {
+  letter-spacing: 0.14em;
+  font-family: Georgia, serif;
+  font-size: 1.35rem;
+}
+.brand-mark {
+  background: transparent;
+  border-color: transparent;
+}
+.side-indicator {
+  background: linear-gradient(90deg, #77459466, #7143831a);
+  border: 1px solid #c984ef55;
+  box-shadow: inset 0 1px #ead0f815;
+}
+.side-link-active {
+  color: #eac5ff;
+}
+.ascend-sidebar-motto {
+  padding: 0 1.5rem;
+  margin-top: auto;
+  color: #baa6c5;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 0.8rem;
+}
+.sidebar-traits {
+  margin-top: 0.75rem;
+}
+.ascend-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 1rem 1.5rem;
+  font-size: 0.75rem;
+  color: #d4bedf;
+}
+.ascend-header-avatar {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 50%;
+}
+.shell-bar {
+  background: #170e20ed;
+  border-color: #80519444;
+}
+.shell-bar h1 {
+  font-family: Georgia, serif;
+  font-weight: 600;
+}
+.bottom-nav {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: #170e20f5;
+  border-color: #9f6cb257;
+}
+.bottom-nav a {
+  font-size: 0.65rem;
+  gap: 0.35rem;
+}
+.mobile-indicator {
+  background: radial-gradient(ellipse, #b26ada3b, transparent 75%);
+  border-color: transparent;
+}
+.ascend-crystal {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 10px #bc70ff66);
+}
+.ascend-home-hero {
+  overflow: hidden;
+  padding: 0 1.25rem 1.25rem;
+}
+.ascend-welcome {
+  position: relative;
+  isolation: isolate;
+  margin: 0 -1.25rem;
+  padding: 1.5rem 1.5rem 3.5rem;
+  min-height: 220px;
+  background:
+    linear-gradient(90deg, #170c25eb, #200e2e58),
+    url("/ascend/valley.webp") 55% 50% / cover;
+}
+.ascend-welcome::after {
+  content: "";
+  position: absolute;
+  inset: 65% 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, #271c31);
+}
+.ascend-welcome h2 {
+  font-size: clamp(1.7rem, 3vw, 2.6rem);
+  line-height: 1.14;
+  margin: 0.75rem 0;
+  color: #fff5ec;
+}
+.ascend-welcome p {
+  color: #dbcae2;
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.ascend-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #d5b8e8;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+}
+.ascend-level-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem;
+  margin-top: -1.5rem;
+  border: 1px solid #cb8cee66;
+  border-radius: 1rem;
+  background: linear-gradient(130deg, #492a58e6, #22172fe8);
+  box-shadow:
+    0 6px 28px #07020e33,
+    inset 0 1px 0 #d7a9f21c;
+}
+.ascend-level-tag {
+  display: inline-flex;
+  border: 1px solid #b97adc88;
+  border-radius: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.7rem;
+  color: #edcaff;
+  background: #5a30673b;
+}
+.ascend-level-card h3 {
+  font-size: 1.45rem;
+  margin: 0.35rem 0;
+  color: #fff4e9;
+}
+.ascend-level-card p {
+  font-size: 0.8rem;
+  color: #d2bfdc;
+}
+.ascend-daily-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  padding: 1.1rem 0.1rem;
+  color: #e1c4f0;
+}
+.ascend-daily-stats > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ascend-start {
+  width: 100%;
+  min-height: 3rem;
+}
+.ascend-focus-quest {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  max-width: 640px;
+  padding: 1.25rem;
+  background:
+    linear-gradient(#2e1b3ce8, #2d1a3bcc),
+    url("/ascend/valley.webp") center / cover;
+}
+.ascend-focus-quest h2 {
+  margin: 1rem 0 0.35rem;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+.ascend-focus-ring {
+  display: grid;
+  place-items: center;
+  width: 146px;
+  height: 146px;
+  margin: 1.5rem auto;
+  border: 7px solid #b96aeb;
+  border-left-color: #754694;
+  border-radius: 50%;
+  box-shadow:
+    0 0 26px #bb6fe224,
+    inset 0 0 20px #ac67d212;
+}
+.ascend-focus-ring span {
+  font-family: Georgia, serif;
+  font-size: 2.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.ascend-combo {
+  overflow: hidden;
+  max-width: 840px;
+}
+.ascend-combo-banner {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background:
+    linear-gradient(90deg, #2e173bc9, #3621439c),
+    url("/ascend/valley.webp") center 60% / cover;
+  color: #e5abff;
+}
+.ascend-combo-banner h2 {
+  color: #fff6ee;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ascend-combo-banner p {
+  font-size: 0.85rem;
+  color: #ead6f1;
+}
+.ascend-combo-banner a {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+}
+.ascend-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 1rem;
+  border-top: 1px solid #77538955;
+}
+.ascend-week > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.7rem;
+  color: #cfbbda;
+}
+.ascend-day-dot {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid #b98fc5;
+  border-radius: 50%;
+}
+.ascend-day-dot.done {
+  color: #2b133c;
+  background: linear-gradient(#e3b0ff, #ac68dc);
+  border-color: #d49afa;
+}
+.ascend-combo-history {
+  padding: 0.3rem 1.25rem 1rem;
+}
+.ascend-combo-history h3 {
+  font-family: Georgia, serif;
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+}
+.ascend-history-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.4rem;
+  max-width: 400px;
+}
+.ascend-history-grid > span {
+  height: 22px;
+  border-radius: 0.3rem;
+  border: 1px solid #dbb0ff15;
+}
+.ascend-rest-note {
+  padding: 0.25rem 1.25rem 1rem;
+  text-align: center;
+  color: #c7b1d2;
+  font-size: 0.7rem;
+}
+.ascend-character {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+  padding: 1rem 0 0.5rem;
+  width: 100%;
+}
+.ascend-character h2 {
+  font-size: 1.5rem;
+  color: #fff4e9;
+}
+.ascend-character p {
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: #bca7c9;
+}
+.ascend-avatar {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid #daa0fa;
+  padding: 4px;
+  background: linear-gradient(150deg, #ac69ce, #3b2154);
+  box-shadow:
+    0 0 0 4px #8e4fb82e,
+    0 0 30px #a55ed024;
+}
+.ascend-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.ascend-avatar > span {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e8afff;
+  font-size: 1.6rem;
+  text-shadow: 0 0 12px #d17afe;
+}
+.ascend-header-avatar .ascend-avatar > span,
+.ascend-profile-link .ascend-avatar > span {
+  display: none;
+}
+.ascend-trait-profile {
+  background: radial-gradient(ellipse at 50% 0, #70348b44, transparent 60%),
+    #20162b;
+}
+.ascend-trait-profile .radar-shape {
+  fill: #bf72ef;
+  fill-opacity: 0.3;
+  stroke: #df9cff;
+}
+.journey-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, #251330e8, #291533bb),
+    url("/ascend/valley.webp") center 50% / cover;
+  padding-top: 2rem;
+  padding-bottom: 2rem;
+}
+.journey-hero h2 {
+  font-family: Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+.journey-step.selected {
+  background: linear-gradient(140deg, #61347788, #2c1c3a);
+  box-shadow: 0 0 12px #ab61cc11;
+  border-color: #ce92edaa;
+}
+.journey-step {
+  background: #24192f;
+}
+.journey-badge {
+  background: linear-gradient(130deg, #69377e55, #2d1c38);
+}
+.ascend-timeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.ascend-milestone {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1rem;
+  min-width: 0;
+}
+.ascend-milestone > span {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 44px;
+  flex-shrink: 0;
+  clip-path: polygon(50% 0, 100% 20%, 90% 80%, 50% 100%, 10% 80%, 0 20%);
+  background: #533364;
+  color: #d79bf2;
+}
+.ascend-milestone.is-done > span {
+  background: linear-gradient(#d99ff6, #9d57cb);
+  color: #291439;
+}
+.ascend-milestone h3 {
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.ascend-milestone p {
+  color: #bca6c9;
+  font-size: 0.7rem;
+  margin-top: 0.3rem;
+}
+.ascend-login-art {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 639px) {
+  :root {
+    --nav-rows: 1;
+    --nav-item-h: 4rem;
+  }
+  .ascend-sidebar-motto,
+  .ascend-profile-link {
+    display: none;
+  }
+  .ascend-timeline {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .ascend-milestone {
+    padding: 0.8rem 1rem;
+  }
+  .ascend-welcome {
+    min-height: 210px;
+  }
+  .ascend-home-hero .ascend-crystal {
+    width: 62px;
+    height: 87px;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .ascend-sidebar-motto,
+  .ascend-profile-link span {
+    display: none;
+  }
+  .ascend-profile-link {
+    justify-content: center;
+    margin-inline: 0.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ascend-crystal,
+  .ascend-avatar {
+    animation: none;
+  }
+  .ascend-focus-ring,
+  .meter-fill {
+    transition: none;
+  }
+}

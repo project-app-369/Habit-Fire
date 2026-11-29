@@ -2,6 +2,8 @@
 
 ## Codex edition
 
+The ASCEND concept version now lives independently in [`apps/codex`](apps/codex/README.md). Start it with `pnpm dev:codex` at **http://localhost:3002**. `apps/web` retains the preceding version; both apps share core rules and database services. See [ASCEND implementation](docs/ASCEND-IMPLEMENTATION.md) for the folder split, visual changes and validation.
+
 Branch `codex/growth-journey` adds a persistent development cycle at `/journey`: Inspiration → Aspiration → Motivation → Discipline → Resilience → Persistence → Acceleration → Goal Achievement → a new chapter. Daily work remains quiet; reviewed achievements receive a dedicated Remotion celebration. Trait cards now show completed-action evidence. See [the Codex design and behavior](docs/CODEX-EDITION.md) and [change record](docs/CODEX-CHANGELOG.md).
 
 > **A habit and task tracker that grows your personal traits.**

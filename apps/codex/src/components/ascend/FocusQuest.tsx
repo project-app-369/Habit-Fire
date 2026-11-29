@@ -1,0 +1,60 @@
+"use client";
+import { Pause, Play, Target } from "lucide-react";
+import type { Task } from "@/lib/api";
+import { useFocus } from "../focus/FocusProvider";
+
+export function FocusQuest({ tasks }: { tasks: Task[] }) {
+  const focus = useFocus();
+  const next =
+    tasks.find((t) => t.status === "today" && t.isMit) ??
+    tasks.find((t) => t.status === "today") ??
+    tasks.find((t) => t.status !== "completed" && t.status !== "extinguished");
+  const seconds = focus.timer
+    ? focus.remaining
+    : (next?.pomodoroMinutes ?? 25) * 60;
+  if (!next && !focus.timer) return null;
+  return (
+    <section className="card ascend-focus-quest">
+      <div className="flex items-center justify-between gap-2">
+        <span className="ascend-kicker">
+          <Target size={15} /> NHIỆM VỤ CHÍNH
+        </span>
+        {next?.isMit && <span className="ascend-level-tag">★ Ưu tiên</span>}
+      </div>
+      <h2>{focus.timer?.target?.title ?? next?.title}</h2>
+      <p className="text-sm text-purple-200/80">
+        {focus.timer?.phase === "short" || focus.timer?.phase === "long"
+          ? "Nghỉ để trở lại tốt hơn"
+          : "Một phiên tập trung, một bước tiến."}
+      </p>
+      <div
+        className="ascend-focus-ring"
+        role="timer"
+        aria-label="Thời gian còn lại"
+      >
+        <span>
+          {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+          {String(seconds % 60).padStart(2, "0")}
+        </span>
+      </div>
+      <button
+        className="btn btn-primary w-full"
+        onClick={() => {
+          if (focus.timer) focus.running ? focus.pause() : focus.resume();
+          else if (next)
+            focus.start(
+              { kind: "task", id: next.id, title: next.title },
+              next.pomodoroMinutes,
+            );
+        }}
+      >
+        {focus.running ? (
+          <Pause size={17} />
+        ) : (
+          <Play size={17} fill="currentColor" />
+        )}
+        {focus.running ? "Tạm dừng" : focus.timer ? "Tiếp tục" : "Bắt đầu"}
+      </button>
+    </section>
+  );
+}

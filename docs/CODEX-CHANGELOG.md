@@ -1,5 +1,9 @@
 # Codex change record
 
+## ASCEND concept and independent folder
+
+The concept implementation now lives in `apps/codex`, with separate runtime, visuals, session cookie and PWA identity. The previous `apps/web` source is preserved. See [ASCEND implementation and validation](ASCEND-IMPLEMENTATION.md) for the detailed change record, running instructions and generated artwork provenance.
+
 ## 2026-11-29
 
 - Created `codex/growth-journey` from `feat/personal-traits` at e472a04, preserving the current trait-first application.

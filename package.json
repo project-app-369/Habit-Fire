@@ -13,7 +13,9 @@
     "db:studio": "pnpm --filter @habit-fire/db exec drizzle-kit studio",
     "db:migrate": "pnpm --filter @habit-fire/core build && pnpm --filter @habit-fire/db build && pnpm --filter @habit-fire/db db:migrate",
     "db:seed": "pnpm --filter @habit-fire/db db:seed",
-    "assets:build": "pnpm --filter @habit-fire/core build && node assets/scripts/build.mjs"
+    "assets:build": "pnpm --filter @habit-fire/core build && node assets/scripts/build.mjs",
+    "dev:codex": "pnpm --filter @habit-fire/codex dev",
+    "build:codex": "pnpm --filter @habit-fire/core build && pnpm --filter @habit-fire/db build && pnpm --filter @habit-fire/codex build"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

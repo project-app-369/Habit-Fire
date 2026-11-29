@@ -1,6 +1,8 @@
 import type {
+  completeChapter,
   getActivity,
   getAppearance,
+  getJourney,
   getTraitOverview,
   getFocusSummary,
   logFocusSession,
@@ -38,6 +40,11 @@ export type Habit = Jsonify<typeof habits.$inferSelect>;
 export type Task = Jsonify<typeof tasks.$inferSelect>;
 export type Project = Jsonify<typeof projects.$inferSelect>;
 export type FocusSummary = Jsonify<Awaited<ReturnType<typeof getFocusSummary>>>;
+export type JourneyData = Jsonify<Awaited<ReturnType<typeof getJourney>>>;
+export type LoopData = TodayState["loop"];
+export type ChapterData = NonNullable<JourneyData["chapter"]>;
+export type InspirationData = JourneyData["inspirations"][number];
+export type ChapterCompleteResult = Jsonify<Awaited<ReturnType<typeof completeChapter>>>;
 export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 export class ApiError extends Error {

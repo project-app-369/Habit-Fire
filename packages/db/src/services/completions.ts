@@ -27,6 +27,8 @@ import {
 } from "./day.js";
 import { applyQuestProgress } from "./quests.js";
 import { applyRewards, applyTraitXp, unlockBadges, type TraitGain } from "./progression.js";
+import { activeChapter, chapterCurrent, detectComeback, loadStatuses } from "./journey.js";
+import { chapterProgress, type ChapterGoalKind } from "@habit-fire/core";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -134,6 +136,10 @@ export interface CompletionResult {
   traitCoins: number;
   questsCompleted: { id: string; title: string; rewardXp: number; rewardCoins: number }[];
   badgesUnlocked: { key: string; name: string; rewardCoins: number; trait: string | null; rank: number; glyph: string }[];
+  /** Set when this completion is a return after a slip (first completion of the day only). */
+  comeback: { daysAway: number; count: number } | null;
+  /** Set when this completion reached the active chapter's goal. */
+  chapterGoalReached: { id: string; title: string } | null;
 }
 
 async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput, now: Date): Promise<CompletionResult> {
@@ -156,6 +162,8 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
       traitCoins: 0,
       questsCompleted: [],
       badgesUnlocked: [],
+      comeback: null,
+      chapterGoalReached: null,
     };
   }
 
@@ -190,6 +198,19 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     .from(completionLogs)
     .where(and(eq(completionLogs.userId, user.id), gte(completionLogs.createdAt, new Date(now.getTime() - COMBO_WINDOW_MS))));
   const counts = await computeTodayCounts(tx, user, today);
+  const returned = await detectComeback(tx, profile, today, counts.completedCount);
+  profile = returned.profile;
+  const chapter = await activeChapter(tx, user.id);
+  const goalMet = async () =>
+    chapter
+      ? chapterProgress({
+          goalKind: chapter.goalKind as ChapterGoalKind,
+          goalTarget: chapter.goalTarget,
+          baseline: chapter.baseline,
+          current: await chapterCurrent(tx, chapter, await loadStatuses(tx, user.id, today)),
+        }).met
+      : false;
+  const goalMetBefore = await goalMet();
   const ratioAfter = counts.dueCount > 0 ? (counts.completedCount + 1) / counts.dueCount : 1;
 
   const reward = calculateCompletionReward({
@@ -241,6 +262,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   await refreshTodayRecord(tx, user, today);
   const unlocked = await unlockBadges(tx, profile, now);
   profile = unlocked.profile;
+  const reachedGoal = chapter && !goalMetBefore && (await goalMet()) ? { id: chapter.id, title: chapter.title } : null;
 
   const badgeOut = (b: (typeof unlocked.unlocked)[number]) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph });
   return {
@@ -255,6 +277,8 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     traitCoins: trait.coins,
     questsCompleted: finishedQuests.map((q) => ({ id: q.id, title: q.title, rewardXp: q.rewardXp, rewardCoins: q.rewardCoins })),
     badgesUnlocked: [...trait.badges, ...unlocked.unlocked].map(badgeOut),
+    comeback: returned.comeback,
+    chapterGoalReached: reachedGoal,
   };
 }
 

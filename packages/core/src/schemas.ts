@@ -192,3 +192,58 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type LogFocusInput = z.infer<typeof logFocusSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+
+// ---------------------------------------------------------------- growth loop
+
+export const inspirationKindSchema = z.enum(["quote", "image", "person"]);
+export const createInspirationSchema = z
+  .object({
+    kind: inspirationKindSchema,
+    text: z.string().trim().min(1).max(400),
+    author: z.string().trim().max(120).nullable().default(null).transform((v) => (v ? v : null)),
+    imageUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .default(null)
+      .transform((v) => (v ? v : null))
+      .refine((v) => v === null || /^https:\/\//.test(v), { message: "Image links must start with https://" }),
+    traits: traitListSchema.default([]),
+  })
+  .refine((v) => v.kind !== "image" || v.imageUrl, { message: "Add an image link", path: ["imageUrl"] });
+
+export const chapterGoalKindSchema = z.enum(["trait_level", "trait_tier", "completions"]);
+const chapterFields = {
+  title: z.string().trim().min(1).max(120),
+  identity: z.string().trim().max(240).default(""),
+  why: z.string().trim().max(400).default(""),
+  focusTraits: z.array(traitKeySchema).min(1).max(3).transform((list) => Array.from(new Set(list))),
+  goalKind: chapterGoalKindSchema,
+  goalTrait: traitKeySchema.nullable().default(null),
+  goalTarget: z.number().int().min(1).max(1000),
+  dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+};
+export const createChapterSchema = z
+  .object(chapterFields)
+  .refine((v) => v.goalKind === "completions" || v.goalTrait, { message: "Pick the trait for this goal", path: ["goalTrait"] })
+  .refine((v) => v.goalKind !== "trait_tier" || v.goalTarget <= 5, { message: "Tiers go up to 5", path: ["goalTarget"] });
+export const updateChapterSchema = z
+  .object({ title: chapterFields.title, identity: z.string().trim().max(240), why: z.string().trim().max(400), dueOn: chapterFields.dueOn })
+  .partial();
+export const completeChapterSchema = z.object({
+  wentWell: z.string().trim().max(1000).default(""),
+  hard: z.string().trim().max(1000).default(""),
+  carryOver: z.string().trim().max(1000).default(""),
+});
+export const comebackSchema = z.object({
+  habitId: z.string().uuid(),
+  /** Days from today to plan the return (1 = tomorrow). */
+  inDays: z.number().int().min(1).max(14).default(1),
+});
+
+export type CreateInspirationInput = z.infer<typeof createInspirationSchema>;
+export type CreateChapterInput = z.infer<typeof createChapterSchema>;
+export type UpdateChapterInput = z.infer<typeof updateChapterSchema>;
+export type CompleteChapterInput = z.infer<typeof completeChapterSchema>;
+export type ComebackInput = z.infer<typeof comebackSchema>;

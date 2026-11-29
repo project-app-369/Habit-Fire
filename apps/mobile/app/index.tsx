@@ -5,7 +5,7 @@ import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem
 import { colors, type, radius } from "../lib/theme";
 import { useRouter } from "expo-router";
 import { useFocus } from "../lib/focus";
-import { EFFORT_LABEL, getTrait, type Effort } from "@habit-fire/core";
+import { EFFORT_LABEL, LOOP_STAGES, getTrait, type Effort } from "@habit-fire/core";
 
 const BUCKETS = [
   { key: "morning", label: "Morning" },
@@ -46,6 +46,8 @@ export default function TodayScreen() {
       ...res.questsCompleted.map((q) => `quest: ${q.title}`),
       ...res.badgesUnlocked.map((b) => `badge: ${b.name}`),
       res.leveledUp ? `Level ${res.level}!` : null,
+      res.comeback ? `welcome back after ${res.comeback.daysAway} days` : null,
+      res.chapterGoalReached ? `chapter goal reached: ${res.chapterGoalReached.title}` : null,
     ].filter(Boolean);
     flash(`+${res.xpAwarded} XP · +${res.coinsAwarded} coins${extras.length ? `  ·  ${extras.join(" · ")}` : ""}`);
   }
@@ -155,6 +157,8 @@ export default function TodayScreen() {
             <Text style={[styles.stat, { color: colors.info }]}>{profile.streakShields} shields</Text>
           </View>
         </View>
+
+        <LoopCard state={state} busy={busy !== null} onComplete={toggle} onChanged={load} />
 
         {training.length > 0 && (
           <View style={styles.card}>
@@ -307,6 +311,122 @@ function Row({
           <Text style={[styles.meta, { color: colors.coin }]}>Min</Text>
         </Pressable>
       )}
+    </View>
+  );
+}
+
+/** The growth loop: current stage, and the one thing it asks for (comeback, next small step, or a prompt). */
+function LoopCard({ state, busy, onComplete, onChanged }: { state: TodayState; busy: boolean; onComplete: (item: QueueItem, minimum?: boolean) => void; onChanged: () => void }) {
+  const loop = state.loop;
+  const index = LOOP_STAGES.findIndex((s) => s.key === loop.stage);
+  const step = loop.nextStep ? state.queue.find((q) => q.kind === loop.nextStep!.kind && q.id === loop.nextStep!.id) : undefined;
+
+  async function plan(habitId: string) {
+    try {
+      await api("/api/comeback", { body: { habitId, inDays: 1 } });
+      void Haptics.selectionAsync();
+      onChanged();
+    } catch (err) {
+      Alert.alert("Oops", (err as Error).message);
+    }
+  }
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.rowBetween}>
+        <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flex: 1 }}>
+          {LOOP_STAGES.map((s, i) => (
+            <View
+              key={s.key}
+              style={{
+                width: i === index ? 12 : 8,
+                height: i === index ? 12 : 8,
+                borderRadius: 999,
+                backgroundColor: i <= index ? colors.accent : colors.bg,
+                opacity: i < index ? 0.45 : 1,
+                borderWidth: 1,
+                borderColor: i <= index ? colors.accent : colors.line,
+              }}
+            />
+          ))}
+        </View>
+        <Text style={styles.bold}>{LOOP_STAGES[index]?.name}</Text>
+      </View>
+
+      {loop.stage === "resilience" ? (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Text style={styles.bold}>{loop.slip.reason === "streak_lost" ? "The streak paused. You didn't." : `${loop.slip.daysAway} days away. Welcome back.`}</Text>
+          <Text style={styles.muted}>Everything you built is still here. One minimum version rebuilds the rhythm.</Text>
+          {loop.slip.habits.map((h) => {
+            const item = state.queue.find((q) => q.kind === "habit" && q.id === h.id);
+            return (
+              <View key={h.id} style={styles.rowBetween}>
+                <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>
+                  {h.title}
+                </Text>
+                <Pressable style={styles.small} onPress={() => plan(h.id)}>
+                  <Text style={styles.muted}>Tomorrow</Text>
+                </Pressable>
+                {item && !item.done && (
+                  <Pressable style={[styles.small, { backgroundColor: colors.accent, borderColor: colors.accent }]} disabled={busy} onPress={() => onComplete(item, h.minimumValue != null)}>
+                    <Text style={{ color: colors.bg, fontWeight: "700" }}>{h.minimumValue != null ? "Minimum" : "Do it"}</Text>
+                  </Pressable>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ) : loop.stage === "inspiration" || loop.stage === "aspiration" || loop.stage === "achievement" ? (
+        <View style={{ marginTop: 12, gap: 4 }}>
+          <Text style={styles.bold}>
+            {loop.stage === "inspiration" ? "Start with what moves you" : loop.stage === "aspiration" ? "Who are you becoming?" : `Goal reached: ${loop.chapter?.title ?? ""}`}
+          </Text>
+          <Text style={styles.muted}>
+            {loop.stage === "achievement" ? "Review the chapter in the web app to close it and open the next." : "Save inspirations and start a chapter on the Journey page in the web app."}
+          </Text>
+        </View>
+      ) : (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          {loop.chapter && (
+            <View>
+              <View style={styles.rowBetween}>
+                <Text style={styles.text} numberOfLines={1}>
+                  {loop.chapter.title}
+                </Text>
+                <Text style={styles.muted}>
+                  {loop.chapter.progress.value}/{loop.chapter.progress.target}
+                </Text>
+              </View>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.round(loop.chapter.progress.ratio * 100)}%` }]} />
+              </View>
+              {loop.stage === "motivation" && loop.chapter.why ? <Text style={[styles.muted, { marginTop: 6 }]}>Why: {loop.chapter.why}</Text> : null}
+            </View>
+          )}
+          {step ? (
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>NEXT SMALL STEP</Text>
+                <Text style={styles.text} numberOfLines={1}>
+                  {step.title}
+                </Text>
+              </View>
+              {(step.kind === "task" || step.trackingType === "binary") && (
+                <Pressable style={[styles.small, { backgroundColor: colors.accent, borderColor: colors.accent }]} disabled={busy} onPress={() => onComplete(step)}>
+                  <Text style={{ color: colors.bg, fontWeight: "700" }}>Done</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            <Text style={styles.muted}>Everything planned is done.</Text>
+          )}
+        </View>
+      )}
+      {loop.inspiration && loop.stage !== "inspiration" ? (
+        <Text style={[styles.muted, { marginTop: 12, fontStyle: "italic" }]}>
+          “{loop.inspiration.text}”{loop.inspiration.author ? ` · ${loop.inspiration.author}` : ""}
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { createDbClient } from "../client.js";
-import { users } from "../schema.js";
+import { chapters, users } from "../schema.js";
+import { createChapter, createInspiration } from "../services/journey.js";
 import { registerUser } from "../services/auth.js";
 import { createHabit, createProject, createTask } from "../services/crud.js";
 import { seedDemoHistory } from "./history.js";
@@ -58,5 +59,27 @@ if (existing) {
 if (userId && process.env.SEED_HISTORY !== "0") {
   const added = await seedDemoHistory(db, userId);
   console.log(added ? "Back-filled 240 days of demo history" : "Demo history already present");
+}
+if (userId && !(await db.query.chapters.findFirst({ where: eq(chapters.userId, userId) }))) {
+  const quotes = [
+    { kind: "quote" as const, text: "We are what we repeatedly do.", author: "Will Durant", imageUrl: null, traits: ["focus" as const] },
+    { kind: "person" as const, text: "Writes every morning before checking messages, and has done for twenty years.", author: "A writer I admire", imageUrl: null, traits: ["creativity" as const, "focus" as const] },
+    { kind: "quote" as const, text: "You do not rise to the level of your goals. You fall to the level of your systems.", author: "James Clear", imageUrl: null, traits: [] },
+  ];
+  for (const q of quotes) await createInspiration(db, userId, q);
+  const ch = await createChapter(db, userId, {
+    title: "Steady deep worker",
+    identity: "someone who protects two focused hours every weekday",
+    why: "Finish the side project and stop ending days feeling scattered.",
+    focusTraits: ["focus", "knowledge"],
+    goalKind: "completions",
+    goalTrait: null,
+    goalTarget: 60,
+    dueOn: null,
+  });
+  const started = new Date(Date.now() - 24 * 86_400_000).toISOString().slice(0, 10);
+  const due = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  await db.update(chapters).set({ startedOn: started, dueOn: due }).where(eq(chapters.id, ch.id));
+  console.log("Seeded a demo chapter and inspirations");
 }
 await db.$close();

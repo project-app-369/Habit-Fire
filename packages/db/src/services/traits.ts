@@ -16,6 +16,7 @@ import type { Db, Executor } from "../client.js";
 import { badges, completionLogs, habits, playerProfiles, tasks } from "../schema.js";
 import { ensureDayReady, logicalToday, loadUser } from "./day.js";
 import { loadTraitActivity, loadTraitRows, traitStatuses, type TraitRow } from "./progression.js";
+import { activeChapter, traitEvidence } from "./journey.js";
 
 /** Per-day trait XP from the completion log since `from` (inclusive). */
 async function dailyTraitXp(db: Executor, userId: string, from: string): Promise<DayTraitXp[]> {
@@ -59,13 +60,15 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
   const firstMonth = `${recentMonths(today, 6)[0]}-01`;
   const from = firstMonth < addDays(today, -59) ? firstMonth : addDays(today, -59);
 
-  const [days, rows, activity, owned, habitList, openTasks] = await Promise.all([
+  const [days, rows, activity, owned, habitList, openTasks, evidence, chapter] = await Promise.all([
     dailyTraitXp(db, userId, from),
     loadTraitRows(db, userId),
     loadTraitActivity(db, userId, today),
     db.query.badges.findMany({ where: eq(badges.userId, userId) }),
     db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)) }),
     db.query.tasks.findMany({ where: and(eq(tasks.userId, userId), eq(tasks.status, "today")) }),
+    traitEvidence(db, userId),
+    activeChapter(db, userId),
   ]);
 
   const statuses = traitStatuses(rows, activity, today);
@@ -100,6 +103,8 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
       months: insight.months,
       trend: insight.trend,
       recentShare: insight.recentShare,
+      evidence: evidence[def.key],
+      inChapter: chapter?.focusTraits.includes(def.key) ?? false,
       badgesEarned: TIERS.filter((t) => t.index > 0 && ownedKeys.has(`tier:${def.key}:${t.index}`)).length,
       trainedBy: [
         ...habitList.filter((h) => h.traits.includes(def.key)).map((h) => ({ kind: "habit" as const, id: h.id, title: h.title, icon: h.icon })),
@@ -115,6 +120,7 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
     ranking: insights.ranking,
     totalXp: profile.totalXp,
     appearance: { ...appearance, pattern: profile.activePattern },
+    chapter: chapter ? { id: chapter.id, title: chapter.title, focusTraits: chapter.focusTraits } : null,
     tiers: TIERS.map((t) => ({ index: t.index, name: t.name, minLevel: t.minLevel, activeDays28: t.activeDays28, consistentWeeks: t.consistentWeeks, rewardCoins: t.rewardCoins })),
     traits,
   };

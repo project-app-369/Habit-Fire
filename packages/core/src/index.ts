@@ -11,3 +11,4 @@ export * from "./catalog.js";
 export * from "./quests.js";
 export * from "./tasks.js";
 export * from "./art.js";
+export * from "./loop.js";

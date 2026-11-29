@@ -76,7 +76,7 @@ Every tab uses the same few recipes (apps/web/src/app/globals.css, "Design syste
 
 ## Motion (Remotion)
 
-`packages/motion` holds the Remotion compositions: `LevelUp`, `TraitLevelUp`, `Evolution`, `PerfectDay`, `StreakMilestone` (in-app celebrations) and `Promo` (a square clip of a trait radar growing). They use the same trait icons and tier emblems as the app.
+`packages/motion` holds the Remotion compositions: `LevelUp`, `TraitLevelUp`, `Evolution`, `PerfectDay`, `StreakMilestone`, `ChapterComplete`, `Comeback` (in-app celebrations, played only at milestones) and `Promo` (a square clip of a trait radar growing). They use the same trait icons and tier emblems as the app.
 
 - In the web app they play with `@remotion/player`, loaded on demand, so pages do not ship Remotion until something is celebrated. Reduce motion shows a toast instead.
 - Preview and edit: `pnpm --filter @habit-fire/motion studio`.
@@ -101,7 +101,11 @@ Every tab uses the same few recipes (apps/web/src/app/globals.css, "Design syste
 | Insights | Month-by-month XP per trait (6 months, current month projected), 30-day trend vs the previous 30, radar of all traits | `core/src/insights.ts`, `db/src/services/traits.ts` |
 | Background | Blend of up to 3 trait colours from 60-day decayed XP plus lifetime XP; intensity follows the trend | `insights.ts` (`computeAppearance`) |
 | Rewards | Background patterns, streak shields and soundscapes, bought with coins | `core/src/catalog.ts` |
-| Badges | 14 milestones plus one evolution badge per trait and tier | `catalog.ts` |
+| Badges | 18 milestones (including chapters and comebacks) plus one evolution badge per trait and tier | `catalog.ts` |
+| Growth loop | Inspiration → Aspiration → Motivation → Discipline → Resilience → Persistence → Acceleration → Goal achieved, then the next chapter. The current stage is derived from today's state, never stored | `core/src/loop.ts`, `db/src/services/journey.ts` |
+| Chapters | One active chapter: who you are becoming, 1–3 focus traits, a goal (trait level, evolution tier or completions) and an optional deadline. Reaching it plus a short review pays 150 coins | `loop.ts`, `journey.ts` |
+| Slips & comebacks | 3+ days with no completion, or a broken streak, is a slip: Today offers the minimum version or a planned return. The first completion after it counts as a comeback (once per day) | `loop.ts`, `journey.ts`, `completions.ts` |
+| Acceleration | A habit done in full on 80%+ of its due days for 21 days gets a level-up offer: measured targets about +25%, binary habits one effort step. Accepting or "not now" waits another 21 days | `loop.ts` |
 | Task hygiene | Scheduled tasks move into Today on their date; tasks untouched 14 days expire (and can be restored) | `day.ts` |
 
 All rewards are computed on the server inside one transaction per completion, with an idempotency key, so double taps and retries never double-count.
@@ -125,6 +129,11 @@ All endpoints are under `/api`, return JSON, and accept either the `hf_session` 
 | `GET/POST /projects`, `DELETE /projects/:id` | Projects |
 | `POST /completions`, `DELETE /completions` | Complete or undo (today only) |
 | `GET /shop`, `POST /shop/purchase`, `POST /shop/equip` | Rewards (coins, patterns) |
+| `GET /journey` | Growth loop stage, active and past chapters, inspiration wall, persistence stats |
+| `GET/POST /inspirations`, `DELETE /inspirations/:id` | Inspiration wall |
+| `POST /chapters`, `PATCH/DELETE /chapters/:id`, `POST /chapters/:id/complete` | Chapters: create, edit, close early, complete with a review |
+| `POST/DELETE /habits/:id/level-up` | Accept or postpone an acceleration offer |
+| `POST /comeback` | Plan a return to a habit (creates a light scheduled task) |
 
 ## Deploying
 

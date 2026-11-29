@@ -7,6 +7,8 @@ export { TraitLevelUp, type TraitLevelUpProps } from "./compositions/TraitLevelU
 export { Evolution, type EvolutionProps } from "./compositions/Evolution";
 export { PerfectDay, type PerfectDayProps } from "./compositions/PerfectDay";
 export { StreakMilestone, type StreakMilestoneProps } from "./compositions/StreakMilestone";
+export { ChapterComplete, type ChapterCompleteProps } from "./compositions/ChapterComplete";
+export { Comeback, type ComebackProps } from "./compositions/Comeback";
 export { Promo, type PromoProps } from "./compositions/Promo";
 export { C as motionColors } from "./theme";
 

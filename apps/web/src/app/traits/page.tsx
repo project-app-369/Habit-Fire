@@ -67,6 +67,11 @@ export default function TraitsPage() {
               <div>
                 <h2 className="eyebrow">Trait profile</h2>
                 <p className="mt-1 text-xs text-zinc-400">{data.appearance.caption}</p>
+                {data.chapter && (
+                  <Link href="/journey" className="mt-1 block text-xs text-accent hover:underline">
+                    Chapter: {data.chapter.title}
+                  </Link>
+                )}
               </div>
               <TrendBadge trend={data.overall} />
             </div>
@@ -133,7 +138,10 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
         <TraitEmblem trait={t.key} tier={t.tier} size={48} locked={t.xp === 0} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium text-zinc-100">{def.name}</span>
+            <span className="font-medium text-zinc-100">
+              {def.name}
+              {t.inChapter && <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">Chapter focus</span>}
+            </span>
             <TrendBadge trend={t.trend} compact />
           </div>
           <p className="text-[11px] text-zinc-500">
@@ -193,6 +201,37 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
               </div>
             ) : (
               <p className="text-xs text-coin">Fully evolved. Master tier reached.</p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2">
+            <h3 className="meta">Evidence</h3>
+            {t.evidence.completions === 0 ? (
+              <p className="mt-1 text-xs text-zinc-500">No actions yet. Your first completion that trains {def.short} will show here.</p>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-zinc-200">
+                  <span className="stat-value">{t.evidence.completions}</span> actions on <span className="stat-value">{t.evidence.activeDays}</span> days
+                  {t.evidence.returns > 0 && (
+                    <span className="text-xs text-zinc-500">
+                      {" "}
+                      · came back {t.evidence.returns} time{t.evidence.returns === 1 ? "" : "s"} after a week away
+                    </span>
+                  )}
+                  {t.evidence.minimumCompletions > 0 && <span className="text-xs text-zinc-500"> · {t.evidence.minimumCompletions} minimum days kept it alive</span>}
+                </p>
+                <ul className="mt-1.5 grid gap-1">
+                  {t.evidence.recent.map((r, i) => (
+                    <li key={`${r.date}-${i}`} className="flex items-center gap-2 text-xs text-zinc-400">
+                      <span className="w-12 shrink-0 tabular-nums text-zinc-500">{r.date.slice(5)}</span>
+                      {r.icon && <ItemIcon icon={r.icon} className="text-sm" />}
+                      <span className="min-w-0 flex-1 truncate text-zinc-300">{r.title}</span>
+                      {r.isMinimum && <span className="text-zinc-500">minimum</span>}
+                      <span className="shrink-0 tabular-nums text-[color:var(--trait)]">+{r.xp}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </div>
 

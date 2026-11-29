@@ -75,7 +75,7 @@ describe("catalog & badges", () => {
   });
 
   it("unlocks only new badges", () => {
-    const stats = { level: 5, longestStreak: 8, totalTasksCompleted: 1, totalHabitCompletions: 0, completeDays: 0, questsCompleted: 0, traitsDeveloped: 3, highestTier: 1 };
+    const stats = { level: 5, longestStreak: 8, totalTasksCompleted: 1, totalHabitCompletions: 0, completeDays: 0, questsCompleted: 0, traitsDeveloped: 3, highestTier: 1, chaptersCompleted: 0, comebacks: 0 };
     const keys = findNewBadges(stats, ["first_step"]).map((a) => a.key);
     expect(keys).toEqual(["streak_7", "level_5", "balanced_3"]);
   });

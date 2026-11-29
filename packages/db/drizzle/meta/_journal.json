@@ -15,6 +15,13 @@
       "when": 1795848771241,
       "tag": "0001_tasks_pomodoro",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795920245276,
+      "tag": "0002_item_icons",
+      "breakpoints": true
     }
   ]
 }

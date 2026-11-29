@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
+import { IconRow, Wheel, range } from "../lib/Wheel";
 import {
   CLOSED_LISTS,
   REPEAT_LABELS,
@@ -283,6 +284,7 @@ export default function TasksScreen() {
                     </Pressable>
                     <Pressable style={{ flex: 1, gap: 3 }} onPress={() => setSelectedId(t.id)}>
                       <Text style={[styles.text, done && { textDecorationLine: "line-through" }]} numberOfLines={1}>
+                        {t.icon ? `${t.icon} ` : ""}
                         {t.isMit ? "⭐ " : ""}
                         {t.title}
                       </Text>
@@ -430,6 +432,10 @@ function TaskSheet({
             multiline
             maxLength={200}
           />
+          <View style={{ gap: 6 }}>
+            <Text style={styles.label}>ICON (OPTIONAL)</Text>
+            <IconRow value={t.icon} onChange={(icon) => onPatch(t, { icon })} />
+          </View>
 
           <View style={styles.block}>
             <View style={styles.rowBetween}>
@@ -438,28 +444,16 @@ function TaskSheet({
                 {t.completedPomodoros}/{t.estimatedPomodoros} · {t.pomodoroMinutes} min each
               </Text>
             </View>
-            <View style={[styles.rowBetween, { marginTop: 10 }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <Pressable style={styles.small} onPress={() => onPatch(t, { estimatedPomodoros: Math.max(0, t.estimatedPomodoros - 1) })}>
-                  <Text style={styles.text}>−</Text>
-                </Pressable>
-                <Text style={[styles.bold, { fontSize: 18 }]}>{t.estimatedPomodoros}</Text>
-                <Pressable style={styles.small} onPress={() => onPatch(t, { estimatedPomodoros: Math.min(50, t.estimatedPomodoros + 1) })}>
-                  <Text style={styles.text}>+</Text>
-                </Pressable>
+            <View style={[styles.rowBetween, { marginTop: 10, alignItems: "flex-end" }]}>
+              <View style={{ flex: 1, flexDirection: "row", gap: 10, marginRight: 10 }}>
+                <Wheel label="ESTIMATE" unit="🍅" value={t.estimatedPomodoros} values={range(0, 50, 1, [t.estimatedPomodoros])} onChange={(v) => onPatch(t, { estimatedPomodoros: v })} />
+                <Wheel label="LENGTH" unit="min" value={t.pomodoroMinutes} values={range(5, 120, 5, [t.pomodoroMinutes])} onChange={(v) => onPatch(t, { pomodoroMinutes: v })} />
               </View>
               {!closed && (
                 <Pressable style={styles.primary} onPress={() => onFocus(t)}>
                   <Text style={styles.primaryText}>▶ Start focus</Text>
                 </Pressable>
               )}
-            </View>
-            <View style={{ flexDirection: "row", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-              {[15, 25, 30, 45, 50].map((m) => (
-                <Pressable key={m} onPress={() => onPatch(t, { pomodoroMinutes: m })} style={[styles.pill, t.pomodoroMinutes === m && styles.pillOn]}>
-                  <Text style={[styles.meta, t.pomodoroMinutes === m && { color: colors.ember }]}>{m}m</Text>
-                </Pressable>
-              ))}
             </View>
           </View>
 

@@ -40,15 +40,20 @@ import {
 } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
-import { GameArt, attrKey } from "@/components/GameArt";
+import { GameArt } from "@/components/GameArt";
+import { Segmented } from "@/components/ui/Segmented";
+import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
-import { EstimatePicker, PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
+import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
 
 type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
+
+const ESTIMATE_OPTIONS = numberOptions(numberRange(0, 20), (n) => (n === 0 ? "–" : String(n)));
 
 const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: string }>>> = {
   today: Sun,
@@ -491,6 +496,7 @@ function ListNav({
 function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: string; projects: Project[]; onCreated: (t: Task) => void }) {
   const toast = useToast();
   const [title, setTitle] = useState("");
+  const [icon, setIcon] = useState<string | null>(null);
   const [estimate, setEstimate] = useState(0);
   const [priority, setPriority] = useState(0);
   /** undefined = follow the list's default date; "" = explicitly no date. */
@@ -516,6 +522,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
       const res = await api<{ task: Task }>("/api/tasks", {
         body: {
           title: parsed.title,
+          icon,
           status: "inbox",
           priority: parsed.priority ?? shownPriority,
           estimatedPomodoros: parsed.pomodoros ?? estimate,
@@ -526,6 +533,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
       });
       onCreated(res.task);
       setTitle("");
+      setIcon(null);
       setEstimate(0);
       setPriority(0);
       setDay(undefined);
@@ -541,8 +549,8 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
 
   return (
     <form onSubmit={submit} className="card flex flex-col gap-2 p-2.5 sm:p-3">
+      <IconField value={icon} onChange={setIcon} compact>
       <div className="flex items-center gap-2">
-        <Plus className="ml-1 h-4 w-4 shrink-0 text-ember" />
         <input
           className="input border-transparent bg-transparent px-1 focus:border-transparent"
           placeholder={`Add task to "${target}"`}
@@ -556,16 +564,36 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
           <Check className="h-4 w-4" />
         </button>
       </div>
+      </IconField>
       {(expanded || title) && (
         <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-slag pt-2" data-no-swipe>
-          <EstimatePicker value={estimate} onChange={setEstimate} />
-          <div className="flex items-center gap-1.5">
-            <select className="input w-auto py-1 text-xs" value={effectiveDay} onChange={(e) => setDay(e.target.value)} aria-label="Due date">
-              <option value="">No date</option>
-              <option value={quickDays[0]}>Today</option>
-              <option value={quickDays[1]}>Tomorrow</option>
-              <option value={quickDays[2]}>Next week</option>
-            </select>
+          <div className="flex w-full items-center gap-2">
+            <span className="shrink-0 text-xs text-zinc-400">Estimate</span>
+            <WheelPicker
+              orientation="horizontal"
+              ariaLabel="Pomodoro estimate"
+              unit="🍅"
+              itemSize={48}
+              className="min-w-0 flex-1"
+              value={estimate}
+              options={ESTIMATE_OPTIONS}
+              onChange={setEstimate}
+            />
+          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-sm">
+            <Segmented
+              ariaLabel="Due date"
+              size="sm"
+              className="min-w-0 flex-1"
+              value={quickDays.includes(effectiveDay) ? effectiveDay : ""}
+              options={[
+                { value: "", label: "None", title: "No date" },
+                { value: quickDays[0]!, label: "Today" },
+                { value: quickDays[1]!, label: "Tmrw", title: "Tomorrow" },
+                { value: quickDays[2]!, label: "+7d", title: "Next week" },
+              ]}
+              onChange={setDay}
+            />
             <button
               type="button"
               onClick={() => setPriority((p) => ((p || defaultPriority) + 1) % 4)}
@@ -628,7 +656,7 @@ function TaskRow({
       </button>
       <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
         <span className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
-          <GameArt name={attrKey(t.attributeTag)} size={22} className="-my-1 shrink-0" />
+          <ItemIcon icon={t.icon} className="text-base" />
           {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-gold text-gold" />}
           <span className="truncate">{t.title}</span>
         </span>

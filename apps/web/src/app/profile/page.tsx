@@ -5,10 +5,13 @@ import { Flame as FlameIcon, Lock, LogOut } from "lucide-react";
 import type { FlameStage } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { Flame } from "@/components/Flame";
+import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { GameArt, HERO_FOR, artEntry, attrKey, cinderKey, topAttribute } from "@/components/GameArt";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
+
+const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
 
 const STAGE_COLOR: Record<string, string> = {
   cold_ash: "#26272f",
@@ -258,13 +261,7 @@ function Settings({ data, onSaved }: { data: ProfileData; onSaved: (u: ProfileDa
       </label>
       <label className="flex flex-col gap-1 text-xs text-zinc-400">
         New day starts at
-        <select className="input" value={dayResetHour} onChange={(e) => setDayResetHour(Number(e.target.value))}>
-          {Array.from({ length: 24 }, (_, h) => (
-            <option key={h} value={h}>
-              {String(h).padStart(2, "0")}:00
-            </option>
-          ))}
-        </select>
+        <WheelPicker rows={3} ariaLabel="New day starts at" value={dayResetHour} options={DAY_HOURS} onChange={setDayResetHour} />
       </label>
       <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">Save settings</button>
     </form>

@@ -78,6 +78,8 @@ export const habits = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    /** Emoji the user picked to show before the title; null = no icon. */
+    icon: text("icon"),
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
     targetValue: integer("target_value").notNull().default(1),
@@ -119,6 +121,8 @@ export const tasks = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
     title: text("title").notNull(),
+    /** Emoji the user picked to show before the title; null = no icon. */
+    icon: text("icon"),
     notes: text("notes"),
     status: text("status").notNull().default("inbox"),
     difficultyTier: text("difficulty_tier").notNull().default("ember"),

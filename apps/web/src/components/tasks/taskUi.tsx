@@ -52,34 +52,9 @@ export function PomodoroDots({ done, estimate, max = 8, size = "sm" }: { done: n
   );
 }
 
-/** Tappable tomato scale used to set an estimate (tap the same dot again to clear). */
-export function EstimatePicker({ value, onChange, max = 8 }: { value: number; onChange: (n: number) => void; max?: number }) {
-  return (
-    <div className="flex items-center gap-1" role="radiogroup" aria-label="Pomodoro estimate" data-no-swipe>
-      {Array.from({ length: max }, (_, i) => {
-        const n = i + 1;
-        const on = n <= value;
-        return (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={n === value}
-            aria-label={`${n} pomodoro${n > 1 ? "s" : ""}`}
-            onClick={() => onChange(n === value ? 0 : n)}
-            className="tap flex items-center justify-center rounded-full p-0.5 sm:p-1"
-          >
-            <span className={`block h-4 w-4 rounded-full transition-all ${on ? "scale-100 bg-ember shadow-[0_0_8px_rgb(255_107_44/0.5)]" : "scale-90 border border-zinc-600"}`} />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export type TaskPatch = Partial<
   Pick<
     Task,
-    "title" | "notes" | "status" | "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "dueAt" | "reminderAt" | "repeatRule" | "tags" | "subtasks" | "isMit" | "projectId" | "difficultyTier" | "attributeTag"
+    "title" | "icon" | "notes" | "status" | "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "dueAt" | "reminderAt" | "repeatRule" | "tags" | "subtasks" | "isMit" | "projectId" | "difficultyTier" | "attributeTag"
   >
 >;

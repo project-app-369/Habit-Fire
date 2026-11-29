@@ -100,6 +100,7 @@ async function spawnNextOccurrence(tx: Tx, user: UserRow, task: typeof tasks.$in
     userId: task.userId,
     projectId: task.projectId,
     title: task.title,
+    icon: task.icon,
     notes: task.notes,
     status: "scheduled",
     difficultyTier: task.difficultyTier,

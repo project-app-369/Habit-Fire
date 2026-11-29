@@ -109,7 +109,7 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
     runs,
     habits: habitList
       .filter((h) => !h.isArchived || days.some((d) => d.habitIds.includes(h.id) || h.id in d.focusByHabit))
-      .map((h) => ({ id: h.id, title: h.title, trackingType: h.trackingType, attributeTag: h.attributeTag, isArchived: h.isArchived })),
+      .map((h) => ({ id: h.id, title: h.title, icon: h.icon, trackingType: h.trackingType, attributeTag: h.attributeTag, isArchived: h.isArchived })),
     streaks: {
       daily: { current: daily, longest: Math.max(profile.longestStreak, daily), shields: profile.streakShields },
       weekly: computePeriodStreak(activeDates, today, "week", DEFAULT_WEEKLY_TARGET),

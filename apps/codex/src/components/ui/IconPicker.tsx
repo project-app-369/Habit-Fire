@@ -1,7 +1,58 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ImagePlus, X } from "lucide-react";
+import {
+  ImagePlus,
+  X,
+  BookOpen,
+  Dumbbell,
+  Brain,
+  Target,
+  Heart,
+  Droplets,
+  Moon,
+  Sun,
+  Leaf,
+  Code,
+  Music,
+  Palette,
+  Coffee,
+  Bike,
+  Flame,
+  Star,
+} from "lucide-react";
+const FLAT_ICONS = {
+  book: BookOpen,
+  gym: Dumbbell,
+  brain: Brain,
+  aim: Target,
+  heart: Heart,
+  water: Droplets,
+  moon: Moon,
+  sun: Sun,
+  leaf: Leaf,
+  code: Code,
+  music: Music,
+  art: Palette,
+  cup: Coffee,
+  bike: Bike,
+  fire: Flame,
+  star: Star,
+};
+const ICON_COLORS = [
+  "#c084fc",
+  "#60a5fa",
+  "#34d399",
+  "#fbbf24",
+  "#fb7185",
+  "#fb923c",
+];
+function flatParts(value?: string | null) {
+  const match = /^f:([a-z]{1,5}):(#[0-9a-f]{6})$/i.exec(value ?? "");
+  return match && match[1]! in FLAT_ICONS
+    ? { key: match[1] as keyof typeof FLAT_ICONS, color: match[2]! }
+    : null;
+}
 /** Emoji offered in the picker. Nothing is assigned automatically: the user picks one, or none. */
 export const ICON_GROUPS: {
   name: string;
@@ -88,6 +139,19 @@ export function ItemIcon({
 }) {
   const { t: tx, localeTag } = useLocale();
   if (!icon) return null;
+  const flat = flatParts(icon);
+  if (flat) {
+    const Icon = FLAT_ICONS[flat.key];
+    return (
+      <span
+        className={`item-icon ${className}`}
+        aria-hidden
+        style={{ color: flat.color }}
+      >
+        <Icon size={22} strokeWidth={2} />
+      </span>
+    );
+  }
   return (
     <span className={`item-icon ${className}`} aria-hidden>
       {icon}
@@ -112,6 +176,10 @@ export function IconField({
   const { t: tx, localeTag } = useLocale();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
+  const [mode, setMode] = useState<"flat" | "emoji">("flat");
+  const [color, setColor] = useState(
+    flatParts(value)?.color ?? ICON_COLORS[0]!,
+  );
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -134,12 +202,12 @@ export function IconField({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={value ? `Icon ${value}. Change icon` : "Choose an icon"}
-          title={value ? "Change icon" : "Choose an icon (optional)"}
+          aria-label={tx(value ? "Change icon" : "Choose an icon")}
+          title={tx(value ? "Change icon" : "Choose an icon (optional)")}
           className={`icon-trigger ${compact ? "icon-trigger-sm" : ""} ${value ? "" : "icon-trigger-empty"} ${open ? "icon-trigger-open" : ""}`}
         >
           {value ? (
-            <span className="text-xl leading-none">{value}</span>
+            <ItemIcon icon={value} className="text-xl leading-none" />
           ) : (
             <ImagePlus className="h-4 w-4" />
           )}
@@ -167,49 +235,118 @@ export function IconField({
               <LocaleText text={" No icon"} />
             </button>
           </div>
-          {ICON_GROUPS.map((g) => (
-            <div key={g.name} className="flex flex-col gap-1">
-              <span className="meta">{g.name}</span>
-              <div className="icon-grid">
-                {g.icons.map((ic) => (
+          <div
+            className="flex gap-2"
+            role="group"
+            aria-label={tx("Icon style")}
+          >
+            {(["flat", "emoji"] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="btn btn-ghost"
+                aria-pressed={mode === kind}
+                onClick={() => setMode(kind)}
+              >
+                {tx(kind === "flat" ? "Flat icons" : "Emoji")}
+              </button>
+            ))}
+          </div>
+          {mode === "flat" && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                {ICON_COLORS.map((hex) => (
                   <button
-                    key={ic}
+                    key={hex}
                     type="button"
-                    aria-pressed={value === ic}
-                    aria-label={ic}
-                    onClick={() => pick(ic)}
-                    className={`icon-cell ${value === ic ? "icon-cell-on" : ""}`}
+                    className="icon-color"
+                    style={{ background: hex }}
+                    aria-label={`${tx("Icon color")} ${hex}`}
+                    aria-pressed={color === hex}
+                    onClick={() => {
+                      setColor(hex);
+                      const flat = flatParts(value);
+                      if (flat) onChange(`f:${flat.key}:${hex}`);
+                    }}
+                  />
+                ))}
+                <label className="meta flex items-center gap-2">
+                  {tx("Custom color")}
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={(e) => {
+                      setColor(e.target.value);
+                      const flat = flatParts(value);
+                      if (flat) onChange(`f:${flat.key}:${e.target.value}`);
+                    }}
+                    aria-label={tx("Custom color")}
+                  />
+                </label>
+              </div>
+              <div className="icon-grid">
+                {Object.entries(FLAT_ICONS).map(([key, Icon]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`icon-cell ${flatParts(value)?.key === key ? "icon-cell-on" : ""}`}
+                    style={{ color }}
+                    aria-label={tx(`Icon: ${key}`)}
+                    aria-pressed={flatParts(value)?.key === key}
+                    onClick={() => pick(`f:${key}:${color}`)}
                   >
-                    {ic}
+                    <Icon size={24} />
                   </button>
                 ))}
               </div>
+            </>
+          )}
+          {mode === "emoji" &&
+            ICON_GROUPS.map((g) => (
+              <div key={g.name} className="flex flex-col gap-1">
+                <span className="meta">{tx(g.name)}</span>
+                <div className="icon-grid">
+                  {g.icons.map((ic) => (
+                    <button
+                      key={ic}
+                      type="button"
+                      aria-pressed={value === ic}
+                      aria-label={ic}
+                      onClick={() => pick(ic)}
+                      className={`icon-cell ${value === ic ? "icon-cell-on" : ""}`}
+                    >
+                      {ic}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          {mode === "emoji" && (
+            <div className="flex items-center gap-2">
+              <input
+                className="input py-1"
+                placeholder={tx("Or type any emoji")}
+                value={custom}
+                maxLength={16}
+                onChange={(e) => setCustom(e.target.value)}
+                onKeyDown={(e) => {
+                  // This panel sits inside other forms: Enter picks the icon instead of submitting them.
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  if (custom.trim()) pick(custom.trim());
+                }}
+                aria-label={tx("Custom icon")}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost shrink-0"
+                disabled={!custom.trim()}
+                onClick={() => custom.trim() && pick(custom.trim())}
+              >
+                <LocaleText text={"Use"} />
+              </button>
             </div>
-          ))}
-          <div className="flex items-center gap-2">
-            <input
-              className="input py-1"
-              placeholder={tx("Or type any emoji")}
-              value={custom}
-              maxLength={16}
-              onChange={(e) => setCustom(e.target.value)}
-              onKeyDown={(e) => {
-                // This panel sits inside other forms: Enter picks the icon instead of submitting them.
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                if (custom.trim()) pick(custom.trim());
-              }}
-              aria-label={tx("Custom icon")}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost shrink-0"
-              disabled={!custom.trim()}
-              onClick={() => custom.trim() && pick(custom.trim())}
-            >
-              <LocaleText text={"Use"} />
-            </button>
-          </div>
+          )}
         </div>
       )}
     </div>

@@ -142,7 +142,7 @@ export function FocusDock() {
               type="button"
               className="tap rounded-full p-2 text-zinc-300 hover:bg-base"
               onClick={running ? f.pause : f.resume}
-              aria-label={running ? "Pause" : "Start"}
+              aria-label={tx(running ? "Pause" : "Start")}
             >
               {running ? (
                 <Pause className="h-5 w-5" />
@@ -237,7 +237,7 @@ export function FocusDock() {
                 type="button"
                 className={`btn h-16 w-16 rounded-full p-0 ${isBreak ? "bg-info text-base" : "btn-primary"}`}
                 onClick={running ? f.pause : f.resume}
-                aria-label={running ? "Pause" : "Start"}
+                aria-label={tx(running ? "Pause" : "Start")}
               >
                 {running ? (
                   <Pause className="h-7 w-7" />
@@ -249,7 +249,7 @@ export function FocusDock() {
                 type="button"
                 className="btn btn-ghost h-12 w-12 rounded-full p-0"
                 onClick={f.skip}
-                aria-label={isBreak ? "Skip break" : "Skip to break"}
+                aria-label={tx(isBreak ? "Skip break" : "Skip to break")}
               >
                 <SkipForward className="h-5 w-5" />
               </button>

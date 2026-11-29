@@ -1,16 +1,7 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import {
-  Archive,
-  ArchiveRestore,
-  Pencil,
-  Play,
-  Plus,
-  Timer,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import {
   EFFORTS,
   EFFORT_LABEL,
@@ -24,24 +15,23 @@ import {
   type WeekdayKey,
 } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
-import { ComboOverview } from "@/components/ascend/ComboOverview";
-import { SubNav } from "@/components/SubNav";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { TraitChips, TraitPicker } from "@/components/traits/TraitPicker";
+import { HabitLibrary } from "@/components/habits/HabitLibrary";
+import { TraitPicker } from "@/components/traits/TraitPicker";
 import { useToast } from "@/components/Toasts";
-import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
+import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
 import {
   WheelPicker,
   numberOptions,
   numberRange,
 } from "@/components/ui/WheelPicker";
-import { IconField, ItemIcon } from "@/components/ui/IconPicker";
+import { IconField } from "@/components/ui/IconPicker";
 import { api, type Habit } from "@/lib/api";
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 const TRACKING = ["binary", "counter", "duration"] as const;
 interface FormState {
   title: string;
+  notes: string;
   icon: string | null;
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
@@ -56,6 +46,7 @@ interface FormState {
 }
 const EMPTY: FormState = {
   title: "",
+  notes: "",
   icon: null,
   days: [...WEEKDAYS],
   trackingType: "binary",
@@ -70,6 +61,7 @@ const EMPTY: FormState = {
 function toForm(h: Habit): FormState {
   return {
     title: h.title,
+    notes: h.notes ?? "",
     icon: h.icon,
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: h.trackingType as FormState["trackingType"],
@@ -82,21 +74,14 @@ function toForm(h: Habit): FormState {
     estimatedPomodoros: h.estimatedPomodoros,
   };
 }
-function frequencyLabel(rule: string) {
-  const days = parseFrequencyRule(rule);
-  return days.length === 7
-    ? "Every day"
-    : days.map((d) => d[0]!.toUpperCase() + d.slice(1)).join(", ");
-}
 export default function HabitsPage() {
   const { t: tx, localeTag } = useLocale();
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
-  const [showArchived, setShowArchived] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const toast = useToast();
-  const focus = useFocus();
   const load = useCallback(async () => {
     const res = await api<{
       habits: Habit[];
@@ -119,6 +104,7 @@ export default function HabitsPage() {
     setSaving(true);
     const body = {
       title: form.title,
+      notes: form.notes,
       icon: form.icon,
       frequencyRule:
         form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
@@ -153,8 +139,6 @@ export default function HabitsPage() {
         body: { isArchived },
       });
       await load();
-    } catch (e) {
-      toast("error", (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -166,27 +150,27 @@ export default function HabitsPage() {
       )
     )
       return;
-    await api(`/api/habits/${h.id}`, { method: "DELETE" }).catch((e) =>
-      toast("error", e.message),
-    );
+    await api(`/api/habits/${h.id}`, { method: "DELETE" });
     await load();
   }
-  const visible = (habits ?? []).filter((h) => h.isArchived === showArchived);
+
   return (
     <AppShell
       actions={
         <ShellAction
           tone="primary"
+          label="New habit"
+          className="habit-create-action"
           onClick={() => {
             setForm(EMPTY);
             setEditing("new");
           }}
         >
-          <Plus /> New habit
+          <Plus />
+          <span className="hidden sm:inline">{tx("New habit")}</span>
         </ShellAction>
       }
     >
-      {!editing && <ComboOverview />}
       {editing && (
         <form onSubmit={save} className="card flex flex-col gap-3 p-4">
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
@@ -197,9 +181,11 @@ export default function HabitsPage() {
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                aria-label={tx("Close")}
+                className="btn btn-ghost"
+                aria-label={tx("Back to habits")}
               >
-                <X className="h-4 w-4 text-zinc-400" />
+                <ArrowLeft className="h-4 w-4" />
+                {tx("Back")}
               </button>
             </div>
             <IconField
@@ -249,17 +235,26 @@ export default function HabitsPage() {
                             : [...form.days, d],
                         })
                       }
-                      aria-label={d}
+                      aria-label={tx(d)}
                       className={`seg-btn ${on ? "seg-on" : ""}`}
                     >
-                      <span className="sm:hidden">{d.slice(0, 2)}</span>
-                      <span className="hidden sm:inline">{d}</span>
+                      <span>{tx(d)}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
+            <label className="journey-field">
+              {tx("Notes")}
+              <textarea
+                className="input min-h-24"
+                maxLength={5000}
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder={tx("Notes for this habit")}
+              />
+            </label>
             <TraitPicker
               value={form.traits}
               onChange={(traits) => setForm({ ...form, traits })}
@@ -398,161 +393,17 @@ export default function HabitsPage() {
         </form>
       )}
 
-      <SubNav
-        label={tx("Habit status")}
-        items={[
-          {
-            key: "active",
-            label: "Active",
-            count: (habits ?? []).filter((h) => !h.isArchived).length,
-          },
-          {
-            key: "archived",
-            label: "Archived",
-            count: (habits ?? []).filter((h) => h.isArchived).length,
-          },
-        ]}
-        value={showArchived ? "archived" : "active"}
-        onChange={(k) => setShowArchived(k === "archived")}
+      <HabitLibrary
+        habits={habits}
+        editing={!!editing}
+        refresh={load}
+        onEdit={(h) => {
+          setForm(toForm(h));
+          setEditing(h.id);
+        }}
+        onArchive={setArchived}
+        onRemove={remove}
       />
-
-      {habits === null ? (
-        <div className="skeleton h-40" />
-      ) : visible.length === 0 ? (
-        <EmptyState
-          glyph={showArchived ? "scroll" : "repeat"}
-          title={showArchived ? "No archived habits" : "Start your first habit"}
-        >
-          {showArchived
-            ? tx("Habits you archive rest here and can be restored any time.")
-            : tx(
-                "Start with one small daily habit and pick the traits it builds. Every completion adds XP to them.",
-              )}
-        </EmptyState>
-      ) : (
-        <ul className="stagger grid gap-2 lg:grid-cols-2">
-          {visible.map((h) => {
-            const today = focus.summary?.byEntity[`habit:${h.id}`];
-            const running = focus.timer?.target?.id === h.id;
-            return (
-              <li
-                key={h.id}
-                className={`card lift flex min-w-0 items-center justify-between gap-2 sm:gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "card-active" : ""}`}
-              >
-                <div className={`min-w-0 flex-1 ${h.icon ? "" : "pl-1"}`}>
-                  <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                    <ItemIcon
-                      icon={h.icon}
-                      className={`text-xl ${h.isArchived ? "opacity-40 grayscale" : ""}`}
-                    />
-                    <span className="truncate">{h.title}</span>
-                  </p>
-                  <p className="meta flex flex-wrap items-center gap-x-1.5">
-                    <TraitChips traits={h.traits} size={12} />
-                    {frequencyLabel(h.frequencyRule)} · {h.timeBucket} ·{" "}
-                    {EFFORT_LABEL[h.effort as Effort] ?? h.effort}
-                    {h.trackingType !== "binary" &&
-                      ` · ${h.targetValue}${h.trackingType === "duration" ? " min" : "x"}`}
-                    {h.currentHabitStreak > 0 &&
-                      ` · ${h.currentHabitStreak}d streak`}
-                  </p>
-                  {(today || h.estimatedPomodoros > 0) && (
-                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-accent/90">
-                      <Timer className="h-3 w-3" />
-                      {today?.pomodoros ?? 0}
-                      {h.estimatedPomodoros > 0 &&
-                        `/${h.estimatedPomodoros}`}{" "}
-                      <LocaleText text={"\uD83C\uDF45 today \u00B7 "} />
-                      {Math.round((today?.seconds ?? 0) / 60)}
-                      <LocaleText text={" min focus"} />
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 sm:gap-1">
-                  {!h.isArchived && (
-                    <IconBtn
-                      disabled={saving}
-                      label={running ? "Open timer" : "Start focus"}
-                      onClick={() =>
-                        running
-                          ? focus.setSheetOpen(true)
-                          : focus.start(
-                              { kind: "habit", id: h.id, title: h.title },
-                              h.pomodoroMinutes,
-                            )
-                      }
-                    >
-                      {running ? (
-                        <Timer className=" h-4 w-4 text-accent" />
-                      ) : (
-                        <Play className="h-4 w-4" />
-                      )}
-                    </IconBtn>
-                  )}
-                  {!h.isArchived && (
-                    <IconBtn
-                      disabled={saving}
-                      label={tx("Edit")}
-                      onClick={() => {
-                        setForm(toForm(h));
-                        setEditing(h.id);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </IconBtn>
-                  )}
-                  <IconBtn
-                    disabled={saving}
-                    label={h.isArchived ? "Restore" : "Archive"}
-                    onClick={() => setArchived(h, !h.isArchived)}
-                  >
-                    {h.isArchived ? (
-                      <ArchiveRestore className="h-4 w-4" />
-                    ) : (
-                      <Archive className="h-4 w-4" />
-                    )}
-                  </IconBtn>
-                  <IconBtn
-                    disabled={saving}
-                    label={tx("Delete")}
-                    danger
-                    onClick={() => remove(h)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </IconBtn>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </AppShell>
-  );
-}
-function IconBtn({
-  label,
-  onClick,
-  danger,
-  children,
-  disabled,
-}: {
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-  children: React.ReactNode;
-  disabled?: boolean;
-}) {
-  const { t: tx, localeTag } = useLocale();
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      title={tx(label)}
-      aria-label={tx(label)}
-      className={`icon-btn ${danger ? "icon-btn-danger" : ""}`}
-    >
-      {children}
-    </button>
   );
 }

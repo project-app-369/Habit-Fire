@@ -30,6 +30,7 @@ export const itemIconSchema = z
 
 const habitFields = {
   title: z.string().trim().min(1).max(160),
+  notes: z.string().max(5000).nullable(),
   icon: itemIconSchema,
   frequencyRule: frequencyRuleSchema,
   trackingType: habitTrackingTypeSchema,
@@ -46,6 +47,7 @@ const habitFields = {
 export const createHabitSchema = z
   .object({
     title: habitFields.title,
+    notes: habitFields.notes.optional(),
     icon: habitFields.icon.optional(),
     frequencyRule: habitFields.frequencyRule.default("daily"),
     trackingType: habitFields.trackingType.default("binary"),

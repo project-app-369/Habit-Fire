@@ -11,7 +11,7 @@ The new app defaults to port **3002** because existing web dev servers occupy 30
 - Own package, configuration, routes, API adapters, public assets, fonts and PWA manifest. Root `dev:codex`/`build:codex` scripts and lockfile workspace entry make it independently runnable.
 - ASCEND branding and a violet concept skin isolated to `apps/codex/src/app/ascend.css`: plum surfaces, lavender borders, restrained light, serif headings, pill controls and gradient XP/primary actions.
 - Custom faceted SVG crystal and generated mountain/portrait artwork. Optimized WebP artwork totals 74,898 bytes. Exact prompts and asset metadata are retained with the assets.
-- Today crystal/level card and welcome scene use the real account name, XP, streak and daily queue. Focus entry selects an actual pending action. A minimal layout toggle no longer changes the account setting shared with the old app.
+- Today crystal/level card and welcome scene use the real account name, XP, streak and daily queue. Focus entry selects an actual pending action. The later habit-library update removed the minimal layout toggle entirely.
 - Tasks gains a working focus quest driven by the open-task list and existing FocusProvider. Existing active timers retain priority; pause/resume operates on that timer. No demonstration task is fabricated.
 - Habits gains real four-week active-day totals, seven recent dates with completion marks, a 28-day history and check-in link. These are activity counts, not a claim that all activity belongs to a single reading streak.
 - Traits gains a cosmetic avatar, actual earned level and activity-derived build, retaining all eight existing traits, radar, XP and action evidence. Empty profiles display honest empty radar values.

@@ -35,9 +35,9 @@ For a production build while the dev server is running, set `NEXT_BUILD_DIR=.nex
 
 ## Screens
 
-1. **Hôm nay**: illustrated welcome, earned level/XP, crystal card, daily work and focus entry. Minimal view is a local component choice and does not change the shared account setting.
+1. **Hôm nay**: illustrated welcome, earned level/XP, crystal card, daily work and focus entry in one consistent layout. Minimal mode has been removed.
 2. **Tasks**: functional focus quest sourced from available tasks, real timer controls, existing lists/editors/completion actions.
-3. **Habits**: actual active-day count, seven-day check marks, 28-day activity tiles and check-in link into daily completions; all habit scheduling/edit controls retained.
+3. **Habits**: weekly/monthly/custom periods, card/grid views, actual completion history and today's check-ins. Tap a habit for editing, notes, archive/delete and focus controls. Flat icons support custom colors; emoji remain available. See [behavior and validation](../../docs/CODEX-HABIT-LIBRARY.md).
 4. **Traits**: decorative avatar, actual name/level, activity-derived build, eight-axis radar and recorded-action evidence. No sample scores are injected.
 5. **Hành trình**: landscape, evidence-driven milestone cards and the full eight-stage development cycle, recovery, review and next chapter.
 

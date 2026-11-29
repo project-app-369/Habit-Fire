@@ -8,6 +8,7 @@ import { createHabit, createTask, updateHabit } from "./crud.js";
 import { recordCompletion, recordHabitProgress, undoCompletion } from "./completions.js";
 import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
+import { getHabitHistory } from "./habit-history.js";
 import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
 import { getJourney, updateJourney } from "./journey.js";
@@ -73,6 +74,44 @@ describe("auth", () => {
     await expect(
       registerUser(db, { email, password: "another-pass", displayName: "Dup" }),
     ).rejects.toMatchObject({ code: "conflict" });
+  });
+});
+
+describe("habit library history and notes", () => {
+  it("bounds history by date and account, includes minimum days and reflects undo", async () => {
+    const owner = await newUser();
+    const other = await newUser();
+    const habit = await habitAtT0(owner.user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["knowledge"], timeBucket: "anytime" });
+    await complete(owner.user.id, "habit", habit.id);
+    await complete(owner.user.id, "habit", habit.id, daysLater(1), { isMinimum: true });
+    const history = await getHabitHistory(db, owner.user.id, "2026-11-27", "2026-11-28", daysLater(1));
+    expect(history.today).toBe("2026-11-28");
+    expect(history.completions).toHaveLength(2);
+    expect(history.completions.find((c) => c.date === "2026-11-28")?.isMinimum).toBe(true);
+    expect((await getHabitHistory(db, owner.user.id, "2026-11-28", "2026-11-28", daysLater(1))).completions).toHaveLength(1);
+    expect((await getHabitHistory(db, other.user.id, "2026-11-27", "2026-11-28", daysLater(1))).completions).toEqual([]);
+    await undoCompletion(db, owner.user.id, "habit", habit.id, daysLater(1));
+    expect((await getHabitHistory(db, owner.user.id, "2026-11-28", "2026-11-28", daysLater(1))).completions).toEqual([]);
+  });
+
+  it("rejects invalid, reversed and unbounded history ranges", async () => {
+    const { user } = await newUser();
+    await expect(getHabitHistory(db, user.id, undefined, "bad", T0)).rejects.toMatchObject({ code: "bad_request" });
+    for (const [from, to] of [["2026-02-30", "2026-03-02"], ["2026-11-29", "2026-11-28"], ["2025-01-01", "2026-11-29"], ["bad", "2026-11-29"]]) {
+      await expect(getHabitHistory(db, user.id, from, to, T0)).rejects.toMatchObject({ code: "bad_request" });
+    }
+  });
+
+  it("persists Vietnamese notes and compact flat icon colors through create and update", async () => {
+    const { user } = await newUser();
+    const habit = await createHabit(db, user.id, { title: "Đọc sách", notes: "Mỗi ngày một chương", icon: "f:book:#60a5fa", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: [], timeBucket: "anytime" });
+    expect(habit.notes).toBe("Mỗi ngày một chương");
+    expect(habit.icon).toBe("f:book:#60a5fa");
+    const saved = await updateHabit(db, user.id, habit.id, { notes: "Bắt đầu từ 5 phút", icon: "📚" });
+    expect(saved.notes).toBe("Bắt đầu từ 5 phút");
+    expect(saved.icon).toBe("📚");
+    const other = await newUser();
+    await expect(updateHabit(db, other.user.id, habit.id, { notes: "foreign" })).rejects.toMatchObject({ code: "not_found" });
   });
 });
 

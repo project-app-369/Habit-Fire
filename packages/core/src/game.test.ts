@@ -121,6 +121,8 @@ describe("schemas", () => {
     expect(createHabitSchema.parse({ title: "Read" }).icon).toBeUndefined();
     expect(createHabitSchema.parse({ title: "Read", icon: " 📚 " }).icon).toBe("📚");
     expect(createHabitSchema.parse({ title: "Read", icon: "" }).icon).toBeNull();
+    expect(createHabitSchema.parse({ title: "Read", icon: "f:heart:#60a5fa", notes: "Đọc mỗi ngày" }).notes).toBe("Đọc mỗi ngày");
+    expect(createHabitSchema.safeParse({ title: "Read", notes: "x".repeat(5001) }).success).toBe(false);
     expect(createHabitSchema.safeParse({ title: "Read", icon: "x".repeat(17) }).success).toBe(false);
     expect(
       createHabitSchema.safeParse({ title: "Run", trackingType: "duration", targetValue: 30, minimumValue: 40 }).success,

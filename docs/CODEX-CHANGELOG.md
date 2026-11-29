@@ -1,5 +1,9 @@
 # Codex change record
 
+## Habit library and unified Today layout
+
+Removed Minimal mode. Added weekly/monthly/custom habit periods, card/grid layouts, compact check-in cards and dedicated details with Back navigation. Added persistent notes and a flat-icon/emoji picker with custom colors. See [habit library behavior and verification](CODEX-HABIT-LIBRARY.md). The additive notes migration is applied locally; fresh installations must run migrations.
+
 ## Vietnamese / English and local Vietnamese fonts
 
 Added persistent Vietnamese/English selection across the Codex interface, locale-aware calendar captions and a shared translation catalog. Replaced interface fonts with local Be Vietnam Pro and Noto Serif subsets, adjusted line heights for accents and refreshed offline font caching. Language changes preserve unsaved input. See [implementation and validation](CODEX-I18N.md).

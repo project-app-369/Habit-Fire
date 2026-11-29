@@ -81,6 +81,7 @@ export const habits = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    notes: text("notes"),
     /** Emoji the user picked to show before the title; null = no icon. */
     icon: text("icon"),
     frequencyRule: text("frequency_rule").notNull().default("daily"),

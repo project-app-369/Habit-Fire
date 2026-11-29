@@ -6,7 +6,7 @@ Navigation, tasks, habits, focus controls, traits, calendar captions, journey st
 
 ## Implementation
 
-- `apps/codex/src/lib/i18n/catalog.ts`: 640 English/Vietnamese pairs, NFC normalization and named interpolation. Unknown content is preserved. Extend this catalog when adding interface copy.
+- `apps/codex/src/lib/i18n/catalog.ts`: shared English/Vietnamese catalog, NFC normalization and named interpolation. Unknown content is preserved. Extend this catalog when adding interface copy.
 - `apps/codex/src/components/i18n/LocaleProvider.tsx`: locale context, text rendering and accessible language selector.
 - `apps/codex/src/app/layout.tsx`: initial cookie selection and document language.
 - `apps/codex/src/app/fonts.css`: local Be Vietnam Pro body faces (400–700) and Noto Serif headings (400–700), with Vietnamese, Latin Extended and Latin unicode ranges.

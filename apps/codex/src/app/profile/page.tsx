@@ -1,20 +1,16 @@
 "use client";
 import { DayHistoryPanel } from "@/components/streaks/DayHistory";
-import {
-  LocaleText,
-  useLocale,
-  LanguageSwitcher,
-} from "@/components/i18n/LocaleProvider";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { TRAITS, TIERS, getTrait } from "@habit-fire/core";
-import { ChevronRight, Flag, LogOut, Shield } from "lucide-react";
-import { AppShell, ShellAction } from "@/components/AppShell";
 import {
-  WheelPicker,
-  numberOptions,
-  numberRange,
-} from "@/components/ui/WheelPicker";
+  ChevronRight,
+  Flag,
+  Settings as SettingsIcon,
+  Shield,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
 import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
 import { ProfileSilhouette } from "@/components/art/Decoration";
 import { CoinIcon } from "@/components/art/Coin";
@@ -22,10 +18,6 @@ import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 
-const DAY_HOURS = numberOptions(
-  numberRange(0, 23),
-  (h) => `${String(h).padStart(2, "0")}:00`,
-);
 export default function ProfilePage() {
   const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<ProfileData | null>(null);
@@ -35,10 +27,6 @@ export default function ProfilePage() {
       .then(setData)
       .catch((e) => toast("error", e.message));
   }, [toast]);
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.href = "/login";
-  }
   if (!data) {
     return (
       <AppShell>
@@ -61,9 +49,17 @@ export default function ProfilePage() {
   return (
     <AppShell
       actions={
-        <ShellAction onClick={logout}>
-          <LogOut /> Sign out
-        </ShellAction>
+        <Link
+          href="/settings"
+          className="shell-action"
+          aria-label={tx("Settings")}
+          title={tx("Settings")}
+        >
+          <SettingsIcon />
+          <span className="hidden sm:inline">
+            <LocaleText text={"Settings"} />
+          </span>
+        </Link>
       }
     >
       <section className="card relative overflow-hidden p-4 sm:p-5">
@@ -274,7 +270,6 @@ export default function ProfilePage() {
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
 
-      <Settings data={data} onSaved={(user) => setData({ ...data, user })} />
     </AppShell>
   );
 }
@@ -300,74 +295,5 @@ function Metric({
       </p>
       <p className="text-xs text-zinc-500">{<LocaleText text={label} />}</p>
     </div>
-  );
-}
-function Settings({
-  data,
-  onSaved,
-}: {
-  data: ProfileData;
-  onSaved: (u: ProfileData["user"]) => void;
-}) {
-  const { t: tx, localeTag } = useLocale();
-  const [displayName, setDisplayName] = useState(data.user.displayName);
-  const [timezone, setTimezone] = useState(data.user.timezone);
-  const [dayResetHour, setDayResetHour] = useState(data.user.dayResetHour);
-  const toast = useToast();
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    try {
-      const res = await api<{
-        user: ProfileData["user"];
-      }>("/api/settings", {
-        method: "PATCH",
-        body: { displayName, timezone, dayResetHour },
-      });
-      onSaved(res.user);
-      toast("info", "Settings saved");
-    } catch (err) {
-      toast("error", (err as Error).message);
-    }
-  }
-  return (
-    <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-3">
-      <div className="sm:col-span-3">
-        <LanguageSwitcher />
-      </div>
-      <h2 className="eyebrow sm:col-span-3">
-        <LocaleText text={"Settings"} />
-      </h2>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        <LocaleText text={"Name"} />
-        <input
-          className="input"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          maxLength={60}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        <LocaleText text={"Timezone"} />
-        <input
-          className="input"
-          value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-          placeholder={tx("Asia/Saigon")}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        <LocaleText text={"New day starts at"} />
-        <WheelPicker
-          rows={3}
-          ariaLabel={tx("New day starts at")}
-          value={dayResetHour}
-          options={DAY_HOURS}
-          onChange={setDayResetHour}
-        />
-      </label>
-      <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">
-        <LocaleText text={"Save settings"} />
-      </button>
-    </form>
   );
 }

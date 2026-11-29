@@ -45,6 +45,7 @@ const SUBPAGES: Record<
 > = {
   "/shop": { title: "Phần thưởng", tab: "/traits" },
   "/profile": { title: "Hồ sơ", tab: "/traits" },
+  "/settings": { title: "Settings", tab: "/traits" },
   "/streaks": { title: "Giữ combo", tab: "/traits" },
 };
 const isActive = (href: string, pathname: string) => {

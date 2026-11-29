@@ -1,12 +1,6 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
-import {
-  TIER_INNER,
-  getTrait,
-  glyphPaths,
-  tierFramePath,
-  type TraitKey,
-} from "@habit-fire/core";
+import { getTrait, glyphPaths, type TraitKey } from "@habit-fire/core";
 import type { CSSProperties } from "react";
 /** Line icon for a trait (or a badge glyph), drawn from the shared art in packages/core/src/art.ts. */
 export function TraitIcon({
@@ -49,12 +43,12 @@ export function TraitIcon({
   );
 }
 /**
- * Evolution emblem: the frame's shape grows with the tier (disc, diamond, hexagon, octagon,
- * star, rosette) around the trait or badge glyph. Flat colours, no glow.
+ * Trait or badge emblem: one simple style everywhere, a softly tinted circle with the line
+ * glyph in the trait colour. The tier no longer changes the outline shape; it is shown in text.
  */
 export function Emblem({
   glyph,
-  tier,
+  tier: _tier,
   color,
   size = 48,
   locked = false,
@@ -71,12 +65,8 @@ export function Emblem({
   style?: CSSProperties;
   title?: string;
 }) {
-  const { t: tx, localeTag } = useLocale();
-  const base = locked ? "#2a303c" : color;
-  const ticks = Array.from({ length: tier }, (_, i) => {
-    const a = ((-90 + (360 / Math.max(tier, 1)) * i) * Math.PI) / 180;
-    return [32 + 23.2 * Math.cos(a), 32 + 23.2 * Math.sin(a)] as const;
-  });
+  const { t: tx } = useLocale();
+  const tone = locked ? "#59606e" : color;
   return (
     <svg
       width={size}
@@ -88,34 +78,12 @@ export function Emblem({
       aria-label={title ? tx(title) : undefined}
       aria-hidden={title ? undefined : true}
     >
-      <path
-        d={tierFramePath(tier)}
-        fill={base}
-        fillOpacity={locked ? 1 : 0.92}
-      />
-      <path
-        d={tierFramePath(tier)}
-        fill="none"
-        stroke="#fff"
-        strokeOpacity={0.16}
-      />
-      {!locked &&
-        ticks.map(([x, y], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={1.3}
-            fill="#0e1116"
-            fillOpacity={0.5}
-          />
-        ))}
-      <path d={TIER_INNER} fill="#11151c" />
+      <circle cx={32} cy={32} r={30} fill={tone} fillOpacity={locked ? 0.12 : 0.16} />
       <g
         transform="translate(20 20)"
         fill="none"
-        stroke={locked ? "#59606e" : color}
-        strokeWidth={1.75}
+        stroke={tone}
+        strokeWidth={1.9}
         strokeLinecap="round"
         strokeLinejoin="round"
       >

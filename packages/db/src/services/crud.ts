@@ -30,7 +30,7 @@ export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimate
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   const [row] = await db
     .insert(habits)
-    .values({ ...input, stokeValue: input.stokeValue ?? null, userId })
+    .values({ ...input, icon: input.icon ?? null, stokeValue: input.stokeValue ?? null, userId })
     .returning();
   return row!;
 }
@@ -103,6 +103,7 @@ export async function createTask(db: Db, userId: string, input: NewTaskInput, no
     .values({
       userId,
       title: input.title,
+      icon: input.icon ?? null,
       notes: input.notes,
       status,
       difficultyTier: input.difficultyTier,

@@ -246,6 +246,7 @@ function Row({
         <View style={[styles.check, item.done && styles.checkOn]}>{item.done && <Text style={{ color: colors.obsidian, fontWeight: "900" }}>✓</Text>}</View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.text, item.done && { textDecorationLine: "line-through" }]} numberOfLines={1}>
+            {item.icon ? `${item.icon} ` : ""}
             {item.isMit ? "⭐ " : ""}
             {item.title}
           </Text>

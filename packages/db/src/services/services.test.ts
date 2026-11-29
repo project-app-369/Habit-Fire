@@ -231,6 +231,19 @@ describe("shop", () => {
     const state = await getTodayState(db, user.id, T0);
     expect(state.queue).toHaveLength(0);
   });
+
+  it("keeps the icon the user picked and never sets one on its own", async () => {
+    const { user } = await newUser();
+    const plain = await habitAtT0(user.id, { title: "Walk", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "vitality", timeBucket: "anytime" });
+    expect(plain.icon).toBeNull();
+    const h = await habitAtT0(user.id, { title: "Read", icon: "📚", frequencyRule: "daily", trackingType: "binary", targetValue: 1, difficultyTier: "spark", attributeTag: "mind", timeBucket: "anytime" });
+    const t = await createTask(db, user.id, { title: "Plan", icon: "🗓️", status: "today", difficultyTier: "spark", attributeTag: "craft", isMit: false });
+    const state = await getTodayState(db, user.id, T0);
+    expect(state.queue.find((q) => q.id === h.id)?.icon).toBe("📚");
+    expect(state.queue.find((q) => q.id === t.id)?.icon).toBe("🗓️");
+    expect(state.queue.find((q) => q.id === plain.id)?.icon).toBeNull();
+    expect((await updateHabit(db, user.id, h.id, { icon: null })).icon).toBeNull();
+  });
 });
 
 describe("activity", () => {

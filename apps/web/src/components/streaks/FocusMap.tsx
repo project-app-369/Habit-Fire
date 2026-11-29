@@ -5,6 +5,10 @@ import { Compass, Crosshair, X } from "lucide-react";
 import { addDays, monthStartOf, weekStartOf } from "@habit-fire/core";
 import type { ActivityData, ActivityDay } from "@/lib/api";
 import type { StreakLens } from "./StreakCards";
+import { Segmented } from "@/components/ui/Segmented";
+import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+
+const MIN_MINUTES = numberOptions(numberRange(5, 180, 5));
 
 /** Dot colours for focus levels 0..4 (GitHub-style ramp in ember tones). */
 const LEVEL_COLORS = ["#1a1c24", "#4a1f0e", "#8a3412", "#d9541c", "#ff8a3d"];
@@ -181,18 +185,24 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
         <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
           <Crosshair className="h-3.5 w-3.5" /> Focus map · {data.totals.focusMinutes.toLocaleString()} min this year
         </h2>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
-          Brightness
-          <select className="input w-auto min-h-9 py-1 text-xs" value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="all">All focus habits</option>
-            {durationHabits.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.title}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+      {durationHabits.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-zinc-400">Brightness from</span>
+          <Segmented
+            ariaLabel="Brightness from"
+            size="sm"
+            maxPerRow={2}
+            maxPerRowWide={4}
+            value={source}
+            options={[
+              { value: "all", label: "All focus habits" },
+              ...durationHabits.map((h) => ({ value: h.id, label: <span className="truncate normal-case">{h.title}</span>, title: h.title })),
+            ]}
+            onChange={setSource}
+          />
+        </div>
+      )}
 
       <div ref={scroller} className="flex flex-col gap-3 pt-1" onMouseLeave={() => setHover(null)}>
         {bands.map(([from, to], band) => (
@@ -371,83 +381,62 @@ function ExploreBar(props: {
   const { lens, onLensChange } = props;
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-slag bg-obsidian/60 p-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 flex items-center gap-1 text-xs font-semibold text-zinc-300">
+      <div className="flex flex-col gap-1.5">
+        <span className="flex items-center gap-1 text-xs font-semibold text-zinc-300">
           <Compass className="h-3.5 w-3.5 text-gold" /> Explore
         </span>
-        {LENSES.map((l) => (
-          <button
-            key={l.key}
-            type="button"
-            onClick={() => onLensChange(l.key)}
-            className={`tap-chip rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all duration-200 active:scale-95 ${
-              lens === l.key ? "border-ember bg-ember/15 text-ember" : "border-slag text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
-            }`}
-          >
-            {l.label}
-          </button>
-        ))}
+        <Segmented ariaLabel="Explore lens" size="sm" value={lens} options={LENSES.map((l) => ({ value: l.key, label: l.label }))} onChange={onLensChange} />
       </div>
 
       {lens !== "none" && (
         <div key={lens} className="animate-rise flex flex-wrap items-center gap-2 text-xs text-zinc-400">
           {lens === "minutes" && (
-            <label className="flex items-center gap-2">
-              <input
-                type="range"
-                min={5}
-                max={180}
-                step={5}
-                value={props.minMinutes}
-                onChange={(e) => props.setMinMinutes(Number(e.target.value))}
-                className="w-40 accent-[#ff6b2c]"
-              />
-              <span className="w-16 font-semibold text-ember">{props.minMinutes}+ min</span>
-            </label>
+            <div className="flex w-full items-center gap-2">
+              <span className="shrink-0">Days with at least</span>
+              <WheelPicker orientation="horizontal" ariaLabel="Minimum focus minutes" unit="min" className="min-w-0 flex-1 sm:max-w-xs" value={props.minMinutes} options={MIN_MINUTES} onChange={props.setMinMinutes} />
+            </div>
           )}
           {lens === "habit" && (
-            <select className="input !w-auto !py-1 text-xs" value={props.habitId} onChange={(e) => props.setHabitId(e.target.value)}>
-              {props.habits.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.title}
-                  {h.isArchived ? " (archived)" : ""}
-                </option>
-              ))}
-            </select>
+            <Segmented
+              ariaLabel="Habit"
+              size="sm"
+              maxPerRow={2}
+              maxPerRowWide={4}
+              value={props.habitId}
+              options={props.habits.map((h) => ({
+                value: h.id,
+                label: (
+                  <span className="truncate normal-case">
+                    {h.icon ? `${h.icon} ` : ""}
+                    {h.title}
+                    {h.isArchived ? " (archived)" : ""}
+                  </span>
+                ),
+                title: h.title,
+              }))}
+              onChange={props.setHabitId}
+            />
           )}
-          {lens === "weekday" &&
-            WEEKDAYS.map((w, i) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => props.setWeekday(i)}
-                className={`rounded px-2 py-0.5 transition-colors ${props.weekday === i ? "bg-ember text-black" : "bg-forge hover:text-zinc-100"}`}
-              >
-                {w}
-              </button>
-            ))}
+          {lens === "weekday" && (
+            <Segmented ariaLabel="Weekday" size="sm" maxPerRow={7} value={props.weekday} options={WEEKDAYS.map((w, i) => ({ value: i, label: w }))} onChange={props.setWeekday} />
+          )}
           {lens === "runs" && (
-            <>
-              <button
-                type="button"
-                onClick={() => props.setRunIndex(null)}
-                className={`rounded px-2 py-0.5 transition-colors ${props.runIndex == null ? "bg-ember text-black" : "bg-forge hover:text-zinc-100"}`}
-              >
-                All 3+ day runs
-              </button>
-              {props.runs.slice(0, 5).map((r, i) => (
-                <button
-                  key={r.start}
-                  type="button"
-                  onClick={() => props.setRunIndex(i)}
-                  className={`rounded px-2 py-0.5 transition-colors ${props.runIndex === i ? "bg-ember text-black" : "bg-forge hover:text-zinc-100"}`}
-                  title={`${r.start} → ${r.end}`}
-                >
-                  {i === 0 ? "🏆 " : ""}
-                  {r.length}d · {MONTHS[Number(r.start.slice(5, 7)) - 1]} {Number(r.start.slice(8))}
-                </button>
-              ))}
-            </>
+            <Segmented
+              ariaLabel="Streak run"
+              size="sm"
+              maxPerRow={3}
+              maxPerRowWide={6}
+              value={props.runIndex ?? -1}
+              options={[
+                { value: -1, label: "All 3+ day runs" },
+                ...props.runs.slice(0, 5).map((r, i) => ({
+                  value: i,
+                  label: `${i === 0 ? "🏆 " : ""}${r.length}d · ${MONTHS[Number(r.start.slice(5, 7)) - 1]} ${Number(r.start.slice(8))}`,
+                  title: `${r.start} → ${r.end}`,
+                })),
+              ]}
+              onChange={(i) => props.setRunIndex(i < 0 ? null : i)}
+            />
           )}
           {lens === "weeks" && <span>Weeks with at least the weekly goal of active days.</span>}
           {lens === "months" && <span>Months with at least the monthly goal of active days.</span>}

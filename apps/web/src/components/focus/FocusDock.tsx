@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { ChevronDown, Coffee, Pause, Play, SkipForward, Square, Timer } from "lucide-react";
 import { formatMinutes } from "@habit-fire/core";
 import { useFocus, type FocusPhase } from "./FocusProvider";
+import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 
@@ -119,18 +120,15 @@ export function FocusDock() {
             </TimerRing>
 
             {ready && (
-              <div className="thin-scroll flex max-w-full gap-1.5 overflow-x-auto" data-no-swipe>
-                {FOCUS_LENGTHS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => f.setMinutes(m)}
-                    className={`tap-chip shrink-0 rounded-full border px-3 text-xs ${timer.plannedSec === m * 60 ? "border-ember bg-ember/15 text-ember" : "border-slag text-zinc-400"}`}
-                  >
-                    {m}m
-                  </button>
-                ))}
-              </div>
+              <WheelPicker
+                orientation="horizontal"
+                ariaLabel="Focus length"
+                unit="min"
+                className="w-full max-w-xs"
+                value={Math.round(timer.plannedSec / 60)}
+                options={numberOptions(numberRange(5, 120, 5, [Math.round(timer.plannedSec / 60)]))}
+                onChange={(m) => f.setMinutes(m)}
+              />
             )}
 
             <div className="flex items-center gap-4">

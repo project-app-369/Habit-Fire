@@ -129,7 +129,7 @@ export default function FocusScreen() {
             >
               <View style={{ flex: 1 }}>
                 <Text style={styles.text} numberOfLines={1}>
-                  {q.kind === "habit" ? "🔁 " : "☑ "}
+                  {q.icon ? `${q.icon} ` : ""}
                   {q.title}
                 </Text>
                 <Text style={styles.meta}>

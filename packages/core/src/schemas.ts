@@ -14,8 +14,17 @@ export const frequencyRuleSchema = z
   .toLowerCase()
   .refine(isValidFrequencyRule, { message: 'Use "daily" or "days:mon,wed,fri"' });
 
+/** User-chosen emoji shown before a habit/task title. Empty string or null clears it. */
+export const itemIconSchema = z
+  .string()
+  .trim()
+  .max(16)
+  .nullable()
+  .transform((v) => (v ? v : null));
+
 const habitFields = {
   title: z.string().trim().min(1).max(160),
+  icon: itemIconSchema,
   frequencyRule: frequencyRuleSchema,
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
@@ -30,6 +39,7 @@ const habitFields = {
 export const createHabitSchema = z
   .object({
     title: habitFields.title,
+    icon: habitFields.icon.optional(),
     frequencyRule: habitFields.frequencyRule.default("daily"),
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
@@ -74,6 +84,7 @@ const taskPlanFields = {
 
 export const createTaskSchema = z.object({
   title: z.string().trim().min(1).max(200),
+  icon: itemIconSchema.optional(),
   notes: z.string().max(5000).optional(),
   status: z.enum(["inbox", "today", "scheduled"]).default("inbox"),
   difficultyTier: difficultyTierSchema.default("ember"),
@@ -93,6 +104,7 @@ export const createTaskSchema = z.object({
 export const updateTaskSchema = z
   .object({
     title: z.string().trim().min(1).max(200),
+    icon: itemIconSchema,
     notes: z.string().max(5000).nullable(),
     status: z.enum(["inbox", "today", "scheduled"]),
     difficultyTier: difficultyTierSchema,

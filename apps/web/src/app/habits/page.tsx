@@ -5,10 +5,12 @@ import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "l
 import { WEEKDAYS, parseFrequencyRule, type WeekdayKey } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
-import { GameArt, HERO_FOR, attrKey } from "@/components/GameArt";
+import { GameArt, HERO_FOR } from "@/components/GameArt";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
-import { FOCUS_LENGTHS } from "@/components/focus/FocusDock";
+import { Segmented } from "@/components/ui/Segmented";
+import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { api, type Habit } from "@/lib/api";
 
 const TIERS = ["spark", "ember", "flame", "inferno"] as const;
@@ -19,10 +21,12 @@ const TIER_XP: Record<string, number> = { spark: 10, ember: 25, flame: 50, infer
 
 interface FormState {
   title: string;
+  icon: string | null;
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
   targetValue: number;
-  stokeValue: string;
+  /** 0 = no stoke version. */
+  stokeValue: number;
   difficultyTier: (typeof TIERS)[number];
   attributeTag: (typeof ATTRS)[number];
   timeBucket: (typeof BUCKETS)[number];
@@ -32,10 +36,11 @@ interface FormState {
 
 const EMPTY: FormState = {
   title: "",
+  icon: null,
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
-  stokeValue: "",
+  stokeValue: 0,
   difficultyTier: "ember",
   attributeTag: "focus",
   timeBucket: "anytime",
@@ -46,10 +51,11 @@ const EMPTY: FormState = {
 function toForm(h: Habit): FormState {
   return {
     title: h.title,
+    icon: h.icon,
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: h.trackingType as FormState["trackingType"],
     targetValue: h.targetValue,
-    stokeValue: h.stokeValue ? String(h.stokeValue) : "",
+    stokeValue: h.stokeValue ?? 0,
     difficultyTier: h.difficultyTier as FormState["difficultyTier"],
     attributeTag: h.attributeTag as FormState["attributeTag"],
     timeBucket: h.timeBucket as FormState["timeBucket"],
@@ -92,10 +98,11 @@ export default function HabitsPage() {
     if (form.days.length === 0) return toast("error", "Pick at least one day");
     const body = {
       title: form.title,
+      icon: form.icon,
       frequencyRule: form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
-      stokeValue: form.stokeValue ? Number(form.stokeValue) : null,
+      stokeValue: form.stokeValue > 0 ? form.stokeValue : null,
       difficultyTier: form.difficultyTier,
       attributeTag: form.attributeTag,
       timeBucket: form.timeBucket,
@@ -148,67 +155,85 @@ export default function HabitsPage() {
               <X className="h-4 w-4 text-zinc-400" />
             </button>
           </div>
-          <input className="input" placeholder="e.g. Read 15 pages" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={160} />
+          <IconField value={form.icon} onChange={(icon) => setForm({ ...form, icon })}>
+            <input className="input" placeholder="e.g. Read 15 pages" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={160} />
+          </IconField>
 
-          <div className="flex flex-wrap gap-1.5">
-            {WEEKDAYS.map((d) => {
-              const on = form.days.includes(d);
-              return (
-                <button
-                  type="button"
-                  key={d}
-                  onClick={() => setForm({ ...form, days: on ? form.days.filter((x) => x !== d) : [...form.days, d] })}
-                  className={`tap-chip rounded-md border px-2.5 py-1 text-xs capitalize ${on ? "border-ember bg-ember/15 text-ember" : "border-slag text-zinc-500"}`}
-                >
-                  {d}
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-zinc-400">Days</span>
+            <div className="seg" style={{ "--seg-cols": 7, "--seg-cols-wide": 7 } as React.CSSProperties} role="group" aria-label="Days" data-no-swipe>
+              {WEEKDAYS.map((d) => {
+                const on = form.days.includes(d);
+                return (
+                  <button
+                    type="button"
+                    key={d}
+                    aria-pressed={on}
+                    onClick={() => setForm({ ...form, days: on ? form.days.filter((x) => x !== d) : [...form.days, d] })}
+                    aria-label={d}
+                    className={`seg-btn ${on ? "seg-on" : ""}`}
+                  >
+                    <span className="sm:hidden">{d.slice(0, 2)}</span>
+                    <span className="hidden sm:inline">{d}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Segmented label="Tracking" className="capitalize" value={form.trackingType} options={TRACKING.map((v) => ({ value: v, label: v }))} onChange={(v) =>
+                setForm({
+                  ...form,
+                  trackingType: v,
+                  stokeValue: 0,
+                  // Give each measured type a sensible starting target on the dial.
+                  targetValue: v === "duration" && form.targetValue < 5 ? 30 : v === "counter" && form.trackingType === "duration" ? 1 : form.targetValue,
+                })
+              } />
+            <Segmented label="Difficulty" className="capitalize" value={form.difficultyTier} options={TIERS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, difficultyTier: v })} />
+            <Segmented label="Attribute" className="capitalize" value={form.attributeTag} options={ATTRS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, attributeTag: v })} />
+            <Segmented label="Time" className="capitalize" value={form.timeBucket} options={BUCKETS.map((v) => ({ value: v, label: v }))} onChange={(v) => setForm({ ...form, timeBucket: v })} />
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Select label="Tracking" value={form.trackingType} options={TRACKING} onChange={(v) => setForm({ ...form, trackingType: v })} />
-            <Select label="Difficulty" value={form.difficultyTier} options={TIERS} onChange={(v) => setForm({ ...form, difficultyTier: v })} />
-            <Select label="Attribute" value={form.attributeTag} options={ATTRS} onChange={(v) => setForm({ ...form, attributeTag: v })} />
-            <Select label="Time" value={form.timeBucket} options={BUCKETS} onChange={(v) => setForm({ ...form, timeBucket: v })} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
             {form.trackingType !== "binary" && (
-              <label className="flex flex-col gap-1 text-xs text-zinc-400">
-                Target {form.trackingType === "duration" ? "(minutes)" : "(count)"}
-                <input className="input" type="number" min={1} value={form.targetValue} onChange={(e) => setForm({ ...form, targetValue: Number(e.target.value) })} />
-              </label>
-            )}
-            <label className="flex flex-col gap-1 text-xs text-zinc-400">
-              Stoke (small version, optional)
-              <input
-                className="input"
-                type="number"
-                min={1}
-                placeholder={form.trackingType === "binary" ? "e.g. 1" : "e.g. 5"}
-                value={form.stokeValue}
-                onChange={(e) => setForm({ ...form, stokeValue: e.target.value })}
+              <WheelPicker
+                label={form.trackingType === "duration" ? "Target" : "Target count"}
+                unit={form.trackingType === "duration" ? "min" : "×"}
+                value={form.targetValue}
+                options={numberOptions(
+                  form.trackingType === "duration" ? numberRange(5, 300, 5, [form.targetValue]) : numberRange(1, 100, 1, [form.targetValue]),
+                )}
+                onChange={(v) => setForm({ ...form, targetValue: v, stokeValue: form.stokeValue >= v ? 0 : form.stokeValue })}
               />
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-xs text-zinc-400">
-              Pomodoro length
-              <select className="input" value={form.pomodoroMinutes} onChange={(e) => setForm({ ...form, pomodoroMinutes: Number(e.target.value) })}>
-                {Array.from(new Set([...FOCUS_LENGTHS, form.pomodoroMinutes]))
-                  .sort((a, b) => a - b)
-                  .map((m) => (
-                    <option key={m} value={m}>
-                      {m} min
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-zinc-400">
-              Daily focus goal (pomodoros)
-              <input className="input" type="number" min={0} max={20} value={form.estimatedPomodoros} onChange={(e) => setForm({ ...form, estimatedPomodoros: Number(e.target.value) })} />
-            </label>
+            )}
+            <WheelPicker
+              label="Stoke (small version)"
+              unit={form.stokeValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "duration" ? "min" : "×") : undefined}
+              value={form.stokeValue}
+              options={numberOptions(
+                [0, ...numberRange(1, form.trackingType === "binary" ? 10 : Math.max(1, form.targetValue - 1), 1, form.stokeValue ? [form.stokeValue] : [])].filter(
+                  (v) => form.trackingType === "binary" || v < form.targetValue,
+                ),
+                (n) => (n === 0 ? "Off" : String(n)),
+              )}
+              onChange={(v) => setForm({ ...form, stokeValue: v })}
+            />
+            <WheelPicker
+              label="Pomodoro length"
+              unit="min"
+              value={form.pomodoroMinutes}
+              options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
+              onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
+            />
+            <WheelPicker
+              label="Daily focus goal"
+              unit={form.estimatedPomodoros > 0 ? "🍅" : undefined}
+              value={form.estimatedPomodoros}
+              options={numberOptions(numberRange(0, 20), (n) => (n === 0 ? "Off" : String(n)))}
+              onChange={(v) => setForm({ ...form, estimatedPomodoros: v })}
+            />
           </div>
           <p className="text-xs text-zinc-500">
             Base reward {TIER_XP[form.difficultyTier]} XP. Stoke lets you do a smaller version on hard days for half the reward while keeping your streak. Focus time on a duration habit counts toward its target.
@@ -247,12 +272,11 @@ export default function HabitsPage() {
             const running = focus.timer?.target?.id === h.id;
             return (
             <li key={h.id} className={`card lift flex items-center justify-between gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "border-ember/60" : ""}`}>
-              <div className="relative h-12 w-12 shrink-0">
-                <GameArt name={HERO_FOR[(h.attributeTag as keyof typeof HERO_FOR)] ?? "ember_ranger"} size={48} className={h.isArchived ? "opacity-40 grayscale" : ""} />
-                <GameArt name={attrKey(h.attributeTag)} size={20} className="absolute -bottom-0.5 -right-0.5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{h.title}</p>
+              <div className={`min-w-0 flex-1 ${h.icon ? "" : "pl-1"}`}>
+                <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                  <ItemIcon icon={h.icon} className={`text-xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
+                  <span className="truncate">{h.title}</span>
+                </p>
                 <p className="text-[11px] uppercase tracking-wider text-zinc-500">
                   {frequencyLabel(h.frequencyRule)} · {h.timeBucket} · {h.attributeTag} · {h.difficultyTier}
                   {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? " min" : "x"}`}
@@ -299,21 +323,6 @@ export default function HabitsPage() {
         </ul>
       )}
     </AppShell>
-  );
-}
-
-function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly T[]; onChange: (v: T) => void }) {
-  return (
-    <label className="flex flex-col gap-1 text-xs text-zinc-400">
-      {label}
-      <select className="input capitalize" value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 

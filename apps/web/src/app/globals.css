@@ -907,3 +907,264 @@ body[data-focus-dock] main {
     outline-offset: 2px;
   }
 }
+
+/* ---------- Selector buttons (replace <select>) ---------- */
+.seg {
+  display: grid;
+  grid-template-columns: repeat(var(--seg-cols, 4), minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-obsidian);
+  width: 100%;
+}
+@media (min-width: 640px) {
+  .seg {
+    grid-template-columns: repeat(var(--seg-cols-wide, 8), minmax(0, 1fr));
+  }
+}
+.seg-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.45rem;
+  font-size: 0.8125rem;
+  line-height: 1.1;
+  text-align: center;
+  color: #a1a1aa;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  touch-action: manipulation;
+  transition:
+    color 0.2s var(--ease-out),
+    background-color 0.2s var(--ease-out),
+    box-shadow 0.25s var(--ease-out),
+    transform 0.25s var(--ease-spring);
+}
+.seg-sm .seg-btn {
+  min-height: 2.25rem;
+  font-size: 0.75rem;
+}
+.seg-btn:hover {
+  color: #f4f4f5;
+  background: rgb(255 255 255 / 0.04);
+}
+.seg-btn:active {
+  transform: scale(0.95);
+}
+.seg-btn:focus-visible {
+  outline: 2px solid var(--ember-orange);
+  outline-offset: 1px;
+}
+.seg-on {
+  color: var(--ember-orange);
+  background: rgb(255 107 44 / 0.14);
+  box-shadow: var(--glow-ember);
+  font-weight: 600;
+  animation: seg-pop 0.3s var(--ease-spring);
+}
+.seg-on:hover {
+  color: #ff8a57;
+  background: rgb(255 107 44 / 0.18);
+}
+@keyframes seg-pop {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (min-width: 640px) and (pointer: fine) {
+  .seg-btn {
+    min-height: 2rem;
+  }
+  .seg-sm .seg-btn {
+    min-height: 1.75rem;
+  }
+}
+
+/* ---------- iOS-style dial (replaces number inputs) ---------- */
+.wheel {
+  position: relative;
+  perspective: 520px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-obsidian);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: box-shadow 0.25s var(--ease-out), border-color 0.2s;
+}
+.wheel:focus-visible {
+  border-color: var(--ember-orange);
+  box-shadow: var(--glow-ember);
+}
+.wheel-scroller {
+  position: relative;
+  display: flex;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  transform-style: preserve-3d;
+  cursor: grab;
+}
+.wheel-scroller:active {
+  cursor: grabbing;
+}
+.wheel-scroller::-webkit-scrollbar {
+  display: none;
+}
+.wheel-v .wheel-scroller {
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28%, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 28%, #000 72%, transparent);
+}
+.wheel-h .wheel-scroller {
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 2.75rem;
+  scroll-snap-type: x mandatory;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 25%, #000 75%, transparent);
+}
+.wheel-spacer {
+  flex: 0 0 auto;
+}
+.wheel-h .wheel-spacer {
+  flex: 0 0 calc(50% - var(--wheel-item) / 2);
+}
+.wheel-item {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  color: #71717a;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  transition: color 0.15s;
+  cursor: pointer;
+}
+.wheel-item[data-center] {
+  color: #fafafa;
+  font-weight: 700;
+  text-shadow: 0 0 12px rgb(255 107 44 / 0.55);
+}
+.wheel-band {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 0.55rem;
+  background: rgb(255 107 44 / 0.1);
+  border: 1px solid rgb(255 107 44 / 0.35);
+  box-shadow: 0 0 16px -4px rgb(255 107 44 / 0.45);
+}
+.wheel-v .wheel-band {
+  inset-inline: 0.25rem;
+  top: 50%;
+  height: var(--wheel-item);
+  transform: translateY(-50%);
+}
+.wheel-h .wheel-band {
+  inset-block: 0.25rem;
+  left: 50%;
+  width: var(--wheel-item);
+  transform: translateX(-50%);
+}
+.wheel-unit {
+  position: absolute;
+  pointer-events: none;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ember-orange);
+}
+.wheel-v .wheel-unit {
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+
+/* ---------- User-chosen icons ---------- */
+.item-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05em;
+  line-height: 1;
+}
+.icon-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-obsidian);
+  color: #71717a;
+  touch-action: manipulation;
+  transition: border-color 0.2s, box-shadow 0.25s var(--ease-out), transform 0.25s var(--ease-spring);
+}
+.icon-trigger-sm {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.icon-trigger-empty {
+  border-style: dashed;
+}
+.icon-trigger:hover,
+.icon-trigger-open {
+  border-color: var(--ember-orange);
+  color: var(--ember-orange);
+  box-shadow: var(--glow-ember);
+}
+.icon-trigger:active {
+  transform: scale(0.92);
+}
+.icon-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-slag);
+  background: var(--bg-obsidian);
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+  gap: 0.25rem;
+}
+.icon-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+  font-size: 1.3rem;
+  touch-action: manipulation;
+  transition: background-color 0.15s, box-shadow 0.2s, transform 0.2s var(--ease-spring);
+}
+.icon-cell:hover {
+  background: rgb(255 255 255 / 0.06);
+  transform: scale(1.12);
+}
+.icon-cell-on {
+  background: rgb(255 107 44 / 0.15);
+  box-shadow: var(--glow-ember);
+}

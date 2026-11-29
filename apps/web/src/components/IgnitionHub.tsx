@@ -5,7 +5,8 @@ import type { FlameStage } from "@habit-fire/core";
 import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Play, Plus, Star, Swords, Timer } from "lucide-react";
 import { AppShell, ShellAction } from "./AppShell";
 import { Flame } from "./Flame";
-import { GameArt, attrKey, bossKeyFromTitle, cinderKey, journeyMapKey } from "./GameArt";
+import { ItemIcon } from "./ui/IconPicker";
+import { GameArt, bossKeyFromTitle, cinderKey, journeyMapKey } from "./GameArt";
 import { JourneyMap } from "./JourneyMap";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
@@ -335,7 +336,7 @@ function QueueRow({
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
         </span>
-        {!minimal && <GameArt name={attrKey(item.attribute)} size={30} className="-my-1 shrink-0" />}
+        {!minimal && <ItemIcon icon={item.icon} className="text-xl" />}
         <span className="min-w-0">
           <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}

@@ -108,6 +108,10 @@ describe("schemas", () => {
   it("validates habit input", () => {
     expect(createHabitSchema.safeParse({ title: "Read", frequencyRule: "days:mon,fri" }).success).toBe(true);
     expect(createHabitSchema.safeParse({ title: "Read", frequencyRule: "weekly" }).success).toBe(false);
+    expect(createHabitSchema.parse({ title: "Read" }).icon).toBeUndefined();
+    expect(createHabitSchema.parse({ title: "Read", icon: " 📚 " }).icon).toBe("📚");
+    expect(createHabitSchema.parse({ title: "Read", icon: "" }).icon).toBeNull();
+    expect(createHabitSchema.safeParse({ title: "Read", icon: "x".repeat(17) }).success).toBe(false);
     expect(
       createHabitSchema.safeParse({ title: "Run", trackingType: "duration", targetValue: 30, stokeValue: 40 }).success,
     ).toBe(false);

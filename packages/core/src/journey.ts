@@ -156,7 +156,7 @@ export function transitionJourney(
       !chapter.plan.returnAt ||
       Date.parse(chapter.plan.returnAt) <= now.getTime()
     )
-      fail("Choose a minimum session and a future return time.");
+      fail("Choose a recovery action and a future return time.");
     chapter.returns.push(now.toISOString());
     chapter.stage = "discipline";
   } else if (command.action === "achieve") {

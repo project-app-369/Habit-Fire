@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import {
   addDays,
   computePeriodStreak,
@@ -17,6 +17,7 @@ import {
 import type { Db } from "../client.js";
 import { completionLogs, dailyRecords, habitDayProgress, habits } from "../schema.js";
 import { ensureDayReady } from "./day.js";
+import { ServiceError } from "./errors.js";
 
 export interface ActivityDay {
   date: string;
@@ -40,24 +41,26 @@ const MAP_WEEKS = 53;
  * Streaks page data: a year of days with focus minutes (sum of duration-habit progress),
  * completions per habit, plus daily / weekly / monthly streaks.
  */
-export async function getActivity(db: Db, userId: string, now = new Date()) {
+export async function getActivity(db: Db, userId: string, now = new Date(), year?: number) {
+  if (year !== undefined && (!Number.isInteger(year) || year < 2000 || year > 2100)) throw new ServiceError("bad_request", "Choose a year between 2000 and 2100");
   const { profile, today, counts } = await ensureDayReady(db, userId, now);
-  const from = addDays(weekStartOf(today), -(MAP_WEEKS - 1) * 7);
+  const from = year === undefined ? addDays(weekStartOf(today), -(MAP_WEEKS - 1) * 7) : `${year}-01-01`;
+  const to = year === undefined ? today : `${year}-12-31`;
 
   const [records, progress, logs, habitList] = await Promise.all([
     db.query.dailyRecords.findMany({
-      where: and(eq(dailyRecords.userId, userId), gte(dailyRecords.logicalDate, from)),
+      where: and(eq(dailyRecords.userId, userId), gte(dailyRecords.logicalDate, from), lte(dailyRecords.logicalDate, to)),
       orderBy: [asc(dailyRecords.logicalDate)],
     }),
     db
       .select({ habitId: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: habitDayProgress.value })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
-      .where(and(eq(habits.userId, userId), eq(habits.trackingType, "duration"), gte(habitDayProgress.logicalDate, from))),
+      .where(and(eq(habits.userId, userId), eq(habits.trackingType, "duration"), gte(habitDayProgress.logicalDate, from), lte(habitDayProgress.logicalDate, to))),
     db
       .select({ date: completionLogs.logicalDate, entityType: completionLogs.entityType, entityId: completionLogs.entityId, traits: completionLogs.traits })
       .from(completionLogs)
-      .where(and(eq(completionLogs.userId, userId), gte(completionLogs.logicalDate, from))),
+      .where(and(eq(completionLogs.userId, userId), gte(completionLogs.logicalDate, from), lte(completionLogs.logicalDate, to))),
     db.query.habits.findMany({ where: eq(habits.userId, userId), orderBy: [asc(habits.createdAt)] }),
   ]);
 
@@ -79,7 +82,7 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
   }
 
   const days: ActivityDay[] = [];
-  for (let d = from; d <= today; d = addDays(d, 1)) {
+  for (let d = from; d <= to; d = addDays(d, 1)) {
     const rec = recordByDate.get(d);
     const focusByHabit = focusByDate.get(d) ?? {};
     const focusMinutes = Object.values(focusByHabit).reduce((a, b) => a + b, 0);

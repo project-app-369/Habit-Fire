@@ -343,7 +343,7 @@ export default function JourneyPage() {
               <p className="text-xs text-zinc-500">
                 <LocaleText
                   text={
-                    "Only task/habit completions since this chapter began count. A minimum completion counts as showing up. The target measures practice; you decide whether it achieved your intended outcome in the review."
+                    "Only task/habit completions since this chapter began count. The target measures practice; you decide whether it achieved your intended outcome in the review."
                   }
                 />
               </p>
@@ -399,8 +399,8 @@ export default function JourneyPage() {
             <>
               {text(
                 "minimum",
-                "My minimum session",
-                "Two minutes of movement is enough for a return",
+                "My return action",
+                "Choose the action you will return to",
                 300,
               )}
               <label className="journey-field">
@@ -422,7 +422,7 @@ export default function JourneyPage() {
               <p className="text-xs text-zinc-500">
                 <LocaleText
                   text={
-                    "This is a saved return plan, not a scheduled notification. Use a habit's minimum version on Today to record the action."
+                    "This is a saved return plan, not a scheduled notification. Complete a task or habit on Today to record your return."
                   }
                 />
               </p>

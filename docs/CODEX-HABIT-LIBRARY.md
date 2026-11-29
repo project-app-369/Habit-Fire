@@ -1,5 +1,7 @@
 # Codex habit library
 
+Updated by the [calendar dots and interaction design revision](CODEX-INTERACTION-DESIGN.md): full-width cards, exactly two grid columns, title-only list, year filtering, horizontal dot strips and component-local check-ins. Minimum-version UI is removed. The earlier validation below records the initial implementation.
+
 Minimal mode has been removed from Today. The ASCEND hero, trait evidence and daily queue use one consistent layout.
 
 ## Habit overview

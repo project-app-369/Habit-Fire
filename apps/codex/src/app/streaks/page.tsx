@@ -8,7 +8,8 @@ import { CalendarCheck, Clock, Target, Trophy } from "lucide-react";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { AppShell } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
-import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
+import type { Lens } from "@/components/streaks/FocusMap";
+import { DayHistory } from "@/components/streaks/DayHistory";
 import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
@@ -45,7 +46,7 @@ export default function StreaksPage() {
         onSelect={(l) => setLens(lens === l ? "none" : l)}
       />
 
-      <FocusMap data={data} lens={lens} onLensChange={setLens} />
+      <DayHistory initial={data} lens={lens} />
 
       <TraitStreaks streaks={data.streaks.traits} />
 

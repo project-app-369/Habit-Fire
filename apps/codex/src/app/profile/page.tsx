@@ -1,4 +1,5 @@
 "use client";
+import { DayHistoryPanel } from "@/components/streaks/DayHistory";
 import {
   LocaleText,
   useLocale,
@@ -20,7 +21,7 @@ import { CoinIcon } from "@/components/art/Coin";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
-import { HEAT, RHYTHM_COLOR, RHYTHM_LABEL } from "@/lib/palette";
+
 const DAY_HOURS = numberOptions(
   numberRange(0, 23),
   (h) => `${String(h).padStart(2, "0")}:00`,
@@ -183,33 +184,7 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="card flex flex-col gap-3 p-4">
-        <h2 className="flex items-center justify-between eyebrow">
-          <LocaleText text={"Day history \u00B7 last 12 weeks"} />
-          <Link
-            href="/streaks"
-            className="normal-case tracking-normal text-accent hover:underline"
-          >
-            <LocaleText text={"Explore streaks \u2192"} />
-          </Link>
-        </h2>
-        <Heatmap days={data.heatmap} />
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
-          {Object.entries(RHYTHM_COLOR).map(([rhythm, color]) => (
-            <span key={rhythm} className="flex items-center gap-1">
-              <span
-                className="h-2.5 w-2.5 rounded-sm"
-                style={{ background: color }}
-              />{" "}
-              {RHYTHM_LABEL[rhythm]}
-            </span>
-          ))}
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-info" />
-            <LocaleText text={" shield used"} />
-          </span>
-        </div>
-      </section>
+      <DayHistoryPanel />
 
       <section className="card flex flex-col gap-4 p-4">
         <h2 className="eyebrow">
@@ -324,41 +299,6 @@ function Metric({
         )}
       </p>
       <p className="text-xs text-zinc-500">{<LocaleText text={label} />}</p>
-    </div>
-  );
-}
-function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
-  const { t: tx, localeTag } = useLocale();
-  // Pad the start so columns are calendar weeks (Mon..Sun).
-  const first = new Date(`${days[0]!.date}T00:00:00Z`).getUTCDay();
-  const pad = (first + 6) % 7;
-  const cells = [...Array.from({ length: pad }, () => null), ...days];
-  const weeks: (typeof cells)[] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-  return (
-    <div
-      className="grid w-full max-w-md gap-1"
-      style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
-    >
-      {weeks.map((week, wi) => (
-        <div key={wi} className="grid gap-1">
-          {week.map((d, di) =>
-            d ? (
-              <span
-                key={d.date}
-                style={{
-                  background: d.rhythm ? RHYTHM_COLOR[d.rhythm] : HEAT[0],
-                  animationDelay: `${wi * 25 + di * 6}ms`,
-                }}
-                title={`${d.date}: ${d.rhythm ? RHYTHM_LABEL[d.rhythm] : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
-                className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-info" : ""}`}
-              />
-            ) : (
-              <span key={`pad-${di}`} className="aspect-square w-full" />
-            ),
-          )}
-        </div>
-      ))}
     </div>
   );
 }

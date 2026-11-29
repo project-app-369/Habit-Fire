@@ -1,5 +1,9 @@
 # Codex change record
 
+## Calendar dots, reference design and local check-in updates
+
+Added shared year/month/week dot history, horizontally scrolling seven-day habit columns and bottom icon controls for full-width cards, two-column grid and title-only list. Removed minimum-version UI. Check-ins now update the selected habit immediately, reconcile in the background and preserve unrelated card renders. Added quieter surfaces, reduced-motion check feedback and keyboard date navigation. See [implementation, source guidance and verification](CODEX-INTERACTION-DESIGN.md).
+
 ## Habit library and unified Today layout
 
 Removed Minimal mode. Added weekly/monthly/custom habit periods, card/grid layouts, compact check-in cards and dedicated details with Back navigation. Added persistent notes and a flat-icon/emoji picker with custom colors. See [habit library behavior and verification](CODEX-HABIT-LIBRARY.md). The additive notes migration is applied locally; fresh installations must run migrations.

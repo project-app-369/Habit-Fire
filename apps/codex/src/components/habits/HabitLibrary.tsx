@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { HabitTile } from "./HabitTile";
+import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowLeft,
   Check,
@@ -12,6 +21,9 @@ import {
   Archive,
   ArchiveRestore,
   Trash2,
+  Rows3,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { addDays, diffDays, isHabitDueOn, weekStartOf } from "@habit-fire/core";
 import { api, newKey, type Habit, type TodayState } from "@/lib/api";
@@ -60,7 +72,7 @@ export function HabitLibrary({
   const focus = useFocus();
   const [selected, setSelected] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
-  const [period, setPeriod] = useState("month");
+  const [period, setPeriod] = useState("year");
   const [layout, setLayout] = useState("card");
   const [anchor, setAnchor] = useState("");
   const [from, setFrom] = useState("");
@@ -70,7 +82,11 @@ export function HabitLibrary({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
+  const locks = useRef(new Set<string>());
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
+  const requestVersion = useRef(0);
+  const handlers = useRef<{ check: (h: Habit) => void }>({ check: () => {} });
   const [revision, setRevision] = useState(0);
   const [progressInput, setProgressInput] = useState(1);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -78,13 +94,18 @@ export function HabitLibrary({
   const habit = habits?.find((h) => h.id === selected);
   const today = state?.today ?? history?.today ?? "";
   const range =
-    period === "month"
-      ? monthRange(anchor.slice(0, 7))
-      : period === "week" && anchor
-        ? { from: weekStartOf(anchor), to: addDays(weekStartOf(anchor), 6) }
-        : period === "custom"
-          ? { from, to }
-          : null;
+    period === "year" && anchor
+      ? {
+          from: `${anchor.slice(0, 4)}-01-01`,
+          to: `${anchor.slice(0, 4)}-12-31`,
+        }
+      : period === "month"
+        ? monthRange(anchor.slice(0, 7))
+        : period === "week" && anchor
+          ? { from: weekStartOf(anchor), to: addDays(weekStartOf(anchor), 6) }
+          : period === "custom"
+            ? { from, to }
+            : null;
   const valid =
     range &&
     /^\d{4}-\d{2}-\d{2}$/.test(range.from) &&
@@ -93,9 +114,12 @@ export function HabitLibrary({
     diffDays(range.from, range.to) <= 365;
   const rangeFrom = valid ? range.from : "";
   const rangeTo = valid ? range.to : "";
+  const activeRange = useRef({ from: rangeFrom, to: rangeTo });
+  activeRange.current = { from: rangeFrom, to: rangeTo };
 
   useEffect(() => {
     let active = true;
+    const request = ++requestVersion.current;
     setLoading(true);
     setError("");
     const query = rangeFrom ? `?from=${rangeFrom}&to=${rangeTo}` : "";
@@ -108,7 +132,7 @@ export function HabitLibrary({
       api<TodayState>("/api/state"),
     ])
       .then(([data, next]) => {
-        if (!active) return;
+        if (!active || request !== requestVersion.current) return;
         setHistory(data);
         setState(next);
         if (!anchor) {
@@ -129,12 +153,7 @@ export function HabitLibrary({
     return () => {
       active = false;
     };
-  }, [rangeFrom, rangeTo, anchor, revision, habits]);
-  useEffect(() => {
-    const update = () => setRevision((r) => r + 1);
-    window.addEventListener(FOCUS_LOGGED_EVENT, update);
-    return () => window.removeEventListener(FOCUS_LOGGED_EVENT, update);
-  }, []);
+  }, [rangeFrom, rangeTo, anchor, revision]);
   useEffect(() => {
     if (selected && !editing) detailHeading.current?.focus();
   }, [selected, editing]);
@@ -143,42 +162,97 @@ export function HabitLibrary({
     requestAnimationFrame(() => trigger.current?.focus());
   };
   const reload = useCallback(async () => {
-    await refresh();
-    setRevision((r) => r + 1);
+    const request = ++requestVersion.current;
+    const current = activeRange.current;
+    const query = current.from ? `?from=${current.from}&to=${current.to}` : "";
+    const [, next, history] = await Promise.all([
+      refresh(),
+      api<TodayState>("/api/state"),
+      api<History>(`/api/habits/history${query}`),
+    ]);
+    if (request === requestVersion.current) {
+      setState(next);
+      setHistory(history);
+    }
     refreshAppearance();
   }, [refresh]);
-  async function action(work: () => Promise<unknown>) {
-    if (lock.current) return;
-    lock.current = true;
+  useEffect(() => {
+    const update = () => {
+      void reload().catch((e) => toast("error", e.message));
+    };
+    window.addEventListener(FOCUS_LOGGED_EVENT, update);
+    return () => window.removeEventListener(FOCUS_LOGGED_EVENT, update);
+  }, [reload, toast]);
+  async function action(
+    work: () => Promise<unknown>,
+    target = selected ?? "library",
+  ) {
+    if (locks.current.has(target)) return;
+    locks.current.add(target);
+    setPending((previous) => new Set(previous).add(target));
     setBusy(true);
     try {
       await work();
       await reload();
     } catch (e) {
       toast("error", (e as Error).message);
+      await reload().catch(() => {});
     } finally {
-      lock.current = false;
-      setBusy(false);
+      locks.current.delete(target);
+      setPending((previous) => {
+        const next = new Set(previous);
+        next.delete(target);
+        return next;
+      });
+      setBusy(locks.current.size > 0);
     }
   }
   async function check(h: Habit) {
     const item = state?.queue.find((q) => q.kind === "habit" && q.id === h.id);
-    if (!item) return;
+    if (!item || locks.current.has(h.id)) return;
     if (h.trackingType !== "binary" && !item.done) {
       setSelected(h.id);
       return;
     }
-    await action(() =>
-      api("/api/completions", {
-        method: item.done ? "DELETE" : "POST",
-        body: {
-          entityType: "habit",
-          entityId: h.id,
-          ...(item.done ? {} : { idempotencyKey: newKey() }),
-        },
-      }),
+    setOptimistic((previous) => ({ ...previous, [h.id]: !item.done }));
+    await action(
+      () =>
+        api("/api/completions", {
+          method: item.done ? "DELETE" : "POST",
+          body: {
+            entityType: "habit",
+            entityId: h.id,
+            ...(item.done ? {} : { idempotencyKey: newKey() }),
+          },
+        }),
+      h.id,
     );
+    setOptimistic((previous) => {
+      const next = { ...previous };
+      delete next[h.id];
+      return next;
+    });
   }
+  useLayoutEffect(() => {
+    handlers.current.check = (h) => {
+      void check(h);
+    };
+  });
+  const checkHabit = useCallback((h: Habit) => handlers.current.check(h), []);
+  const openHabit = useCallback(
+    (h: Habit, button: HTMLButtonElement | null) => {
+      trigger.current = button;
+      setSelected(h.id);
+      setProgressInput(h.trackingType === "duration" ? 5 : 1);
+    },
+    [],
+  );
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    if (wasEditing.current && !editing)
+      void reload().catch((e) => toast("error", e.message));
+    wasEditing.current = editing;
+  }, [editing, reload, toast]);
   const dates =
     history && valid
       ? Array.from({ length: diffDays(range.from, range.to) + 1 }, (_, i) =>
@@ -186,56 +260,39 @@ export function HabitLibrary({
         )
       : [];
   function calendar(h: Habit) {
-    const logs = new Map(
-      history?.completions
-        .filter((c) => c.habitId === h.id)
-        .map((c) => [c.date, c]),
+    if (!valid || !history) return null;
+    const completed = new Set(
+      history.completions.filter((c) => c.habitId === h.id).map((c) => c.date),
     );
-    const padding = dates.length
-      ? diffDays(weekStartOf(dates[0]!), dates[0]!)
-      : 0;
+    const values = new Map<string, DotValue>(
+      dates.map((date) => [
+        date,
+        {
+          value: completed.has(date) ? 1 : 0,
+          rest:
+            !isHabitDueOn(h.frequencyRule, date) ||
+            date < h.createdAt.slice(0, 10),
+          detail: t(
+            completed.has(date)
+              ? "Completed"
+              : date > today
+                ? "Upcoming"
+                : isHabitDueOn(h.frequencyRule, date)
+                  ? "Not completed"
+                  : "Rest day",
+          ),
+        },
+      ]),
+    );
     return (
-      <div
-        className={`habit-days ${period === "week" ? "habit-days-week" : ""}`}
-        aria-label={t("Habit history")}
-      >
-        {Array.from({ length: 7 }, (_, i) => (
-          <span key={`weekday-${i}`} className="habit-weekday" aria-hidden>
-            {new Date(
-              `${addDays("2026-11-23", i)}T12:00:00Z`,
-            ).toLocaleDateString(localeTag, { weekday: "narrow" })}
-          </span>
-        ))}
-        {Array.from({ length: padding }, (_, i) => (
-          <span key={`padding-${i}`} aria-hidden />
-        ))}
-        {dates.map((date) => {
-          const done = logs.get(date);
-          const scheduled =
-            isHabitDueOn(h.frequencyRule, date) &&
-            date >= h.createdAt.slice(0, 10);
-          const status = done
-            ? done.isMinimum
-              ? "Minimum version"
-              : "Completed"
-            : date > today
-              ? "Upcoming"
-              : scheduled
-                ? "Not completed"
-                : "Rest day";
-          const label = `${new Date(`${date}T12:00:00Z`).toLocaleDateString(localeTag, { day: "numeric", month: "short", weekday: "short" })}: ${t(status)}`;
-          return (
-            <span
-              key={date}
-              className={`habit-day ${done ? "is-done" : ""} ${done?.isMinimum ? "is-minimum" : ""} ${!scheduled ? "is-rest" : ""} ${date > today ? "is-future" : ""}`}
-              title={label}
-              aria-label={label}
-            >
-              {done ? <Check size={12} aria-hidden /> : Number(date.slice(-2))}
-            </span>
-          );
-        })}
-      </div>
+      <DotHeatmap
+        from={range.from}
+        to={range.to}
+        today={today}
+        values={values}
+        scroll
+        label={`${t("Habit history")}: ${h.title}`}
+      />
     );
   }
   function checkButton(h: Habit) {
@@ -369,27 +426,6 @@ export function HabitLibrary({
           {!item && !habit.isArchived && (
             <p className="meta">{t("Not scheduled today")}</p>
           )}
-          {!!habit.minimumValue && item && !item.done && !habit.isArchived && (
-            <button
-              className="btn btn-ghost self-start"
-              disabled={busy || loading}
-              onClick={() =>
-                void action(() =>
-                  api("/api/completions", {
-                    body: {
-                      entityType: "habit",
-                      entityId: habit.id,
-                      isMinimum: true,
-                      idempotencyKey: newKey(),
-                    },
-                  }),
-                )
-              }
-            >
-              {t("Minimum version")} · {habit.minimumValue}
-              {habit.trackingType === "duration" ? ` ${t("min")}` : ""}
-            </button>
-          )}
           <div className="flex flex-wrap gap-2">
             {!habit.isArchived && (
               <button
@@ -467,11 +503,15 @@ export function HabitLibrary({
   );
   return (
     <section className="flex min-w-0 flex-col gap-4">
+      <Link href="/streaks" className="self-end text-sm text-accent">
+        {t("Day history")} →
+      </Link>
       <div className="card habit-filters p-3">
         <Segmented
           label={t("Period")}
           value={period}
           options={[
+            { value: "year", label: "Year" },
             { value: "week", label: "Weekly" },
             { value: "month", label: "Monthly" },
             { value: "custom", label: "Custom period" },
@@ -479,6 +519,22 @@ export function HabitLibrary({
           onChange={setPeriod}
         />
         <div className="habit-filter-dates">
+          {period === "year" && (
+            <label className="journey-field">
+              {t("Year")}
+              <input
+                className="input"
+                type="number"
+                min={2000}
+                max={2100}
+                value={anchor.slice(0, 4)}
+                onChange={(e) => {
+                  const year = Number(e.target.value);
+                  if (year >= 2000 && year <= 2100) setAnchor(`${year}-01-01`);
+                }}
+              />
+            </label>
+          )}
           {period === "month" && (
             <label className="journey-field">
               {t("Month")}
@@ -530,15 +586,6 @@ export function HabitLibrary({
             </>
           )}
         </div>
-        <Segmented
-          label={t("Layout")}
-          value={layout}
-          options={[
-            { value: "card", label: "Cards" },
-            { value: "grid", label: "Grid" },
-          ]}
-          onChange={setLayout}
-        />
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -581,56 +628,70 @@ export function HabitLibrary({
               </div>
             )}
             <ul className={`habit-library habit-library-${layout}`}>
-              {visible.map((h) => (
-                <li
-                  key={h.id}
-                  className="card habit-tile"
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("button")) return;
-                    trigger.current = e.currentTarget.querySelector("button");
-                    setSelected(h.id);
-                    setProgressInput(h.trackingType === "duration" ? 5 : 1);
-                  }}
-                >
-                  <div className="habit-tile-heading">
-                    <button
-                      type="button"
-                      className="habit-open"
-                      onClick={(e) => {
-                        trigger.current = e.currentTarget;
-                        setSelected(h.id);
-                        setProgressInput(h.trackingType === "duration" ? 5 : 1);
-                      }}
-                      aria-label={`${t("Habit details")}: ${h.title}`}
-                    >
-                      <ItemIcon icon={h.icon} />
-                      <span className="min-w-0 break-words text-left font-medium">
-                        {h.title}
-                      </span>
-                    </button>
-                    {checkButton(h)}
-                  </div>
-                  <TraitChips traits={h.traits} showNames />
-                  <p className="meta flex items-center gap-1">
-                    <Flame size={14} />
-                    {h.currentHabitStreak} {t("day streak")}{" "}
-                    <span className="ml-auto">
-                      {history?.completions.filter((c) => c.habitId === h.id)
-                        .length ?? 0}{" "}
-                      {t("check-ins")}
-                    </span>
-                  </p>
-                  {calendar(h)}
-                </li>
-              ))}
+              {visible.map((h) => {
+                const item = state?.queue.find(
+                  (q) => q.kind === "habit" && q.id === h.id,
+                );
+                let completions = (history?.completions ?? [])
+                  .filter((c) => c.habitId === h.id)
+                  .map((c) => c.date);
+                if (
+                  optimistic[h.id] !== undefined &&
+                  today >= rangeFrom &&
+                  today <= rangeTo
+                )
+                  completions = [
+                    ...completions.filter((date) => date !== today),
+                    ...(optimistic[h.id] ? [today] : []),
+                  ];
+                return (
+                  <HabitTile
+                    key={h.id}
+                    habit={h}
+                    layout={layout}
+                    from={rangeFrom}
+                    to={rangeTo}
+                    today={today}
+                    completionDates={completions.sort().join(",")}
+                    done={optimistic[h.id] ?? !!item?.done}
+                    scheduled={!!item}
+                    pending={pending.has(h.id)}
+                    onOpen={openHabit}
+                    onCheck={checkHabit}
+                  />
+                );
+              })}
             </ul>
             <p className="meta">
-              ✓ {t("Completed")} ·{" "}
+              {t("Completed")} ·{" "}
               {t("Rest days are dimmed. Future dates are outlined.")}
             </p>
           </>
         )
       )}
+      <div
+        className="habit-layout-picker"
+        role="group"
+        aria-label={t("Layout")}
+      >
+        {[
+          { key: "card", label: "Cards", Icon: Rows3 },
+          { key: "grid", label: "Grid", Icon: LayoutGrid },
+          { key: "list", label: "List", Icon: List },
+        ].map(({ key, label, Icon }) => (
+          <button
+            key={key}
+            type="button"
+            aria-label={t(label)}
+            title={t(label)}
+            aria-pressed={layout === key}
+            onClick={() => setLayout(key)}
+          >
+            <Icon size={20} />
+            <span className="sr-only">{t(label)}</span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

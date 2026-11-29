@@ -4,7 +4,8 @@ import { requireUser, route } from "@/server/http";
 
 export const dynamic = "force-dynamic";
 
-export const GET = route(async () => {
+export const GET = route(async (req) => {
   const user = await requireUser();
-  return getActivity(getDb(), user.id);
+  const year = new URL(req.url).searchParams.get("year");
+  return getActivity(getDb(), user.id, new Date(), year === null ? undefined : Number(year));
 });

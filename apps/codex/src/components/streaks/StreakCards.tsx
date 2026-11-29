@@ -80,7 +80,11 @@ export function StreakCards({
           label: `${weekly.currentPeriod.activeDays}/${weekly.target}`,
           color: C.coin,
         }}
-        hint={<span>Goal: {weekly.target} active days a week</span>}
+        hint={
+          <span>
+            {tx("Goal: {count} active days a week", { count: weekly.target })}
+          </span>
+        }
         periods={weekly.periods.slice(-12)}
         unitKey="week"
       />
@@ -97,7 +101,11 @@ export function StreakCards({
           label: `${monthly.currentPeriod.activeDays}/${monthly.target}`,
           color: C.info,
         }}
-        hint={<span>Goal: {monthly.target} active days a month</span>}
+        hint={
+          <span>
+            {tx("Goal: {count} active days a month", { count: monthly.target })}
+          </span>
+        }
         periods={monthly.periods.slice(-12)}
         unitKey="month"
       />
@@ -148,7 +156,7 @@ function Card({
           </p>
           <p className="mt-1 flex items-center gap-1.5">
             <CountUp value={value} className="stat-value text-4xl" />
-            <span className="text-sm text-zinc-400">{unit}</span>
+            <span className="text-sm text-zinc-400">{tx(unit)}</span>
           </p>
           <p className="text-[11px] text-zinc-500">
             <LocaleText text={"Best "} />

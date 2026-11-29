@@ -146,7 +146,7 @@ export function TodayHub() {
     watchChange.current = true;
     refreshAppearance();
   }
-  async function toggle(item: QueueItem, minimum = false) {
+  async function toggle(item: QueueItem) {
     if (busyId) return;
     setBusyId(item.id);
     try {
@@ -162,7 +162,6 @@ export function TodayHub() {
             entityType: item.kind,
             entityId: item.id,
             idempotencyKey: newKey(),
-            isMinimum: minimum,
           },
         });
         celebrate(item.id, res);
@@ -404,7 +403,7 @@ export function TodayHub() {
                     <QueueRow
                       key={item.id}
                       item={item}
-                      busy={busyId !== null}
+                      busy={busyId === item.id}
                       floater={floaters.find((f) => f.itemId === item.id)?.text}
                       onToggle={toggle}
                       onProgress={progress}
@@ -425,7 +424,7 @@ export function TodayHub() {
                   <QueueRow
                     key={item.id}
                     item={item}
-                    busy={busyId !== null}
+                    busy={busyId === item.id}
                     floater={floaters.find((f) => f.itemId === item.id)?.text}
                     onToggle={toggle}
                     onProgress={progress}
@@ -536,7 +535,7 @@ function QueueRow({
   item: QueueItem;
   busy: boolean;
   floater?: string;
-  onToggle: (item: QueueItem, minimum?: boolean) => void;
+  onToggle: (item: QueueItem) => void;
   onProgress: (item: QueueItem, delta: number) => void;
 }) {
   const { t: tx, localeTag } = useLocale();
@@ -588,11 +587,7 @@ function QueueRow({
                 <LocaleText text={"d streak"} />
               </span>
             )}
-            {item.minimumDone && (
-              <span>
-                <LocaleText text={"\u00B7 minimum"} />
-              </span>
-            )}
+
             {item.done && item.xpAwarded != null && true && (
               <span>
                 · +{item.xpAwarded}
@@ -642,17 +637,7 @@ function QueueRow({
             </button>
           </>
         )}
-        {item.kind === "habit" && item.minimumValue != null && !item.done && (
-          <button
-            type="button"
-            className="btn btn-ghost px-2 py-1 text-[11px]"
-            disabled={busy}
-            onClick={() => onToggle(item, true)}
-            title={`Do the minimum version (${item.minimumValue}${unit}) for half reward and keep the streak`}
-          >
-            <LocaleText text={"Minimum"} />
-          </button>
-        )}
+
         {!item.done && (
           <button
             type="button"

@@ -62,7 +62,7 @@ describe("development cycle", () => {
     expect(doc.chapter.stage).toBe("resilience");
     expect(() =>
       transitionJourney(doc, { action: "resume", version: 1 }, evidence, now),
-    ).toThrow("minimum");
+    ).toThrow("recovery action");
     doc.chapter.plan.minimum = "Read one page";
     doc.chapter.plan.returnAt = "2026-11-30T03:00:00Z";
     const resumed = transitionJourney(

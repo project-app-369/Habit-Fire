@@ -78,6 +78,24 @@ describe("auth", () => {
 });
 
 describe("habit library history and notes", () => {
+  it("returns a complete calendar year including leap days and isolates yearly activity", async () => {
+    const owner = await newUser();
+    const other = await newUser();
+    const habit = await habitAtT0(owner.user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: [], timeBucket: "anytime" });
+    await complete(owner.user.id, "habit", habit.id);
+    const year = await getActivity(db, owner.user.id, T0, 2026);
+    expect(year.days).toHaveLength(365);
+    expect(year.days[0]?.date).toBe("2026-01-01");
+    expect(year.days.at(-1)?.date).toBe("2026-12-31");
+    expect(year.days.find((d) => d.date === "2026-11-27")?.habitIds).toContain(habit.id);
+    expect((await getActivity(db, other.user.id, T0, 2026)).days.every((d) => d.completedCount === 0)).toBe(true);
+    const leap = await getActivity(db, owner.user.id, T0, 2024);
+    expect(leap.days).toHaveLength(366);
+    expect(leap.days.find((d) => d.date === "2024-02-29")).toBeDefined();
+    expect(leap.days.every((d) => d.completedCount === 0)).toBe(true);
+    await expect(getActivity(db, owner.user.id, T0, 1999)).rejects.toMatchObject({ code: "bad_request" });
+    await expect(getActivity(db, owner.user.id, T0, NaN)).rejects.toMatchObject({ code: "bad_request" });
+  });
   it("bounds history by date and account, includes minimum days and reflects undo", async () => {
     const owner = await newUser();
     const other = await newUser();

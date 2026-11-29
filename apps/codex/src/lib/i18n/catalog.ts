@@ -1,6 +1,46 @@
 export type Locale = "vi" | "en";
 /** English source and Vietnamese translation. User-authored text never passes through this catalog. */
 export const messages: readonly (readonly [string, string])[] = [
+  [
+    "Goal: {count} active days a week",
+    "Mục tiêu: {count} ngày hoạt động mỗi tuần",
+  ],
+  [
+    "Goal: {count} active days a month",
+    "Mục tiêu: {count} ngày hoạt động mỗi tháng",
+  ],
+  ["Year", "Năm"],
+  ["Week", "Tuần"],
+  ["List", "Danh sách"],
+  ["Less activity", "Ít hoạt động"],
+  ["More activity", "Nhiều hoạt động"],
+  ["Day history", "Lịch sử ngày"],
+  ["History period", "Khoảng lịch sử"],
+  ["All habits and tasks", "Tất cả thói quen và nhiệm vụ"],
+  ["Tap a dot to see the date", "Chạm chấm để xem ngày"],
+  ["No habit check-ins", "Chưa có check-in thói quen"],
+  ["My return action", "Hành động khi quay lại"],
+  [
+    "Choose the action you will return to",
+    "Chọn hành động bạn sẽ quay lại thực hiện",
+  ],
+  [
+    "Choose a recovery action and a future return time.",
+    "Chọn hành động phục hồi và thời điểm quay lại trong tương lai.",
+  ],
+  ["Choose a year between 2000 and 2100", "Chọn năm từ 2000 đến 2100"],
+  [
+    ". Focus time on a duration habit counts toward its target.",
+    ". Thời gian tập trung được cộng vào mục tiêu của thói quen thời lượng.",
+  ],
+  [
+    "This is a saved return plan, not a scheduled notification. Complete a task or habit on Today to record your return.",
+    "Kế hoạch quay lại được lưu tại đây. Hoàn thành nhiệm vụ hoặc thói quen ở Hôm nay để ghi nhận hành động quay lại.",
+  ],
+  [
+    "Only task/habit completions since this chapter began count. The target measures practice; you decide whether it achieved your intended outcome in the review.",
+    "Chỉ tính nhiệm vụ và thói quen hoàn thành từ khi chương bắt đầu. Mục tiêu đo việc thực hành; bạn đánh giá kết quả đạt được khi nhìn lại.",
+  ],
   ["From", "Từ ngày"],
   ["To", "Đến ngày"],
   ["Month", "Tháng"],

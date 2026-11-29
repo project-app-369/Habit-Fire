@@ -36,8 +36,6 @@ interface FormState {
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
   targetValue: number;
-  /** 0 = no minimum version. */
-  minimumValue: number;
   effort: Effort;
   traits: TraitKey[];
   timeBucket: (typeof BUCKETS)[number];
@@ -51,7 +49,6 @@ const EMPTY: FormState = {
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
-  minimumValue: 0,
   effort: "medium",
   traits: [],
   timeBucket: "anytime",
@@ -66,7 +63,6 @@ function toForm(h: Habit): FormState {
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: h.trackingType as FormState["trackingType"],
     targetValue: h.targetValue,
-    minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
     timeBucket: h.timeBucket as FormState["timeBucket"],
@@ -86,7 +82,14 @@ export default function HabitsPage() {
     const res = await api<{
       habits: Habit[];
     }>("/api/habits?archived=1");
-    setHabits(res.habits);
+    setHabits((previous) =>
+      res.habits.map((next) => {
+        const current = previous?.find((habit) => habit.id === next.id);
+        return current && JSON.stringify(current) === JSON.stringify(next)
+          ? current
+          : next;
+      }),
+    );
   }, []);
   useEffect(() => {
     load().catch((e) => toast("error", e.message));
@@ -111,7 +114,7 @@ export default function HabitsPage() {
       trackingType: form.trackingType,
       targetValue:
         form.trackingType === "binary" ? 1 : Number(form.targetValue),
-      minimumValue: form.minimumValue > 0 ? form.minimumValue : null,
+      minimumValue: null,
       effort: form.effort,
       traits: form.traits,
       timeBucket: form.timeBucket,
@@ -270,7 +273,6 @@ export default function HabitsPage() {
                   setForm({
                     ...form,
                     trackingType: v,
-                    minimumValue: 0,
                     // Give each measured type a sensible starting target on the dial.
                     targetValue:
                       v === "duration" && form.targetValue < 5
@@ -316,41 +318,10 @@ export default function HabitsPage() {
                     setForm({
                       ...form,
                       targetValue: v,
-                      minimumValue:
-                        form.minimumValue >= v ? 0 : form.minimumValue,
                     })
                   }
                 />
               )}
-              <WheelPicker
-                label={tx("Minimum version")}
-                unit={
-                  form.minimumValue > 0 && form.trackingType !== "binary"
-                    ? form.trackingType === "duration"
-                      ? "min"
-                      : "×"
-                    : undefined
-                }
-                value={form.minimumValue}
-                options={numberOptions(
-                  [
-                    0,
-                    ...numberRange(
-                      1,
-                      form.trackingType === "binary"
-                        ? 10
-                        : Math.max(1, form.targetValue - 1),
-                      1,
-                      form.minimumValue ? [form.minimumValue] : [],
-                    ),
-                  ].filter(
-                    (v) =>
-                      form.trackingType === "binary" || v < form.targetValue,
-                  ),
-                  (n) => (n === 0 ? "Off" : String(n)),
-                )}
-                onChange={(v) => setForm({ ...form, minimumValue: v })}
-              />
               <WheelPicker
                 label={tx("Pomodoro length")}
                 unit={tx("min")}
@@ -382,7 +353,7 @@ export default function HabitsPage() {
                   .join(", ")})`}
               <LocaleText
                 text={
-                  ". The minimum version is for hard days: half the reward, and your streak stays alive. Focus time on a duration habit counts toward its target."
+                  ". Focus time on a duration habit counts toward its target."
                 }
               />
             </p>

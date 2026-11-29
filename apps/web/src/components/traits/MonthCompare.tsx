@@ -75,16 +75,22 @@ export function MonthChips({
   );
 }
 
-/** Legend for the month radar: swatch per drawn month, newest (filled) first. */
-export function MonthLegend({ selected, current }: { selected: string[]; current: string }) {
-  const { m, fmt } = useI18n();
-  const order = [...selected].sort().reverse();
+/** One legend row: the filled shape, or an outline in COMPARE_STYLES[styleIndex]. */
+export interface LegendItem {
+  key: string;
+  label: string;
+  tag?: string;
+  styleIndex?: number;
+}
+
+/** Legend under the radar: a swatch per drawn shape, the filled one first. */
+export function RadarLegend({ items }: { items: LegendItem[] }) {
   return (
     <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
-      {order.map((month, i) => {
-        const style = i > 0 ? COMPARE_STYLES[Math.min(i - 1, COMPARE_STYLES.length - 1)]! : null;
+      {items.map((it) => {
+        const style = it.styleIndex != null ? COMPARE_STYLES[Math.min(it.styleIndex, COMPARE_STYLES.length - 1)]! : null;
         return (
-          <li key={month} className="flex items-center gap-1.5">
+          <li key={it.key} className="flex items-center gap-1.5">
             <svg width="18" height="8" aria-hidden>
               {style ? (
                 <line x1="1" y1="4" x2="17" y2="4" stroke={style.color} strokeOpacity={style.opacity} strokeDasharray={style.dash} strokeWidth="1.6" />
@@ -92,8 +98,8 @@ export function MonthLegend({ selected, current }: { selected: string[]; current
                 <rect x="1" y="1" width="16" height="6" rx="2" fill="var(--accent)" fillOpacity="0.3" stroke="var(--accent)" strokeWidth="1.4" />
               )}
             </svg>
-            {fmt.monthYear(`${month}-01`)}
-            {month === current && <span className="text-zinc-500">{m.traitsPage.paceTag}</span>}
+            {it.label}
+            {it.tag && <span className="text-zinc-500">{it.tag}</span>}
           </li>
         );
       })}
@@ -101,17 +107,32 @@ export function MonthLegend({ selected, current }: { selected: string[]; current
   );
 }
 
-/** Per-trait change between the month in focus and the month it is compared with. */
-export function MonthDeltas({ focus, against, values }: { focus: string; against: string; values: Record<string, Record<string, number>> }) {
+/** Legend for the month radar: newest picked month (filled) first. */
+export function MonthLegend({ selected, current }: { selected: string[]; current: string }) {
   const { m, fmt } = useI18n();
+  const items = [...selected]
+    .sort()
+    .reverse()
+    .map((month, i) => ({
+      key: month,
+      label: fmt.monthYear(`${month}-01`),
+      tag: month === current ? m.traitsPage.paceTag : undefined,
+      styleIndex: i > 0 ? i - 1 : undefined,
+    }));
+  return <RadarLegend items={items} />;
+}
+
+/** Per-trait XP in the period in focus (a) against the period it is compared with (b). */
+export function TraitDeltas({ title, values }: { title: string; values: Record<string, { a: number; b: number }> }) {
+  const { m } = useI18n();
   const rows = TRAITS.map((t) => {
-    const a = values[t.key]?.[focus] ?? 0;
-    const b = values[t.key]?.[against] ?? 0;
+    const a = Math.round(values[t.key]?.a ?? 0);
+    const b = Math.round(values[t.key]?.b ?? 0);
     return { t, a, b, trend: classifyTrend(a, b) };
   });
   return (
     <div className="@container flex w-full flex-col gap-1.5 border-t border-line pt-3">
-      <h3 className="meta">{m.traitsPage.versus(fmt.month(`${focus}-01`), fmt.month(`${against}-01`))}</h3>
+      <h3 className="meta">{title}</h3>
       <ul className="grid grid-cols-1 gap-x-4 gap-y-1 @md:grid-cols-2">
         {rows.map(({ t, a, b, trend }) => (
           <li key={t.key} className="flex min-w-0 items-center gap-1.5 text-xs" style={{ "--trait": t.color } as CSSProperties}>

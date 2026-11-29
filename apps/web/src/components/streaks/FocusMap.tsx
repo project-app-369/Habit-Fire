@@ -7,11 +7,12 @@ import type { ActivityData, ActivityDay } from "@/lib/api";
 import type { StreakLens } from "./StreakCards";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { HEAT } from "@/lib/palette";
 
 const MIN_MINUTES = numberOptions(numberRange(5, 180, 5));
 
 /** Dot colours for focus levels 0..4 (GitHub-style ramp in ember tones). */
-const LEVEL_COLORS = ["#1a1c24", "#4a1f0e", "#8a3412", "#d9541c", "#ff8a3d"];
+const LEVEL_COLORS = HEAT;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** Width of the sticky weekday label column, including its gap to the grid. */
@@ -182,7 +183,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
   return (
     <section className="card flex flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <h2 className="eyebrow">
           <Crosshair className="h-3.5 w-3.5" /> Focus map · {data.totals.focusMinutes.toLocaleString()} min this year
         </h2>
       </div>
@@ -335,7 +336,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
           <span className="ml-2 text-zinc-600">({data.thresholds.map((t) => `${t}`).join(" / ")} min)</span>
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="relative inline-block rounded-[3px] bg-[#1a1c24]" style={{ width: DOT, height: DOT }}>
+          <span className="relative inline-block rounded-[3px] bg-[var(--heat-0)]" style={{ width: DOT, height: DOT }}>
             <span className="absolute inset-[4px] rounded-full bg-zinc-500/70" />
           </span>
           done, no focus time
@@ -488,7 +489,7 @@ function DayDetail({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="font-display text-3xl font-bold text-ember">
+        <p className="stat-value text-3xl text-ember">
           {day.focusMinutes} <span className="text-sm font-medium text-zinc-400">focus min</span>
         </p>
         <div className="flex flex-col gap-1.5">
@@ -499,15 +500,15 @@ function DayDetail({
                 <span className="truncate">{habitTitle.get(id) ?? "Habit"}</span>
                 <span className="text-zinc-500">{minutes} min</span>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-forge">
-                <div className="bar-fill h-full rounded-full bg-gradient-to-r from-ember to-gold" style={{ width: `${(minutes / maxFocus) * 100}%` }} />
+              <div className="meter mt-1 bg-forge">
+                <div className="bar-fill meter-fill" style={{ width: `${(minutes / maxFocus) * 100}%` }} />
               </div>
             </div>
           ))}
         </div>
       </div>
       <div className="flex flex-col gap-2 text-xs">
-        <p className="font-semibold uppercase tracking-wider text-zinc-500">Completed</p>
+        <p className="eyebrow">Completed</p>
         <ul className="stagger flex flex-wrap gap-1.5">
           {day.habitIds.length === 0 && <li className="text-zinc-500">No habits completed.</li>}
           {day.habitIds.map((id) => (

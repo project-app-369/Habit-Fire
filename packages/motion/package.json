@@ -1,0 +1,34 @@
+{
+  "name": "@habit-fire/motion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Remotion compositions for Habit Fire: celebrations played in-app with @remotion/player, and promo clips rendered from Remotion Studio.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./constants": "./src/constants.ts"
+  },
+  "scripts": {
+    "studio": "remotion studio src/studio.ts",
+    "render:promo": "remotion render src/studio.ts Promo out/habit-fire-promo.mp4",
+    "render:stills": "remotion still src/studio.ts LevelUp out/level-up.png --frame=40 && remotion still src/studio.ts BossDefeated out/boss-defeated.png --frame=45 && remotion still src/studio.ts PerfectDay out/perfect-day.png --frame=45 && remotion still src/studio.ts StreakMilestone out/streak-milestone.png --frame=45",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "remotion": "4.0.547"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "@types/react": "^19.0.10",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.8.2"
+  }
+}

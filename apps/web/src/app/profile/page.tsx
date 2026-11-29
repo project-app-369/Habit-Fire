@@ -10,16 +10,10 @@ import { GameArt, HERO_FOR, artEntry, attrKey, cinderKey, topAttribute } from "@
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
+import { C, HEAT, STAGE_COLOR } from "@/lib/palette";
 
 const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
 
-const STAGE_COLOR: Record<string, string> = {
-  cold_ash: "#26272f",
-  spark: "#7c2d12",
-  ember: "#c2410c",
-  blaze: "#ff6b2c",
-  inferno: "#38bdf8",
-};
 
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -76,8 +70,8 @@ export default function ProfilePage() {
           <p className="-mt-1 text-xs text-zinc-400">
             <span className="font-semibold text-ember">{hero?.name}</span> · {hero?.description}
           </p>
-          <div className="h-2 overflow-hidden rounded-full bg-obsidian">
-            <div className="bar-fill h-full bg-gradient-to-r from-ember to-gold" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
+          <div className="meter meter-lg">
+            <div className="bar-fill meter-fill" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
           </div>
           <p className="text-xs text-zinc-400">
             {profile.totalXp} XP total · {profile.level.nextLevelXp - profile.level.currentLevelXp} XP to next level
@@ -98,9 +92,9 @@ export default function ProfilePage() {
 
       <section className="grid gap-5 sm:grid-cols-2">
         <div className="card flex flex-col items-center gap-2 p-4">
-          <h2 className="self-start text-xs font-semibold uppercase tracking-wider text-zinc-400">Attributes</h2>
+          <h2 className="self-start eyebrow">Attributes</h2>
           <Radar values={profile.attributeXp} />
-          <ul className="grid w-full grid-cols-4 gap-1 text-center text-[10px] uppercase tracking-wider text-zinc-500">
+          <ul className="grid w-full grid-cols-4 gap-1 text-center meta">
             {(["vitality", "focus", "craft", "mind"] as const).map((k) => (
               <li key={k} className={`flex flex-col items-center gap-0.5 rounded-lg py-1 ${k === mainAttr ? "bg-ember/10 text-ember" : ""}`}>
                 <GameArt name={HERO_FOR[k]} size={44} />
@@ -113,7 +107,7 @@ export default function ProfilePage() {
           </ul>
         </div>
         <div className="card grid grid-cols-2 gap-3 p-4 text-sm">
-          <h2 className="col-span-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">Lifetime</h2>
+          <h2 className="col-span-2 eyebrow">Lifetime</h2>
           <Metric label="Habit completions" value={stats.totalHabitCompletions} />
           <Metric label="Tasks completed" value={stats.totalTasksCompleted} />
           <Metric label="Perfect days" value={stats.infernoDays} />
@@ -122,7 +116,7 @@ export default function ProfilePage() {
       </section>
 
       <section className="card flex flex-col gap-3 p-4">
-        <h2 className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <h2 className="flex items-center justify-between eyebrow">
           Flame history · last 12 weeks
           <a href="/streaks" className="normal-case tracking-normal text-ember hover:underline">Explore streaks →</a>
         </h2>
@@ -140,7 +134,7 @@ export default function ProfilePage() {
       </section>
 
       <section className="card flex flex-col gap-3 p-4">
-        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <h2 className="eyebrow">
           <GameArt name="item_trophy" size={20} /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
         </h2>
         <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -168,7 +162,7 @@ export default function ProfilePage() {
 function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <p className="font-display text-2xl font-bold"><CountUp value={value} /></p>
+      <p className="stat-value text-2xl"><CountUp value={value} /></p>
       <p className="text-xs text-zinc-500">{label}</p>
     </div>
   );
@@ -187,13 +181,13 @@ function Radar({ values }: { values: Record<"vitality" | "focus" | "craft" | "mi
   return (
     <svg viewBox="-30 -10 220 180" className="h-48 w-56" role="img" aria-label="Attribute radar">
       {[0.33, 0.66, 1].map((s) => (
-        <polygon key={s} points={keys.map((_, i) => point(i, s).join(",")).join(" ")} fill="none" stroke="#262936" />
+        <polygon key={s} points={keys.map((_, i) => point(i, s).join(",")).join(" ")} fill="none" stroke={C.slag} />
       ))}
-      <polygon points={poly} fill="#ff6b2c33" stroke="#ff6b2c" strokeWidth={2} className="animate-dot-in" style={{ transformOrigin: "80px 80px" }} />
+      <polygon points={poly} fill={`${C.ember}33`} stroke={C.ember} strokeWidth={2} className="animate-dot-in" style={{ transformOrigin: "80px 80px" }} />
       {keys.map((k, i) => {
         const [x, y] = point(i, 1.28);
         return (
-          <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize={9} fill="#a1a1aa" className="capitalize">
+          <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize={9} fill={C.muted} className="capitalize">
             {k} {values[k]}
           </text>
         );
@@ -217,7 +211,7 @@ function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
             d ? (
               <span
                 key={d.date}
-                style={{ background: d.stage ? STAGE_COLOR[d.stage] : "#16171d", animationDelay: `${wi * 25 + di * 6}ms` }}
+                style={{ background: d.stage ? STAGE_COLOR[d.stage] : HEAT[0], animationDelay: `${wi * 25 + di * 6}ms` }}
                 title={`${d.date}: ${d.stage ? d.stage.replace("_", " ") : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
                 className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
               />
@@ -250,7 +244,7 @@ function Settings({ data, onSaved }: { data: ProfileData; onSaved: (u: ProfileDa
 
   return (
     <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-3">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 sm:col-span-3">Settings</h2>
+      <h2 className="eyebrow sm:col-span-3">Settings</h2>
       <label className="flex flex-col gap-1 text-xs text-zinc-400">
         Name
         <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} />

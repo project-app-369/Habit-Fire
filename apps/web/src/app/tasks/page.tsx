@@ -45,7 +45,10 @@ import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { Sheet } from "@/components/Sheet";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/Toasts";
+import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
+import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
@@ -77,6 +80,7 @@ const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
   const toast = useToast();
+  const celebrate = useCelebrate();
   const focus = useFocus();
   const [open, setOpen] = useState<Task[] | null>(null);
   const [closed, setClosed] = useState<Task[] | null>(null);
@@ -167,7 +171,7 @@ export default function TasksPage() {
       if (res.comboMultiplier > 1) toast("xp", `Combo x${res.comboMultiplier}`);
       for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title}`);
       for (const a of res.achievementsUnlocked) toast("achievement", `Achievement: ${a.name}`);
-      if (res.leveledUp) toast("level", `Level up! You are now level ${res.level}`);
+      celebrationsFromResult(res).forEach(celebrate);
       if (t.repeatRule) toast("info", "Next occurrence scheduled");
       if (focus.timer?.target?.id === t.id) focus.stop();
     } catch (err) {
@@ -327,10 +331,9 @@ export default function TasksPage() {
               <div className="skeleton h-14" />
             </div>
           ) : groups.length === 0 ? (
-            <div className="card flex flex-col items-center gap-2 p-8 text-center">
-              <GameArt name={isClosedList ? "item_quest_scroll" : "item_trophy"} size={80} />
-              <p className="text-sm text-zinc-400">{isClosedList ? "Nothing here yet." : "All clear. Add a task above or pick another list."}</p>
-            </div>
+            <EmptyState art={isClosedList ? "item_quest_scroll" : "item_trophy"} title={isClosedList ? "Nothing here yet" : "All clear"}>
+              {isClosedList ? "Finished and burnt-out tasks show up here." : "Add a task above or pick another list."}
+            </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">
               {groups.map((g) => (
@@ -338,7 +341,7 @@ export default function TasksPage() {
                   <button
                     type="button"
                     onClick={() => setCollapsed((c) => ({ ...c, [g.key]: !c[g.key] }))}
-                    className="flex items-center gap-2 px-1 text-left text-xs font-semibold uppercase tracking-wider"
+                    className="eyebrow px-1 text-left"
                     aria-expanded={!collapsed[g.key]}
                   >
                     <ChevronDown className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${collapsed[g.key] ? "-rotate-90" : ""}`} />
@@ -399,8 +402,8 @@ export default function TasksPage() {
 function SummaryStat({ label, value, hint }: { label: string; value: string; hint?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 px-3 py-3 sm:px-4">
-      <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{label}</span>
-      <span className="truncate text-xl font-bold tabular-nums text-zinc-100 sm:text-2xl">{value}</span>
+      <span className="eyebrow leading-tight">{label}</span>
+      <span className="stat-value truncate text-xl sm:text-2xl">{value}</span>
       {hint && <span className="truncate text-[11px] text-zinc-500">{hint}</span>}
     </div>
   );
@@ -471,7 +474,7 @@ function ListNav({
       <ul className="flex flex-col gap-0.5">{(["today", "overdue", "tomorrow", "week", "next7", "inbox"] as const).map(smart)}</ul>
       <ul className="flex flex-col gap-0.5 border-t border-slag pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
       <div className="border-t border-slag pt-3">
-        <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Projects</p>
+        <p className="mb-1 px-2.5 eyebrow">Projects</p>
         <ul className="flex flex-col gap-0.5">
           {projects.map((p) => item(`project:${p.id}`, p.name, <Folder className="h-4 w-4" style={{ color: p.colorHex }} />))}
         </ul>
@@ -484,7 +487,7 @@ function ListNav({
       </div>
       {tags.length > 0 && (
         <div className="border-t border-slag pt-3">
-          <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Tags</p>
+          <p className="mb-1 px-2.5 eyebrow">Tags</p>
           <ul className="flex flex-col gap-0.5">{tags.map((tag) => item(`tag:${tag}`, tag, <Hash className="h-4 w-4" />))}</ul>
         </div>
       )}
@@ -643,7 +646,7 @@ function TaskRow({
   const style = PRIORITY_STYLE[t.priority] ?? PRIORITY_STYLE[0]!;
 
   return (
-    <li className={`card lift flex items-center gap-1 pl-1 pr-1 ${running ? "border-ember/60" : ""} ${done || burnt ? "opacity-60" : ""}`}>
+    <li className={`card lift flex items-center gap-1 pl-1 pr-1 ${running ? "card-active" : ""} ${done || burnt ? "opacity-60" : ""}`}>
       <button
         type="button"
         onClick={done ? onUndo : burnt ? onOpen : onComplete}
@@ -683,7 +686,7 @@ function TaskRow({
           type="button"
           onClick={onFocus}
           aria-label={running ? "Open timer" : `Start focus on ${t.title}`}
-          className={`tap shrink-0 rounded-full p-2 ${running ? "animate-glow text-ember" : "text-zinc-500 hover:text-ember"}`}
+          className={`icon-btn shrink-0 rounded-full ${running ? "animate-glow text-ember" : ""}`}
         >
           {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </button>

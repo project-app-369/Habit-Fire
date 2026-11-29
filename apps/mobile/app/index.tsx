@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "../lib/api";
-import { colors } from "../lib/theme";
+import { colors, type, radius } from "../lib/theme";
 import { useRouter } from "expo-router";
 import { useFocus } from "../lib/focus";
 
@@ -291,15 +291,15 @@ function Row({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.obsidian, alignItems: "center", justifyContent: "center" },
   content: { padding: 16, gap: 16, paddingBottom: 48 },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: 14, padding: 16 },
-  label: { color: colors.dim, fontSize: 11, letterSpacing: 1, fontWeight: "700" },
+  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 16 },
+  label: { ...type.eyebrow },
   stage: { color: colors.ember, fontSize: 20, fontWeight: "800" },
   text: { color: colors.text, fontSize: 15 },
   bold: { color: colors.text, fontWeight: "700" },
-  muted: { color: colors.muted, fontSize: 12 },
-  meta: { color: colors.dim, fontSize: 11, marginTop: 2 },
+  muted: { ...type.muted },
+  meta: { ...type.meta, marginTop: 2 },
   stat: { color: colors.text, fontWeight: "700", fontSize: 15 },
-  section: { color: colors.dim, fontSize: 11, letterSpacing: 1, fontWeight: "700" },
+  section: { ...type.eyebrow },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   track: { height: 8, backgroundColor: colors.obsidian, borderRadius: 999, overflow: "hidden", marginTop: 6 },
   fill: { height: "100%", backgroundColor: colors.ember },
@@ -310,24 +310,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.forge,
     borderColor: colors.slag,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radius.card,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  check: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: "#52525B", alignItems: "center", justifyContent: "center" },
+  check: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
   checkOn: { backgroundColor: colors.ember, borderColor: colors.ember },
-  small: { borderWidth: 1, borderColor: colors.slag, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  small: { borderWidth: 1, borderColor: colors.slag, borderRadius: radius.control, paddingHorizontal: 10, paddingVertical: 6 },
   input: {
     flex: 1,
     backgroundColor: colors.forge,
     borderColor: colors.slag,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: radius.control,
     color: colors.text,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  addBtn: { backgroundColor: colors.ember, borderRadius: 10, width: 46, alignItems: "center", justifyContent: "center" },
+  addBtn: { backgroundColor: colors.ember, borderRadius: radius.control, width: 46, alignItems: "center", justifyContent: "center" },
   banner: {
     position: "absolute",
     top: 8,
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.forge,
     borderColor: colors.gold,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: radius.control,
     padding: 10,
   },
   bannerText: { color: colors.gold, fontWeight: "700", textAlign: "center" },

@@ -14,6 +14,7 @@ export function JourneyMap({
   title,
   subtitle,
   defeated = false,
+  className = "",
 }: {
   mapKey: string;
   /** 0..1 along the road. */
@@ -23,6 +24,7 @@ export function JourneyMap({
   title: string;
   subtitle: string;
   defeated?: boolean;
+  className?: string;
 }) {
   const map = artEntry(mapKey);
   const nodes: MapNode[] = map?.meta.nodes ?? [];
@@ -35,7 +37,7 @@ export function JourneyMap({
   const pct = (n: { x: number; y: number }) => ({ left: `${(n.x / W) * 100}%`, top: `${(n.y / H) * 100}%` });
 
   return (
-    <figure className="relative overflow-hidden rounded-xl border border-slag bg-obsidian">
+    <figure className={`card relative overflow-hidden !bg-obsidian ${className}`}>
       <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- animated SVG */}
         <img src={artSrc(mapKey)} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} decoding="async" />

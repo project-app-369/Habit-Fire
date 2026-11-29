@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { FocusProvider } from "@/components/focus/FocusProvider";
+import { CelebrationProvider } from "@/components/celebrate/CelebrationProvider";
 import { Instrument_Sans, Pixelify_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -33,7 +34,9 @@ export default function RootLayout({
     <html lang="en" className={`dark ${display.variable} ${body.variable}`}>
       <body className="min-h-screen antialiased">
         <ToastProvider>
-          <FocusProvider>{children}</FocusProvider>
+          <CelebrationProvider>
+            <FocusProvider>{children}</FocusProvider>
+          </CelebrationProvider>
         </ToastProvider>
         <ServiceWorker />
       </body>

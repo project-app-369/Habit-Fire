@@ -107,7 +107,7 @@ export function FocusDock() {
             <div className="mx-auto h-1 w-10 rounded-full bg-slag sm:hidden" aria-hidden />
             <div className="flex w-full items-center justify-between">
               <p className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-inferno" : "text-ember"}`}>{PHASE_LABEL[timer.phase]}</p>
-              <button type="button" className="tap rounded-md p-1.5 text-zinc-500 hover:text-zinc-200" onClick={() => setSheetOpen(false)} aria-label="Minimise" title="Keep running in the background">
+              <button type="button" className="icon-btn" onClick={() => setSheetOpen(false)} aria-label="Minimise" title="Keep running in the background">
                 <ChevronDown className="h-5 w-5" />
               </button>
             </div>

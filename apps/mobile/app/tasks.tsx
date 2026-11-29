@@ -21,10 +21,10 @@ import {
 import { api, newKey, type CompletionResult, type Task } from "../lib/api";
 import { useFocus } from "../lib/focus";
 import { syncTaskReminder } from "../lib/reminders";
-import { colors } from "../lib/theme";
+import { colors, type, radius } from "../lib/theme";
 
 const CHIPS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "completed"];
-const PRIORITY_COLOR: Record<number, string> = { 3: "#EF4444", 2: colors.gold, 1: colors.inferno, 0: "#52525B" };
+const PRIORITY_COLOR: Record<number, string> = { 3: "#EF4444", 2: colors.gold, 1: colors.inferno, 0: colors.line };
 const PRIORITY_LABEL: Record<number, string> = { 3: "High", 2: "Med", 1: "Low", 0: "None" };
 
 const localDay = (d: string | Date) => {
@@ -615,15 +615,15 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: colors.slag, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   chipOn: { borderColor: colors.ember, backgroundColor: "rgba(255,107,44,0.15)" },
   chipText: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: 14, padding: 14 },
+  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 14 },
   block: { backgroundColor: colors.obsidian, borderColor: colors.slag, borderWidth: 1, borderRadius: 12, padding: 12 },
-  label: { color: colors.dim, fontSize: 11, letterSpacing: 1, fontWeight: "700" },
+  label: { ...type.eyebrow },
   statValue: { color: colors.text, fontSize: 20, fontWeight: "800" },
-  section: { color: colors.dim, fontSize: 11, letterSpacing: 1, fontWeight: "700", marginTop: 4 },
+  section: { ...type.eyebrow, marginTop: 4 },
   text: { color: colors.text, fontSize: 15 },
   bold: { color: colors.text, fontWeight: "700" },
-  muted: { color: colors.muted, fontSize: 12 },
-  meta: { color: colors.dim, fontSize: 12 },
+  muted: { ...type.muted },
+  meta: { ...type.meta },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   row: {
     flexDirection: "row",
@@ -632,31 +632,31 @@ const styles = StyleSheet.create({
     backgroundColor: colors.forge,
     borderColor: colors.slag,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radius.card,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   check: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   checkOn: { backgroundColor: colors.ember, borderColor: colors.ember },
-  subCheck: { width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: "#52525B", alignItems: "center", justifyContent: "center" },
+  subCheck: { width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  estDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: "#52525B" },
+  estDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.line },
   input: {
     flex: 1,
     backgroundColor: colors.obsidian,
     borderColor: colors.slag,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: radius.control,
     color: colors.text,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
   },
-  addBtn: { backgroundColor: colors.ember, borderRadius: 10, width: 46, alignItems: "center", justifyContent: "center" },
-  small: { borderWidth: 1, borderColor: colors.slag, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  addBtn: { backgroundColor: colors.ember, borderRadius: radius.control, width: 46, alignItems: "center", justifyContent: "center" },
+  small: { borderWidth: 1, borderColor: colors.slag, borderRadius: radius.control, paddingHorizontal: 12, paddingVertical: 6 },
   pill: { borderWidth: 1, borderColor: colors.slag, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   pillOn: { borderColor: colors.ember, backgroundColor: "rgba(255,107,44,0.12)" },
-  primary: { backgroundColor: colors.ember, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  primary: { backgroundColor: colors.ember, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 10 },
   primaryText: { color: colors.obsidian, fontWeight: "800" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)" },
   sheet: {
@@ -670,5 +670,5 @@ const styles = StyleSheet.create({
     maxHeight: "75%",
   },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.slag, marginBottom: 12 },
-  listItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14, paddingHorizontal: 8, borderRadius: 10 },
+  listItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 14, paddingHorizontal: 8, borderRadius: radius.control },
 });

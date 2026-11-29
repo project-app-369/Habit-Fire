@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "re
 import { api, type ProfileData } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { cancelDailyReminder, isReminderScheduled, scheduleDailyReminder } from "../lib/reminders";
-import { colors } from "../lib/theme";
+import { colors, type, radius } from "../lib/theme";
 
 export default function ProfileScreen() {
   const { signOut } = useAuth();
@@ -84,12 +84,12 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 48 },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: 14, padding: 16, gap: 6 },
+  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 6 },
   title: { color: colors.text, fontSize: 20, fontWeight: "800" },
-  label: { color: colors.dim, fontSize: 11, letterSpacing: 1, fontWeight: "700", marginBottom: 4 },
+  label: { ...type.eyebrow, marginBottom: 4 },
   text: { color: colors.text, fontSize: 15 },
   bold: { color: colors.text, fontWeight: "700" },
-  muted: { color: colors.muted, fontSize: 12 },
+  muted: { ...type.muted },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  signOut: { borderColor: colors.slag, borderWidth: 1, borderRadius: 10, padding: 14, alignItems: "center" },
+  signOut: { borderColor: colors.slag, borderWidth: 1, borderRadius: radius.control, padding: 14, alignItems: "center" },
 });

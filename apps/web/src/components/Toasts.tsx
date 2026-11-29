@@ -14,7 +14,7 @@ const ToastContext = createContext<(kind: ToastKind, text: string) => void>(() =
 const STYLE: Record<ToastKind, string> = {
   xp: "border-gold/50 text-gold",
   quest: "border-ember/60 text-ember",
-  achievement: "border-violet-400/60 text-violet-300",
+  achievement: "border-gold/60 text-gold shadow-[0_0_18px_-6px_rgb(255_184_77/0.6)]",
   level: "border-inferno/60 text-inferno",
   error: "border-red-500/60 text-red-300",
   info: "border-slag text-zinc-200",

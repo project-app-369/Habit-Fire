@@ -11,7 +11,7 @@ const REGIONS = [
 export function JourneyRegions({ longest }: { longest: number }) {
   return (
     <section className="card flex flex-col gap-3 p-4">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Journey regions</h2>
+      <h2 className="eyebrow">Journey regions</h2>
       <ul className="grid grid-cols-3 gap-2 sm:gap-3">
         {REGIONS.map((r) => {
           const open = longest >= r.need;

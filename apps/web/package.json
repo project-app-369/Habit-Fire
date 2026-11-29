@@ -12,10 +12,13 @@
   "dependencies": {
     "@habit-fire/core": "workspace:*",
     "@habit-fire/db": "workspace:^",
+    "@habit-fire/motion": "workspace:*",
+    "@remotion/player": "4.0.547",
     "lucide-react": "^0.483.0",
     "next": "^15.2.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "remotion": "4.0.547",
     "server-only": "^0.0.1",
     "zod": "^3.24.2"
   },

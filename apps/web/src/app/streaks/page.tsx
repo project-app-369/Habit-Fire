@@ -61,10 +61,10 @@ export default function StreaksPage() {
 function Tile({ icon, label, value, suffix }: { icon: React.ReactNode; label: string; value: number; suffix?: string }) {
   return (
     <div className="card lift flex flex-col gap-1 p-3">
-      <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-zinc-500">
+      <span className="meta">
         {icon} {label}
       </span>
-      <span className="font-display text-2xl font-bold text-zinc-100">
+      <span className="stat-value text-2xl">
         <CountUp value={value} /> {suffix && <span className="text-xs font-medium text-zinc-500">{suffix}</span>}
       </span>
     </div>

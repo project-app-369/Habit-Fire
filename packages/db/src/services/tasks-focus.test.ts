@@ -11,6 +11,7 @@ import { getTodayState } from "./state.js";
 import { tasks } from "../schema.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
+if (new URL(url).pathname !== "/habit_fire_test") throw new Error("Refusing to reset a non-test database");
 let db: Db;
 
 // Friday 2026-11-27 10:00 in Asia/Saigon (03:00 UTC).

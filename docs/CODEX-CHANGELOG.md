@@ -1,0 +1,19 @@
+# Codex change record
+
+## 2026-11-29
+
+- Created `codex/growth-journey` from `feat/personal-traits` at e472a04, preserving the current trait-first application.
+- Added the eight-stage Journey, inspiration cards, identity/trait/action planning, minimum recovery sessions, return commitments, evidence-backed persistence, gated acceleration, reviewed achievements, chapter badges and new-chapter loop.
+- Added shared validated commands and transition rules, PostgreSQL persistence, account-scoped API and optimistic concurrency control.
+- Linked Today and shared navigation to Journey. Added actual completed-action evidence to each trait card, with date and earned XP.
+- Added a dedicated Remotion chapter-achievement composition and Studio entry. Reduced frequent full-screen trait-level celebrations; small daily gains stay quiet.
+- Bundled Sora and Instrument Sans with OFL licenses to fix the existing network-dependent Next font build failure. Added optional isolated build output configuration.
+- Added production/build-output ignores and enabled CI on Codex branch pushes. Added test database name guards before destructive integration-suite setup.
+
+## Validation
+
+- Workspace TypeScript checks passed across core, DB, motion, web and mobile.
+- 80 tests passed: 53 core and 27 database. New coverage includes lifecycle gates, recovery, validation, ownership isolation, concurrent updates, stale writes, linked evidence, undo and archive/new-chapter behavior.
+- Production web build passed with the Journey route and API. The additive migration was applied locally.
+- Browser checks passed desktop rendering, stage switching, three-trait selection limit, unsaved-change guards and narrow-screen layout without horizontal overflow. Test-only unsaved selections were discarded; no user goal was changed.
+- Final checks and publication status are reported with the branch delivery. Remote CI is separate from local validation; no production deployment or real-device certification is implied.

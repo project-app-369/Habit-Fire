@@ -8,7 +8,6 @@ export function celebrationsFromResult(res: CompletionResult): Celebration[] {
   const out: Celebration[] = [];
   for (const g of res.traitGains) {
     if (g.evolvedTo) out.push({ kind: "evolution", trait: g.trait, tier: g.evolvedTo.tier, tierName: g.evolvedTo.name });
-    else if (g.leveledUp) out.push({ kind: "trait", trait: g.trait, level: g.level, tier: g.tier });
   }
   if (res.leveledUp) out.push({ kind: "level", level: res.level });
   return out.slice(0, 3);
@@ -20,7 +19,7 @@ export function celebrationsFromStateChange(before: TodayState | null, after: To
   const out: Celebration[] = [];
   const wasComplete = before.day.dueCount > 0 && before.day.completedCount >= before.day.dueCount;
   const isComplete = after.day.dueCount > 0 && after.day.completedCount >= after.day.dueCount;
-  if (isComplete && !wasComplete) {
+  if (isComplete && !wasComplete && after.day.dueCount >= 3) {
     const colors = after.traits
       .filter((t) => t.thisWeekDays > 0)
       .map((t) => getTrait(t.key)?.color)

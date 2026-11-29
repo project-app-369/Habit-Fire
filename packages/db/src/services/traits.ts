@@ -1,4 +1,4 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import {
   addDays,
   buildInsights,
@@ -59,13 +59,19 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
   const firstMonth = `${recentMonths(today, 6)[0]}-01`;
   const from = firstMonth < addDays(today, -59) ? firstMonth : addDays(today, -59);
 
-  const [days, rows, activity, owned, habitList, openTasks] = await Promise.all([
+  const [days, rows, activity, owned, habitList, openTasks, evidence] = await Promise.all([
     dailyTraitXp(db, userId, from),
     loadTraitRows(db, userId),
     loadTraitActivity(db, userId, today),
     db.query.badges.findMany({ where: eq(badges.userId, userId) }),
     db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)) }),
     db.query.tasks.findMany({ where: and(eq(tasks.userId, userId), eq(tasks.status, "today")) }),
+    db.select({ id: completionLogs.id, date: completionLogs.logicalDate, traits: completionLogs.traits, xp: completionLogs.traitXp, taskTitle: tasks.title, habitTitle: habits.title })
+      .from(completionLogs)
+      .leftJoin(tasks, and(eq(completionLogs.entityType, "task"), eq(tasks.id, completionLogs.entityId), eq(tasks.userId, userId)))
+      .leftJoin(habits, and(eq(completionLogs.entityType, "habit"), eq(habits.id, completionLogs.entityId), eq(habits.userId, userId)))
+      .where(and(eq(completionLogs.userId, userId), gte(completionLogs.logicalDate, addDays(today, -29))))
+      .orderBy(desc(completionLogs.createdAt)).limit(500),
   ]);
 
   const statuses = traitStatuses(rows, activity, today);
@@ -101,6 +107,7 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
       trend: insight.trend,
       recentShare: insight.recentShare,
       badgesEarned: TIERS.filter((t) => t.index > 0 && ownedKeys.has(`tier:${def.key}:${t.index}`)).length,
+      evidence: evidence.filter(e => e.traits.includes(def.key)).slice(0, 5).map(e => ({ id: e.id, date: e.date, title: e.taskTitle ?? e.habitTitle ?? "Completed action", xp: e.xp[def.key] ?? 0 })),
       trainedBy: [
         ...habitList.filter((h) => h.traits.includes(def.key)).map((h) => ({ kind: "habit" as const, id: h.id, title: h.title, icon: h.icon })),
         ...openTasks.filter((t) => t.traits.includes(def.key)).map((t) => ({ kind: "task" as const, id: t.id, title: t.title, icon: t.icon })),

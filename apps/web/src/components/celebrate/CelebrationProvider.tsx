@@ -7,6 +7,7 @@ import { prefersReducedMotion } from "../motion";
 import { useToast } from "../Toasts";
 
 export type Celebration =
+  | { kind: "chapter"; number: number }
   | { kind: "level"; level: number }
   | { kind: "trait"; trait: string; level: number; tier: number }
   | { kind: "evolution"; trait: string; tier: number; tierName: string }
@@ -18,6 +19,8 @@ const Player = dynamic(() => import("./CelebrationPlayer"), { ssr: false });
 /** What screen readers hear, and the toast shown instead of the clip when reduce motion is on. */
 export function celebrationText(c: Celebration): string {
   switch (c.kind) {
+    case "chapter":
+      return `Chapter ${c.number} achieved. Take a moment to celebrate your progress.`;
     case "level":
       return `Level up! You are now level ${c.level}`;
     case "trait":

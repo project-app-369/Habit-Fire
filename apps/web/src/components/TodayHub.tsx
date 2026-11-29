@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getTrait } from "@habit-fire/core";
 import { Check, Eye, EyeOff, Flag, Minus, Play, Plus, Shield, Star, Timer, TrendingUp } from "lucide-react";
 import { AppShell, ShellAction } from "./AppShell";
+import { JourneyPrompt } from "./journey/JourneyPrompt";
 import { ItemIcon } from "./ui/IconPicker";
 import { EmptyState } from "./ui/EmptyState";
 import { OrbitDecoration } from "./art/Decoration";
@@ -174,6 +175,7 @@ export function TodayHub() {
       }
     >
       {/* Phones: hero, traits and quests, then the queue. Wide screens: hero and queue on the left, traits and quests beside them. */}
+      <JourneyPrompt />
       <div className={minimal ? "flex flex-col gap-4" : "grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start"}>
         {minimal ? (
           <section className="card flex items-center justify-between p-4 text-sm text-zinc-300">

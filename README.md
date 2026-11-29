@@ -1,5 +1,9 @@
 # Habit Fire
 
+## Codex edition
+
+Branch `codex/growth-journey` adds a persistent development cycle at `/journey`: Inspiration → Aspiration → Motivation → Discipline → Resilience → Persistence → Acceleration → Goal Achievement → a new chapter. Daily work remains quiet; reviewed achievements receive a dedicated Remotion celebration. Trait cards now show completed-action evidence. See [the Codex design and behavior](docs/CODEX-EDITION.md) and [change record](docs/CODEX-CHANGELOG.md).
+
 > **A habit and task tracker that grows your personal traits.**
 
 Link each habit or task to the traits it builds (Fitness, Energy, Intellect, Resilience, Focus, Knowledge, Charisma, Creativity). Every completion adds XP to those traits. Traits level up, evolve through six tiers behind consistency gates, keep weekly streaks and earn badges. The Traits screen compares each trait over recent months and shows its trend, and the app background slowly takes on the colours of the traits you are building.

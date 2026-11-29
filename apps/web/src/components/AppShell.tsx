@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, LayoutGrid, ListTodo, Radar, Repeat, User } from "lucide-react";
+import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, User } from "lucide-react";
 import { TRAITS } from "@habit-fire/core";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
@@ -11,6 +11,7 @@ import { TraitIcon } from "./art/TraitIcon";
 
 const NAV = [
   { href: "/", label: "Today", icon: LayoutGrid },
+  { href: "/journey", label: "Journey", icon: Compass },
   { href: "/habits", label: "Habits", icon: Repeat },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
   { href: "/traits", label: "Traits", icon: Radar },

@@ -10,11 +10,13 @@ import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
 import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
+import { getJourney, updateJourney } from "./journey.js";
 import { ServiceError } from "./errors.js";
 import { completionLogs, habits, playerProfiles, traitProgress } from "../schema.js";
 import { addDays, traitLevelThreshold } from "@habit-fire/core";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
+if (new URL(url).pathname !== "/habit_fire_test") throw new Error("Refusing to reset a non-test database");
 let db: Db;
 
 // A fixed clock: Friday 2026-11-27 10:00 in Asia/Saigon (03:00 UTC).
@@ -345,5 +347,56 @@ describe("personal traits", () => {
     expect(knowledge.trend.direction).toBe("down");
     expect(o.appearance.stops[0]?.trait).toBe("focus");
     expect(o.ranking[0]).toBe("focus");
+  });
+});
+
+describe("Codex journey", () => {
+  it("persists an account-scoped plan and rejects stale edits", async () => {
+    const { user } = await newUser();
+    const other = (await newUser()).user;
+    const first = await getJourney(db, user.id, T0);
+    const plan = { ...first.document.chapter.plan, identity: "A patient learner", traits: ["knowledge" as const], target: 1 };
+    const saved = await updateJourney(db, user.id, { action: "save", version: first.version, plan }, T0);
+    expect(saved.document.chapter.plan.identity).toBe("A patient learner");
+    await expect(updateJourney(db, user.id, { action: "save", version: first.version, plan }, T0)).rejects.toMatchObject({ code: "conflict" });
+    expect((await getJourney(db, other.id, T0)).document.chapter.plan.identity).toBe("");
+  });
+
+  it("uses actual linked actions, supports undo and archives an achieved chapter", async () => {
+    const { user } = await newUser();
+    const first = await getJourney(db, user.id, T0);
+    let journey = await updateJourney(db, user.id, { action: "save", version: 0, plan: { ...first.document.chapter.plan, identity: "A learner", traits: ["knowledge"], target: 1 } }, T0);
+    const task = await createTask(db, user.id, { title: "Read a chapter", traits: ["knowledge"], effort: "easy" });
+    const otherTask = await createTask(db, user.id, { title: "Unrelated", traits: ["fitness"], effort: "easy" });
+    await complete(user.id, "task", otherTask.id);
+    expect((await getJourney(db, user.id, daysLater(1))).evidence.completions).toBe(0);
+    await complete(user.id, "task", task.id);
+    journey = await getJourney(db, user.id, daysLater(1));
+    expect(journey.evidence.completions).toBe(1);
+    expect(journey.evidence.recent[0]?.title).toBe("Read a chapter");
+    const traits = await getTraitOverview(db, user.id, daysLater(1));
+    expect(traits.traits.find(t => t.key === "knowledge")?.evidence[0]?.title).toBe("Read a chapter");
+    await undoCompletion(db, user.id, "task", task.id, T0);
+    expect((await getJourney(db, user.id, daysLater(1))).evidence.completions).toBe(0);
+    await expect(updateJourney(db, user.id, { action: "achieve", version: journey.version, review: "I learned how to begin." }, daysLater(1))).rejects.toMatchObject({ code: "bad_request" });
+    await complete(user.id, "task", task.id);
+    const reviewAt = daysLater(1);
+    journey = await updateJourney(db, user.id, { action: "achieve", version: journey.version, review: "I learned how to begin." }, reviewAt);
+    expect(journey.document.chapter.stage).toBe("achievement");
+    journey = await updateJourney(db, user.id, { action: "next", version: journey.version }, reviewAt);
+    expect(journey.document.chapter.number).toBe(2);
+    expect(journey.document.history[0]?.review).toBe("I learned how to begin.");
+    expect(journey.evidence.completions).toBe(0);
+  });
+
+  it("allows only one concurrent update for the same version", async () => {
+    const { user } = await newUser();
+    await getJourney(db, user.id, T0);
+    const results = await Promise.allSettled([
+      updateJourney(db, user.id, { action: "advance", version: 0 }, T0),
+      updateJourney(db, user.id, { action: "recover", version: 0 }, T0),
+    ]);
+    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect((await getJourney(db, user.id, T0)).version).toBe(1);
   });
 });

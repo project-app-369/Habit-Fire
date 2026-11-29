@@ -6,7 +6,7 @@
  */
 import { Player, type PlayerRef } from "@remotion/player";
 import { useEffect, useRef } from "react";
-import { CELEBRATION, Evolution, LevelUp, PerfectDay, StreakMilestone, TraitLevelUp } from "@habit-fire/motion";
+import { CELEBRATION, ChapterAchievement, Evolution, LevelUp, PerfectDay, StreakMilestone, TraitLevelUp } from "@habit-fire/motion";
 import type { Celebration } from "./CelebrationProvider";
 
 /** The current background accent, so clips match the trait colours the app is wearing. */
@@ -41,6 +41,8 @@ export default function CelebrationPlayer({ celebration, onEnded }: { celebratio
   } as const;
 
   switch (celebration.kind) {
+    case "chapter":
+      return <Player {...common} component={ChapterAchievement} inputProps={{ number: celebration.number, color: accent() }} />;
     case "level":
       return <Player {...common} component={LevelUp} inputProps={{ level: celebration.level, color: accent() }} />;
     case "trait":

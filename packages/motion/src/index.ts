@@ -3,6 +3,7 @@
  * and Remotion Studio (src/studio.ts, for previews and rendering promo clips).
  */
 export { LevelUp, type LevelUpProps } from "./compositions/LevelUp";
+export { ChapterAchievement, type ChapterAchievementProps } from "./compositions/ChapterAchievement";
 export { TraitLevelUp, type TraitLevelUpProps } from "./compositions/TraitLevelUp";
 export { Evolution, type EvolutionProps } from "./compositions/Evolution";
 export { PerfectDay, type PerfectDayProps } from "./compositions/PerfectDay";

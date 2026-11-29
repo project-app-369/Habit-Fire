@@ -150,6 +150,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
       {open && (
         <div className="animate-fade grid gap-4 border-t border-line p-3 sm:grid-cols-2 sm:p-4">
           <p className="text-xs text-zinc-400 sm:col-span-2">{def.description}</p>
+          <div className="sm:col-span-2"><h3 className="meta">Action evidence · recent completions</h3>{t.evidence.length ? <ul className="mt-2 space-y-2">{t.evidence.map(e => <li key={e.id} className="flex flex-wrap justify-between gap-2 text-xs"><span className="text-zinc-300">{e.title}</span><span className="text-zinc-500">{e.date} · +{e.xp} XP</span></li>)}</ul> : <p className="mt-2 text-xs text-zinc-500">No recent evidence in the latest 500 completions over 30 days. Complete a linked action to see it here.</p>}</div>
 
           <div className="flex flex-col gap-2">
             <h3 className="meta">Month by month</h3>

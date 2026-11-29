@@ -1,7 +1,7 @@
 import { Composition, Folder } from "remotion";
 import { loadFont as loadDisplay } from "@remotion/google-fonts/Sora";
 import { loadFont as loadBody } from "@remotion/google-fonts/InstrumentSans";
-import { CELEBRATION, Evolution, LevelUp, PerfectDay, Promo, StreakMilestone, TraitLevelUp } from "./index";
+import { CELEBRATION, ChapterAchievement, Evolution, LevelUp, PerfectDay, Promo, StreakMilestone, TraitLevelUp } from "./index";
 
 // The web app gets these from next/font; Studio and CLI renders load them here.
 loadDisplay("normal", { weights: ["700"], subsets: ["latin"] });
@@ -13,6 +13,7 @@ export function Root() {
   return (
     <>
       <Folder name="Celebrations">
+        <Composition id="ChapterAchievement" component={ChapterAchievement} {...square} defaultProps={{ number: 1, color: "#8b93ff" }} />
         <Composition id="LevelUp" component={LevelUp} {...square} defaultProps={{ level: 12, backdrop: true }} />
         <Composition id="TraitLevelUp" component={TraitLevelUp} {...square} defaultProps={{ trait: "fitness", level: 7, tier: 2, backdrop: true }} />
         <Composition id="Evolution" component={Evolution} {...square} defaultProps={{ trait: "focus", tier: 3, backdrop: true }} />

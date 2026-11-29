@@ -4,8 +4,12 @@ node_modules/
 
 # Build outputs
 .next/
+.next-*/
 dist/
 build/
+.build/
+apps/web/public/game/
+supabase/functions/habit-fire-api/services.mjs
 .turbo/
 .expo/
 ios/

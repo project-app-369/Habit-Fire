@@ -13,7 +13,13 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
+import type { JourneyDocument, QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
+
+export const growthJourneys = pgTable("growth_journeys", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  version: integer("version").notNull().default(0),
+  document: jsonb("document").$type<JourneyDocument>().notNull(),
+});
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),

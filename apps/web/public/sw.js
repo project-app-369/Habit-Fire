@@ -1,7 +1,7 @@
 // Habit Fire service worker: caches the app shell so it opens offline.
 // API calls always go to the network; offline API calls fail and the UI shows an error toast.
-const CACHE = "habit-fire-v1";
-const SHELL = ["/", "/habits", "/tasks", "/profile", "/shop", "/offline", "/icon.svg"];
+const CACHE = "habit-fire-codex-v2";
+const SHELL = ["/", "/journey", "/habits", "/tasks", "/traits", "/streaks", "/profile", "/shop", "/offline", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})));

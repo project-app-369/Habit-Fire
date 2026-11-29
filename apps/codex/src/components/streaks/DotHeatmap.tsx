@@ -123,14 +123,15 @@ export function DotHeatmap({
           setSelected(date);
           onSelect?.(date);
         }}
-      />
+      >
+        {view !== "year" && <span aria-hidden>{Number(date.slice(-2))}</span>}
+      </button>
     );
     return view === "year" ? (
       dot
     ) : (
       <div key={date} className="dot-calendar-cell">
         {dot}
-        <span aria-hidden>{Number(date.slice(-2))}</span>
       </div>
     );
   }

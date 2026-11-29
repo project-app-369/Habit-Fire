@@ -8,11 +8,12 @@ import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import "./fonts.css";
 import "./globals.css";
 import "./ascend.css";
+import "./productivity.css";
 
 export const metadata: Metadata = {
-  title: "ASCEND · Codex Edition",
+  title: "ASCEND · Codex 2",
   description:
-    "A development cycle from inspiration to achievement: quiet daily practice, evidence-backed traits, recovery and meaningful milestones.",
+    "A quiet space for tasks, habits and focused work.",
   applicationName: "ASCEND",
   appleWebApp: {
     capable: true,
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e1116",
+  themeColor: "#f7f8fa",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -37,7 +38,7 @@ export default async function RootLayout({
   const locale =
     (await cookies()).get("ascend_locale")?.value === "en" ? "en" : "vi";
   return (
-    <html lang={locale} className="dark" suppressHydrationWarning>
+    <html lang={locale} className="codex2" suppressHydrationWarning>
       <head>
         {/* Paint the dominant-trait colours from the last visit before React loads, so the
             app never flashes the default purple and then glides to the real accent. */}

@@ -1,7 +1,7 @@
 "use client";
-import { memo, useMemo, useRef } from "react";
-import { Check, Flame, Plus } from "lucide-react";
-import { addDays, diffDays, isHabitDueOn } from "@habit-fire/core";
+import { memo, useMemo, useRef, type CSSProperties } from "react";
+import { Check, Flame, Plus, ChartPie, CalendarCheck } from "lucide-react";
+import { addDays, diffDays, isHabitDueOn, getTrait } from "@habit-fire/core";
 import type { Habit } from "@/lib/api";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { ItemIcon } from "@/components/ui/IconPicker";
@@ -72,9 +72,23 @@ export const HabitTile = memo(function HabitTile({
     : h.trackingType === "binary"
       ? "Check in today"
       : "Log progress";
+  const periodDays = [...values.entries()].filter(
+    ([date, value]) => date <= today && !value.rest,
+  );
+  const completedDays = periodDays.filter(
+    ([, value]) => value.value > 0,
+  ).length;
+  const percent = periodDays.length
+    ? Math.round((completedDays / periodDays.length) * 100)
+    : 0;
   return (
     <li
       className={`card habit-tile ${done ? "is-done" : ""}`}
+      style={
+        {
+          "--habit-color": getTrait(h.traits[0])?.color ?? "#70c5b0",
+        } as CSSProperties
+      }
       data-render-revision={
         process.env.NODE_ENV === "development" ? renders.current : undefined
       }
@@ -136,6 +150,18 @@ export const HabitTile = memo(function HabitTile({
           scroll
           label={`${t("Habit history")}: ${h.title}`}
         />
+      )}
+      {layout !== "list" && (
+        <div className="p-habit-stats">
+          <span title={t("Completed")}>
+            <ChartPie size={14} aria-hidden />
+            {percent}%
+          </span>
+          <span title={t("Active days")}>
+            <CalendarCheck size={14} aria-hidden />
+            {completedDays} {t("days")}
+          </span>
+        </div>
       )}
       <span className="sr-only" role="status">
         {pending ? t("Saving…") : ""}

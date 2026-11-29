@@ -49,7 +49,6 @@ import {
   type Subtask,
 } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
-import { FocusQuest } from "@/components/ascend/FocusQuest";
 import { SubNav } from "@/components/SubNav";
 import { Segmented } from "@/components/ui/Segmented";
 import {
@@ -515,7 +514,6 @@ export default function TasksPage() {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <FocusQuest tasks={open ?? []} />
           {/* Phone: the main smart lists as two equal rows of chips (no sideways scrolling); the full set is in the Lists sheet. */}
           <div className="flex flex-col gap-2 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
@@ -549,7 +547,7 @@ export default function TasksPage() {
           </div>
 
           {/* Summary header */}
-          <section className="card grid grid-cols-3 divide-x divide-line overflow-hidden">
+          <section className="p-task-summary card grid grid-cols-3 divide-x divide-line overflow-hidden">
             <SummaryStat
               label={tx("Estimated")}
               value={isClosedList ? "—" : formatMinutes(summary.minutes)}
@@ -660,17 +658,22 @@ export default function TasksPage() {
               ))}
             </div>
           )}
-          <p className="px-1 text-center text-[11px] text-zinc-600">
-            <LocaleText text={"Tip: type "} />
-            <code>!3</code>
-            <LocaleText text={" for high priority, "} />
-            <code>*4</code>
-            <LocaleText text={" for 4 pomodoros, "} />
-            <code>#tag</code>
-            <LocaleText
-              text={" to tag. Tasks untouched for 14 days burn out."}
-            />
-          </p>
+          <details className="p-task-help">
+            <summary>
+              {localeTag.startsWith("vi") ? "Hướng dẫn" : "Help"}
+            </summary>
+            <p className="px-1 text-center text-[11px] text-zinc-600">
+              <LocaleText text={"Tip: type "} />
+              <code>!3</code>
+              <LocaleText text={" for high priority, "} />
+              <code>*4</code>
+              <LocaleText text={" for 4 pomodoros, "} />
+              <code>#tag</code>
+              <LocaleText
+                text={" to tag. Tasks untouched for 14 days burn out."}
+              />
+            </p>
+          </details>
         </div>
       </div>
 

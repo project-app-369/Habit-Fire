@@ -53,8 +53,8 @@ type Props = {
   onRemove: (habit: Habit) => Promise<void>;
 };
 
-const PERIOD_KEY = "ascend.habits.period";
-const LAYOUT_KEY = "ascend.habits.layout";
+const PERIOD_KEY = "codex2.habits.period";
+const LAYOUT_KEY = "codex2.habits.layout";
 const PERIODS = ["week", "month", "year", "custom"];
 const LAYOUTS = ["card", "grid", "list"];
 
@@ -109,8 +109,8 @@ export function HabitLibrary({
   const focus = useFocus();
   const [selected, setSelected] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
-  const [period, setPeriodState] = useState("week");
-  const [layout, setLayoutState] = useState("card");
+  const [period, setPeriodState] = useState("month");
+  const [layout, setLayoutState] = useState("grid");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   // Remember the viewer's chosen period and layout on this device.

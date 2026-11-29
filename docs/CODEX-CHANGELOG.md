@@ -1,5 +1,15 @@
 # Codex change record
 
+## Codex 2 productivity branch
+
+Created `codex/v2-productivity`: light surfaces, a concise Today workspace, floating mobile navigation, trait-coloured habit calendars and period completion statistics. Monthly grid is the default; week/month rectangles and year dots remain distinct. Removed the duplicate Tasks timer hero and moved syntax help into a disclosure. Added an optional device-local mood sheet. See [implementation and validation](CODEX2-PRODUCTIVITY.md).
+
+## Period-aware rounded streak calendars
+
+Only year history uses circular dots. Week and month calendars use rounded rectangular day buttons with dates inside. Card layouts use wider cells; two-column grids use compact cells and retain the selected period's history. List remains title-only. Layout changes preserve the current week/month/year selection and existing completion data. The shared calendar applies to habit cards, habit details and day history.
+
+Verified all nine period/layout combinations at 390px, plus narrow 320px sizing, with no page overflow. Codex typecheck, 16 tests and production build passed.
+
 ## Floating layout controls and flat Pomodoro icons
 
 The habit card/grid/list selector floats above bottom navigation, moves above an active focus dock, and stays fixed through page scrolling via a body portal. Icon buttons retain accessible labels, selected states and 44px touch targets. Pomodoro counts, estimates, wheel units and session runs share a flat TimerReset icon; browser titles and notifications use plain text. Wheel units retain a spoken text label for assistive technology.

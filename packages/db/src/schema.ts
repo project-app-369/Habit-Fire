@@ -100,6 +100,8 @@ export const habits = pgTable(
     estimatedPomodoros: integer("estimated_pomodoros").notNull().default(0),
     /** Logical date the habit's challenge was last raised (Acceleration). */
     leveledUpOn: date("leveled_up_on"),
+    /** Free-form notes the user keeps on the habit's detail page. */
+    notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("habits_user_idx").on(t.userId)],

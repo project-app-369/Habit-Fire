@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { FLAT_ICONS, ICON_COLORS, encodeFlatIcon, parseFlatIcon } from "./flatIcons";
 
 /** Emoji offered in the picker. Nothing is assigned automatically: the user picks one, or none. */
 export const ICON_GROUPS: {
@@ -27,9 +28,18 @@ export const ICON_GROUPS: {
   },
 ];
 
-/** The user's chosen icon before a title, or nothing at all. */
+/** The user's chosen icon before a title (a coloured flat icon or an emoji), or nothing at all. */
 export function ItemIcon({ icon, className = "" }: { icon?: string | null; className?: string }) {
   if (!icon) return null;
+  const flat = parseFlatIcon(icon);
+  if (flat) {
+    const { Icon, color } = flat;
+    return (
+      <span className={`item-icon ${className}`} aria-hidden>
+        <Icon style={{ color, width: "1em", height: "1em" }} strokeWidth={2} />
+      </span>
+    );
+  }
   return (
     <span className={`item-icon ${className}`} aria-hidden>
       {icon}
@@ -38,8 +48,8 @@ export function ItemIcon({ icon, className = "" }: { icon?: string | null; class
 }
 
 /**
- * A title row with an icon button in front. Tapping it opens an emoji panel below the row;
- * "No icon" clears it. Any emoji can also be typed in.
+ * A title row with an icon button in front. Tapping it opens a panel below the row with two
+ * tabs: flat icons in a colour of your choice (the default) and emoji. "No icon" clears it.
  */
 export function IconField({
   value,
@@ -55,6 +65,9 @@ export function IconField({
   const m = useT();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
+  const flatValue = parseFlatIcon(value);
+  const [tab, setTab] = useState<"flat" | "emoji">(value && !flatValue ? "emoji" : "flat");
+  const [colorIndex, setColorIndex] = useState(flatValue?.colorIndex ?? 7);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,7 +95,7 @@ export function IconField({
           title={value ? m.icons.change : m.icons.chooseOptional}
           className={`icon-trigger ${compact ? "icon-trigger-sm" : ""} ${value ? "" : "icon-trigger-empty"} ${open ? "icon-trigger-open" : ""}`}
         >
-          {value ? <span className="text-xl leading-none">{value}</span> : <ImagePlus className="h-4 w-4" />}
+          {value ? <ItemIcon icon={value} className="text-xl leading-none" /> : <ImagePlus className="h-4 w-4" />}
         </button>
         <div className="min-w-0 flex-1">{children}</div>
       </div>
@@ -98,25 +111,67 @@ export function IconField({
               <X className="h-3 w-3" /> {m.icons.noIcon}
             </button>
           </div>
-          {ICON_GROUPS.map((g) => (
-            <div key={g.name} className="flex flex-col gap-1">
-              <span className="meta">{m.icons.groups[g.name]}</span>
-              <div className="icon-grid">
-                {g.icons.map((ic) => (
-                  <button
-                    key={ic}
-                    type="button"
-                    aria-pressed={value === ic}
-                    aria-label={ic}
-                    onClick={() => pick(ic)}
-                    className={`icon-cell ${value === ic ? "icon-cell-on" : ""}`}
-                  >
-                    {ic}
-                  </button>
-                ))}
+          <div className="seg" style={{ "--seg-cols": 2, "--seg-cols-wide": 2 } as React.CSSProperties} role="tablist" aria-label={m.icons.choose}>
+            {(["flat", "emoji"] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`seg-btn ${tab === k ? "seg-on" : ""}`}>
+                {k === "flat" ? m.icons.tabFlat : m.icons.tabEmoji}
+              </button>
+            ))}
+          </div>
+          {tab === "flat" ? (
+            <>
+              <div className="flex flex-col gap-1">
+                <span className="meta">{m.icons.color}</span>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={m.icons.color}>
+                  {ICON_COLORS.map((c, i) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={colorIndex === i}
+                      aria-label={`${m.icons.color} ${i + 1}`}
+                      onClick={() => {
+                        setColorIndex(i);
+                        if (flatValue) onChange(encodeFlatIcon(flatValue.key, i));
+                      }}
+                      className={`h-7 w-7 rounded-full border-2 transition-transform ${colorIndex === i ? "scale-110 border-white" : "border-transparent"}`}
+                      style={{ background: c }}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+              <div className="icon-grid">
+                {Object.entries(FLAT_ICONS).map(([key, Icon]) => {
+                  const v = encodeFlatIcon(key, colorIndex);
+                  const on = flatValue?.key === key;
+                  return (
+                    <button key={key} type="button" aria-pressed={on} aria-label={key} onClick={() => pick(v)} className={`icon-cell ${on ? "icon-cell-on" : ""}`}>
+                      <Icon style={{ color: ICON_COLORS[colorIndex], width: "1.25rem", height: "1.25rem" }} strokeWidth={2} />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              {ICON_GROUPS.map((g) => (
+                <div key={g.name} className="flex flex-col gap-1">
+                  <span className="meta">{m.icons.groups[g.name]}</span>
+                  <div className="icon-grid">
+                    {g.icons.map((ic) => (
+                      <button
+                        key={ic}
+                        type="button"
+                        aria-pressed={value === ic}
+                        aria-label={ic}
+                        onClick={() => pick(ic)}
+                        className={`icon-cell ${value === ic ? "icon-cell-on" : ""}`}
+                      >
+                        {ic}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
           <div className="flex items-center gap-2">
             <input
               className="input py-1"
@@ -136,6 +191,8 @@ export function IconField({
               {m.common.use}
             </button>
           </div>
+            </>
+          )}
         </div>
       )}
     </div>

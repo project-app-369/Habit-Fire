@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { resolveLogicalDate } from "@habit-fire/core";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { addDays, resolveLogicalDate } from "@habit-fire/core";
 import type {
   CreateHabitInput,
   CreateProjectInput,
@@ -9,7 +9,7 @@ import type {
   UpdateSettingsInput,
 } from "@habit-fire/core";
 import type { Db } from "../client.js";
-import { habits, projects, tasks, users } from "../schema.js";
+import { completionLogs, habits, projects, tasks, users } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { isValidTimeZone, toPublicUser } from "./auth.js";
 import { loadUser, logicalToday } from "./day.js";
@@ -44,6 +44,24 @@ export async function updateHabit(db: Db, userId: string, id: string, input: Upd
     .returning();
   if (!row) throw new ServiceError("not_found", "Habit not found");
   return row;
+}
+
+/**
+ * Days each habit was completed in the last `days` logical days (today included), for the
+ * week and month views on the Habits screen. Dates are "YYYY-MM-DD", oldest first.
+ */
+export async function habitHistory(db: Db, userId: string, days: number, now = new Date()) {
+  const user = await loadUser(db, userId);
+  const today = logicalToday(user, now);
+  const from = addDays(today, -(Math.max(1, Math.min(days, 400)) - 1));
+  const rows = await db
+    .select({ id: completionLogs.entityId, date: completionLogs.logicalDate })
+    .from(completionLogs)
+    .where(and(eq(completionLogs.userId, userId), eq(completionLogs.entityType, "habit"), gte(completionLogs.logicalDate, from)))
+    .orderBy(asc(completionLogs.logicalDate));
+  const done: Record<string, string[]> = {};
+  for (const r of rows) (done[r.id] ??= []).push(r.date);
+  return { today, from, done };
 }
 
 export async function deleteHabit(db: Db, userId: string, id: string) {

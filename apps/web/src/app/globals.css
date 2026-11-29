@@ -1446,3 +1446,23 @@ body[data-focus-dock] main {
 .gate-step[data-met="true"] {
   color: #e4e4e7;
 }
+
+/* Floating layout switcher on Habits: above the phone bottom bar, bottom-right on wider screens. */
+.layout-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 0.75rem);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+@media (min-width: 640px) {
+  .layout-fab {
+    right: 1.5rem;
+    bottom: 1.5rem;
+  }
+}
+body[data-focus-dock] .layout-fab {
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem);
+}

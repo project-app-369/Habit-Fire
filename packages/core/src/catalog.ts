@@ -53,9 +53,13 @@ export interface PlayerStats {
   traitsDeveloped: number;
   /** Highest tier reached by any trait. */
   highestTier: number;
+  /** Chapters completed with a review. */
+  chaptersCompleted: number;
+  /** Returns after a slip (see loop.ts isComeback). */
+  comebacks: number;
 }
 
-export type BadgeGroup = "milestone" | "streak" | "level" | "balance" | "trait";
+export type BadgeGroup = "milestone" | "streak" | "level" | "balance" | "chapter" | "trait";
 
 export interface BadgeDef {
   key: string;
@@ -85,6 +89,10 @@ export const GLOBAL_BADGES: readonly BadgeDef[] = [
   { key: "complete_7", group: "milestone", name: "Seven complete days", description: "Have 7 complete days.", rewardCoins: 120, glyph: "sun", rank: 2, isUnlocked: (s) => s.completeDays >= 7 },
   { key: "quests_10", group: "milestone", name: "Quest keeper", description: "Complete 10 quests.", rewardCoins: 80, glyph: "scroll", rank: 1, isUnlocked: (s) => s.questsCompleted >= 10 },
   { key: "balanced_3", group: "balance", name: "Well-rounded", description: "Evolve 3 different traits to Developing.", rewardCoins: 120, glyph: "radar", rank: 1, isUnlocked: (s) => s.traitsDeveloped >= 3 },
+  { key: "chapter_1", group: "chapter", name: "First chapter", description: "Reach a chapter goal and write its review.", rewardCoins: 60, glyph: "book", rank: 1, isUnlocked: (s) => s.chaptersCompleted >= 1 },
+  { key: "chapter_3", group: "chapter", name: "Three chapters", description: "Complete 3 chapters.", rewardCoins: 200, glyph: "book", rank: 2, isUnlocked: (s) => s.chaptersCompleted >= 3 },
+  { key: "comeback_1", group: "milestone", name: "Came back", description: "Return after missing a few days.", rewardCoins: 30, glyph: "return", rank: 0, isUnlocked: (s) => s.comebacks >= 1 },
+  { key: "comeback_5", group: "milestone", name: "Always returns", description: "Come back 5 times after a slip.", rewardCoins: 150, glyph: "return", rank: 2, isUnlocked: (s) => s.comebacks >= 5 },
   { key: "balanced_6", group: "balance", name: "Many-sided", description: "Evolve 6 different traits to Developing.", rewardCoins: 300, glyph: "radar", rank: 3, isUnlocked: (s) => s.traitsDeveloped >= 6 },
 ];
 

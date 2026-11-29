@@ -54,6 +54,10 @@ export const playerProfiles = pgTable("player_profiles", {
   activePattern: text("active_pattern").notNull().default("plain"),
   /** Last logical date whose streak outcome has been settled. */
   lastSettledDate: date("last_settled_date"),
+  /** Times the user came back after a slip (growth loop Resilience). */
+  comebacks: integer("comebacks").notNull().default(0),
+  /** Logical date of the latest comeback, so the celebration shows once. */
+  lastComebackOn: date("last_comeback_on"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -92,6 +96,8 @@ export const habits = pgTable(
     pomodoroMinutes: integer("pomodoro_minutes").notNull().default(25),
     /** Daily focus goal in pomodoros (0 = no goal). */
     estimatedPomodoros: integer("estimated_pomodoros").notNull().default(0),
+    /** Logical date the habit's challenge was last raised (Acceleration). */
+    leveledUpOn: date("leveled_up_on"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("habits_user_idx").on(t.userId)],
@@ -287,4 +293,56 @@ export const traitProgress = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.trait] })],
+);
+
+/** Inspiration wall: quotes, image links and role models the user saved. */
+export const inspirations = pgTable(
+  "inspirations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("quote"), // "quote" | "image" | "person"
+    text: text("text").notNull(),
+    /** Who said it, or the role model's name. */
+    author: text("author"),
+    imageUrl: text("image_url"),
+    traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("inspirations_user_idx").on(t.userId)],
+);
+
+/** A chapter of growth: who the user is becoming, focus traits and one measurable goal. */
+export const chapters = pgTable(
+  "chapters",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    /** "I am becoming someone who…" */
+    identity: text("identity").notNull().default(""),
+    /** Why this matters, shown again on hard days. */
+    why: text("why").notNull().default(""),
+    focusTraits: text("focus_traits").array().notNull().default(sql`'{}'::text[]`),
+    goalKind: text("goal_kind").notNull(), // ChapterGoalKind
+    goalTrait: text("goal_trait"),
+    goalTarget: integer("goal_target").notNull(),
+    /** Value of the goal metric when the chapter started (completions goals count from here). */
+    baseline: integer("baseline").notNull().default(0),
+    status: text("status").notNull().default("active"), // "active" | "completed" | "archived"
+    startedOn: date("started_on").notNull(),
+    dueOn: date("due_on"),
+    completedOn: date("completed_on"),
+    /** Review written at the end: { wentWell, hard, carryOver }. */
+    review: jsonb("review").$type<{ wentWell: string; hard: string; carryOver: string } | null>(),
+    /** Trait levels when the chapter started and ended. */
+    startLevels: jsonb("start_levels").$type<Record<string, number>>().notNull().default({}),
+    endLevels: jsonb("end_levels").$type<Record<string, number> | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("chapters_user_idx").on(t.userId, t.status)],
 );

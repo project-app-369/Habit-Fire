@@ -15,6 +15,8 @@ import { ensureDayReady, habitsDueOn, type ProfileRow } from "./day.js";
 import { activeQuests } from "./quests.js";
 import { loadTraitActivity, loadTraitRows, playerStats, traitStatuses } from "./progression.js";
 import { toPublicUser } from "./auth.js";
+import { loopSummary } from "./journey.js";
+import { nextSmallStep, isTraitKey } from "@habit-fire/core";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -53,7 +55,7 @@ async function traitSnapshot(db: Db, userId: string, today: string) {
 export async function getTodayState(db: Db, userId: string, now = new Date()) {
   const { user, profile, today, counts } = await ensureDayReady(db, userId, now);
 
-  const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits] = await Promise.all([
+  const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits, loop] = await Promise.all([
     db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt)] }),
     db.query.tasks.findMany({
       where: and(
@@ -78,6 +80,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
       .from(completionLogs)
       .where(and(eq(completionLogs.userId, userId), gte(completionLogs.createdAt, new Date(now.getTime() - COMBO_WINDOW_MS)))),
     traitSnapshot(db, userId, today),
+    loopSummary(db, user, profile, today, counts),
   ]);
 
   const logByEntity = new Map(logs.map((l) => [`${l.entityType}:${l.entityId}`, l]));
@@ -135,6 +138,10 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
     }),
   ];
 
+  const step = nextSmallStep(
+    queue.map((q) => ({ ...q, traits: q.traits.filter(isTraitKey), effort: q.effort as "easy" | "medium" | "hard" | "intense" })),
+    loop.chapter?.focusTraits ?? [],
+  );
   const rhythm = calculateDayRhythm(counts.ratio);
   const momentumCount = Number(recent[0]?.n ?? 0);
   return {
@@ -149,6 +156,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
     momentum: momentumLabel(momentumCount),
     inboxCount: Number(inboxCount[0]?.n ?? 0),
     queue,
+    loop: { ...loop, nextStep: step ? { kind: step.kind, id: step.id } : null },
     quests: quests.map((q) => ({
       id: q.id,
       questType: q.questType,

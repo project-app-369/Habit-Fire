@@ -18,7 +18,7 @@ import {
   type TraitXp,
 } from "@habit-fire/core";
 import type { Executor, Tx } from "../client.js";
-import { badges, completionLogs, dailyRecords, playerProfiles, traitProgress, userQuests } from "../schema.js";
+import { badges, chapters, completionLogs, dailyRecords, playerProfiles, traitProgress, userQuests } from "../schema.js";
 import type { ProfileRow } from "./day.js";
 
 /** Adds (or with negative values removes) overall XP and coins, keeping the personal level in sync. */
@@ -158,7 +158,7 @@ export async function applyTraitXp(tx: Tx, userId: string, today: string, traitX
 }
 
 export async function playerStats(db: Executor, profile: ProfileRow) {
-  const [byType, complete, quests, traits] = await Promise.all([
+  const [byType, complete, quests, traits, chaptersDone] = await Promise.all([
     db
       .select({ entityType: completionLogs.entityType, n: count() })
       .from(completionLogs)
@@ -173,6 +173,10 @@ export async function playerStats(db: Executor, profile: ProfileRow) {
       .from(userQuests)
       .where(and(eq(userQuests.userId, profile.userId), isNotNull(userQuests.completedAt))),
     db.query.traitProgress.findMany({ where: eq(traitProgress.userId, profile.userId) }),
+    db
+      .select({ n: count() })
+      .from(chapters)
+      .where(and(eq(chapters.userId, profile.userId), eq(chapters.status, "completed"))),
   ]);
   return {
     level: profile.level,
@@ -183,6 +187,8 @@ export async function playerStats(db: Executor, profile: ProfileRow) {
     questsCompleted: Number(quests[0]?.n ?? 0),
     traitsDeveloped: traits.filter((t) => t.tier >= 1).length,
     highestTier: traits.reduce((m, t) => Math.max(m, t.tier), 0),
+    chaptersCompleted: Number(chaptersDone[0]?.n ?? 0),
+    comebacks: profile.comebacks,
   };
 }
 

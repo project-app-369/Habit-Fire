@@ -4,7 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { formatMinutes } from "@habit-fire/core";
 import { api, type TodayState } from "../lib/api";
 import { clock, useFocus, type FocusPhase } from "../lib/focus";
-import { colors } from "../lib/theme";
+import { colors, type, radius } from "../lib/theme";
 
 const LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 const PHASE_LABEL: Record<FocusPhase, string> = { focus: "FOCUS", short: "SHORT BREAK", long: "LONG BREAK" };
@@ -152,10 +152,10 @@ const styles = StyleSheet.create({
   phase: { color: colors.ember, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   title: { color: colors.text, fontSize: 18, fontWeight: "700", textAlign: "center" },
   time: { color: colors.text, fontSize: 56, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  muted: { color: colors.muted, fontSize: 12 },
+  muted: { ...type.muted },
   text: { color: colors.text, fontSize: 15 },
-  meta: { color: colors.dim, fontSize: 11, marginTop: 2 },
-  label: { color: colors.dim, fontSize: 11, letterSpacing: 1, fontWeight: "700" },
+  meta: { ...type.meta, marginTop: 2 },
+  label: { ...type.eyebrow },
   controls: { flexDirection: "row", alignItems: "center", gap: 24 },
   round: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.slag, backgroundColor: colors.forge, alignItems: "center", justifyContent: "center" },
   roundText: { color: colors.text, fontSize: 18 },
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: colors.slag, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   chipOn: { borderColor: colors.ember, backgroundColor: "rgba(255,107,44,0.15)" },
   chipText: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  card: { alignSelf: "stretch", backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: 14, padding: 14 },
+  card: { alignSelf: "stretch", backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 14 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   row: {
     flexDirection: "row",
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.forge,
     borderColor: colors.slag,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: radius.card,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },

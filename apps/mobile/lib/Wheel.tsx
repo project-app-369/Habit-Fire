@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import * as Haptics from "expo-haptics";
-import { colors } from "./theme";
+import { colors, type } from "./theme";
 
 const ITEM = 36;
 
@@ -161,7 +161,7 @@ export function IconRow({ value, onChange }: { value: string | null; onChange: (
 }
 
 const styles = StyleSheet.create({
-  label: { color: colors.dim, fontSize: 11, fontWeight: "700", letterSpacing: 1 },
+  label: { ...type.eyebrow },
   box: { borderWidth: 1, borderColor: colors.slag, borderRadius: 12, backgroundColor: colors.obsidian, overflow: "hidden" },
   band: {
     position: "absolute",

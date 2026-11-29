@@ -139,7 +139,7 @@ export function TaskDetail({
       onClose={onClose}
       variant="drawer"
       title={
-        <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
+        <span className="eyebrow">
           {t.status === "completed"
             ? "Completed"
             : t.status === "extinguished"
@@ -394,7 +394,7 @@ export function TaskDetail({
 
         {/* Subtasks */}
         <section>
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <h3 className="mb-2 eyebrow">
             <ListChecks className="h-4 w-4" /> Subtasks{" "}
             {subtasks.length > 0 && (
               <span className="normal-case tracking-normal">
@@ -442,7 +442,7 @@ export function TaskDetail({
 
         {/* Notes */}
         <section>
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <h3 className="mb-2 eyebrow">
             <StickyNote className="h-4 w-4" /> Notes
           </h3>
           <textarea
@@ -457,7 +457,7 @@ export function TaskDetail({
 
         {/* Tags */}
         <section>
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <h3 className="mb-2 eyebrow">
             <Hash className="h-4 w-4" /> Tags
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">

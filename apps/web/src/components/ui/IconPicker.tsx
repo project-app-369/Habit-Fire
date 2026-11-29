@@ -83,7 +83,7 @@ export function IconField({
           </div>
           {ICON_GROUPS.map((g) => (
             <div key={g.name} className="flex flex-col gap-1">
-              <span className="text-[10px] uppercase tracking-wider text-zinc-500">{g.name}</span>
+              <span className="meta">{g.name}</span>
               <div className="icon-grid">
                 {g.icons.map((ic) => (
                   <button

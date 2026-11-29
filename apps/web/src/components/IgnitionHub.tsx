@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { FlameStage } from "@habit-fire/core";
 import { Check, Eye, EyeOff, Flame as FlameIcon, Minus, Play, Plus, Star, Swords, Timer } from "lucide-react";
 import { AppShell, ShellAction } from "./AppShell";
 import { Flame } from "./Flame";
 import { ItemIcon } from "./ui/IconPicker";
+import { EmptyState } from "./ui/EmptyState";
 import { GameArt, bossKeyFromTitle, cinderKey, journeyMapKey } from "./GameArt";
 import { JourneyMap } from "./JourneyMap";
 import { useToast } from "./Toasts";
+import { useCelebrate } from "./celebrate/CelebrationProvider";
+import { celebrationsFromResult, celebrationsFromStateChange } from "./celebrate/fromResult";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 
@@ -27,14 +30,24 @@ export function IgnitionHub() {
   const [floaters, setFloaters] = useState<{ id: number; itemId: string; text: string }[]>([]);
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
+  const playCelebration = useCelebrate();
+  const stateRef = useRef<TodayState | null>(null);
+  // Set while a completion is in flight so the following reload can spot a perfect day or streak milestone.
+  const watchChange = useRef(false);
 
   const load = useCallback(async () => {
     try {
-      setState(await api<TodayState>("/api/state"));
+      const next = await api<TodayState>("/api/state");
+      if (watchChange.current) {
+        watchChange.current = false;
+        celebrationsFromStateChange(stateRef.current, next).forEach(playCelebration);
+      }
+      stateRef.current = next;
+      setState(next);
     } catch (err) {
       toast("error", (err as Error).message);
     }
-  }, [toast]);
+  }, [toast, playCelebration]);
 
   useEffect(() => {
     void load();
@@ -55,7 +68,8 @@ export function IgnitionHub() {
     if (res.comboMultiplier > 1) toast("xp", res.comboMultiplier >= 1.5 ? "Unstoppable! x1.5 combo" : "Hot Streak! x1.25 combo");
     for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title} (+${q.rewardXp} XP)`);
     for (const a of res.achievementsUnlocked) toast("achievement", `Achievement: ${a.name} (+${a.rewardSparks} ✦)`);
-    if (res.leveledUp) toast("level", `Level up! You are now level ${res.level}`);
+    celebrationsFromResult(res).forEach(playCelebration);
+    watchChange.current = true;
   }
 
   async function toggle(item: QueueItem, stoke = false) {
@@ -142,6 +156,7 @@ export function IgnitionHub() {
         </ShellAction>
       }
     >
+      <div className={minimal ? "contents" : "grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"}>
       {minimal ? (
         <section className="card flex items-center justify-between p-4 text-sm text-zinc-300">
           <span>
@@ -150,7 +165,7 @@ export function IgnitionHub() {
           <span>{state.streakIncludingToday} day streak</span>
         </section>
       ) : (
-        <section className="card grid grid-cols-[auto_1fr] gap-4 p-4 sm:gap-5 sm:p-5">
+        <section className="card grid grid-cols-[auto_1fr] gap-4 p-4 sm:gap-5 sm:p-5 lg:col-start-2 lg:row-start-1">
           <div className="relative h-[104px] w-[104px] self-center">
             <div className="absolute inset-x-2 bottom-0 h-6 rounded-full bg-ember/20 blur-lg" aria-hidden />
             <GameArt name={companion} size={104} className="relative" priority alt={`${profile.flameSkin.name} companion`} />
@@ -161,7 +176,7 @@ export function IgnitionHub() {
           <div className="flex flex-col justify-center gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <p className="text-xs uppercase tracking-wider text-zinc-500">Flame stage</p>
+                <p className="meta">Flame stage</p>
                 <p className={`font-display text-xl font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
               </div>
               <p className="text-xs text-zinc-400">
@@ -178,9 +193,9 @@ export function IgnitionHub() {
                   {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
                 </span>
               </div>
-              <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-obsidian">
+              <div className="meter meter-lg mt-1.5">
                 <div
-                  className="bar-fill h-full bg-gradient-to-r from-ember to-gold"
+                  className="bar-fill meter-fill"
                   style={{ width: `${Math.round(profile.level.progress * 100)}%` }}
                 />
               </div>
@@ -204,12 +219,13 @@ export function IgnitionHub() {
           defeated={bossQuest?.completed}
           title={bossQuest ? bossQuest.title.replace(/^Weekly Boss:\s*/, "") : "Today's road"}
           subtitle={bossQuest ? (bossQuest.completed ? "Defeated!" : `${bossQuest.progressCount}/${bossQuest.targetCount} HP struck`) : `${flame.completedCount}/${flame.dueCount} done`}
+          className="lg:col-start-1 lg:row-span-2 lg:row-start-1"
         />
       )}
 
       {!minimal && state.quests.length > 0 && (
-        <section className="card flex flex-col gap-2 p-4">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+        <section className="card flex flex-col gap-3 p-4 lg:col-start-2 lg:row-start-2">
+          <h2 className="eyebrow">
             <Swords className="h-3.5 w-3.5" /> Quests
           </h2>
           {state.quests.map((q) => (
@@ -229,9 +245,9 @@ export function IgnitionHub() {
                   {q.progressCount}/{q.targetCount} · +{q.rewardXp} XP
                 </span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-obsidian">
+              <div className={`meter ${q.questType === "weekly_boss" ? "meter-boss" : ""}`}>
                 <div
-                  className={`bar-fill h-full ${q.questType === "weekly_boss" ? "bg-red-500" : "bg-gold"}`}
+                  className="bar-fill meter-fill"
                   style={{ width: `${(q.progressCount / q.targetCount) * 100}%` }}
                 />
               </div>
@@ -241,26 +257,30 @@ export function IgnitionHub() {
         </section>
       )}
 
+      </div>
+
       {state.queue.length === 0 && (
-        <section className="card flex flex-col items-center gap-2 p-6 text-center text-sm text-zinc-400">
-          <GameArt name={companion} size={88} />
-          Nothing planned today. Add a habit on the Habits tab, or a task below.
-        </section>
+        <EmptyState art={companion} title="Nothing planned today">
+          Add a habit on the Habits tab, or a task below.
+        </EmptyState>
       )}
 
+      {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
+      <div className="grid items-start gap-x-4 gap-y-5 lg:grid-cols-2">
       {habitsByBucket.map((bucket) => (
         <section key={bucket.key} className="stagger flex flex-col gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{bucket.label}</h2>
-          <div className="grid gap-2 lg:grid-cols-2">
+          <h2 className="eyebrow">{bucket.label}</h2>
+          <div className="grid gap-2">
             {bucket.items.map((item) => (
               <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
             ))}
           </div>
         </section>
       ))}
+      </div>
 
       <section className="stagger flex flex-col gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Tasks</h2>
+        <h2 className="eyebrow">Tasks</h2>
         {taskItems.length > 0 && (
           <div className="grid gap-2 lg:grid-cols-2">
             {taskItems.map((item) => (
@@ -288,7 +308,7 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
   return (
     <span className="flex items-center gap-1.5" title={label}>
       {icon}
-      <span className="font-bold text-zinc-100">{value}</span>
+      <span className="stat-value text-base">{value}</span>
       <span className="text-xs text-zinc-500">{label}</span>
     </span>
   );
@@ -317,16 +337,16 @@ function QueueRow({
 
   return (
     <div
-      className={`lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border px-4 py-3 ${
-        item.done ? "border-slag/60 bg-forge/40 text-zinc-500" : "border-slag bg-forge text-zinc-100"
-      }`}
+      className={`card lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 sm:py-3 ${
+        item.done ? "text-zinc-500 opacity-70" : "text-zinc-100"
+      } ${running ? "card-active" : ""}`}
     >
       {floater && <span className="animate-float-up pointer-events-none absolute right-4 top-0 text-sm font-bold text-gold">{floater}</span>}
       <button
         type="button"
         onClick={() => onToggle(item)}
         disabled={busy}
-        className="flex min-w-[60%] flex-1 items-center gap-3 text-left"
+        className="flex min-w-0 flex-1 basis-0 items-center gap-3 text-left"
         aria-label={item.done ? `Undo ${item.title}` : `Complete ${item.title}`}
       >
         <span
@@ -342,16 +362,16 @@ function QueueRow({
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}
             {item.title}
           </span>
-          <span className="block text-[11px] uppercase tracking-wider text-zinc-500">
+          <span className="block meta">
             {item.attribute}
             {item.kind === "habit" && item.habitStreak > 0 && ` · ${item.habitStreak}d streak`}
             {item.stoked && " · stoked"}
             {item.done && item.xpAwarded != null && !minimal && ` · +${item.xpAwarded} XP`}
           </span>
           {measured && (
-            <span className="mt-1.5 block h-1 w-40 max-w-full overflow-hidden rounded-full bg-obsidian">
+            <span className="meter mt-1.5 w-40 max-w-full">
               <span
-                className="bar-fill block h-full bg-ember"
+                className="bar-fill meter-fill"
                 style={{ width: `${Math.min(100, (item.progressValue / item.targetValue) * 100)}%` }}
               />
             </span>
@@ -388,7 +408,7 @@ function QueueRow({
         {!item.done && (
           <button
             type="button"
-            className={`tap rounded-full p-1.5 ${running ? "animate-glow text-ember" : "text-zinc-500 hover:text-ember"}`}
+            className={`icon-btn rounded-full ${running ? "animate-glow text-ember" : ""}`}
             onClick={() => (running ? focus.setSheetOpen(true) : focus.start({ kind: item.kind, id: item.id, title: item.title }, item.pomodoroMinutes))}
             aria-label={running ? "Open timer" : `Start focus on ${item.title}`}
             title={running ? "Open timer" : `Focus ${item.pomodoroMinutes} min`}
@@ -397,7 +417,7 @@ function QueueRow({
           </button>
         )}
         {!minimal && (
-          <span className="rounded bg-obsidian px-2 py-0.5 text-[11px] font-semibold uppercase text-gold">{item.tier}</span>
+          <span className="tier">{item.tier}</span>
         )}
       </div>
     </div>

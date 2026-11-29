@@ -46,7 +46,7 @@ export default function ShopPage() {
           {shop.items.map((item) => {
             const affordable = shop.sparksBalance >= item.price;
             return (
-              <li key={item.key} className={`card lift flex flex-col gap-3 p-4 ${item.equipped ? "border-ember" : ""}`}>
+              <li key={item.key} className={`card lift flex flex-col gap-3 p-4 ${item.equipped ? "card-active" : ""}`}>
                 <div className="flex items-center gap-3">
                   <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-obsidian">
                     {item.category === "flame_skin" ? (

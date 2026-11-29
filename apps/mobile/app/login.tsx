@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAuth } from "../lib/auth";
 import { API_URL } from "../lib/api";
-import { colors } from "../lib/theme";
+import { colors, radius } from "../lib/theme";
 
 export default function LoginScreen() {
   const { signIn, register } = useAuth();
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   logo: { fontSize: 44, textAlign: "center" },
   title: { color: colors.text, fontSize: 26, fontWeight: "800", textAlign: "center" },
   subtitle: { color: colors.muted, textAlign: "center", marginBottom: 8 },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: 14, padding: 16, gap: 10 },
+  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 10 },
   input: {
     backgroundColor: colors.obsidian,
     borderColor: colors.slag,
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   error: { color: colors.danger },
-  button: { backgroundColor: colors.ember, borderRadius: 8, paddingVertical: 12, alignItems: "center" },
+  button: { backgroundColor: colors.ember, borderRadius: radius.control, paddingVertical: 12, alignItems: "center" },
   buttonText: { color: colors.obsidian, fontWeight: "700" },
   link: { color: colors.muted, textAlign: "center", marginTop: 8 },
   server: { color: colors.dim, fontSize: 11, textAlign: "center", marginTop: 12 },

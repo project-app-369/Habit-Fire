@@ -5,6 +5,7 @@ import { Archive, ArchiveRestore, Pencil, Play, Plus, Timer, Trash2, X } from "l
 import { WEEKDAYS, parseFrequencyRule, type WeekdayKey } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { GameArt, HERO_FOR } from "@/components/GameArt";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
@@ -255,29 +256,34 @@ export default function HabitsPage() {
       {habits === null ? (
         <div className="skeleton h-40" />
       ) : visible.length === 0 ? (
-        <div className="card flex flex-col items-center gap-3 p-6 text-center text-sm text-zinc-400">
-          {!showArchived && (
-            <div className="grid grid-cols-4 gap-1">
-              {Object.values(HERO_FOR).map((k) => (
-                <GameArt key={k} name={k} size={64} />
-              ))}
-            </div>
-          )}
-          {showArchived ? "No archived habits." : "No habits yet. Start with one small daily habit. Each attribute has its own hero."}
-        </div>
+        <EmptyState
+          art={showArchived ? "item_quest_scroll" : undefined}
+          artNode={
+            showArchived ? undefined : (
+              <div className="grid grid-cols-4 gap-1">
+                {Object.values(HERO_FOR).map((k) => (
+                  <GameArt key={k} name={k} size={64} />
+                ))}
+              </div>
+            )
+          }
+          title={showArchived ? "No archived habits" : "Light your first habit"}
+        >
+          {showArchived ? "Habits you archive rest here and can be restored any time." : "Start with one small daily habit. Each attribute has its own hero."}
+        </EmptyState>
       ) : (
         <ul className="stagger grid gap-2 lg:grid-cols-2">
           {visible.map((h) => {
             const today = focus.summary?.byEntity[`habit:${h.id}`];
             const running = focus.timer?.target?.id === h.id;
             return (
-            <li key={h.id} className={`card lift flex items-center justify-between gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "border-ember/60" : ""}`}>
+            <li key={h.id} className={`card lift flex min-w-0 items-center justify-between gap-2 sm:gap-3 py-2.5 pl-2 pr-3 sm:pl-3 ${running ? "card-active" : ""}`}>
               <div className={`min-w-0 flex-1 ${h.icon ? "" : "pl-1"}`}>
                 <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
                   <ItemIcon icon={h.icon} className={`text-xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
                   <span className="truncate">{h.title}</span>
                 </p>
-                <p className="text-[11px] uppercase tracking-wider text-zinc-500">
+                <p className="meta">
                   {frequencyLabel(h.frequencyRule)} · {h.timeBucket} · {h.attributeTag} · {h.difficultyTier}
                   {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? " min" : "x"}`}
                   {h.currentHabitStreak > 0 && ` · ${h.currentHabitStreak}d streak`}
@@ -290,7 +296,7 @@ export default function HabitsPage() {
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 sm:gap-1">
                 {!h.isArchived && (
                   <IconBtn
                     label={running ? "Open timer" : "Start focus"}
@@ -313,7 +319,7 @@ export default function HabitsPage() {
                 <IconBtn label={h.isArchived ? "Restore" : "Archive"} onClick={() => setArchived(h, !h.isArchived)}>
                   {h.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                 </IconBtn>
-                <IconBtn label="Delete" onClick={() => remove(h)}>
+                <IconBtn label="Delete" danger onClick={() => remove(h)}>
                   <Trash2 className="h-4 w-4" />
                 </IconBtn>
               </div>
@@ -326,9 +332,9 @@ export default function HabitsPage() {
   );
 }
 
-function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function IconBtn({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className="tap rounded-md p-1.5 text-zinc-400 hover:bg-obsidian hover:text-zinc-100">
+    <button type="button" onClick={onClick} title={label} aria-label={label} className={`icon-btn ${danger ? "icon-btn-danger" : ""}`}>
       {children}
     </button>
   );

@@ -12,6 +12,7 @@ Every habit or task you complete feeds your flame: you earn XP and Sparks, your 
 | `apps/mobile` | Expo / React Native app for iOS & Android, talks to the web API (`@habit-fire/mobile`) |
 | `packages/core` | Pure game rules shared by all clients: XP/level math, Flame stages, combo, streak & shield settlement, quests, shop catalog, achievements, Zod schemas, logical-date helpers (`@habit-fire/core`) |
 | `packages/db` | Drizzle ORM schema, SQL migrations and the server-side services (auth, completions, day rollover, quests, shop, profile) (`@habit-fire/db`) |
+| `packages/motion` | Remotion compositions for celebrations, the sign-in loop and promo clips; played in the web app with `@remotion/player` (`@habit-fire/motion`) |
 
 ## Quick start (local)
 
@@ -56,6 +57,28 @@ pnpm build          # run after typecheck, not at the same time (both write apps
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same three steps against a Postgres service on every push and pull request.
+
+## Design system
+
+Every tab uses the same few recipes (apps/web/src/app/globals.css, "Design system" block):
+
+- `.eyebrow` for section and group headings, `.meta` for the small line under an item title.
+- `.stat-value` for every big number (pixel display face).
+- `.meter` + `.bar-fill meter-fill` for progress bars (`.meter-boss` for the weekly boss).
+- `.tier` for difficulty chips, `.icon-btn` for icon-only row actions, `.card-active` for the selected, equipped or running card.
+- `EmptyState` (components/ui/EmptyState.tsx) for every empty list.
+- Colours: CSS tokens in `:root`; literal values for SVG or inline styles come from `lib/palette.ts` (one `HEAT` ramp for every calendar grid).
+- Mobile mirrors the same tokens in apps/mobile/lib/theme.ts (`colors`, `radius`, `type`).
+
+## Motion (Remotion)
+
+`packages/motion` holds the Remotion compositions: `LevelUp`, `BossDefeated`, `PerfectDay`, `StreakMilestone` (in-app celebrations), `ForgeLoop` (sign-in hero) and `Promo` (12 s square clip).
+
+- In the web app they play with `@remotion/player`, loaded on demand, so pages do not ship Remotion until something is celebrated. Reduce motion shows a toast instead.
+- Preview and edit: `pnpm --filter @habit-fire/motion studio`.
+- Render: `pnpm --filter @habit-fire/motion render:promo` (MP4) or `render:stills`. Set `REMOTION_BROWSER` to a local Chromium if Remotion cannot download its own.
+- The Remotion agent skills are installed in `.claude/skills` (from remotion-dev/skills, pinned in skills-lock.json).
+- Licence: Remotion is free for individuals and companies of up to 3 people; larger teams need a company licence (https://www.remotion.dev/license).
 
 ## How the game works
 

@@ -165,6 +165,9 @@ importers:
 
   packages/motion:
     dependencies:
+      '@habit-fire/core':
+        specifier: workspace:*
+        version: link:../core
       remotion:
         specifier: 4.0.547
         version: 4.0.547(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

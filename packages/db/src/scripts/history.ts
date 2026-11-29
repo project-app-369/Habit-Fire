@@ -1,5 +1,6 @@
 import { and, eq, lt } from "drizzle-orm";
 import {
+  diffDays,
   addDays,
   calculateDayRhythm,
   calculateLevelFromXp,
@@ -61,10 +62,11 @@ export async function seedDemoHistory(db: Db, userId: string, days = 240, now = 
   const traitTotals = new Map<TraitKey, number>();
   const traitDates = new Map<TraitKey, Set<string>>();
   // How each trait's habits drift from the start of the history (-1 fading .. +1 rising).
-  const drift: Partial<Record<TraitKey, number>> = { fitness: 0.9, focus: 0.5, resilience: 0.6, knowledge: -0.7, charisma: -0.3, creativity: 0.2, energy: 0.1, intellect: 0.4 };
+  const drift: Partial<Record<TraitKey, number>> = { fitness: 0.9, focus: 0.7, resilience: -0.4, knowledge: -0.9, charisma: 0.8, creativity: -0.6, energy: 0.2, intellect: 0.4 };
 
   for (let d = start; d < today; d = addDays(d, 1)) {
-    mood = Math.min(0.95, Math.max(0.15, mood + (rand() - 0.5) * 0.25));
+    // The mood walk settles over the last two months so the per-trait lean shows through.
+    mood = diffDays(d, today) <= 60 ? 0.8 : Math.min(0.95, Math.max(0.15, mood + (rand() - 0.5) * 0.25));
     const weekend = ["sat", "sun"].includes(weekdayOf(d));
     const skipDay = rand() > mood + 0.15;
     const due = list.filter((h) => isHabitDueOn(h.frequencyRule, d));
@@ -72,8 +74,11 @@ export async function seedDemoHistory(db: Db, userId: string, days = 240, now = 
 
     for (const h of due) {
       const elapsed = (Date.parse(d) - Date.parse(start)) / (Date.parse(today) - Date.parse(start)); // 0..1
-      const lean = h.traits.reduce((a, t) => a + (drift[t as TraitKey] ?? 0), 0) / Math.max(1, h.traits.length);
-      if (skipDay || rand() > mood + 0.1 + lean * (elapsed - 0.5) * 0.7) continue;
+      const lean = drift[h.traits[0] as TraitKey] ?? 0;
+      // Over the last two months each trait leans clearly one way, so 30-day trends point both ways.
+      const age = diffDays(d, today);
+      const chance = age <= 60 ? 0.6 * (1 + lean * (age <= 30 ? 0.5 : -0.35)) : mood + 0.1 + lean * (elapsed - 0.5) * 0.5;
+      if (skipDay || rand() > chance) continue;
       let value: number | null = null;
       if (h.trackingType === "duration") {
         // Focus minutes: mostly 20–90, sometimes a long session, lighter on weekends.

@@ -260,7 +260,7 @@ export function WheelPicker<T extends string | number>({
           </div>
         </div>
         {unit && !vertical && (
-          <span className="shrink-0 text-xs font-semibold text-ember" aria-hidden>
+          <span className="shrink-0 text-xs font-semibold text-accent" aria-hidden>
             {unit}
           </span>
         )}

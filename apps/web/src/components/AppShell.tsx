@@ -3,19 +3,31 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, Flame, ListTodo, Repeat, ShoppingBag, User } from "lucide-react";
+import { CalendarDays, LayoutGrid, ListTodo, Radar, Repeat, User } from "lucide-react";
+import { TRAITS } from "@habit-fire/core";
 import { prefersReducedMotion } from "./motion";
+import { AppearanceSync } from "./Appearance";
+import { TraitIcon } from "./art/TraitIcon";
 
 const NAV = [
-  { href: "/", label: "Today", icon: Flame },
+  { href: "/", label: "Today", icon: LayoutGrid },
   { href: "/habits", label: "Habits", icon: Repeat },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
+  { href: "/traits", label: "Traits", icon: Radar },
   { href: "/streaks", label: "Streaks", icon: CalendarDays },
-  { href: "/shop", label: "Shop", icon: ShoppingBag },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
-const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+/** Pages outside the tab bar: their title, and the tab that stays highlighted. */
+const SUBPAGES: Record<string, { title: string; tab: string }> = {
+  "/shop": { title: "Rewards", tab: "/profile" },
+};
+
+const isActive = (href: string, pathname: string) => {
+  const owner = SUBPAGES[pathname]?.tab;
+  if (owner) return href === owner;
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+};
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
 
 type Box = { left: number; top: number; width: number; height: number };
@@ -138,7 +150,7 @@ export function ShellAction({
   );
 }
 
-/** Read-only header value (e.g. Sparks balance) with the same footprint as a ShellAction. */
+/** Read-only header value (e.g. coin balance) with the same footprint as a ShellAction. */
 export function ShellStat({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <span className="shell-action shell-stat" title={label} aria-label={label}>
@@ -163,14 +175,27 @@ function useTabHotkeys() {
   }, [router]);
 }
 
-/** Embers drifting up from the forge mouth at the foot of the sidebar. Pure CSS; hidden for reduced motion. */
-function ForgeEmbers() {
+/** App mark: three rising bars, one per stage of growth, in the user's accent colour. */
+export function BrandMark({ className = "" }: { className?: string }) {
   return (
-    <div className="forge-embers" aria-hidden>
-      {Array.from({ length: 9 }, (_, i) => (
-        <span key={i} style={{ ["--i" as string]: i }} />
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <rect x="4" y="13" width="4" height="7" rx="1.5" fill="var(--accent)" fillOpacity=".45" />
+      <rect x="10" y="9" width="4" height="11" rx="1.5" fill="var(--accent)" fillOpacity=".7" />
+      <rect x="16" y="4" width="4" height="16" rx="1.5" fill="var(--accent)" />
+    </svg>
+  );
+}
+
+/** Foot of the sidebar: the eight traits as a quiet legend that links to the Traits tab. */
+function SidebarTraits() {
+  return (
+    <Link href="/traits" className="sidebar-traits" aria-label="Your traits">
+      {TRAITS.map((t) => (
+        <span key={t.key} title={t.name}>
+          <TraitIcon trait={t.key} size={16} />
+        </span>
       ))}
-    </div>
+    </Link>
   );
 }
 
@@ -187,7 +212,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   const mobile = useIndicator("mobile", pathname);
   const swipe = useSwipeNav(pathname);
   useTabHotkeys();
-  const title = NAV[tabIndex(pathname)]?.label ?? "Habit Fire";
+  const title = SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.label ?? "Habit Fire";
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
@@ -198,14 +223,13 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
 
   return (
     <div className="app-frame">
+      <AppearanceSync />
       <aside className={`${firstMount ? "animate-side-in" : ""} sidebar`} aria-label="Sidebar">
         <Link href="/" className="sidebar-brand" aria-label="Habit Fire, Today">
-          <span className="pixel-badge brand-badge flex h-10 w-10 shrink-0 items-center justify-center rounded bg-forge text-ember">
-            <Flame className="animate-flicker h-5 w-5" />
+          <span className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+            <BrandMark className="h-6 w-6" />
           </span>
-          <span className="sidebar-label font-display text-lg font-bold leading-none text-zinc-50">
-            Habit <span className="text-ember text-glow">Fire</span>
-          </span>
+          <span className="sidebar-label font-display text-lg font-semibold leading-none text-zinc-50">Habit Fire</span>
         </Link>
 
         <nav ref={side.container} aria-label="Main" className="sidebar-nav">
@@ -236,19 +260,19 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
           })}
         </nav>
 
-        <ForgeEmbers />
+        <SidebarTraits />
       </aside>
 
       <div className="shell-x flex min-h-dvh w-full min-w-0 flex-col pb-nav">
-        <div className={`${firstMount ? "animate-fade" : ""} shell-bar heat-rule sticky top-0 z-30 mb-4 bg-obsidian/85 backdrop-blur-md sm:mb-6`}>
+        <div className={`${firstMount ? "animate-fade" : ""} shell-bar bar-rule sticky top-0 z-30 mb-4 bg-base/85 backdrop-blur-md sm:mb-6`}>
           <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="pixel-badge brand-badge flex h-10 w-10 shrink-0 items-center justify-center rounded bg-forge text-ember sm:hidden">
-                <Flame className="animate-flicker h-5 w-5" />
+              <div className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:hidden">
+                <BrandMark className="h-6 w-6" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase leading-none tracking-wider text-zinc-500">Habit Fire</p>
-                <h1 key={title} className="animate-title font-display text-glow-soft mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
+                <h1 key={title} className="animate-title font-display mt-1 truncate text-xl font-bold leading-none text-zinc-50 sm:text-2xl" style={{ ["--dir" as string]: dir }}>
                   {title}
                 </h1>
               </div>
@@ -271,7 +295,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
       <nav
         ref={mobile.container}
         aria-label="Main"
-        className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-slag bg-obsidian/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+        className="bottom-nav fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-base/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
         {mobile.box && (
           <span
@@ -290,10 +314,10 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               aria-current={active ? "page" : undefined}
               onClick={active ? undefined : tapFeedback}
               className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${
-                active ? "text-ember text-glow" : "text-zinc-500"
+                active ? "text-accent" : "text-zinc-500"
               }`}
             >
-              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110 icon-glow" : ""}`} strokeWidth={active ? 2.4 : 2} />
+              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
               {label}
             </Link>
           );

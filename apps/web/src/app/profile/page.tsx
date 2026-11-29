@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Flame as FlameIcon, Lock, LogOut } from "lucide-react";
-import type { FlameStage } from "@habit-fire/core";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import Link from "next/link";
+import { TRAITS, TIERS, getTrait } from "@habit-fire/core";
+import { ChevronRight, Flag, LogOut, Shield } from "lucide-react";
 import { AppShell, ShellAction } from "@/components/AppShell";
-import { Flame } from "@/components/Flame";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
-import { GameArt, HERO_FOR, artEntry, attrKey, cinderKey, topAttribute } from "@/components/GameArt";
+import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
+import { ProfileSilhouette } from "@/components/art/Decoration";
+import { CoinIcon } from "@/components/art/Coin";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
-import { C, HEAT, STAGE_COLOR } from "@/lib/palette";
+import { HEAT, RHYTHM_COLOR, RHYTHM_LABEL } from "@/lib/palette";
 
 const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
-
 
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -37,11 +38,13 @@ export default function ProfilePage() {
   }
 
   const { profile, stats } = data;
-  const lastStage = (data.heatmap.at(-1)?.stage ?? "cold_ash") as FlameStage;
   // Today already has a completion → the streak includes today (same as the Today screen).
   const streak = profile.currentStreak + ((data.heatmap.at(-1)?.ratio ?? 0) > 0 ? 1 : 0);
-  const mainAttr = topAttribute(profile.attributeXp);
-  const hero = artEntry(HERO_FOR[mainAttr]);
+  const maxLevel = Math.max(5, ...data.traits.map((t) => t.level));
+  const strongest = [...data.traits].filter((t) => t.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 2);
+  const globalBadges = data.badges.filter((b) => b.group !== "trait");
+  const traitBadges = data.badges.filter((b) => b.group === "trait");
+  const earned = data.badges.filter((b) => b.unlockedAt).length;
 
   return (
     <AppShell
@@ -51,148 +54,147 @@ export default function ProfilePage() {
         </ShellAction>
       }
     >
-      <section className="card grid grid-cols-[auto_1fr] items-center gap-4 p-4 sm:gap-5 sm:p-5">
-        <div className="relative h-[120px] w-[120px]">
-          <div className="absolute inset-x-3 bottom-1 h-6 rounded-full bg-ember/20 blur-lg" aria-hidden />
-          <GameArt name={HERO_FOR[mainAttr]} size={120} className="relative" priority alt={hero?.name} />
-          <div className="absolute -bottom-1 -right-3 h-14 w-14">
-            <GameArt name={cinderKey(profile.flameSkin.key)} size={56} />
-          </div>
-          <div className="absolute -left-2 -top-1 rounded-full border border-slag bg-zinc-800/90 p-0.5">
-            <Flame stage={lastStage} skin={profile.flameSkin.key} size={32} />
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
+      <section className="card relative overflow-hidden p-4 sm:p-5">
+        <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
+        <div className="relative flex min-w-0 flex-col gap-2">
           <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="font-display -mt-1 flex items-center gap-1.5 text-xl font-bold">
-            <GameArt name="item_xp_crystal" size={24} /> Level {profile.level.level}
-          </p>
+          <p className="font-display -mt-1 text-2xl font-semibold">Level {profile.level.level}</p>
           <p className="-mt-1 text-xs text-zinc-400">
-            <span className="font-semibold text-ember">{hero?.name}</span> · {hero?.description}
+            {strongest.length > 0 ? `Strongest in ${strongest.map((t) => getTrait(t.key)!.short).join(" and ")}` : "Complete habits to grow your traits"}
           </p>
-          <div className="meter meter-lg">
+          <div className="meter meter-lg max-w-sm">
             <div className="bar-fill meter-fill" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
           </div>
           <p className="text-xs text-zinc-400">
             {profile.totalXp} XP total · {profile.level.nextLevelXp - profile.level.currentLevelXp} XP to next level
           </p>
           <div className="flex flex-wrap gap-4 text-sm">
-            <span className="flex items-center gap-1">
-              <FlameIcon className="h-4 w-4 text-ember" /> {streak}d <span className="text-xs text-zinc-500">(best {Math.max(profile.longestStreak, streak)}d)</span>
+            <span className="flex items-center gap-1.5">
+              <Flag className="h-4 w-4 text-accent" /> {streak}d <span className="text-xs text-zinc-500">(best {Math.max(profile.longestStreak, streak)}d)</span>
             </span>
-            <span className="flex items-center gap-1" title="Sparks">
-              <GameArt name="item_spark" size={22} /> {profile.sparksBalance}
+            <span className="flex items-center gap-1.5" title="Coins">
+              <CoinIcon size={16} /> {profile.coins}
             </span>
-            <span className="flex items-center gap-1" title="Streak shields">
-              <GameArt name="item_streak_shield" size={22} /> {profile.streakShields}
+            <span className="flex items-center gap-1.5" title="Streak shields">
+              <Shield className="h-4 w-4 text-info" /> {profile.streakShields}
             </span>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-5 sm:grid-cols-2">
-        <div className="card flex flex-col items-center gap-2 p-4">
-          <h2 className="self-start eyebrow">Attributes</h2>
-          <Radar values={profile.attributeXp} />
-          <ul className="grid w-full grid-cols-4 gap-1 text-center meta">
-            {(["vitality", "focus", "craft", "mind"] as const).map((k) => (
-              <li key={k} className={`flex flex-col items-center gap-0.5 rounded-lg py-1 ${k === mainAttr ? "bg-ember/10 text-ember" : ""}`}>
-                <GameArt name={HERO_FOR[k]} size={44} />
-                <span className="flex items-center gap-0.5">
-                  <GameArt name={attrKey(k)} size={14} />
-                  {k}
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="card flex flex-col gap-3 p-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="eyebrow">Traits</h2>
+            <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
+              Trends →
+            </Link>
+          </div>
+          <ul className="grid grid-cols-4 gap-x-2 gap-y-3">
+            {data.traits.map((t) => (
+              <li key={t.key} className="flex flex-col items-center gap-1 text-center">
+                <TraitEmblem trait={t.key} tier={t.tier} size={52} locked={t.xp === 0} />
+                <span className="text-[11px] font-medium text-zinc-200">{getTrait(t.key)!.short}</span>
+                <span className="-mt-1 text-[10px] text-zinc-500">
+                  Lv {t.level} · {t.tierName}
                 </span>
               </li>
             ))}
           </ul>
         </div>
-        <div className="card grid grid-cols-2 gap-3 p-4 text-sm">
+        <div className="card grid grid-cols-2 content-start gap-3 p-4 text-sm">
           <h2 className="col-span-2 eyebrow">Lifetime</h2>
           <Metric label="Habit completions" value={stats.totalHabitCompletions} />
           <Metric label="Tasks completed" value={stats.totalTasksCompleted} />
-          <Metric label="Perfect days" value={stats.infernoDays} />
+          <Metric label="Complete days" value={stats.completeDays} />
           <Metric label="Quests completed" value={stats.questsCompleted} />
+          <Metric label="Traits developed" value={stats.traitsDeveloped} />
+          <Metric label="Highest tier" value={stats.highestTier} suffix={TIERS[stats.highestTier]?.name} />
         </div>
       </section>
 
       <section className="card flex flex-col gap-3 p-4">
         <h2 className="flex items-center justify-between eyebrow">
-          Flame history · last 12 weeks
-          <a href="/streaks" className="normal-case tracking-normal text-ember hover:underline">Explore streaks →</a>
+          Day history · last 12 weeks
+          <Link href="/streaks" className="normal-case tracking-normal text-accent hover:underline">
+            Explore streaks →
+          </Link>
         </h2>
         <Heatmap days={data.heatmap} />
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
-          {Object.entries(STAGE_COLOR).map(([stage, color]) => (
-            <span key={stage} className="flex items-center gap-1 capitalize">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} /> {stage.replace("_", " ")}
+          {Object.entries(RHYTHM_COLOR).map(([rhythm, color]) => (
+            <span key={rhythm} className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} /> {RHYTHM_LABEL[rhythm]}
             </span>
           ))}
           <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-inferno" /> shield used
+            <span className="h-2.5 w-2.5 rounded-sm border border-info" /> shield used
           </span>
         </div>
       </section>
 
-      <section className="card flex flex-col gap-3 p-4">
+      <section className="card flex flex-col gap-4 p-4">
         <h2 className="eyebrow">
-          <GameArt name="item_trophy" size={20} /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
+          Badges · {earned}/{data.badges.length}
         </h2>
         <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {data.achievements.map((a) => (
-            <li key={a.key} className={`lift flex items-center gap-3 rounded-lg border border-slag p-3 ${a.unlockedAt ? "" : "opacity-45"}`}>
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${a.unlockedAt ? "bg-gold/10" : "bg-obsidian text-zinc-600"}`}>
-                {a.unlockedAt ? <GameArt name="item_trophy" size={40} /> : <Lock className="h-4 w-4" />}
-              </span>
+          {globalBadges.map((b) => (
+            <li key={b.key} className={`flex items-center gap-3 rounded-lg border border-line p-2.5 ${b.unlockedAt ? "" : "opacity-60"}`}>
+              <Emblem glyph={b.glyph} tier={b.rank} color={RANK_COLORS[b.rank] ?? RANK_COLORS[0]} size={44} locked={!b.unlockedAt} />
               <span className="min-w-0">
-                <span className="block text-sm font-semibold">{a.name}</span>
+                <span className="block text-sm font-semibold">{b.name}</span>
                 <span className="block text-xs text-zinc-500">
-                  {a.description} · +{a.rewardSparks} ✦
+                  {b.description} · +{b.rewardCoins} coins
                 </span>
               </span>
             </li>
           ))}
         </ul>
+        <div className="flex flex-col gap-2">
+          <h3 className="meta">Evolution badges</h3>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {TRAITS.map((def) => {
+              const mine = traitBadges.filter((b) => b.trait === def.key).sort((a, b) => a.rank - b.rank);
+              return (
+                <li key={def.key} className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2" style={{ "--trait": def.color } as CSSProperties}>
+                  <span className="w-20 shrink-0 text-xs text-zinc-300">{def.short}</span>
+                  <span className="flex flex-1 items-center justify-between gap-1">
+                    {mine.map((b) => (
+                      <span key={b.key} title={`${b.name}${b.unlockedAt ? "" : " (locked)"}`}>
+                        <Emblem glyph={def.key} tier={b.rank} color={def.color} size={30} locked={!b.unlockedAt} />
+                      </span>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </section>
+
+      <Link href="/shop" className="card lift flex items-center gap-3 p-4">
+        <CoinIcon size={22} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">Rewards</span>
+          <span className="block text-xs text-zinc-500">Spend coins on background patterns, streak shields and soundscapes.</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-zinc-500" />
+      </Link>
 
       <Settings data={data} onSaved={(user) => setData({ ...data, user })} />
     </AppShell>
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value, suffix }: { label: string; value: number; suffix?: string }) {
   return (
     <div>
-      <p className="stat-value text-2xl"><CountUp value={value} /></p>
+      <p className="stat-value text-2xl">
+        <CountUp value={value} />
+        {suffix && <span className="ml-1 text-xs font-medium text-zinc-500">{suffix}</span>}
+      </p>
       <p className="text-xs text-zinc-500">{label}</p>
     </div>
-  );
-}
-
-function Radar({ values }: { values: Record<"vitality" | "focus" | "craft" | "mind", number> }) {
-  const keys = ["vitality", "focus", "craft", "mind"] as const;
-  const max = Math.max(100, ...keys.map((k) => values[k]));
-  const c = 80;
-  const r = 60;
-  const point = (i: number, scale: number) => {
-    const angle = -Math.PI / 2 + (i * Math.PI) / 2;
-    return [c + Math.cos(angle) * r * scale, c + Math.sin(angle) * r * scale] as const;
-  };
-  const poly = keys.map((k, i) => point(i, values[k] / max).join(",")).join(" ");
-  return (
-    <svg viewBox="-30 -10 220 180" className="h-48 w-56" role="img" aria-label="Attribute radar">
-      {[0.33, 0.66, 1].map((s) => (
-        <polygon key={s} points={keys.map((_, i) => point(i, s).join(",")).join(" ")} fill="none" stroke={C.slag} />
-      ))}
-      <polygon points={poly} fill={`${C.ember}33`} stroke={C.ember} strokeWidth={2} className="animate-dot-in" style={{ transformOrigin: "80px 80px" }} />
-      {keys.map((k, i) => {
-        const [x, y] = point(i, 1.28);
-        return (
-          <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize={9} fill={C.muted} className="capitalize">
-            {k} {values[k]}
-          </text>
-        );
-      })}
-    </svg>
   );
 }
 
@@ -211,9 +213,9 @@ function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
             d ? (
               <span
                 key={d.date}
-                style={{ background: d.stage ? STAGE_COLOR[d.stage] : HEAT[0], animationDelay: `${wi * 25 + di * 6}ms` }}
-                title={`${d.date}: ${d.stage ? d.stage.replace("_", " ") : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
-                className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
+                style={{ background: d.rhythm ? RHYTHM_COLOR[d.rhythm] : HEAT[0], animationDelay: `${wi * 25 + di * 6}ms` }}
+                title={`${d.date}: ${d.rhythm ? RHYTHM_LABEL[d.rhythm] : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
+                className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-info" : ""}`}
               />
             ) : (
               <span key={`pad-${di}`} className="aspect-square w-full" />

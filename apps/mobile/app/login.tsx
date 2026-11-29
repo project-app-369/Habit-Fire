@@ -28,9 +28,9 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Text style={styles.logo}>🔥</Text>
+      <Text style={styles.logo}>◆</Text>
       <Text style={styles.title}>Habit Fire</Text>
-      <Text style={styles.subtitle}>Every completion feeds the flame.</Text>
+      <Text style={styles.subtitle}>Build the traits you want, one habit at a time.</Text>
 
       <View style={styles.card}>
         {mode === "register" && (
@@ -68,14 +68,14 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.obsidian, justifyContent: "center", padding: 24, gap: 12 },
-  logo: { fontSize: 44, textAlign: "center" },
+  screen: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", padding: 24, gap: 12 },
+  logo: { fontSize: 40, textAlign: "center", color: colors.accent },
   title: { color: colors.text, fontSize: 26, fontWeight: "800", textAlign: "center" },
   subtitle: { color: colors.muted, textAlign: "center", marginBottom: 8 },
-  card: { backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 10 },
+  card: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 10 },
   input: {
-    backgroundColor: colors.obsidian,
-    borderColor: colors.slag,
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 8,
     color: colors.text,
@@ -83,8 +83,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   error: { color: colors.danger },
-  button: { backgroundColor: colors.ember, borderRadius: radius.control, paddingVertical: 12, alignItems: "center" },
-  buttonText: { color: colors.obsidian, fontWeight: "700" },
+  button: { backgroundColor: colors.accent, borderRadius: radius.control, paddingVertical: 12, alignItems: "center" },
+  buttonText: { color: colors.bg, fontWeight: "700" },
   link: { color: colors.muted, textAlign: "center", marginTop: 8 },
   server: { color: colors.dim, fontSize: 11, textAlign: "center", marginTop: 12 },
 });

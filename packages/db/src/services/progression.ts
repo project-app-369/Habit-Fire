@@ -81,6 +81,8 @@ export interface TraitGain {
   xp: number;
   level: number;
   leveledUp: boolean;
+  /** Evolution tier after this change. */
+  tier: number;
   /** Set when this change evolved the trait into a new tier. */
   evolvedTo: { tier: number; name: string } | null;
   /** True when XP is banked behind an evolution gate. */
@@ -147,6 +149,7 @@ export async function applyTraitXp(tx: Tx, userId: string, today: string, traitX
       xp: delta,
       level: status.level.level,
       leveledUp: nextRewarded > rewardedLevel,
+      tier,
       evolvedTo: evolved ? { tier: status.tier, name: tierDef(status.tier).name } : null,
       gated: status.gated,
     });

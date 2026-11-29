@@ -1,26 +1,33 @@
+import { getTrait } from "@habit-fire/core";
 import { STREAK_MILESTONES } from "@habit-fire/motion/constants";
 import type { CompletionResult, TodayState } from "@/lib/api";
-import { bossKeyFromTitle } from "../GameArt";
 import type { Celebration } from "./CelebrationProvider";
 
-/** Big moments in one completion response: a boss quest finished, a new level. */
+/** Big moments in one completion response: a trait evolving, a trait level, a new personal level. */
 export function celebrationsFromResult(res: CompletionResult): Celebration[] {
   const out: Celebration[] = [];
-  for (const q of res.questsCompleted) {
-    const bossKey = bossKeyFromTitle(q.title);
-    if (bossKey) out.push({ kind: "boss", bossKey, bossName: q.title.replace(/^Weekly Boss:\s*/, "").replace(/\s*\(.*\)$/, "") });
+  for (const g of res.traitGains) {
+    if (g.evolvedTo) out.push({ kind: "evolution", trait: g.trait, tier: g.evolvedTo.tier, tierName: g.evolvedTo.name });
+    else if (g.leveledUp) out.push({ kind: "trait", trait: g.trait, level: g.level, tier: g.tier });
   }
   if (res.leveledUp) out.push({ kind: "level", level: res.level });
-  return out;
+  return out.slice(0, 3);
 }
 
-/** Moments seen by comparing today's state before and after a completion: perfect day, streak milestone. */
+/** Moments seen by comparing today's state before and after a completion: complete day, streak milestone. */
 export function celebrationsFromStateChange(before: TodayState | null, after: TodayState): Celebration[] {
   if (!before) return [];
   const out: Celebration[] = [];
-  const wasPerfect = before.flame.dueCount > 0 && before.flame.completedCount >= before.flame.dueCount;
-  const isPerfect = after.flame.dueCount > 0 && after.flame.completedCount >= after.flame.dueCount;
-  if (isPerfect && !wasPerfect) out.push({ kind: "perfect", done: after.flame.completedCount });
+  const wasComplete = before.day.dueCount > 0 && before.day.completedCount >= before.day.dueCount;
+  const isComplete = after.day.dueCount > 0 && after.day.completedCount >= after.day.dueCount;
+  if (isComplete && !wasComplete) {
+    const colors = after.traits
+      .filter((t) => t.thisWeekDays > 0)
+      .map((t) => getTrait(t.key)?.color)
+      .filter((c): c is string => !!c)
+      .slice(0, 4);
+    out.push({ kind: "perfect", done: after.day.completedCount, colors });
+  }
   const s = after.streakIncludingToday;
   if (s > before.streakIncludingToday && (STREAK_MILESTONES as readonly number[]).includes(s)) out.push({ kind: "streak", days: s });
   return out;

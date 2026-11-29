@@ -76,7 +76,7 @@ export function IconField({
             <button
               type="button"
               onClick={() => pick(null)}
-              className={`tap-chip inline-flex items-center gap-1 rounded-full border px-3 text-xs ${value ? "border-slag text-zinc-400" : "border-ember text-ember"}`}
+              className={`tap-chip inline-flex items-center gap-1 rounded-full border px-3 text-xs ${value ? "border-line text-zinc-400" : "border-accent text-accent"}`}
             >
               <X className="h-3 w-3" /> No icon
             </button>

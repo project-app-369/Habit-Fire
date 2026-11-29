@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import type {
   getFocusSummary,
   getProfile,
+  getTraitOverview,
   getTodayState,
   logFocusSession,
   projects,
@@ -21,6 +22,7 @@ type Jsonify<T> = T extends Date
 export type TodayState = Jsonify<Awaited<ReturnType<typeof getTodayState>>>;
 export type QueueItem = TodayState["queue"][number];
 export type ProfileData = Jsonify<Awaited<ReturnType<typeof getProfile>>>;
+export type TraitOverview = Jsonify<Awaited<ReturnType<typeof getTraitOverview>>>;
 export type CompletionResult = Jsonify<Awaited<ReturnType<typeof recordCompletion>>>;
 export type ProgressResult = Jsonify<Awaited<ReturnType<typeof recordHabitProgress>>>;
 export type Task = Jsonify<typeof tasks.$inferSelect>;

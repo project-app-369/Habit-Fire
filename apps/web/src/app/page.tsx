@@ -1,5 +1,5 @@
-import { IgnitionHub } from "@/components/IgnitionHub";
+import { TodayHub } from "@/components/TodayHub";
 
 export default function HomePage() {
-  return <IgnitionHub />;
+  return <TodayHub />;
 }

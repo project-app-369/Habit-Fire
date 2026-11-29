@@ -1,5 +1,6 @@
 "use client";
 
+import { getTrait } from "@habit-fire/core";
 import dynamic from "next/dynamic";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { prefersReducedMotion } from "../motion";
@@ -7,8 +8,9 @@ import { useToast } from "../Toasts";
 
 export type Celebration =
   | { kind: "level"; level: number }
-  | { kind: "boss"; bossKey: string; bossName: string }
-  | { kind: "perfect"; done: number }
+  | { kind: "trait"; trait: string; level: number; tier: number }
+  | { kind: "evolution"; trait: string; tier: number; tierName: string }
+  | { kind: "perfect"; done: number; colors?: string[] }
   | { kind: "streak"; days: number };
 
 const Player = dynamic(() => import("./CelebrationPlayer"), { ssr: false });
@@ -18,10 +20,12 @@ export function celebrationText(c: Celebration): string {
   switch (c.kind) {
     case "level":
       return `Level up! You are now level ${c.level}`;
-    case "boss":
-      return `Boss defeated: ${c.bossName}`;
+    case "trait":
+      return `${getTrait(c.trait)?.name ?? c.trait} reached level ${c.level}`;
+    case "evolution":
+      return `${getTrait(c.trait)?.name ?? c.trait} evolved to ${c.tierName}`;
     case "perfect":
-      return `Perfect day! All ${c.done} done`;
+      return `Complete day! All ${c.done} done`;
     case "streak":
       return `${c.days}-day streak!`;
   }
@@ -30,7 +34,7 @@ export function celebrationText(c: Celebration): string {
 const CelebrationContext = createContext<(c: Celebration) => void>(() => {});
 
 /**
- * Big moments (level up, boss defeated, perfect day, streak milestones) play a short Remotion clip
+ * Big moments (level up, trait level or evolution, complete day, streak milestones) play a short Remotion clip
  * over the screen. One at a time, in order; tap, Escape or the clip ending closes it.
  * With reduce motion turned on they fall back to a toast.
  */
@@ -43,7 +47,7 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
   const celebrate = useCallback(
     (c: Celebration) => {
       if (prefersReducedMotion()) {
-        toast(c.kind === "level" ? "level" : c.kind === "boss" ? "quest" : "xp", celebrationText(c));
+        toast(c.kind === "level" ? "level" : c.kind === "evolution" ? "quest" : "xp", celebrationText(c));
         return;
       }
       setQueue((q) => [...q, { id: Date.now() + Math.random(), c }].slice(0, 4));

@@ -16,7 +16,7 @@ function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
         borderRadius: 15,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: focused ? "rgba(255,107,44,0.15)" : "transparent",
+        backgroundColor: focused ? "rgba(139,147,255,0.15)" : "transparent",
         transform: [{ scale: focused ? 1.08 : 1 }],
       }}
     >
@@ -39,8 +39,8 @@ function Gate() {
 
   if (!ready) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.obsidian }}>
-        <ActivityIndicator color={colors.ember} />
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
+        <ActivityIndicator color={colors.accent} />
       </View>
     );
   }
@@ -50,12 +50,12 @@ function Gate() {
       screenOptions={{
         // Screens slide and fade sideways when switching tabs (react-navigation bottom-tabs v7).
         animation: "shift",
-        headerStyle: { backgroundColor: colors.obsidian },
+        headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.text,
         headerShadowVisible: false,
-        sceneStyle: { backgroundColor: colors.obsidian },
-        tabBarStyle: { backgroundColor: colors.obsidian, borderTopColor: colors.slag, height: undefined, paddingTop: 6 },
-        tabBarActiveTintColor: colors.ember,
+        sceneStyle: { backgroundColor: colors.bg },
+        tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.border, height: undefined, paddingTop: 6 },
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.dim,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}

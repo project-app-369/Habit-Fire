@@ -14,7 +14,7 @@ const RING = 250;
 /** Dial of tick marks; lit ticks show the time left in the block (no SVG dependency needed). */
 function Dial({ progress, phase, children }: { progress: number; phase: FocusPhase; children: React.ReactNode }) {
   const lit = Math.round(Math.max(0, Math.min(1, progress)) * TICKS);
-  const color = phase === "focus" ? colors.ember : colors.inferno;
+  const color = phase === "focus" ? colors.accent : colors.info;
   return (
     <View style={{ width: RING, height: RING, alignItems: "center", justifyContent: "center" }}>
       {Array.from({ length: TICKS }, (_, i) => {
@@ -28,7 +28,7 @@ function Dial({ progress, phase, children }: { progress: number; phase: FocusPha
               width: 4,
               height: 14,
               borderRadius: 2,
-              backgroundColor: i < lit ? color : colors.slag,
+              backgroundColor: i < lit ? color : colors.border,
               left: RING / 2 - 2 + r * Math.sin(angle),
               top: RING / 2 - 7 - r * Math.cos(angle),
               transform: [{ rotate: `${(i / TICKS) * 360}deg` }],
@@ -60,14 +60,14 @@ export default function FocusScreen() {
   const targets = (state?.queue ?? []).filter((q) => !q.done);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.obsidian }} contentContainerStyle={styles.content}>
-      <Text style={[styles.phase, isBreak && { color: colors.inferno }]}>{t ? PHASE_LABEL[t.phase] : "READY"}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.content}>
+      <Text style={[styles.phase, isBreak && { color: colors.info }]}>{t ? PHASE_LABEL[t.phase] : "READY"}</Text>
       <Text style={styles.title} numberOfLines={2}>
         {t?.target?.title ?? "Free focus"}
       </Text>
 
       <Dial progress={t ? f.remaining / t.plannedSec : 1} phase={t?.phase ?? "focus"}>
-        <Text style={[styles.time, isBreak && { color: colors.inferno }]}>{clock(t ? f.remaining : 25 * 60)}</Text>
+        <Text style={[styles.time, isBreak && { color: colors.info }]}>{clock(t ? f.remaining : 25 * 60)}</Text>
         <Text style={styles.muted}>{f.running ? "running" : t?.startedAt ? "paused" : "ready"}</Text>
       </Dial>
 
@@ -75,7 +75,7 @@ export default function FocusScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4 }}>
           {LENGTHS.map((m) => (
             <Pressable key={m} onPress={() => f.setMinutes(m)} style={[styles.chip, t.plannedSec === m * 60 && styles.chipOn]}>
-              <Text style={[styles.chipText, t.plannedSec === m * 60 && { color: colors.ember }]}>{m}m</Text>
+              <Text style={[styles.chipText, t.plannedSec === m * 60 && { color: colors.accent }]}>{m}m</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -88,7 +88,7 @@ export default function FocusScreen() {
               <Text style={styles.roundText}>■</Text>
             </Pressable>
             <Pressable
-              style={[styles.big, isBreak && { backgroundColor: colors.inferno }]}
+              style={[styles.big, isBreak && { backgroundColor: colors.info }]}
               onPress={f.running ? f.pause : f.resume}
               accessibilityLabel={f.running ? "Pause" : "Start"}
             >
@@ -124,7 +124,7 @@ export default function FocusScreen() {
           return (
             <Pressable
               key={`${q.kind}:${q.id}`}
-              style={[styles.row, active && { borderColor: colors.ember }]}
+              style={[styles.row, active && { borderColor: colors.accent }]}
               onPress={() => f.start({ kind: q.kind, id: q.id, title: q.title }, q.pomodoroMinutes)}
             >
               <View style={{ flex: 1 }}>
@@ -137,7 +137,7 @@ export default function FocusScreen() {
                   {q.estimatedPomodoros > 0 ? `/${q.estimatedPomodoros}` : ""} 🍅
                 </Text>
               </View>
-              <Text style={{ color: active ? colors.ember : colors.dim, fontSize: 18 }}>{active ? "⏱" : "▶"}</Text>
+              <Text style={{ color: active ? colors.accent : colors.dim, fontSize: 18 }}>{active ? "⏱" : "▶"}</Text>
             </Pressable>
           );
         })}
@@ -149,7 +149,7 @@ export default function FocusScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 18, alignItems: "center", paddingBottom: 48 },
-  phase: { color: colors.ember, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
+  phase: { color: colors.accent, fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   title: { color: colors.text, fontSize: 18, fontWeight: "700", textAlign: "center" },
   time: { color: colors.text, fontSize: 56, fontWeight: "800", fontVariant: ["tabular-nums"] },
   muted: { ...type.muted },
@@ -157,21 +157,21 @@ const styles = StyleSheet.create({
   meta: { ...type.meta, marginTop: 2 },
   label: { ...type.eyebrow },
   controls: { flexDirection: "row", alignItems: "center", gap: 24 },
-  round: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.slag, backgroundColor: colors.forge, alignItems: "center", justifyContent: "center" },
+  round: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   roundText: { color: colors.text, fontSize: 18 },
-  big: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.ember, alignItems: "center", justifyContent: "center" },
-  bigText: { color: colors.obsidian, fontSize: 28, fontWeight: "900" },
-  chip: { borderWidth: 1, borderColor: colors.slag, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipOn: { borderColor: colors.ember, backgroundColor: "rgba(255,107,44,0.15)" },
+  big: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
+  bigText: { color: colors.bg, fontSize: 28, fontWeight: "900" },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chipOn: { borderColor: colors.accent, backgroundColor: "rgba(139,147,255,0.15)" },
   chipText: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  card: { alignSelf: "stretch", backgroundColor: colors.forge, borderColor: colors.slag, borderWidth: 1, borderRadius: radius.card, padding: 14 },
+  card: { alignSelf: "stretch", backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.card, padding: 14 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: colors.forge,
-    borderColor: colors.slag,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.card,
     paddingHorizontal: 14,

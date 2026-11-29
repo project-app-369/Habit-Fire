@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
-import { GameArt } from "../GameArt";
+import { TraitIcon } from "../art/TraitIcon";
 
 /**
- * The one empty state used on every tab: a low-poly model, a pixel-font title, one line of help
- * and an optional action. Pass `art` as a manifest key, or `artNode` for a custom arrangement.
+ * The one empty state used on every tab: a line glyph in a dashed ring, a title, one line of
+ * help and an optional action. `glyph` is a trait key or badge glyph name from core/art.ts.
  */
 export function EmptyState({
-  art,
+  glyph = "radar",
   artNode,
   title,
   children,
   action,
   className = "",
 }: {
-  art?: string;
+  glyph?: string;
   artNode?: ReactNode;
   title: string;
   children?: ReactNode;
@@ -22,7 +22,11 @@ export function EmptyState({
 }) {
   return (
     <div className={`card empty ${className}`}>
-      {artNode ?? (art && <GameArt name={art} size={88} />)}
+      {artNode ?? (
+        <span className="flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-line text-accent">
+          <TraitIcon trait={glyph} size={28} color="currentColor" />
+        </span>
+      )}
       <p className="empty-title">{title}</p>
       {children && <p className="max-w-sm">{children}</p>}
       {action}

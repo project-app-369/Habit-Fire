@@ -3,9 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "assets:sync": "node scripts/sync-game-assets.mjs",
-    "dev": "node scripts/sync-game-assets.mjs && next dev --turbopack",
-    "build": "node scripts/sync-game-assets.mjs && next build",
+    "dev": "next dev --turbopack",
+    "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },

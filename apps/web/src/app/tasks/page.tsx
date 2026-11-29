@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Flag,
-  Flame,
+  Archive,
   Folder,
   Hash,
   Inbox,
@@ -40,12 +40,12 @@ import {
 } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
-import { GameArt } from "@/components/GameArt";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { Sheet } from "@/components/Sheet";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
@@ -71,7 +71,7 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
   planned: CalendarDays,
   all: ListChecks,
   completed: CheckCircle2,
-  extinguished: Flame,
+  extinguished: Archive,
 };
 
 /** Lists shown as chips on phones; the rest live in the Lists sheet. */
@@ -167,10 +167,12 @@ export default function TasksPage() {
     replace({ ...t, status: "completed" });
     try {
       const res = await api<CompletionResult>("/api/completions", { body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() } });
-      toast("xp", `+${res.xpAwarded} XP · +${res.sparksAwarded} ✦  ${t.title}`);
-      if (res.comboMultiplier > 1) toast("xp", `Combo x${res.comboMultiplier}`);
+      const gains = res.traitGains.map((g) => `${g.name} +${g.xp}`).join(" · ");
+      toast("xp", `+${res.xpAwarded} XP${gains ? ` · ${gains}` : ""} · +${res.coinsAwarded} coins`);
+      if (res.momentumMultiplier > 1) toast("xp", `Momentum x${res.momentumMultiplier}`);
       for (const q of res.questsCompleted) toast("quest", `Quest complete: ${q.title}`);
-      for (const a of res.achievementsUnlocked) toast("achievement", `Achievement: ${a.name}`);
+      for (const b of res.badgesUnlocked) toast("achievement", `Badge earned: ${b.name}`);
+      refreshAppearance();
       celebrationsFromResult(res).forEach(celebrate);
       if (t.repeatRule) toast("info", "Next occurrence scheduled");
       if (focus.timer?.target?.id === t.id) focus.stop();
@@ -286,7 +288,7 @@ export default function TasksPage() {
           <div className="flex flex-col gap-2 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
               <p className="text-xs text-zinc-500">
-                Showing <span className="font-medium text-ember">{listLabel(list)}</span>
+                Showing <span className="font-medium text-accent">{listLabel(list)}</span>
               </p>
             )}
             <SubNav
@@ -306,15 +308,15 @@ export default function TasksPage() {
           </div>
 
           {/* Summary header */}
-          <section className="card grid grid-cols-3 divide-x divide-slag overflow-hidden">
+          <section className="card grid grid-cols-3 divide-x divide-line overflow-hidden">
             <SummaryStat label="Estimated" value={isClosedList ? "—" : formatMinutes(summary.minutes)} hint={isClosedList ? undefined : `${summary.pomos} 🍅 left`} />
             <SummaryStat label={isClosedList ? "Tasks" : "To complete"} value={String(summary.count)} hint={listLabel(list)} />
-            <button type="button" className="text-left transition-colors hover:bg-obsidian/60" onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}>
+            <button type="button" className="text-left transition-colors hover:bg-base/60" onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}>
               <SummaryStat
                 label="Focus today"
                 value={focus.summary ? formatMinutes(Math.round(focus.summary.seconds / 60)) : "0m"}
                 hint={
-                  <span className="inline-flex items-center gap-1 text-ember">
+                  <span className="inline-flex items-center gap-1 text-accent">
                     <Timer className="h-3 w-3" /> {focus.summary?.pomodoros ?? 0} 🍅 · {focus.timer ? "open" : "start"}
                   </span>
                 }
@@ -331,8 +333,8 @@ export default function TasksPage() {
               <div className="skeleton h-14" />
             </div>
           ) : groups.length === 0 ? (
-            <EmptyState art={isClosedList ? "item_quest_scroll" : "item_trophy"} title={isClosedList ? "Nothing here yet" : "All clear"}>
-              {isClosedList ? "Finished and burnt-out tasks show up here." : "Add a task above or pick another list."}
+            <EmptyState glyph={isClosedList ? "scroll" : "check"} title={isClosedList ? "Nothing here yet" : "All clear"}>
+              {isClosedList ? "Finished and expired tasks show up here." : "Add a task above or pick another list."}
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-4">
@@ -448,10 +450,10 @@ function ListNav({
           type="button"
           onClick={() => onChoose(key)}
           className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors md:min-h-9 ${
-            active ? "bg-forge text-ember" : "text-zinc-300 hover:bg-forge/60"
+            active ? "bg-surface text-accent" : "text-zinc-300 hover:bg-surface/60"
           }`}
         >
-          <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-ember" : "text-zinc-500"}>{icon}</span>
+          <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-accent" : "text-zinc-500"}>{icon}</span>
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {!opts.noCount && s.minutes > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{formatMinutes(s.minutes)}</span>}
           {!opts.noCount && s.count > 0 && <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>}
@@ -462,7 +464,7 @@ function ListNav({
 
   const smart = (key: SmartListKey) => {
     const Icon = LIST_ICON[key] ?? ListChecks;
-    const flag = key === "high" ? "fill-red-500 text-red-500" : key === "medium" ? "fill-gold text-gold" : key === "low" ? "fill-inferno text-inferno" : "";
+    const flag = key === "high" ? "fill-red-500 text-red-500" : key === "medium" ? "fill-coin text-coin" : key === "low" ? "fill-info text-info" : "";
     return item(key, SMART_LISTS.find((s) => s.key === key)!.label, <Icon className={`h-4 w-4 ${flag}`} />, {
       danger: key === "overdue",
       noCount: CLOSED_LISTS.includes(key),
@@ -472,8 +474,8 @@ function ListNav({
   return (
     <nav className="flex flex-col gap-4 text-sm" aria-label="Task lists">
       <ul className="flex flex-col gap-0.5">{(["today", "overdue", "tomorrow", "week", "next7", "inbox"] as const).map(smart)}</ul>
-      <ul className="flex flex-col gap-0.5 border-t border-slag pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
-      <div className="border-t border-slag pt-3">
+      <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
+      <div className="border-t border-line pt-3">
         <p className="mb-1 px-2.5 eyebrow">Projects</p>
         <ul className="flex flex-col gap-0.5">
           {projects.map((p) => item(`project:${p.id}`, p.name, <Folder className="h-4 w-4" style={{ color: p.colorHex }} />))}
@@ -486,12 +488,12 @@ function ListNav({
         </form>
       </div>
       {tags.length > 0 && (
-        <div className="border-t border-slag pt-3">
+        <div className="border-t border-line pt-3">
           <p className="mb-1 px-2.5 eyebrow">Tags</p>
           <ul className="flex flex-col gap-0.5">{tags.map((tag) => item(`tag:${tag}`, tag, <Hash className="h-4 w-4" />))}</ul>
         </div>
       )}
-      <ul className="flex flex-col gap-0.5 border-t border-slag pt-3">{(["completed", "extinguished"] as const).map(smart)}</ul>
+      <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["completed", "extinguished"] as const).map(smart)}</ul>
     </nav>
   );
 }
@@ -569,7 +571,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
       </div>
       </IconField>
       {(expanded || title) && (
-        <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-slag pt-2" data-no-swipe>
+        <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2" data-no-swipe>
           <div className="flex w-full items-center gap-2">
             <span className="shrink-0 text-xs text-zinc-400">Estimate</span>
             <WheelPicker
@@ -600,7 +602,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
             <button
               type="button"
               onClick={() => setPriority((p) => ((p || defaultPriority) + 1) % 4)}
-              className={`tap rounded-md border border-slag p-1.5 ${ps.text}`}
+              className={`tap rounded-md border border-line p-1.5 ${ps.text}`}
               title={`Priority: ${ps.label}`}
               aria-label={`Priority: ${ps.label}. Tap to change`}
             >
@@ -653,14 +655,14 @@ function TaskRow({
         aria-label={done ? "Undo completion" : "Complete task"}
         className="tap flex shrink-0 items-center justify-center p-2"
       >
-        <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors ${style.ring} ${done ? "bg-ember" : "hover:bg-ember/20"}`}>
-          {done && <Check className="animate-check h-3.5 w-3.5 text-obsidian" />}
+        <span className={`flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors ${style.ring} ${done ? "bg-accent" : "hover:bg-accent/20"}`}>
+          {done && <Check className="animate-check h-3.5 w-3.5 text-base" />}
         </span>
       </button>
       <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
         <span className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
-          <ItemIcon icon={t.icon} className="text-base" />
-          {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-gold text-gold" />}
+          <ItemIcon icon={t.icon} className="text-[1rem]" />
+          {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-coin text-coin" />}
           <span className="truncate">{t.title}</span>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
@@ -686,7 +688,7 @@ function TaskRow({
           type="button"
           onClick={onFocus}
           aria-label={running ? "Open timer" : `Start focus on ${t.title}`}
-          className={`icon-btn shrink-0 rounded-full ${running ? "animate-glow text-ember" : ""}`}
+          className={`icon-btn shrink-0 rounded-full ${running ? "animate-pulse-soft text-accent" : ""}`}
         >
           {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </button>

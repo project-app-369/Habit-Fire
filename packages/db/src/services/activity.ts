@@ -123,7 +123,7 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
       /** Per trait: consecutive weeks with at least TRAIT_WEEK_TARGET active days on it. */
       traits: TRAIT_KEYS.map((trait) => {
         const s = computePeriodStreak(traitDates.get(trait) ?? [], today, "week", TRAIT_WEEK_TARGET);
-        return { trait, current: s.current, longest: s.longest, thisWeekDays: s.currentPeriod.activeDays, target: TRAIT_WEEK_TARGET, weeks: s.periods.slice(-12).map((p) => ({ start: p.start, activeDays: p.activeDays, met: p.met })) };
+        return { trait, current: s.current, longest: s.longest, thisWeekDays: s.currentPeriod.activeDays, target: TRAIT_WEEK_TARGET, weeks: s.periods.slice(-12).map((p) => ({ start: p.start, activeDays: p.activeDays, met: p.met, inProgress: p.inProgress })) };
       }),
     },
     totals: {

@@ -1,13 +1,35 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
-import { LONG_BREAK_EVERY, LONG_BREAK_MINUTES, SHORT_BREAK_MINUTES } from "@habit-fire/core";
-import { api, type FocusLogResult, type FocusSummary, type Task } from "@/lib/api";
+import {
+  LONG_BREAK_EVERY,
+  LONG_BREAK_MINUTES,
+  SHORT_BREAK_MINUTES,
+} from "@habit-fire/core";
+import {
+  api,
+  type FocusLogResult,
+  type FocusSummary,
+  type Task,
+} from "@/lib/api";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
 
-export type FocusTarget = { kind: "task" | "habit"; id: string; title: string } | null;
+export type FocusTarget = {
+  kind: "task" | "habit";
+  id: string;
+  title: string;
+} | null;
 export type FocusPhase = "focus" | "short" | "long";
 
 export interface TimerState {
@@ -79,7 +101,10 @@ function writeStorage(key: string, value: unknown) {
 /** Short two-note chime; no audio files needed. */
 function chime() {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
     const ctx = new Ctx();
     [880, 1320].forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -102,22 +127,34 @@ function chime() {
 
 function notify(title: string, body: string) {
   navigator.vibrate?.([120, 60, 120]);
-  if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
+  if (
+    typeof Notification !== "undefined" &&
+    Notification.permission === "granted" &&
+    document.visibilityState !== "visible"
+  ) {
     try {
-      new Notification(title, { body, icon: "/icon.svg", tag: "habitfire-focus" });
+      new Notification(title, {
+        body,
+        icon: "/icon.svg",
+        tag: "habitfire-focus",
+      });
     } catch {
       /* some mobile browsers only allow notifications from a service worker */
     }
   }
 }
 
-const remainingOf = (t: TimerState, now: number) => (t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec);
+const remainingOf = (t: TimerState, now: number) =>
+  t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec;
 
 export function FocusProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const signedOut = pathname.startsWith("/login");
   const toast = useToast();
   const [timer, setTimer] = useState<TimerState | null>(null);
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  const [restored, setRestored] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [summary, setSummary] = useState<FocusSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -125,13 +162,20 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 
   // Restore a timer that was running before a reload or in another visit.
   useEffect(() => {
+    if (signedOut) {
+      setTimer(null);
+      writeStorage(STORAGE_KEY, null);
+      setRestored(true);
+      return;
+    }
     const saved = readStorage<TimerState>(STORAGE_KEY);
     if (saved) setTimer(saved);
-  }, []);
+    setRestored(true);
+  }, [signedOut]);
 
   useEffect(() => {
-    writeStorage(STORAGE_KEY, timer);
-  }, [timer]);
+    if (restored && !signedOut) writeStorage(STORAGE_KEY, timer);
+  }, [timer, restored, signedOut]);
 
   const refreshSummary = useCallback(() => {
     if (signedOut) return;
@@ -167,9 +211,14 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           },
         });
         if (res.progress?.completion) {
-          toast("xp", `${t.target?.title ?? "Habit"} complete! +${res.progress.completion.xpAwarded} XP`);
+          toast(
+            "xp",
+            `${t.target?.title ?? "Habit"} complete! +${res.progress.completion.xpAwarded} XP`,
+          );
         }
-        window.dispatchEvent(new CustomEvent(FOCUS_LOGGED_EVENT, { detail: res }));
+        window.dispatchEvent(
+          new CustomEvent(FOCUS_LOGGED_EVENT, { detail: res }),
+        );
         refreshSummary();
       } catch (err) {
         toast("error", `Could not save focus: ${(err as Error).message}`);
@@ -186,14 +235,35 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         const cycle = t.cycle + 1;
         const long = cycle % LONG_BREAK_EVERY === 0;
         const breakSec = (long ? LONG_BREAK_MINUTES : SHORT_BREAK_MINUTES) * 60;
-        notify("Pomodoro done 🍅", long ? "Great run! Take a long break." : "Take a short break.");
-        toast("quest", `🍅 Pomodoro done${t.target ? `: ${t.target.title}` : ""}`);
+        notify(
+          "Pomodoro done 🍅",
+          long ? "Great run! Take a long break." : "Take a short break.",
+        );
+        toast(
+          "quest",
+          `🍅 Pomodoro done${t.target ? `: ${t.target.title}` : ""}`,
+        );
         const at = Date.now();
-        setTimer({ ...t, phase: long ? "long" : "short", plannedSec: breakSec, endsAt: at + breakSec * 1000, remainingSec: breakSec, startedAt: at, cycle });
+        setTimer({
+          ...t,
+          phase: long ? "long" : "short",
+          plannedSec: breakSec,
+          endsAt: at + breakSec * 1000,
+          remainingSec: breakSec,
+          startedAt: at,
+          cycle,
+        });
       } else {
         notify("Break over", "Ready for the next pomodoro?");
         toast("info", "Break over. Ready for the next pomodoro?");
-        setTimer({ ...t, phase: "focus", plannedSec: t.focusSec, endsAt: null, remainingSec: t.focusSec, startedAt: 0 });
+        setTimer({
+          ...t,
+          phase: "focus",
+          plannedSec: t.focusSec,
+          endsAt: null,
+          remainingSec: t.focusSec,
+          startedAt: 0,
+        });
       }
     },
     [logFocus, toast],
@@ -210,22 +280,46 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }, [now, timer, finishBlock]);
 
   const start = useCallback((target: FocusTarget, minutes = 25) => {
-    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+    if (timerRef.current) {
+      setSheetOpen(true);
+      return;
+    }
     const sec = Math.round(minutes * 60);
     const at = Date.now();
-    setTimer({ target, phase: "focus", plannedSec: sec, focusSec: sec, endsAt: at + sec * 1000, remainingSec: sec, startedAt: at, cycle: 0 });
+    setTimer({
+      target,
+      phase: "focus",
+      plannedSec: sec,
+      focusSec: sec,
+      endsAt: at + sec * 1000,
+      remainingSec: sec,
+      startedAt: at,
+      cycle: 0,
+    });
     setNow(at);
     setSheetOpen(true);
   }, []);
 
   const pause = useCallback(() => {
-    setTimer((t) => (t && t.endsAt ? { ...t, endsAt: null, remainingSec: remainingOf(t, Date.now()) } : t));
+    setTimer((t) =>
+      t && t.endsAt
+        ? { ...t, endsAt: null, remainingSec: remainingOf(t, Date.now()) }
+        : t,
+    );
   }, []);
 
   const resume = useCallback(() => {
     const at = Date.now();
     setNow(at);
-    setTimer((t) => (t && !t.endsAt ? { ...t, endsAt: at + t.remainingSec * 1000, startedAt: t.startedAt || at } : t));
+    setTimer((t) =>
+      t && !t.endsAt
+        ? {
+            ...t,
+            endsAt: at + t.remainingSec * 1000,
+            startedAt: t.startedAt || at,
+          }
+        : t,
+    );
   }, []);
 
   const stop = useCallback(() => {
@@ -247,15 +341,33 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         if (ran >= 60) void logFocus(t, ran, false);
         const breakSec = SHORT_BREAK_MINUTES * 60;
         const at = Date.now();
-        return { ...t, phase: "short", plannedSec: breakSec, endsAt: at + breakSec * 1000, remainingSec: breakSec, startedAt: at };
+        return {
+          ...t,
+          phase: "short",
+          plannedSec: breakSec,
+          endsAt: at + breakSec * 1000,
+          remainingSec: breakSec,
+          startedAt: at,
+        };
       }
-      return { ...t, phase: "focus", plannedSec: t.focusSec, endsAt: null, remainingSec: t.focusSec, startedAt: 0 };
+      return {
+        ...t,
+        phase: "focus",
+        plannedSec: t.focusSec,
+        endsAt: null,
+        remainingSec: t.focusSec,
+        startedAt: 0,
+      };
     });
   }, [logFocus]);
 
   const setMinutes = useCallback((minutes: number) => {
     const sec = minutes * 60;
-    setTimer((t) => (t && !t.endsAt && t.phase === "focus" && !t.startedAt ? { ...t, plannedSec: sec, focusSec: sec, remainingSec: sec } : t));
+    setTimer((t) =>
+      t && !t.endsAt && t.phase === "focus" && !t.startedAt
+        ? { ...t, plannedSec: sec, focusSec: sec, remainingSec: sec }
+        : t,
+    );
   }, []);
 
   useTaskReminders(signedOut, toast);
@@ -275,7 +387,19 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       skip,
       setMinutes,
     }),
-    [timer, now, running, summary, sheetOpen, start, pause, resume, stop, skip, setMinutes],
+    [
+      timer,
+      now,
+      running,
+      summary,
+      sheetOpen,
+      start,
+      pause,
+      resume,
+      stop,
+      skip,
+      setMinutes,
+    ],
   );
 
   return (
@@ -290,7 +414,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
  * While the app is open, pops a notification + toast when a task's reminder time comes.
  * Checks open tasks every few minutes; each reminder fires once per browser.
  */
-function useTaskReminders(signedOut: boolean, toast: (kind: "info", text: string) => void) {
+function useTaskReminders(
+  signedOut: boolean,
+  toast: (kind: "info", text: string) => void,
+) {
   useEffect(() => {
     if (signedOut) return;
     let timers: ReturnType<typeof setTimeout>[] = [];
@@ -299,7 +426,9 @@ function useTaskReminders(signedOut: boolean, toast: (kind: "info", text: string
     const check = async () => {
       timers.forEach(clearTimeout);
       timers = [];
-      const res = await api<{ tasks: Task[] }>("/api/tasks?status=inbox,today,scheduled").catch(() => null);
+      const res = await api<{ tasks: Task[] }>(
+        "/api/tasks?status=inbox,today,scheduled",
+      ).catch(() => null);
       if (!res) return;
       const fired = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
       const nowMs = Date.now();
@@ -307,17 +436,21 @@ function useTaskReminders(signedOut: boolean, toast: (kind: "info", text: string
         if (!t.reminderAt) continue;
         const key = `${t.id}@${t.reminderAt}`;
         const at = new Date(t.reminderAt).getTime();
-        if (fired.has(key) || at > nowMs + WINDOW_MS || at < nowMs - WINDOW_MS) continue;
+        if (fired.has(key) || at > nowMs + WINDOW_MS || at < nowMs - WINDOW_MS)
+          continue;
         timers.push(
-          setTimeout(() => {
-            const seen = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
-            if (seen.has(key)) return;
-            seen.add(key);
-            writeStorage(FIRED_KEY, [...seen].slice(-200));
-            chime();
-            notify("Task reminder", t.title);
-            toast("info", `⏰ ${t.title}`);
-          }, Math.max(0, at - nowMs)),
+          setTimeout(
+            () => {
+              const seen = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
+              if (seen.has(key)) return;
+              seen.add(key);
+              writeStorage(FIRED_KEY, [...seen].slice(-200));
+              chime();
+              notify("Task reminder", t.title);
+              toast("info", `⏰ ${t.title}`);
+            },
+            Math.max(0, at - nowMs),
+          ),
         );
       }
     };

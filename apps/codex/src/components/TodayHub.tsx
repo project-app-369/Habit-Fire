@@ -415,7 +415,7 @@ export function TodayHub() {
                       key={item.id}
                       item={item}
                       minimal={minimal}
-                      busy={busyId === item.id}
+                      busy={busyId !== null}
                       floater={floaters.find((f) => f.itemId === item.id)?.text}
                       onToggle={toggle}
                       onProgress={progress}
@@ -435,7 +435,7 @@ export function TodayHub() {
                     key={item.id}
                     item={item}
                     minimal={minimal}
-                    busy={busyId === item.id}
+                    busy={busyId !== null}
                     floater={floaters.find((f) => f.itemId === item.id)?.text}
                     onToggle={toggle}
                     onProgress={progress}

@@ -24,10 +24,10 @@ export function applyAppearance(
   const stops = a.stops.length > 0 ? a.stops : [];
   const k = a.intensity;
   const weight = (i: number) => stops[i]?.weight ?? (stops.length ? 0.15 : 0.3);
-  root.setProperty("--accent", "#d395ff");
-  root.setProperty("--trait-a", "#9e4ed9");
-  root.setProperty("--trait-b", "#6b2e8c");
-  root.setProperty("--trait-c", "#c47de9");
+  root.setProperty("--accent", a.accent);
+  root.setProperty("--trait-a", stops[0]?.color ?? a.accent);
+  root.setProperty("--trait-b", stops[1]?.color ?? a.accent);
+  root.setProperty("--trait-c", stops[2]?.color ?? a.accent);
   root.setProperty("--mix-a", `${(5 + 17 * weight(0) * k).toFixed(1)}%`);
   root.setProperty("--mix-b", `${(3 + 15 * weight(1) * k).toFixed(1)}%`);
   root.setProperty("--mix-c", `${(2 + 13 * weight(2) * k).toFixed(1)}%`);
@@ -38,7 +38,7 @@ export function applyAppearance(
   );
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", "#130d1c");
+    ?.setAttribute("content", a.accent);
 }
 
 export function AppearanceSync() {

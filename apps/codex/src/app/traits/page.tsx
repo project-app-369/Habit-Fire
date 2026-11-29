@@ -17,13 +17,22 @@ import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 
-type RadarMode = "recent" | "levels";
+type RadarMode = "months" | "recent" | "levels";
 
 export default function TraitsPage() {
   const [data, setData] = useState<TraitOverview | null>(null);
-  const [mode, setMode] = useState<RadarMode>("recent");
+  const [mode, setMode] = useState<RadarMode>("months");
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+  const [comparedMonth, setComparedMonth] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
+  const month = selectedMonth ?? data?.months.at(-1) ?? "";
+  const previousMonth = comparedMonth ?? data?.months.at(-2) ?? "";
+  const monthLabel = (value: string) =>
+    new Date(`${value}-01T12:00:00`).toLocaleDateString("vi-VN", {
+      month: "short",
+      year: "numeric",
+    });
 
   useEffect(() => {
     api<TraitOverview>("/api/traits")
@@ -40,6 +49,19 @@ export default function TraitsPage() {
         previous: undefined,
       };
     }
+    if (mode === "months") {
+      const current = data.traits.map(
+        (t) => t.months.find((m) => m.month === month)?.xp ?? 0,
+      );
+      const previous = data.traits.map(
+        (t) => t.months.find((m) => m.month === previousMonth)?.xp ?? 0,
+      );
+      const max = Math.max(1, ...current, ...previous);
+      return {
+        current: current.map((v) => v / max),
+        previous: previous.map((v) => v / max),
+      };
+    }
     const max = Math.max(
       1,
       ...data.traits.flatMap((t) => [t.trend.last30, t.trend.prev30]),
@@ -48,7 +70,7 @@ export default function TraitsPage() {
       current: data.traits.map((t) => t.trend.last30 / max),
       previous: data.traits.map((t) => t.trend.prev30 / max),
     };
-  }, [data, mode]);
+  }, [data, mode, month, previousMonth]);
 
   if (!data || !radar) {
     return (
@@ -73,7 +95,7 @@ export default function TraitsPage() {
     <AppShell>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <section className="card ascend-trait-profile flex flex-col items-center gap-3 p-4 lg:sticky lg:top-4">
-          <CharacterProfile />
+          <CharacterProfile dominantTrait={data.appearance.stops[0]?.trait} />
           <div className="flex w-full items-start justify-between gap-2">
             <div>
               <h2 className="eyebrow">Trait profile</h2>
@@ -81,7 +103,7 @@ export default function TraitsPage() {
                 {data.appearance.caption}
               </p>
             </div>
-            <TrendBadge trend={data.overall} />
+            {mode === "recent" && <TrendBadge trend={data.overall} />}
           </div>
           <TraitRadar
             current={radar.current}
@@ -89,23 +111,85 @@ export default function TraitsPage() {
             highlight={open}
             onSelect={(k) => setOpen(k)}
           />
+          {open && (
+            <div
+              className="w-full rounded-xl border border-line p-3 text-xs"
+              aria-live="polite"
+            >
+              <p className="font-medium text-zinc-100">
+                {getTrait(open)?.name}
+              </p>
+              <p className="mt-1 text-zinc-400">
+                {monthLabel(month)}:{" "}
+                {data.traits
+                  .find((t) => t.key === open)
+                  ?.months.find((m) => m.month === month)?.xp ?? 0}{" "}
+                XP · {monthLabel(previousMonth)}:{" "}
+                {data.traits
+                  .find((t) => t.key === open)
+                  ?.months.find((m) => m.month === previousMonth)?.xp ?? 0}{" "}
+                XP
+              </p>
+              <a
+                href={`#trait-${open}`}
+                className="mt-2 inline-flex min-h-11 items-center text-accent"
+              >
+                Xem bằng chứng hành động →
+              </a>
+            </div>
+          )}
           <Segmented
             ariaLabel="Radar view"
             size="sm"
             className="w-full"
             value={mode}
             options={[
+              { value: "months", label: "Theo tháng" },
               { value: "recent", label: "Last 30 days" },
               { value: "levels", label: "Levels" },
             ]}
             onChange={setMode}
           />
+          {mode === "months" && (
+            <div className="grid w-full grid-cols-2 gap-3">
+              <label className="journey-field">
+                Tháng hiện tại
+                <select
+                  className="input"
+                  value={month}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                >
+                  {data.months.map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="journey-field">
+                So sánh với
+                <select
+                  className="input"
+                  value={previousMonth}
+                  onChange={(e) => setComparedMonth(e.target.value)}
+                >
+                  {data.months.map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
           <p className="text-center text-[11px] text-zinc-500">
-            {mode === "recent"
-              ? "Filled: XP in the last 30 days. Dashed: the 30 days before."
-              : "Each trait's level, scaled to your highest."}
+            {mode === "months"
+              ? `Vùng màu: ${monthLabel(month)}. Nét đứt: ${monthLabel(previousMonth)}. Hai tháng dùng cùng thang XP; tháng đang diễn ra chỉ tính đến hôm nay.`
+              : mode === "recent"
+                ? "Filled: XP in the last 30 days. Dashed: the 30 days before."
+                : "Each trait's level, scaled to your highest."}
           </p>
-          {(rising.length > 0 || easing.length > 0) && (
+          {mode === "recent" && (rising.length > 0 || easing.length > 0) && (
             <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
               {rising.length > 0 && (
                 <p className="text-zinc-300">
@@ -124,6 +208,66 @@ export default function TraitsPage() {
         </section>
 
         <section className="flex flex-col gap-2">
+          <section className="card p-4">
+            <h2 className="eyebrow">So sánh các tháng gần nhất</h2>
+            <p className="my-3 text-xs text-zinc-400">
+              XP thực nhận theo tháng. Tháng hiện tại chỉ tính đến hôm nay.
+            </p>
+            <MonthBars
+              months={data.months.map((m) => ({
+                month: m,
+                xp: data.traits.reduce(
+                  (sum, t) =>
+                    sum + (t.months.find((p) => p.month === m)?.xp ?? 0),
+                  0,
+                ),
+              }))}
+              color="var(--accent)"
+              height={80}
+            />
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <caption className="sr-only">
+                  XP từng trait trong hai tháng được chọn
+                </caption>
+                <thead>
+                  <tr className="border-b border-line text-zinc-400">
+                    <th className="py-2">Trait</th>
+                    <th className="px-1 text-right">{monthLabel(month)}</th>
+                    <th className="px-1 text-right">
+                      {monthLabel(previousMonth)}
+                    </th>
+                    <th className="text-right">Δ XP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.traits.map((t) => {
+                    const current =
+                      t.months.find((m) => m.month === month)?.xp ?? 0;
+                    const before =
+                      t.months.find((m) => m.month === previousMonth)?.xp ?? 0;
+                    return (
+                      <tr key={t.key} className="border-b border-line/50">
+                        <th scope="row" className="py-2 font-normal">
+                          {getTrait(t.key)!.short}
+                        </th>
+                        <td className="px-1 text-right tabular-nums">
+                          {current}
+                        </td>
+                        <td className="px-1 text-right tabular-nums text-zinc-400">
+                          {before}
+                        </td>
+                        <td className="text-right tabular-nums">
+                          {current - before > 0 ? "+" : ""}
+                          {current - before}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
           <div className="flex items-baseline justify-between">
             <h2 className="eyebrow">All traits</h2>
             <span className="text-[11px] text-zinc-500">
@@ -163,7 +307,7 @@ function TraitCard({
   const thisMonth = t.months.at(-1)!;
   const lastMonth = t.months.at(-2);
   return (
-    <li className="card overflow-hidden" style={style}>
+    <li id={`trait-${t.key}`} className="card overflow-hidden" style={style}>
       <button
         type="button"
         onClick={onToggle}

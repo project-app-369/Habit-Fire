@@ -2,8 +2,13 @@
 import { useEffect, useState } from "react";
 import { api, type ProfileData } from "@/lib/api";
 import { AscendAvatar } from "./Crystal";
+import { getTrait } from "@habit-fire/core";
 
-export function CharacterProfile() {
+export function CharacterProfile({
+  dominantTrait,
+}: {
+  dominantTrait?: string;
+}) {
   const [data, setData] = useState<ProfileData | null>(null);
   useEffect(() => {
     let alive = true;
@@ -22,18 +27,17 @@ export function CharacterProfile() {
     .sort((a, b) => b.xp - a.xp)[0];
   return (
     <div className="ascend-character">
-      <AscendAvatar size={128} />
+      <AscendAvatar size={56} />
       <h2>
         {data.user.displayName} · Level {data.profile.level.level}
       </h2>
       <span className="ascend-level-tag">
-        {trained ? `${trained.key} build` : "Hành trình mới bắt đầu"}
+        {dominantTrait
+          ? `${getTrait(dominantTrait)?.short ?? dominantTrait} · dominant`
+          : trained
+            ? `${getTrait(trained.key)?.short} build`
+            : "Hành trình mới bắt đầu"}
       </span>
-      <p>
-        Nhân vật đại diện cho bạn.
-        <br />
-        Chỉ số được xây bằng hành động thật.
-      </p>
     </div>
   );
 }

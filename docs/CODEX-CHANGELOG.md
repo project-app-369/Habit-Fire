@@ -1,5 +1,9 @@
 # Codex change record
 
+## Mobile UX and dominant-trait theme
+
+Codex now follows the dominant trait's palette, uses a simpler avatar and aligned, keyboard-accessible radar icons, and exposes calendar-month comparisons. Timer restoration/protection, modal focus, mobile scroll clearance and saving feedback were repaired. See [mobile QA and flow evidence](ASCEND-MOBILE-QA.md).
+
 ## ASCEND concept and independent folder
 
 The concept implementation now lives in `apps/codex`, with separate runtime, visuals, session cookie and PWA identity. The previous `apps/web` source is preserved. See [ASCEND implementation and validation](ASCEND-IMPLEMENTATION.md) for the detailed change record, running instructions and generated artwork provenance.

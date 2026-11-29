@@ -2,6 +2,8 @@
 
 Independent Next.js app implementing the supplied ASCEND concept: amethyst surfaces, lavender edges, serif headings, a faceted crystal, illustrated landscape and avatar, XP, focus quests, consistency history, trait radar and chapter milestones.
 
+The concept palette now follows the dominant trait returned by the appearance API. The trait profile uses a compact portrait and an aligned radar with calendar-month comparison; see [mobile UX review and flow checks](../../docs/ASCEND-MOBILE-QA.md).
+
 ## Run
 
 From the repository root:

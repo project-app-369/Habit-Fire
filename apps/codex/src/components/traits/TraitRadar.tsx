@@ -1,15 +1,11 @@
 import { TRAITS, radarPoints } from "@habit-fire/core";
 import { TraitIcon } from "../art/TraitIcon";
 
-/**
- * Trait profile radar. `current` and `previous` are 0..1 per trait (in TRAITS order):
- * the filled shape is now, the dashed outline is the earlier period, so growth and fade
- * read at a glance.
- */
+/** Icons share the exact spoke angle; their centres sit outside the outer ring. */
 export function TraitRadar({
   current,
   previous,
-  size = 260,
+  size = 280,
   highlight,
   onSelect,
 }: {
@@ -19,38 +15,103 @@ export function TraitRadar({
   highlight?: string | null;
   onSelect?: (key: string) => void;
 }) {
-  const pad = 30;
+  const pad = 50;
   const inner = size - pad * 2;
-  const shift = (pts: [number, number][]) => pts.map(([x, y]) => `${x + pad},${y + pad}`).join(" ");
-  const rings = [0.25, 0.5, 0.75, 1];
-  const axis = radarPoints(TRAITS.map(() => 1), inner, 0);
-  const labels = radarPoints(TRAITS.map(() => 1.2), inner, 0);
+  const centre = size / 2;
+  const radius = inner / 2;
+  const points = (values: number[]) =>
+    radarPoints(values, inner, 0).map(([x, y]) => [x + pad, y + pad] as const);
+  const polygon = (values: number[]) =>
+    points(values)
+      .map((p) => p.join(","))
+      .join(" ");
+  const axis = points(TRAITS.map(() => 1));
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full max-w-[320px]" role="img" aria-label="Trait profile">
-      {rings.map((r) => (
-        <polygon key={r} points={shift(radarPoints(TRAITS.map(() => r), inner, 0))} fill="none" stroke="#fff" strokeOpacity={r === 1 ? 0.12 : 0.06} />
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      className="trait-radar h-auto w-full max-w-[340px]"
+      role={onSelect ? "group" : "img"}
+      aria-label="Trait profile radar"
+    >
+      {[0.25, 0.5, 0.75, 1].map((r) => (
+        <polygon
+          key={r}
+          points={polygon(TRAITS.map(() => r))}
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity={r === 1 ? 0.24 : 0.12}
+        />
       ))}
       {axis.map(([x, y], i) => (
-        <line key={i} x1={size / 2} y1={size / 2} x2={x + pad} y2={y + pad} stroke="#fff" strokeOpacity={0.06} />
+        <line
+          key={i}
+          x1={centre}
+          y1={centre}
+          x2={x}
+          y2={y}
+          stroke="currentColor"
+          strokeOpacity={0.14}
+        />
       ))}
-      {previous && <polygon points={shift(radarPoints(previous, inner, 0))} fill="none" stroke="#a1a1aa" strokeOpacity={0.7} strokeDasharray="3 4" strokeWidth={1.25} />}
-      <polygon points={shift(radarPoints(current, inner, 0))} fill="var(--accent)" fillOpacity={0.16} stroke="var(--accent)" strokeWidth={1.75} strokeLinejoin="round" className="radar-shape" />
-      {radarPoints(current, inner, 0).map(([x, y], i) => (
-        <circle key={TRAITS[i]!.key} cx={x + pad} cy={y + pad} r={highlight === TRAITS[i]!.key ? 4.5 : 3} fill={TRAITS[i]!.color} />
+      {previous && (
+        <polygon
+          points={polygon(previous)}
+          fill="none"
+          stroke="#d4d4d8"
+          strokeOpacity={0.85}
+          strokeDasharray="4 4"
+          strokeWidth={1.5}
+        />
+      )}
+      <polygon
+        points={polygon(current)}
+        fill="var(--accent)"
+        fillOpacity={0.2}
+        stroke="var(--accent)"
+        strokeWidth={2}
+        strokeLinejoin="round"
+        className="radar-shape"
+      />
+      {points(current).map(([x, y], i) => (
+        <circle
+          key={TRAITS[i]!.key}
+          cx={x}
+          cy={y}
+          r={highlight === TRAITS[i]!.key ? 4 : 2.8}
+          fill="var(--accent)"
+        />
       ))}
-      {labels.map(([x, y], i) => {
-        const t = TRAITS[i]!;
+      {axis.map(([x, y], i) => {
+        const trait = TRAITS[i]!;
+        const scale = (radius + 26) / radius;
+        const lx = centre + (x - centre) * scale;
+        const ly = centre + (y - centre) * scale;
         return (
           <g
-            key={t.key}
-            transform={`translate(${x + pad - 9} ${y + pad - 9})`}
-            onClick={onSelect ? () => onSelect(t.key) : undefined}
-            className={onSelect ? "cursor-pointer" : undefined}
-            opacity={highlight && highlight !== t.key ? 0.5 : 1}
+            key={trait.key}
+            data-trait-axis={trait.key}
+            transform={`translate(${lx} ${ly})`}
+            role={onSelect ? "button" : undefined}
+            tabIndex={onSelect ? 0 : undefined}
+            aria-label={trait.name}
+            aria-pressed={onSelect ? highlight === trait.key : undefined}
+            onClick={() => onSelect?.(trait.key)}
+            onKeyDown={(e) => {
+              if (onSelect && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onSelect(trait.key);
+              }
+            }}
+            className={
+              onSelect ? "radar-trait-button cursor-pointer" : undefined
+            }
+            opacity={highlight && highlight !== trait.key ? 0.5 : 1}
           >
-            <title>{t.name}</title>
-            <rect width={18} height={18} fill="transparent" />
-            <TraitIcon trait={t.key} size={18} />
+            <title>{trait.name}</title>
+            <circle r={22} fill="transparent" />
+            <g transform="translate(-10 -10)">
+              <TraitIcon trait={trait.key} size={20} />
+            </g>
           </g>
         );
       })}

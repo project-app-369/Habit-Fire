@@ -5,7 +5,6 @@ import { addDays, diffDays, isHabitDueOn } from "@habit-fire/core";
 import type { Habit } from "@/lib/api";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { ItemIcon } from "@/components/ui/IconPicker";
-import { TraitChips } from "@/components/traits/TraitPicker";
 import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
 
 export const HabitTile = memo(function HabitTile({
@@ -42,6 +41,7 @@ export const HabitTile = memo(function HabitTile({
     [completionDates],
   );
   const values = useMemo(() => {
+    if (layout === "list") return new Map<string, DotValue>();
     const completed = new Set(dates);
     return new Map<string, DotValue>(
       Array.from({ length: diffDays(from, to) + 1 }, (_, i) => {
@@ -66,7 +66,7 @@ export const HabitTile = memo(function HabitTile({
         ];
       }),
     );
-  }, [from, to, dates, today, h.frequencyRule, h.createdAt, t]);
+  }, [layout, from, to, dates, today, h.frequencyRule, h.createdAt, t]);
   const checkLabel = done
     ? "Undo today's check-in"
     : h.trackingType === "binary"
@@ -74,7 +74,7 @@ export const HabitTile = memo(function HabitTile({
       : "Log progress";
   return (
     <li
-      className="card habit-tile"
+      className={`card habit-tile ${done ? "is-done" : ""}`}
       data-render-revision={
         process.env.NODE_ENV === "development" ? renders.current : undefined
       }
@@ -120,26 +120,22 @@ export const HabitTile = memo(function HabitTile({
         )}
       </div>
       {layout !== "list" && (
-        <>
-          <TraitChips traits={h.traits} showNames />
-          <p className="habit-row-meta">
-            <span>
-              <Flame size={14} aria-hidden />
-              {h.currentHabitStreak} {t("day streak")}
-            </span>
-            <span>
-              {dates.length} {t("check-ins")}
-            </span>
-          </p>
-          <DotHeatmap
-            from={from}
-            to={to}
-            today={today}
-            values={values}
-            scroll
-            label={`${t("Habit history")}: ${h.title}`}
-          />
-        </>
+        <p className="habit-row-meta">
+          <span className={h.currentHabitStreak > 0 ? "habit-streak-on" : ""}>
+            <Flame size={14} aria-hidden />
+            {h.currentHabitStreak} {t("day streak")}
+          </span>
+        </p>
+      )}
+      {layout !== "list" && (
+        <DotHeatmap
+          from={from}
+          to={to}
+          today={today}
+          values={values}
+          scroll
+          label={`${t("Habit history")}: ${h.title}`}
+        />
       )}
       <span className="sr-only" role="status">
         {pending ? t("Saving…") : ""}

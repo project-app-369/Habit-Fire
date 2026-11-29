@@ -20,6 +20,14 @@ import {
   Bike,
   Flame,
   Star,
+  Footprints,
+  BedDouble,
+  PenLine,
+  Salad,
+  Pill,
+  Wallet,
+  Smile,
+  Languages,
 } from "lucide-react";
 const FLAT_ICONS = {
   book: BookOpen,
@@ -38,6 +46,14 @@ const FLAT_ICONS = {
   bike: Bike,
   fire: Flame,
   star: Star,
+  run: Footprints,
+  sleep: BedDouble,
+  write: PenLine,
+  food: Salad,
+  pill: Pill,
+  money: Wallet,
+  smile: Smile,
+  lang: Languages,
 };
 const ICON_COLORS = [
   "#c084fc",
@@ -176,7 +192,10 @@ export function IconField({
   const { t: tx, localeTag } = useLocale();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
-  const [mode, setMode] = useState<"flat" | "emoji">("flat");
+  // Flat icons come first; an existing emoji reopens on the emoji tab.
+  const [mode, setMode] = useState<"flat" | "emoji">(
+    value && !flatParts(value) ? "emoji" : "flat",
+  );
   const [color, setColor] = useState(
     flatParts(value)?.color ?? ICON_COLORS[0]!,
   );

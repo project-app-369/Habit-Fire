@@ -25,6 +25,9 @@ import {
   Rows3,
   LayoutGrid,
   List,
+  ChevronLeft,
+  ChevronRight,
+  Save,
 } from "lucide-react";
 import { addDays, diffDays, isHabitDueOn, weekStartOf } from "@habit-fire/core";
 import { api, newKey, type Habit, type TodayState } from "@/lib/api";
@@ -51,6 +54,11 @@ type Props = {
   onRemove: (habit: Habit) => Promise<void>;
 };
 
+const PERIOD_KEY = "ascend.habits.period";
+const LAYOUT_KEY = "ascend.habits.layout";
+const PERIODS = ["week", "month", "year", "custom"];
+const LAYOUTS = ["card", "grid", "list"];
+
 function monthRange(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   const start = `${month}-01`;
@@ -58,6 +66,35 @@ function monthRange(month: string) {
   if (Number.isNaN(next.getTime())) return null;
   next.setUTCMonth(next.getUTCMonth() + 1);
   return { from: start, to: addDays(next.toISOString().slice(0, 10), -1) };
+}
+
+/** Moves a week/month/year anchor date by one period. */
+function shiftAnchor(anchor: string, period: string, step: number) {
+  if (!anchor) return anchor;
+  if (period === "week") return addDays(anchor, step * 7);
+  const d = new Date(`${anchor.slice(0, 7)}-01T12:00:00Z`);
+  if (period === "month") d.setUTCMonth(d.getUTCMonth() + step);
+  else d.setUTCFullYear(d.getUTCFullYear() + step);
+  return d.toISOString().slice(0, 10);
+}
+
+function rangeIncludes(range: { from: string; to: string } | null, date: string) {
+  return !!range && range.from <= date && date <= range.to;
+}
+
+function periodLabel(
+  range: { from: string; to: string },
+  period: string,
+  localeTag: string,
+) {
+  const at = (date: string) => new Date(`${date}T12:00:00Z`);
+  const fmt = (date: string, options: Intl.DateTimeFormatOptions) =>
+    at(date).toLocaleDateString(localeTag, { timeZone: "UTC", ...options });
+  if (period === "year") return range.from.slice(0, 4);
+  if (period === "month")
+    return fmt(range.from, { month: "long", year: "numeric" });
+  const short = { day: "numeric", month: "numeric" } as const;
+  return `${fmt(range.from, short)} – ${fmt(range.to, short)}/${range.to.slice(0, 4)}`;
 }
 
 export function HabitLibrary({
@@ -73,10 +110,37 @@ export function HabitLibrary({
   const focus = useFocus();
   const [selected, setSelected] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
-  const [period, setPeriod] = useState("year");
-  const [layout, setLayout] = useState("card");
+  const [period, setPeriodState] = useState("week");
+  const [layout, setLayoutState] = useState("card");
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => setMounted(true), []);
+  // Remember the viewer's chosen period and layout on this device.
+  useEffect(() => {
+    try {
+      const p = localStorage.getItem(PERIOD_KEY);
+      const l = localStorage.getItem(LAYOUT_KEY);
+      if (p && PERIODS.includes(p)) setPeriodState(p);
+      if (l && LAYOUTS.includes(l)) setLayoutState(l);
+    } catch {
+      /* storage blocked: keep defaults */
+    }
+  }, []);
+  const setPeriod = useCallback((next: string) => {
+    setPeriodState(next);
+    try {
+      localStorage.setItem(PERIOD_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const setLayout = useCallback((next: string) => {
+    setLayoutState(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [anchor, setAnchor] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -92,6 +156,7 @@ export function HabitLibrary({
   const handlers = useRef<{ check: (h: Habit) => void }>({ check: () => {} });
   const [revision, setRevision] = useState(0);
   const [progressInput, setProgressInput] = useState(1);
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const habit = habits?.find((h) => h.id === selected);
@@ -246,6 +311,7 @@ export function HabitLibrary({
     (h: Habit, button: HTMLButtonElement | null) => {
       trigger.current = button;
       setSelected(h.id);
+      setNoteDraft(null);
       setProgressInput(h.trackingType === "duration" ? 5 : 1);
     },
     [],
@@ -356,11 +422,51 @@ export function HabitLibrary({
             <Flame size={16} />
             {habit.currentHabitStreak} {t("day streak")} · {t(habit.timeBucket)}
           </p>
-          {habit.notes && (
-            <p className="whitespace-pre-wrap break-words text-sm text-zinc-300">
-              {habit.notes}
-            </p>
-          )}
+          <form
+            className="habit-notes"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const notes = noteDraft ?? habit.notes ?? "";
+              void action(async () => {
+                await api(`/api/habits/${habit.id}`, {
+                  method: "PATCH",
+                  body: { notes },
+                });
+                setNoteDraft(null);
+                toast("info", "Note saved");
+              });
+            }}
+          >
+            <label className="journey-field">
+              {t("Notes")}
+              <textarea
+                className="input min-h-20"
+                maxLength={5000}
+                value={noteDraft ?? habit.notes ?? ""}
+                placeholder={t("Notes for this habit")}
+                onChange={(e) => setNoteDraft(e.target.value)}
+              />
+            </label>
+            {noteDraft !== null && noteDraft !== (habit.notes ?? "") && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={busy}
+                >
+                  <Save size={16} />
+                  {t("Save note")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setNoteDraft(null)}
+                >
+                  {t("Cancel")}
+                </button>
+              </div>
+            )}
+          </form>
           {habit.trackingType !== "binary" && !habit.isArchived && (
             <div className="flex flex-col gap-2">
               <span className="meta">
@@ -511,92 +617,84 @@ export function HabitLibrary({
       </Link>
       <div className="card habit-filters p-3">
         <Segmented
-          label={t("Period")}
+          ariaLabel={t("Period")}
           value={period}
+          size="sm"
           options={[
+            { value: "week", label: "Week" },
+            { value: "month", label: "Month" },
             { value: "year", label: "Year" },
-            { value: "week", label: "Weekly" },
-            { value: "month", label: "Monthly" },
-            { value: "custom", label: "Custom period" },
+            { value: "custom", label: "Custom" },
           ]}
           onChange={setPeriod}
         />
-        <div className="habit-filter-dates">
-          {period === "year" && (
+        {period === "custom" ? (
+          <div className="habit-filter-dates">
             <label className="journey-field">
-              {t("Year")}
-              <input
-                className="input"
-                type="number"
-                min={2000}
-                max={2100}
-                value={anchor.slice(0, 4)}
-                onChange={(e) => {
-                  const year = Number(e.target.value);
-                  if (year >= 2000 && year <= 2100) setAnchor(`${year}-01-01`);
-                }}
-              />
-            </label>
-          )}
-          {period === "month" && (
-            <label className="journey-field">
-              {t("Month")}
-              <input
-                className="input"
-                type="month"
-                value={anchor.slice(0, 7)}
-                onInput={(e) =>
-                  setAnchor(
-                    e.currentTarget.value ? `${e.currentTarget.value}-01` : "",
-                  )
-                }
-              />
-            </label>
-          )}
-          {period === "week" && (
-            <label className="journey-field">
-              {t("Week containing")}
+              {t("From")}
               <input
                 className="input"
                 type="date"
-                value={anchor}
-                onInput={(e) => setAnchor(e.currentTarget.value)}
+                value={from}
+                max={to}
+                onInput={(e) => setFrom(e.currentTarget.value)}
               />
             </label>
-          )}
-          {period === "custom" && (
-            <>
-              <label className="journey-field">
-                {t("From")}
-                <input
-                  className="input"
-                  type="date"
-                  value={from}
-                  max={to}
-                  onInput={(e) => setFrom(e.currentTarget.value)}
-                />
-              </label>
-              <label className="journey-field">
-                {t("To")}
-                <input
-                  className="input"
-                  type="date"
-                  value={to}
-                  min={from}
-                  onInput={(e) => setTo(e.currentTarget.value)}
-                />
-              </label>
-            </>
+            <label className="journey-field">
+              {t("To")}
+              <input
+                className="input"
+                type="date"
+                value={to}
+                min={from}
+                onInput={(e) => setTo(e.currentTarget.value)}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="habit-period-nav">
+            <button
+              type="button"
+              className="habit-period-step"
+              aria-label={t("Previous period")}
+              disabled={!anchor}
+              onClick={() => setAnchor(shiftAnchor(anchor, period, -1))}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <span className="habit-period-label" aria-live="polite">
+              {valid ? periodLabel(range, period, localeTag) : ""}
+            </span>
+            <button
+              type="button"
+              className="habit-period-step"
+              aria-label={t("Next period")}
+              disabled={!anchor}
+              onClick={() => setAnchor(shiftAnchor(anchor, period, 1))}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        )}
+        <div className="habit-filter-foot">
+          <label className="habit-archived-toggle">
+            <input
+              type="checkbox"
+              checked={archived}
+              onChange={(e) => setArchived(e.target.checked)}
+            />
+            {t("Archived habits")}
+          </label>
+          {today && anchor && !rangeIncludes(range, today) && (
+            <button
+              type="button"
+              className="text-sm text-accent"
+              onClick={() => setAnchor(today)}
+            >
+              {t("Today")}
+            </button>
           )}
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />
-          {t("Archived habits")}
-        </label>
       </div>
       {!valid && anchor && (
         <p className="meta" role="alert">
@@ -665,10 +763,12 @@ export function HabitLibrary({
                 );
               })}
             </ul>
-            <p className="meta">
-              {t("Completed")} ·{" "}
-              {t("Rest days are dimmed. Future dates are outlined.")}
-            </p>
+            {layout === "card" && (
+              <p className="meta">
+                {t("Completed")} ·{" "}
+                {t("Rest days are dimmed. Future dates are outlined.")}
+              </p>
+            )}
           </>
         )
       )}

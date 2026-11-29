@@ -2,17 +2,16 @@
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { Pause, Play, Target } from "lucide-react";
 import type { Task } from "@/lib/api";
-import { useFocus } from "../focus/FocusProvider";
+import { useFocus, useFocusClock } from "../focus/FocusProvider";
 export function FocusQuest({ tasks }: { tasks: Task[] }) {
   const { t: tx, localeTag } = useLocale();
   const focus = useFocus();
+  const remaining = useFocusClock();
   const next =
     tasks.find((t) => t.status === "today" && t.isMit) ??
     tasks.find((t) => t.status === "today") ??
     tasks.find((t) => t.status !== "completed" && t.status !== "extinguished");
-  const seconds = focus.timer
-    ? focus.remaining
-    : (next?.pomodoroMinutes ?? 25) * 60;
+  const seconds = focus.timer ? remaining : (next?.pomodoroMinutes ?? 25) * 60;
   if (!next && !focus.timer) return null;
   return (
     <section className="card ascend-focus-quest">
@@ -27,7 +26,9 @@ export function FocusQuest({ tasks }: { tasks: Task[] }) {
           </span>
         )}
       </div>
-      <h2>{focus.timer?.target?.title ?? next?.title}</h2>
+      <h2 title={focus.timer?.target?.title ?? next?.title}>
+        {focus.timer?.target?.title ?? next?.title}
+      </h2>
       <p className="text-sm text-purple-200/80">
         {focus.timer?.phase === "short" || focus.timer?.phase === "long"
           ? tx(tx("Nghỉ để trở lại tốt hơn"))

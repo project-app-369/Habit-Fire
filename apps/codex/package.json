@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --port 3002",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/i18n.test.cjs scripts/dot-history.test.cjs"
+    "test": "node --test scripts/i18n.test.cjs scripts/dot-history.test.cjs scripts/interactions.test.cjs"
   },
   "dependencies": {
     "@habit-fire/core": "workspace:*",

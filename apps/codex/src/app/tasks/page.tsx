@@ -1,6 +1,9 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
+  memo,
+  useRef,
+  useLayoutEffect,
   useCallback,
   useEffect,
   useMemo,
@@ -77,6 +80,7 @@ import {
   type Project,
   type Task,
 } from "@/lib/api";
+import { reconcileRows } from "@/lib/collections";
 type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
 const ESTIMATE_OPTIONS = numberOptions(numberRange(0, 20), (n) =>
   n === 0 ? "–" : String(n),
@@ -117,13 +121,33 @@ const CHIP_LISTS: SmartListKey[] = [
 const LIST_STORAGE = "ascend.tasks.list";
 export default function TasksPage() {
   const { t: tx, localeTag } = useLocale();
+  const pageRenders = useRef(0);
+  pageRenders.current += 1;
+  const instrumentationReady = useRef(false);
+  useEffect(() => {
+    instrumentationReady.current = true;
+  }, []);
   const toast = useToast();
   const celebrate = useCelebrate();
   const focus = useFocus();
   const [open, setOpen] = useState<Task[] | null>(null);
   const [closed, setClosed] = useState<Task[] | null>(null);
+  const optimistic = useRef(new Map<string, Task>());
+  const locks = useRef(new Set<string>());
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
+  const patchVersions = useRef(new Map<string, number>());
+  const patchQueues = useRef(new Map<string, Promise<unknown>>());
+  const closedRequest = useRef(0);
+  const handlers = useRef({
+    complete: (_task: Task) => {},
+    undo: (_task: Task) => {},
+    focus: (_task: Task) => {},
+  });
   const [projects, setProjects] = useState<Project[]>([]);
   const [list, setList] = useState<ListKey>("today");
+  const activeList = useRef(list);
+  activeList.current = list;
   const [listsOpen, setListsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [today, setToday] = useState(todayLocal);
@@ -155,15 +179,28 @@ export default function TasksPage() {
         projects: Project[];
       }>("/api/projects"),
     ]);
-    setOpen(t.tasks);
-    setProjects(p.projects);
+    const rows = new Map(t.tasks.map((task) => [task.id, task]));
+    optimistic.current.forEach((task, id) => rows.set(id, task));
+    setOpen((previous) =>
+      reconcileRows(previous, [...rows.values()].filter(isOpenTask)),
+    );
+    setProjects((previous) => reconcileRows(previous, p.projects));
     setToday(todayLocal());
   }, []);
   const loadClosed = useCallback(async (status: string) => {
+    const request = ++closedRequest.current;
     const t = await api<{
       tasks: Task[];
     }>(`/api/tasks?status=${status}`);
-    setClosed(t.tasks);
+    if (request !== closedRequest.current) return;
+    const rows = new Map(t.tasks.map((task) => [task.id, task]));
+    optimistic.current.forEach((task, id) => rows.set(id, task));
+    setClosed((previous) =>
+      reconcileRows(
+        previous,
+        [...rows.values()].filter((task) => task.status === status),
+      ),
+    );
   }, []);
   useEffect(() => {
     loadOpen().catch((e) => toast("error", e.message));
@@ -191,20 +228,92 @@ export default function TasksPage() {
     setClosed(put);
   };
   const refreshAll = () =>
-    Promise.all([loadOpen(), isClosedList ? loadClosed(list) : null]);
-  async function patchTask(t: Task, p: TaskPatch) {
-    replace({ ...t, ...p } as Task);
+    Promise.all([
+      loadOpen(),
+      (CLOSED_LISTS as readonly string[]).includes(activeList.current)
+        ? loadClosed(activeList.current)
+        : null,
+    ]);
+  async function patchTask(t: Task, patch: TaskPatch) {
+    setSaveErrors((previous) => {
+      const next = { ...previous };
+      delete next[t.id];
+      return next;
+    });
+    setPending((previous) => new Set(previous).add(t.id));
+    const version = (patchVersions.current.get(t.id) ?? 0) + 1;
+    patchVersions.current.set(t.id, version);
+    const next = { ...(optimistic.current.get(t.id) ?? t), ...patch } as Task;
+    optimistic.current.set(t.id, next);
+    replace(next);
+    const queued = (patchQueues.current.get(t.id) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() =>
+        api<{ task: Task }>(`/api/tasks/${t.id}`, {
+          method: "PATCH",
+          body: patch,
+        }),
+      );
+    patchQueues.current.set(t.id, queued);
     try {
-      const res = await api<{
-        task: Task;
-      }>(`/api/tasks/${t.id}`, { method: "PATCH", body: p });
-      replace(res.task);
-    } catch (err) {
-      toast("error", (err as Error).message);
-      void loadOpen();
+      const result = await queued;
+      if (patchVersions.current.get(t.id) === version) {
+        optimistic.current.delete(t.id);
+        replace(result.task);
+      }
+    } catch (error) {
+      toast("error", (error as Error).message);
+      if (patchVersions.current.get(t.id) === version) {
+        setSaveErrors((previous) => ({
+          ...previous,
+          [t.id]: (error as Error).message,
+        }));
+        optimistic.current.delete(t.id);
+        await refreshAll().catch(() => {});
+      }
+    } finally {
+      if (patchQueues.current.get(t.id) === queued)
+        patchQueues.current.delete(t.id);
+      if (
+        patchVersions.current.get(t.id) === version &&
+        !locks.current.has(t.id)
+      )
+        setPending((previous) => {
+          const next = new Set(previous);
+          next.delete(t.id);
+          return next;
+        });
+    }
+  }
+  useEffect(() => {
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!patchQueues.current.size && !locks.current.size) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, []);
+  async function withTaskLock(task: Task, work: () => Promise<void>) {
+    if (locks.current.has(task.id)) return;
+    locks.current.add(task.id);
+    setPending((previous) => new Set(previous).add(task.id));
+    try {
+      await (patchQueues.current.get(task.id) ?? Promise.resolve()).catch(
+        () => {},
+      );
+      await work();
+    } finally {
+      locks.current.delete(task.id);
+      setPending((previous) => {
+        const next = new Set(previous);
+        next.delete(task.id);
+        return next;
+      });
     }
   }
   async function complete(t: Task) {
+    optimistic.current.set(t.id, { ...t, status: "completed" });
     replace({ ...t, status: "completed" });
     try {
       const res = await api<CompletionResult>("/api/completions", {
@@ -228,17 +337,23 @@ export default function TasksPage() {
     } catch (err) {
       toast("error", (err as Error).message);
     }
+    optimistic.current.delete(t.id);
     await refreshAll().catch(() => {});
   }
   async function undo(t: Task) {
+    const next = { ...t, status: "today" } as Task;
+    optimistic.current.set(t.id, next);
+    replace(next);
     try {
       await api("/api/completions", {
         method: "DELETE",
         body: { entityType: "task", entityId: t.id },
       });
-      await refreshAll();
     } catch (err) {
       toast("error", (err as Error).message);
+    } finally {
+      optimistic.current.delete(t.id);
+      await refreshAll().catch(() => {});
     }
   }
   async function remove(t: Task) {
@@ -259,6 +374,32 @@ export default function TasksPage() {
       toast("error", (err as Error).message);
     }
   }
+  useLayoutEffect(() => {
+    handlers.current.complete = (task) => {
+      void withTaskLock(task, () => complete(task));
+    };
+    handlers.current.undo = (task) => {
+      void withTaskLock(task, () => undo(task));
+    };
+    handlers.current.focus = (task) => {
+      focus.timer?.target?.id === task.id
+        ? focus.setSheetOpen(true)
+        : focus.start(
+            { kind: "task", id: task.id, title: task.title },
+            task.pomodoroMinutes,
+          );
+    };
+  });
+  const openTask = useCallback((task: Task) => setSelectedId(task.id), []);
+  const completeTask = useCallback(
+    (task: Task) => handlers.current.complete(task),
+    [],
+  );
+  const undoTask = useCallback((task: Task) => handlers.current.undo(task), []);
+  const focusTask = useCallback(
+    (task: Task) => handlers.current.focus(task),
+    [],
+  );
   // ----- list maths -----
   const tags = useMemo(
     () => Array.from(new Set((open ?? []).flatMap((t) => t.tags))).sort(),
@@ -324,7 +465,7 @@ export default function TasksPage() {
     if (k.startsWith("project:"))
       return projects.find((p) => p.id === k.slice(8))?.name ?? "Project";
     if (k.startsWith("tag:")) return `#${k.slice(4)}`;
-    return SMART_LISTS.find((s) => s.key === k)?.label ?? "Tasks";
+    return tx(SMART_LISTS.find((s) => s.key === k)?.label ?? "Tasks");
   };
   const nav = (
     <ListNav
@@ -350,12 +491,24 @@ export default function TasksPage() {
   return (
     <AppShell
       actions={
-        <ShellAction className="md:hidden" onClick={() => setListsOpen(true)}>
-          <ListFilter /> Lists
+        <ShellAction
+          label="Lists"
+          className="md:hidden tasks-list-action"
+          onClick={() => setListsOpen(true)}
+        >
+          <ListFilter />
+          <span className="hidden sm:inline">{tx("Lists")}</span>
         </ShellAction>
       }
     >
-      <div className="md:grid md:grid-cols-[208px_minmax(0,1fr)] md:gap-5">
+      <div
+        data-tasks-render-revision={
+          process.env.NODE_ENV === "development" && instrumentationReady.current
+            ? pageRenders.current
+            : undefined
+        }
+        className="md:grid md:grid-cols-[208px_minmax(0,1fr)] md:gap-5"
+      >
         <aside className="hidden md:block">
           <div className="sticky top-4">{nav}</div>
         </aside>
@@ -399,7 +552,11 @@ export default function TasksPage() {
             <SummaryStat
               label={tx("Estimated")}
               value={isClosedList ? "—" : formatMinutes(summary.minutes)}
-              hint={isClosedList ? undefined : `${summary.pomos} 🍅 left`}
+              hint={
+                isClosedList
+                  ? undefined
+                  : tx("{count} pomodoros left", { count: summary.pomos })
+              }
             />
             <SummaryStat
               label={isClosedList ? "Tasks" : "To complete"}
@@ -424,7 +581,7 @@ export default function TasksPage() {
                   <span className="inline-flex items-center gap-1 text-accent">
                     <Timer className="h-3 w-3" />{" "}
                     {focus.summary?.pomodoros ?? 0} 🍅 ·{" "}
-                    {focus.timer ? "open" : "start"}
+                    {tx(focus.timer ? "Open timer" : "Start")}
                   </span>
                 }
               />
@@ -489,10 +646,11 @@ export default function TasksPage() {
                           today={today}
                           project={projects.find((p) => p.id === t.projectId)}
                           running={focus.timer?.target?.id === t.id}
-                          onOpen={() => setSelectedId(t.id)}
-                          onComplete={() => complete(t)}
-                          onUndo={() => undo(t)}
-                          onFocus={() => startFocus(t)}
+                          pending={pending.has(t.id)}
+                          onOpen={openTask}
+                          onComplete={completeTask}
+                          onUndo={undoTask}
+                          onFocus={focusTask}
                         />
                       ))}
                     </ul>
@@ -525,16 +683,22 @@ export default function TasksPage() {
 
       <TaskDetail
         task={selected}
+        pending={selected ? pending.has(selected.id) : false}
+        saveError={selected ? saveErrors[selected.id] : undefined}
         projects={projects}
         onClose={() => setSelectedId(null)}
         onPatch={patchTask}
         onComplete={(t) => {
           setSelectedId(null);
-          void complete(t);
+          completeTask(t);
         }}
-        onUndo={undo}
-        onDelete={remove}
-        onRekindle={rekindle}
+        onUndo={undoTask}
+        onDelete={(task) => {
+          void withTaskLock(task, () => remove(task));
+        }}
+        onRekindle={(task) => {
+          void withTaskLock(task, () => rekindle(task));
+        }}
       />
     </AppShell>
   );
@@ -624,7 +788,11 @@ function ListNav({
           >
             {icon}
           </span>
-          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {key.startsWith("project:") || key.startsWith("tag:")
+              ? label
+              : tx(label)}
+          </span>
           {!opts.noCount && s.minutes > 0 && (
             <span className="text-[11px] tabular-nums text-zinc-600">
               {formatMinutes(s.minutes)}
@@ -872,11 +1040,12 @@ function QuickAdd({
     </form>
   );
 }
-function TaskRow({
+const TaskRow = memo(function TaskRow({
   task: t,
   today,
   project,
   running,
+  pending,
   onOpen,
   onComplete,
   onUndo,
@@ -886,12 +1055,15 @@ function TaskRow({
   today: string;
   project?: Project;
   running: boolean;
-  onOpen: () => void;
-  onComplete: () => void;
-  onUndo: () => void;
-  onFocus: () => void;
+  pending: boolean;
+  onOpen: (task: Task) => void;
+  onComplete: (task: Task) => void;
+  onUndo: (task: Task) => void;
+  onFocus: (task: Task) => void;
 }) {
   const { t: tx, localeTag } = useLocale();
+  const renders = useRef(0);
+  renders.current += 1;
   const done = t.status === "completed";
   const burnt = t.status === "extinguished";
   const dueDay = t.dueAt ? localDay(t.dueAt) : null;
@@ -901,12 +1073,18 @@ function TaskRow({
   const style = PRIORITY_STYLE[t.priority] ?? PRIORITY_STYLE[0]!;
   return (
     <li
+      data-task-id={t.id}
+      data-render-revision={
+        process.env.NODE_ENV === "development" ? renders.current : undefined
+      }
+      aria-busy={pending}
       className={`card lift flex items-center gap-1 pl-1 pr-1 ${running ? "card-active" : ""} ${done || burnt ? "opacity-60" : ""}`}
     >
       <button
         type="button"
-        onClick={done ? onUndo : burnt ? onOpen : onComplete}
-        aria-label={done ? "Undo completion" : "Complete task"}
+        disabled={pending}
+        onClick={() => (done ? onUndo(t) : burnt ? onOpen(t) : onComplete(t))}
+        aria-label={`${tx(done ? "Undo completion" : "Complete task")}: ${t.title}`}
         className="tap flex shrink-0 items-center justify-center p-2"
       >
         <span
@@ -917,7 +1095,7 @@ function TaskRow({
       </button>
       <button
         type="button"
-        onClick={onOpen}
+        onClick={() => onOpen(t)}
         className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left"
       >
         <span
@@ -963,10 +1141,10 @@ function TaskRow({
       {!done && !burnt && (
         <button
           type="button"
-          onClick={onFocus}
+          onClick={() => onFocus(t)}
           aria-label={
             running
-              ? "Open timer"
+              ? tx("Open timer")
               : tx("Start focus on {name}", { name: t.title })
           }
           className={`icon-btn shrink-0 rounded-full ${running ? "animate-pulse-soft text-accent" : ""}`}
@@ -980,4 +1158,4 @@ function TaskRow({
       )}
     </li>
   );
-}
+});

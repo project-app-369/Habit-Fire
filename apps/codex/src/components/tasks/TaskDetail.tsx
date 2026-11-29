@@ -80,6 +80,8 @@ export function TaskDetail({
   onUndo,
   onDelete,
   onRekindle,
+  pending = false,
+  saveError,
 }: {
   task: Task | null;
   projects: Project[];
@@ -89,6 +91,8 @@ export function TaskDetail({
   onUndo: (t: Task) => void;
   onDelete: (t: Task) => void;
   onRekindle: (t: Task) => void;
+  pending?: boolean;
+  saveError?: string;
 }) {
   const { t: tx, localeTag } = useLocale();
   const focus = useFocus();
@@ -162,56 +166,73 @@ export function TaskDetail({
       variant="drawer"
       title={
         <span className="eyebrow">
-          {t.status === "completed"
-            ? "Completed"
-            : t.status === "extinguished"
-              ? "Expired"
-              : t.status === "inbox"
-                ? "Inbox"
-                : t.status === "today"
-                  ? "Today"
-                  : "Scheduled"}
+          {tx(
+            t.status === "completed"
+              ? "Completed"
+              : t.status === "extinguished"
+                ? "Expired"
+                : t.status === "inbox"
+                  ? "Inbox"
+                  : t.status === "today"
+                    ? "Today"
+                    : "Scheduled",
+          )}
           {t.repeatRule && <Repeat className="h-3.5 w-3.5" />}
         </span>
       }
       footer={
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             className="btn btn-ghost text-red-300"
+            disabled={pending}
             onClick={() => onDelete(t)}
           >
-            <Trash2 className="h-4 w-4" /> Delete
+            <Trash2 className="h-4 w-4" />
+            {tx("Delete")}
           </button>
           <div className="flex gap-2">
             {t.status === "extinguished" && (
               <button
                 type="button"
                 className="btn btn-ghost"
+                disabled={pending}
                 onClick={() => onRekindle(t)}
               >
-                <RotateCcw className="h-4 w-4 text-accent" /> Restore
+                <RotateCcw className="h-4 w-4 text-accent" />
+                {tx("Restore")}
               </button>
             )}
             {t.status === "completed" && t.completedOn && (
               <button
                 type="button"
                 className="btn btn-ghost"
+                disabled={pending}
                 onClick={() => onUndo(t)}
               >
-                <RotateCcw className="h-4 w-4" /> Undo
+                <RotateCcw className="h-4 w-4" />
+                {tx("Undo")}
               </button>
             )}
             {!closed && (
               <button
                 type="button"
                 className="btn btn-primary"
+                disabled={pending}
                 onClick={() => onComplete(t)}
               >
-                <Check className="h-4 w-4" /> Complete
+                <Check className="h-4 w-4" />
+                {tx("Complete")}
               </button>
             )}
           </div>
+          <span
+            className={`w-full text-[11px] ${saveError ? "text-red-400" : "text-zinc-500"}`}
+            role={saveError ? "alert" : "status"}
+            aria-live="polite"
+          >
+            {saveError ? tx(saveError) : tx(pending ? "Saving…" : "Saved")}
+          </span>
         </div>
       }
     >
@@ -219,7 +240,7 @@ export function TaskDetail({
         <div className="flex items-start gap-3">
           <button
             type="button"
-            disabled={closed}
+            disabled={closed || pending}
             onClick={() => onComplete(t)}
             aria-label={tx("Complete task")}
             className={`mt-2.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${PRIORITY_STYLE[t.priority]?.ring} ${t.status === "completed" ? "bg-accent" : ""}`}
@@ -333,7 +354,7 @@ export function TaskDetail({
                 type="date"
                 className="input w-auto py-1"
                 value={dueDay}
-                onChange={(e) => setDue(e.target.value || null)}
+                onInput={(e) => setDue(e.currentTarget.value || null)}
                 aria-label={tx("Due date")}
               />
             </div>
@@ -402,7 +423,7 @@ export function TaskDetail({
                       className={`h-2 w-2 shrink-0 rounded-full ${PRIORITY_DOT[p]}`}
                     />
                     <span className={p > 0 ? PRIORITY_STYLE[p]!.text : ""}>
-                      {PRIORITY_STYLE[p]!.label}
+                      {tx(PRIORITY_STYLE[p]!.label)}
                     </span>
                   </>
                 ),
@@ -452,11 +473,11 @@ export function TaskDetail({
                   type="date"
                   className="input w-auto py-1"
                   value={localDay(t.reminderAt)}
-                  onChange={(e) =>
-                    e.target.value &&
+                  onInput={(e) =>
+                    e.currentTarget.value &&
                     patch({
                       reminderAt: dayToIso(
-                        e.target.value,
+                        e.currentTarget.value,
                         localTime(t.reminderAt!),
                       ),
                     })
@@ -700,7 +721,7 @@ function Row({
   return (
     <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
       <span className="flex shrink-0 items-center gap-2 text-sm text-zinc-400">
-        {icon} {label}
+        {icon} {typeof label === "string" ? tx(label) : label}
       </span>
       {children}
     </div>

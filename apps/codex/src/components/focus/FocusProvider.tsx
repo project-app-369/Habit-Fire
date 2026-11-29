@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
+import { remainingSeconds as remainingOf } from "@/lib/focus-clock";
 export type FocusTarget = {
   kind: "task" | "habit";
   id: string;
@@ -48,7 +49,6 @@ export interface TimerState {
 }
 interface FocusApi {
   timer: TimerState | null;
-  remaining: number;
   running: boolean;
   summary: FocusSummary | null;
   sheetOpen: boolean;
@@ -63,6 +63,11 @@ interface FocusApi {
   setMinutes: (minutes: number) => void;
 }
 const FocusContext = createContext<FocusApi | null>(null);
+const FocusClockContext = createContext(0);
+/** Subscribe only countdown displays to wall-clock ticks. */
+export function useFocusClock() {
+  return useContext(FocusClockContext);
+}
 const STORAGE_KEY = "ascend.focus.v1";
 const LOGGED_KEY = "ascend.focus.logged";
 const FIRED_KEY = "ascend.reminders.fired";
@@ -136,8 +141,6 @@ function notify(title: string, body: string) {
     }
   }
 }
-const remainingOf = (t: TimerState, now: number) =>
-  t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec;
 export function FocusProvider({ children }: { children: ReactNode }) {
   const { t: tx, localeTag } = useLocale();
   const pathname = usePathname();
@@ -146,6 +149,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [timer, setTimer] = useState<TimerState | null>(null);
   const timerRef = useRef(timer);
   timerRef.current = timer;
+  const commitTimer = useCallback((next: TimerState | null) => {
+    timerRef.current = next;
+    setTimer(next);
+  }, []);
   const [restored, setRestored] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [summary, setSummary] = useState<FocusSummary | null>(null);
@@ -154,15 +161,15 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   // Restore a timer that was running before a reload or in another visit.
   useEffect(() => {
     if (signedOut) {
-      setTimer(null);
+      commitTimer(null);
       writeStorage(STORAGE_KEY, null);
       setRestored(true);
       return;
     }
     const saved = readStorage<TimerState>(STORAGE_KEY);
-    if (saved) setTimer(saved);
+    if (saved) commitTimer(saved);
     setRestored(true);
-  }, [signedOut]);
+  }, [signedOut, commitTimer]);
   useEffect(() => {
     if (restored && !signedOut) writeStorage(STORAGE_KEY, timer);
   }, [timer, restored, signedOut]);
@@ -176,8 +183,15 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const running = !!timer?.endsAt;
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+    };
   }, [running]);
   const logFocus = useCallback(
     async (t: TimerState, durationSec: number, completed: boolean) => {
@@ -217,6 +231,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       chime();
       if (t.phase === "focus") {
         await logFocus(t, t.plannedSec, true);
+        if (timerRef.current !== t) return;
         const cycle = t.cycle + 1;
         const long = cycle % LONG_BREAK_EVERY === 0;
         const breakSec = (long ? LONG_BREAK_MINUTES : SHORT_BREAK_MINUTES) * 60;
@@ -229,7 +244,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           `🍅 Pomodoro done${t.target ? `: ${t.target.title}` : ""}`,
         );
         const at = Date.now();
-        setTimer({
+        commitTimer({
           ...t,
           phase: long ? "long" : "short",
           plannedSec: breakSec,
@@ -251,7 +266,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [logFocus, toast],
+    [logFocus, toast, commitTimer],
   );
   // Watch for the end of the running block (also catches blocks that ended while the tab was closed).
   useEffect(() => {
@@ -262,96 +277,106 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       finishing.current = false;
     });
   }, [now, timer, finishBlock]);
-  const start = useCallback((target: FocusTarget, minutes = 25) => {
-    if (timerRef.current) {
-      setSheetOpen(true);
-      return;
-    }
-    const sec = Math.round(minutes * 60);
-    const at = Date.now();
-    setTimer({
-      target,
-      phase: "focus",
-      plannedSec: sec,
-      focusSec: sec,
-      endsAt: at + sec * 1000,
-      remainingSec: sec,
-      startedAt: at,
-      cycle: 0,
-    });
-    setNow(at);
-    setSheetOpen(true);
-  }, []);
-  const pause = useCallback(() => {
-    setTimer((t) =>
-      t && t.endsAt
-        ? { ...t, endsAt: null, remainingSec: remainingOf(t, Date.now()) }
-        : t,
-    );
-  }, []);
-  const resume = useCallback(() => {
-    const at = Date.now();
-    setNow(at);
-    setTimer((t) =>
-      t && !t.endsAt
-        ? {
-            ...t,
-            endsAt: at + t.remainingSec * 1000,
-            startedAt: t.startedAt || at,
-          }
-        : t,
-    );
-  }, []);
-  const stop = useCallback(() => {
-    setTimer((t) => {
-      if (t && t.phase === "focus" && t.startedAt) {
-        const ran = t.plannedSec - remainingOf(t, Date.now());
-        if (ran >= 60) void logFocus(t, ran, false);
+  const start = useCallback(
+    (target: FocusTarget, minutes = 25) => {
+      if (timerRef.current) {
+        setSheetOpen(true);
+        return;
       }
-      return null;
-    });
-    setSheetOpen(false);
-  }, [logFocus]);
-  const skip = useCallback(() => {
-    setTimer((t) => {
-      if (!t) return t;
-      if (t.phase === "focus") {
-        const ran = t.startedAt ? t.plannedSec - remainingOf(t, Date.now()) : 0;
-        if (ran >= 60) void logFocus(t, ran, false);
-        const breakSec = SHORT_BREAK_MINUTES * 60;
-        const at = Date.now();
-        return {
-          ...t,
-          phase: "short",
-          plannedSec: breakSec,
-          endsAt: at + breakSec * 1000,
-          remainingSec: breakSec,
-          startedAt: at,
-        };
-      }
-      return {
-        ...t,
+      const sec = Math.round(minutes * 60);
+      const at = Date.now();
+      commitTimer({
+        target,
         phase: "focus",
-        plannedSec: t.focusSec,
+        plannedSec: sec,
+        focusSec: sec,
+        endsAt: at + sec * 1000,
+        remainingSec: sec,
+        startedAt: at,
+        cycle: 0,
+      });
+      setNow(at);
+      setSheetOpen(true);
+    },
+    [commitTimer],
+  );
+  const pause = useCallback(() => {
+    const timer = timerRef.current;
+    if (timer?.endsAt)
+      commitTimer({
+        ...timer,
         endsAt: null,
-        remainingSec: t.focusSec,
+        remainingSec: remainingOf(timer, Date.now()),
+      });
+  }, [commitTimer]);
+  const resume = useCallback(() => {
+    const timer = timerRef.current;
+    const at = Date.now();
+    setNow(at);
+    if (timer && !timer.endsAt)
+      commitTimer({
+        ...timer,
+        endsAt: at + timer.remainingSec * 1000,
+        startedAt: timer.startedAt || at,
+      });
+  }, [commitTimer]);
+  const stop = useCallback(() => {
+    const timer = timerRef.current;
+    commitTimer(null);
+    setSheetOpen(false);
+    if (timer?.phase === "focus" && timer.startedAt) {
+      const ran = timer.plannedSec - remainingOf(timer, Date.now());
+      if (ran >= 60) void logFocus(timer, ran, false);
+    }
+  }, [logFocus, commitTimer]);
+  const skip = useCallback(() => {
+    const timer = timerRef.current;
+    if (!timer) return;
+    if (timer.phase === "focus") {
+      const ran = timer.startedAt
+        ? timer.plannedSec - remainingOf(timer, Date.now())
+        : 0;
+      const breakSec = SHORT_BREAK_MINUTES * 60;
+      const at = Date.now();
+      commitTimer({
+        ...timer,
+        phase: "short",
+        plannedSec: breakSec,
+        endsAt: at + breakSec * 1000,
+        remainingSec: breakSec,
+        startedAt: at,
+      });
+      setNow(at);
+      if (ran >= 60) void logFocus(timer, ran, false);
+    } else
+      commitTimer({
+        ...timer,
+        phase: "focus",
+        plannedSec: timer.focusSec,
+        endsAt: null,
+        remainingSec: timer.focusSec,
         startedAt: 0,
-      };
-    });
-  }, [logFocus]);
-  const setMinutes = useCallback((minutes: number) => {
-    const sec = minutes * 60;
-    setTimer((t) =>
-      t && !t.endsAt && t.phase === "focus" && !t.startedAt
-        ? { ...t, plannedSec: sec, focusSec: sec, remainingSec: sec }
-        : t,
-    );
-  }, []);
+      });
+  }, [logFocus, commitTimer]);
+  const setMinutes = useCallback(
+    (minutes: number) => {
+      const timer = timerRef.current;
+      if (!Number.isFinite(minutes) || minutes < 5 || minutes > 120) return;
+      const sec = Math.round(minutes * 60);
+      if (timer && !timer.endsAt && timer.phase === "focus" && !timer.startedAt)
+        commitTimer({
+          ...timer,
+          plannedSec: sec,
+          focusSec: sec,
+          remainingSec: sec,
+        });
+    },
+    [commitTimer],
+  );
   useTaskReminders(signedOut, toast);
   const value = useMemo<FocusApi>(
     () => ({
       timer,
-      remaining: timer ? remainingOf(timer, now) : 0,
       running,
       summary,
       sheetOpen,
@@ -365,7 +390,6 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     }),
     [
       timer,
-      now,
       running,
       summary,
       sheetOpen,
@@ -378,10 +402,12 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     ],
   );
   return (
-    <FocusContext.Provider value={value}>
-      {children}
-      {!signedOut && <FocusDock />}
-    </FocusContext.Provider>
+    <FocusClockContext.Provider value={timer ? remainingOf(timer, now) : 0}>
+      <FocusContext.Provider value={value}>
+        {children}
+        {!signedOut && <FocusDock />}
+      </FocusContext.Provider>
+    </FocusClockContext.Provider>
   );
 }
 /**

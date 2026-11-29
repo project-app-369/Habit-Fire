@@ -1,6 +1,6 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 import {
   ChevronDown,
   Coffee,
@@ -11,7 +11,7 @@ import {
   Timer,
 } from "lucide-react";
 import { formatMinutes } from "@habit-fire/core";
-import { useFocus, type FocusPhase } from "./FocusProvider";
+import { useFocus, useFocusClock, type FocusPhase } from "./FocusProvider";
 import { Sheet } from "../Sheet";
 import {
   WheelPicker,
@@ -81,10 +81,11 @@ export function TimerRing({
   );
 }
 /** Mini player that follows the user across tabs, plus the full-screen focus view. */
-export function FocusDock() {
+export const FocusDock = memo(function FocusDock() {
   const { t: tx, localeTag } = useLocale();
   const f = useFocus();
-  const { timer, remaining, running, sheetOpen, setSheetOpen } = f;
+  const remaining = useFocusClock();
+  const { timer, running, sheetOpen, setSheetOpen } = f;
   useEffect(() => {
     if (!timer) return;
     const base = "ASCEND";
@@ -258,7 +259,8 @@ export function FocusDock() {
             <div className="flex w-full items-center justify-between border-t border-line pt-4 text-xs text-zinc-500">
               <span>
                 <LocaleText text={"Run:"} />{" "}
-                {"🍅".repeat(Math.min(timer.cycle, 8)) || "no pomodoros yet"}
+                {"🍅".repeat(Math.min(timer.cycle, 8)) ||
+                  tx("no pomodoros yet")}
               </span>
               {f.summary && (
                 <span>
@@ -280,4 +282,4 @@ export function FocusDock() {
       )}
     </>
   );
-}
+});

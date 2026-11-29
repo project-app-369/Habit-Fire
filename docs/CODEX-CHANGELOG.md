@@ -1,5 +1,9 @@
 # Codex change record
 
+## Task rows and isolated focus clock
+
+Extended component-local updates to tasks and focus: stable row identities, memoized rows, per-task mutation locks, ordered autosave, explicit save feedback and a separate countdown context. Corrected task date-input persistence, compact mobile header controls, long focus titles and remaining localized labels. See [task/focus verification and local status](CODEX-TASK-FOCUS-QA.md).
+
 ## Calendar dots, reference design and local check-in updates
 
 Added shared year/month/week dot history, horizontally scrolling seven-day habit columns and bottom icon controls for full-width cards, two-column grid and title-only list. Removed minimum-version UI. Check-ins now update the selected habit immediately, reconcile in the background and preserve unrelated card renders. Added quieter surfaces, reduced-motion check feedback and keyboard date navigation. See [implementation, source guidance and verification](CODEX-INTERACTION-DESIGN.md).

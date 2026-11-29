@@ -1405,3 +1405,26 @@ select {
     transform: none;
   }
 }
+.tasks-list-action {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-task-id] .icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-task-id] {
+  min-width: 0;
+}
+[data-task-id] [aria-busy="true"] {
+  cursor: progress;
+}
+@media (max-width: 639px) {
+  .ascend-focus-quest h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}

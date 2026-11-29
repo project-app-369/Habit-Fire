@@ -7,11 +7,15 @@ import {
   findActiveRuns,
   focusLevel,
   FOCUS_LEVEL_THRESHOLDS,
+  isTraitKey,
+  TRAIT_KEYS,
+  TRAIT_WEEK_TARGET,
+  type TraitKey,
   weekStartOf,
   type FocusLevel,
 } from "@habit-fire/core";
 import type { Db } from "../client.js";
-import { completionLogs, dailyFlames, habitDayProgress, habits } from "../schema.js";
+import { completionLogs, dailyRecords, habitDayProgress, habits } from "../schema.js";
 import { ensureDayReady } from "./day.js";
 
 export interface ActivityDay {
@@ -26,7 +30,7 @@ export interface ActivityDay {
   completedCount: number;
   dueCount: number;
   outcome: string | null;
-  stage: string | null;
+  rhythm: string | null;
 }
 
 /** 53 calendar weeks ending with the current one, like a GitHub contribution graph. */
@@ -40,10 +44,10 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
   const { profile, today, counts } = await ensureDayReady(db, userId, now);
   const from = addDays(weekStartOf(today), -(MAP_WEEKS - 1) * 7);
 
-  const [flames, progress, logs, habitList] = await Promise.all([
-    db.query.dailyFlames.findMany({
-      where: and(eq(dailyFlames.userId, userId), gte(dailyFlames.logicalDate, from)),
-      orderBy: [asc(dailyFlames.logicalDate)],
+  const [records, progress, logs, habitList] = await Promise.all([
+    db.query.dailyRecords.findMany({
+      where: and(eq(dailyRecords.userId, userId), gte(dailyRecords.logicalDate, from)),
+      orderBy: [asc(dailyRecords.logicalDate)],
     }),
     db
       .select({ habitId: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: habitDayProgress.value })
@@ -51,13 +55,13 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), eq(habits.trackingType, "duration"), gte(habitDayProgress.logicalDate, from))),
     db
-      .select({ date: completionLogs.logicalDate, entityType: completionLogs.entityType, entityId: completionLogs.entityId })
+      .select({ date: completionLogs.logicalDate, entityType: completionLogs.entityType, entityId: completionLogs.entityId, traits: completionLogs.traits })
       .from(completionLogs)
       .where(and(eq(completionLogs.userId, userId), gte(completionLogs.logicalDate, from))),
     db.query.habits.findMany({ where: eq(habits.userId, userId), orderBy: [asc(habits.createdAt)] }),
   ]);
 
-  const flameByDate = new Map(flames.map((f) => [f.logicalDate, f]));
+  const recordByDate = new Map(records.map((f) => [f.logicalDate, f]));
   const focusByDate = new Map<string, Record<string, number>>();
   for (const p of progress) {
     if (p.value <= 0) continue;
@@ -67,14 +71,16 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
   }
   const habitsByDate = new Map<string, string[]>();
   const tasksByDate = new Map<string, number>();
+  const traitDates = new Map<TraitKey, string[]>();
   for (const l of logs) {
+    for (const t of l.traits) if (isTraitKey(t)) traitDates.set(t, [...(traitDates.get(t) ?? []), l.date]);
     if (l.entityType === "habit") habitsByDate.set(l.date, [...(habitsByDate.get(l.date) ?? []), l.entityId]);
     else tasksByDate.set(l.date, (tasksByDate.get(l.date) ?? 0) + 1);
   }
 
   const days: ActivityDay[] = [];
   for (let d = from; d <= today; d = addDays(d, 1)) {
-    const flame = flameByDate.get(d);
+    const rec = recordByDate.get(d);
     const focusByHabit = focusByDate.get(d) ?? {};
     const focusMinutes = Object.values(focusByHabit).reduce((a, b) => a + b, 0);
     const habitIds = habitsByDate.get(d) ?? [];
@@ -87,9 +93,9 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
       habitIds,
       taskCount,
       completedCount: habitIds.length + taskCount,
-      dueCount: flame?.dueCount ?? 0,
-      outcome: flame?.outcome ?? null,
-      stage: flame?.stage ?? null,
+      dueCount: rec?.dueCount ?? 0,
+      outcome: rec?.outcome ?? null,
+      rhythm: rec?.rhythm ?? null,
     });
   }
 
@@ -109,11 +115,16 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
     runs,
     habits: habitList
       .filter((h) => !h.isArchived || days.some((d) => d.habitIds.includes(h.id) || h.id in d.focusByHabit))
-      .map((h) => ({ id: h.id, title: h.title, icon: h.icon, trackingType: h.trackingType, attributeTag: h.attributeTag, isArchived: h.isArchived })),
+      .map((h) => ({ id: h.id, title: h.title, icon: h.icon, trackingType: h.trackingType, traits: h.traits, isArchived: h.isArchived })),
     streaks: {
       daily: { current: daily, longest: Math.max(profile.longestStreak, daily), shields: profile.streakShields },
       weekly: computePeriodStreak(activeDates, today, "week", DEFAULT_WEEKLY_TARGET),
       monthly: computePeriodStreak(activeDates, today, "month", DEFAULT_MONTHLY_TARGET),
+      /** Per trait: consecutive weeks with at least TRAIT_WEEK_TARGET active days on it. */
+      traits: TRAIT_KEYS.map((trait) => {
+        const s = computePeriodStreak(traitDates.get(trait) ?? [], today, "week", TRAIT_WEEK_TARGET);
+        return { trait, current: s.current, longest: s.longest, thisWeekDays: s.currentPeriod.activeDays, target: TRAIT_WEEK_TARGET, weeks: s.periods.slice(-12).map((p) => ({ start: p.start, activeDays: p.activeDays, met: p.met })) };
+      }),
     },
     totals: {
       focusMinutes: totalFocus,

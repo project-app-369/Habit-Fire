@@ -1,5 +1,5 @@
-import { calculateFlameStage } from "./flame.js";
-import type { FlameStage } from "./types.js";
+import { calculateDayRhythm } from "./rhythm.js";
+import type { DayRhythm } from "./types.js";
 
 export const MAX_STREAK_SHIELDS = 3;
 /** A free shield is granted every N consecutive days of streak. */
@@ -13,17 +13,17 @@ export interface StreakState {
 
 export interface DaySettlement extends StreakState {
   date: string;
-  stage: FlameStage;
+  rhythm: DayRhythm;
   completionRatio: number;
-  /** "lit" = the day kept the streak alive, "shielded" = a shield was consumed, "broken" = streak reset, "rest" = nothing was due. */
-  outcome: "lit" | "shielded" | "broken" | "rest";
+  /** "kept" = the day kept the streak alive, "shielded" = a shield was consumed, "broken" = streak reset, "rest" = nothing was due. */
+  outcome: "kept" | "shielded" | "broken" | "rest";
   shieldEarned: boolean;
 }
 
 /**
  * Settles one finished logical day.
  * - A day with nothing due is a rest day: the streak is neither extended nor broken.
- * - Any completion (ratio > 0) keeps the flame alive and extends the streak.
+ * - Any completion (ratio > 0) keeps the streak alive and extends the streak.
  * - A day with due items and zero completions consumes a shield if available, otherwise the streak resets.
  */
 export function settleDay(
@@ -31,10 +31,10 @@ export function settleDay(
   day: { date: string; dueCount: number; completedCount: number },
 ): DaySettlement {
   const ratio = day.dueCount > 0 ? day.completedCount / day.dueCount : day.completedCount > 0 ? 1 : 0;
-  const stage = calculateFlameStage(ratio).stage;
+  const rhythm = calculateDayRhythm(ratio).rhythm;
 
   if (day.dueCount === 0 && day.completedCount === 0) {
-    return { ...state, date: day.date, stage, completionRatio: 0, outcome: "rest", shieldEarned: false };
+    return { ...state, date: day.date, rhythm, completionRatio: 0, outcome: "rest", shieldEarned: false };
   }
 
   if (ratio > 0) {
@@ -43,9 +43,9 @@ export function settleDay(
       currentStreak % SHIELD_EARN_INTERVAL === 0 && state.streakShields < MAX_STREAK_SHIELDS;
     return {
       date: day.date,
-      stage,
+      rhythm,
       completionRatio: ratio,
-      outcome: "lit",
+      outcome: "kept",
       shieldEarned,
       currentStreak,
       longestStreak: Math.max(state.longestStreak, currentStreak),
@@ -57,7 +57,7 @@ export function settleDay(
     return {
       ...state,
       date: day.date,
-      stage,
+      rhythm,
       completionRatio: 0,
       outcome: "shielded",
       shieldEarned: false,
@@ -68,7 +68,7 @@ export function settleDay(
   return {
     ...state,
     date: day.date,
-    stage,
+    rhythm,
     completionRatio: 0,
     outcome: "broken",
     shieldEarned: false,

@@ -7,10 +7,11 @@ import {
   nextRepeatDate,
   REPEAT_RULES,
   resolveLogicalDate,
-  type RepeatRule,
-  type AttributeTag,
-  type DifficultyTier,
+  splitTraitXp,
+  type Effort,
   type RecordCompletionInput,
+  type RepeatRule,
+  type TraitXp,
 } from "@habit-fire/core";
 import type { Db, Tx } from "../client.js";
 import { completionLogs, habitDayProgress, habits, tasks } from "../schema.js";
@@ -21,21 +22,21 @@ import {
   loadUser,
   lockProfile,
   logicalToday,
-  refreshTodayFlame,
+  refreshTodayRecord,
   type UserRow,
 } from "./day.js";
 import { applyQuestProgress } from "./quests.js";
-import { applyRewards, unlockAchievements } from "./progression.js";
+import { applyRewards, applyTraitXp, unlockBadges, type TraitGain } from "./progression.js";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
 interface Entity {
   entityType: "habit" | "task";
   id: string;
-  tier: DifficultyTier;
-  attribute: AttributeTag;
+  effort: Effort;
+  traits: string[];
   isMit: boolean;
-  stokeValue: number | null;
+  minimumValue: number | null;
 }
 
 async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", id: string) {
@@ -47,10 +48,10 @@ async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", 
       entity: {
         entityType,
         id,
-        tier: h.difficultyTier as DifficultyTier,
-        attribute: h.attributeTag as AttributeTag,
+        effort: h.effort as Effort,
+        traits: h.traits,
         isMit: false,
-        stokeValue: h.stokeValue,
+        minimumValue: h.minimumValue,
       } satisfies Entity,
       habit: h,
     };
@@ -61,10 +62,10 @@ async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", 
     entity: {
       entityType,
       id,
-      tier: t.difficultyTier as DifficultyTier,
-      attribute: t.attributeTag as AttributeTag,
+      effort: t.effort as Effort,
+      traits: t.traits,
       isMit: t.isMit,
-      stokeValue: null,
+      minimumValue: null,
     } satisfies Entity,
     task: t,
   };
@@ -103,8 +104,8 @@ async function spawnNextOccurrence(tx: Tx, user: UserRow, task: typeof tasks.$in
     icon: task.icon,
     notes: task.notes,
     status: "scheduled",
-    difficultyTier: task.difficultyTier,
-    attributeTag: task.attributeTag,
+    effort: task.effort,
+    traits: task.traits,
     isMit: task.isMit,
     dueAt: new Date(base.getTime() + shift),
     priority: task.priority,
@@ -122,13 +123,17 @@ async function spawnNextOccurrence(tx: Tx, user: UserRow, task: typeof tasks.$in
 export interface CompletionResult {
   duplicate: boolean;
   xpAwarded: number;
-  sparksAwarded: number;
-  comboMultiplier: number;
-  stageMultiplier: number;
+  coinsAwarded: number;
+  momentumMultiplier: number;
+  rhythmMultiplier: number;
   leveledUp: boolean;
   level: number;
-  questsCompleted: { id: string; title: string; rewardXp: number; rewardSparks: number }[];
-  achievementsUnlocked: { key: string; name: string; rewardSparks: number }[];
+  /** XP each linked trait received, with level-ups and evolutions. */
+  traitGains: TraitGain[];
+  /** Coins from trait level-ups and evolutions (on top of coinsAwarded). */
+  traitCoins: number;
+  questsCompleted: { id: string; title: string; rewardXp: number; rewardCoins: number }[];
+  badgesUnlocked: { key: string; name: string; rewardCoins: number; trait: string | null; rank: number; glyph: string }[];
 }
 
 async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput, now: Date): Promise<CompletionResult> {
@@ -142,13 +147,15 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     return {
       duplicate: true,
       xpAwarded: previous.xpAwarded,
-      sparksAwarded: previous.sparksAwarded,
-      comboMultiplier: 1,
-      stageMultiplier: previous.multiplierApplied,
+      coinsAwarded: previous.coinsAwarded,
+      momentumMultiplier: 1,
+      rhythmMultiplier: previous.multiplierApplied,
       leveledUp: false,
       level: profile.level,
+      traitGains: [],
+      traitCoins: 0,
       questsCompleted: [],
-      achievementsUnlocked: [],
+      badgesUnlocked: [],
     };
   }
 
@@ -186,24 +193,27 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   const ratioAfter = counts.dueCount > 0 ? (counts.completedCount + 1) / counts.dueCount : 1;
 
   const reward = calculateCompletionReward({
-    tier: entity.tier,
+    effort: entity.effort,
     dailyCompletionRatio: ratioAfter,
     recentCompletionsInWindow: Number(recent?.n ?? 0),
-    isStokeFallback: input.isStokeFallback,
+    isMinimum: input.isMinimum,
   });
+  const traitXp = splitTraitXp(reward.xpAwarded, entity.traits);
+  const traits = Object.keys(traitXp);
 
   await tx.insert(completionLogs).values({
     userId: user.id,
     entityType: entity.entityType,
     entityId: entity.id,
-    attributeTag: entity.attribute,
+    traits,
+    traitXp,
     isMit: entity.isMit,
     logicalDate: today,
     idempotencyKey: input.idempotencyKey,
     xpAwarded: reward.xpAwarded,
-    sparksAwarded: reward.sparksAwarded,
-    multiplierApplied: reward.stageMultiplier * reward.comboMultiplier * reward.stokeMultiplier,
-    isStokeFallback: input.isStokeFallback,
+    coinsAwarded: reward.coinsAwarded,
+    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier * reward.minimumMultiplier,
+    isMinimum: input.isMinimum,
     createdAt: now,
   });
 
@@ -213,42 +223,42 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   }
 
   const startLevel = profile.level;
-  ({ profile } = await applyRewards(tx, profile, {
-    xp: reward.xpAwarded,
-    sparks: reward.sparksAwarded,
-    attribute: entity.attribute,
-  }));
+  const trait = await applyTraitXp(tx, user.id, today, traitXp, now);
+  ({ profile } = await applyRewards(tx, profile, { xp: reward.xpAwarded, coins: reward.coinsAwarded + trait.coins }));
 
   const finishedQuests = await applyQuestProgress(
     tx,
     user.id,
     today,
-    { entityType: entity.entityType, attribute: entity.attribute, isMit: entity.isMit },
+    { entityType: entity.entityType, traits, isMit: entity.isMit },
     1,
     now,
   );
   for (const q of finishedQuests) {
-    ({ profile } = await applyRewards(tx, profile, { xp: q.rewardXp, sparks: q.rewardSparks }));
+    ({ profile } = await applyRewards(tx, profile, { xp: q.rewardXp, coins: q.rewardCoins }));
   }
 
-  await refreshTodayFlame(tx, user, today);
-  const unlocked = await unlockAchievements(tx, profile, now);
+  await refreshTodayRecord(tx, user, today);
+  const unlocked = await unlockBadges(tx, profile, now);
   profile = unlocked.profile;
 
+  const badgeOut = (b: (typeof unlocked.unlocked)[number]) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph });
   return {
     duplicate: false,
     xpAwarded: reward.xpAwarded,
-    sparksAwarded: reward.sparksAwarded,
-    comboMultiplier: reward.comboMultiplier,
-    stageMultiplier: reward.stageMultiplier,
+    coinsAwarded: reward.coinsAwarded,
+    momentumMultiplier: reward.momentumMultiplier,
+    rhythmMultiplier: reward.rhythmMultiplier,
     leveledUp: profile.level > startLevel,
     level: profile.level,
-    questsCompleted: finishedQuests.map((q) => ({ id: q.id, title: q.title, rewardXp: q.rewardXp, rewardSparks: q.rewardSparks })),
-    achievementsUnlocked: unlocked.unlocked.map((a) => ({ key: a.key, name: a.name, rewardSparks: a.rewardSparks })),
+    traitGains: trait.gains,
+    traitCoins: trait.coins,
+    questsCompleted: finishedQuests.map((q) => ({ id: q.id, title: q.title, rewardXp: q.rewardXp, rewardCoins: q.rewardCoins })),
+    badgesUnlocked: [...trait.badges, ...unlocked.unlocked].map(badgeOut),
   };
 }
 
-/** Records a habit or task completion and pays out XP, Sparks, quests and achievements atomically. */
+/** Records a habit or task completion and pays out XP (overall and per trait), coins, quests and badges atomically. */
 export async function recordCompletion(db: Db, userId: string, input: RecordCompletionInput, now = new Date()) {
   await ensureDayReady(db, userId, now);
   try {
@@ -265,7 +275,7 @@ export async function recordCompletion(db: Db, userId: string, input: RecordComp
   }
 }
 
-/** Reverts today's completion of a habit or task, taking back its XP and Sparks. */
+/** Reverts today's completion of a habit or task, taking back its XP (overall and per trait) and coins. */
 export async function undoCompletion(db: Db, userId: string, entityType: "habit" | "task", entityId: string, now = new Date()) {
   await ensureDayReady(db, userId, now);
   return db.transaction(async (tx) => {
@@ -283,11 +293,9 @@ export async function undoCompletion(db: Db, userId: string, entityType: "habit"
     if (!log) throw new ServiceError("not_found", "Nothing to undo today");
 
     await tx.delete(completionLogs).where(eq(completionLogs.id, log.id));
-    ({ profile } = await applyRewards(tx, profile, {
-      xp: -log.xpAwarded,
-      sparks: -log.sparksAwarded,
-      attribute: log.attributeTag as AttributeTag,
-    }));
+    const negative: TraitXp = Object.fromEntries(Object.entries(log.traitXp).map(([k, v]) => [k, -(v ?? 0)]));
+    await applyTraitXp(tx, userId, today, negative, now);
+    ({ profile } = await applyRewards(tx, profile, { xp: -log.xpAwarded, coins: -log.coinsAwarded }));
 
     if (entityType === "task") {
       await tx
@@ -309,12 +317,12 @@ export async function undoCompletion(db: Db, userId: string, entityType: "habit"
       tx,
       userId,
       today,
-      { entityType, attribute: log.attributeTag as AttributeTag, isMit: log.isMit },
+      { entityType, traits: log.traits, isMit: log.isMit },
       -1,
       now,
     );
-    await refreshTodayFlame(tx, user, today);
-    return { xpRemoved: log.xpAwarded, sparksRemoved: log.sparksAwarded, level: profile.level };
+    await refreshTodayRecord(tx, user, today);
+    return { xpRemoved: log.xpAwarded, coinsRemoved: log.coinsAwarded, level: profile.level };
   });
 }
 
@@ -351,7 +359,7 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
     completion = await recordCompletion(
       db,
       userId,
-      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today), isStokeFallback: false },
+      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today), isMinimum: false },
       now,
     );
   }

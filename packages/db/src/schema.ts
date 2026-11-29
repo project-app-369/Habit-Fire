@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { AttributeXp, QuestMetric, Subtask } from "@habit-fire/core";
+import type { QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -46,15 +46,12 @@ export const playerProfiles = pgTable("player_profiles", {
     .references(() => users.id, { onDelete: "cascade" }),
   totalXp: integer("total_xp").notNull().default(0),
   level: integer("level").notNull().default(1),
-  sparksBalance: integer("sparks_balance").notNull().default(0),
+  coins: integer("coins").notNull().default(0),
   currentStreak: integer("current_streak").notNull().default(0),
   longestStreak: integer("longest_streak").notNull().default(0),
   streakShields: integer("streak_shields").notNull().default(1),
-  activeFlameSkin: text("active_flame_skin").notNull().default("classic_ember"),
-  attributeXp: jsonb("attribute_xp")
-    .$type<AttributeXp>()
-    .notNull()
-    .default({ vitality: 0, focus: 0, craft: 0, mind: 0 }),
+  /** Background pattern drawn over the trait gradient (shop item key). */
+  activePattern: text("active_pattern").notNull().default("plain"),
   /** Last logical date whose streak outcome has been settled. */
   lastSettledDate: date("last_settled_date"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -66,7 +63,7 @@ export const projects = pgTable("projects", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  colorHex: text("color_hex").notNull().default("#FF6B2C"),
+  colorHex: text("color_hex").notNull().default("#8B93FF"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -83,9 +80,11 @@ export const habits = pgTable(
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
     targetValue: integer("target_value").notNull().default(1),
-    stokeValue: integer("stoke_value"),
-    difficultyTier: text("difficulty_tier").notNull().default("ember"),
-    attributeTag: text("attribute_tag").notNull().default("focus"),
+    /** Smaller fallback target ("minimum version") that still keeps the streak for half reward. */
+    minimumValue: integer("minimum_value"),
+    effort: text("effort").notNull().default("medium"),
+    /** Personal traits this habit trains (0-3 TraitKeys). */
+    traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
     timeBucket: text("time_bucket").notNull().default("anytime"),
     currentHabitStreak: integer("current_habit_streak").notNull().default(0),
     isArchived: boolean("is_archived").notNull().default(false),
@@ -125,8 +124,9 @@ export const tasks = pgTable(
     icon: text("icon"),
     notes: text("notes"),
     status: text("status").notNull().default("inbox"),
-    difficultyTier: text("difficulty_tier").notNull().default("ember"),
-    attributeTag: text("attribute_tag").notNull().default("craft"),
+    effort: text("effort").notNull().default("medium"),
+    /** Personal traits this task trains (0-3 TraitKeys). */
+    traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
     isMit: boolean("is_mit").notNull().default(false),
     dueAt: timestamp("due_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -183,14 +183,16 @@ export const completionLogs = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     entityType: text("entity_type").notNull(), // "habit" | "task"
     entityId: uuid("entity_id").notNull(),
-    attributeTag: text("attribute_tag").notNull(),
+    /** Traits the item trained at completion time, and the XP each received. */
+    traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
+    traitXp: jsonb("trait_xp").$type<TraitXp>().notNull().default({}),
     isMit: boolean("is_mit").notNull().default(false),
     logicalDate: date("logical_date").notNull(),
     idempotencyKey: uuid("idempotency_key").notNull(),
     xpAwarded: integer("xp_awarded").notNull(),
-    sparksAwarded: integer("sparks_awarded").notNull(),
+    coinsAwarded: integer("coins_awarded").notNull(),
     multiplierApplied: real("multiplier_applied").notNull().default(1.0),
-    isStokeFallback: boolean("is_stoke_fallback").notNull().default(false),
+    isMinimum: boolean("is_minimum").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -202,8 +204,8 @@ export const completionLogs = pgTable(
 );
 
 /** One row per settled (or in-progress) logical day; feeds the streak and heatmap. */
-export const dailyFlames = pgTable(
-  "daily_flames",
+export const dailyRecords = pgTable(
+  "daily_records",
   {
     userId: uuid("user_id")
       .notNull()
@@ -212,8 +214,8 @@ export const dailyFlames = pgTable(
     dueCount: integer("due_count").notNull(),
     completedCount: integer("completed_count").notNull(),
     completionRatio: real("completion_ratio").notNull(),
-    stage: text("stage").notNull(),
-    outcome: text("outcome").notNull(), // lit | shielded | broken | rest
+    rhythm: text("rhythm").notNull(), // none | started | steady | strong | complete
+    outcome: text("outcome").notNull(), // pending | kept | shielded | broken | rest
   },
   (t) => [primaryKey({ columns: [t.userId, t.logicalDate] })],
 );
@@ -225,15 +227,15 @@ export const userQuests = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    questType: text("quest_type").notNull(), // "daily" | "weekly_boss"
-    /** Logical date for daily quests, week-start date for weekly bosses. */
+    questType: text("quest_type").notNull(), // "daily" | "weekly"
+    /** Logical date for daily quests, week-start date for the weekly challenge. */
     periodKey: date("period_key").notNull(),
     title: text("title").notNull(),
     metric: jsonb("metric").$type<QuestMetric>().notNull(),
     targetCount: integer("target_count").notNull(),
     progressCount: integer("progress_count").notNull().default(0),
     rewardXp: integer("reward_xp").notNull(),
-    rewardSparks: integer("reward_sparks").notNull(),
+    rewardCoins: integer("reward_coins").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
@@ -248,15 +250,16 @@ export const inventoryItems = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     itemKey: text("item_key").notNull(),
-    category: text("category").notNull(), // "flame_skin" | "shield" | "soundscape"
+    category: text("category").notNull(), // "pattern" | "shield" | "soundscape"
     quantity: integer("quantity").notNull().default(1),
     acquiredAt: timestamp("acquired_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("inventory_user_item_idx").on(t.userId, t.itemKey)],
 );
 
-export const achievements = pgTable(
-  "achievements",
+/** Badges the user has earned (global milestones and trait evolution badges). */
+export const badges = pgTable(
+  "badges",
   {
     userId: uuid("user_id")
       .notNull()
@@ -265,4 +268,23 @@ export const achievements = pgTable(
     unlockedAt: timestamp("unlocked_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+/** Cumulative XP and evolution tier per personal trait. */
+export const traitProgress = pgTable(
+  "trait_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    trait: text("trait").notNull(),
+    xp: integer("xp").notNull().default(0),
+    /** Evolution tier reached (0 Novice .. 5 Master). Never goes down. */
+    tier: integer("tier").notNull().default(0),
+    /** Highest visible level already paid a level-up reward (stops undo/redo farming). */
+    rewardedLevel: integer("rewarded_level").notNull().default(1),
+    evolvedAt: timestamp("evolved_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.trait] })],
 );

@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { MAX_STREAK_SHIELDS, SHOP_ITEMS, getShopItem } from "@habit-fire/core";
+import { DEFAULT_PATTERN, MAX_STREAK_SHIELDS, SHOP_ITEMS, getShopItem } from "@habit-fire/core";
 import type { Db } from "../client.js";
 import { inventoryItems, playerProfiles } from "../schema.js";
 import { ServiceError } from "./errors.js";
@@ -12,13 +12,13 @@ export async function getShop(db: Db, userId: string) {
   ]);
   const ownedKeys = new Set(owned.map((o) => o.itemKey));
   return {
-    sparksBalance: profile?.sparksBalance ?? 0,
+    coins: profile?.coins ?? 0,
     streakShields: profile?.streakShields ?? 0,
-    activeFlameSkin: profile?.activeFlameSkin ?? "classic_ember",
+    activePattern: profile?.activePattern ?? DEFAULT_PATTERN,
     items: SHOP_ITEMS.map((item) => ({
       ...item,
-      owned: item.consumable ? false : ownedKeys.has(item.key),
-      equipped: item.key === profile?.activeFlameSkin,
+      owned: item.consumable ? false : item.price === 0 || ownedKeys.has(item.key),
+      equipped: item.key === (profile?.activePattern ?? DEFAULT_PATTERN),
     })),
   };
 }
@@ -29,8 +29,8 @@ export async function purchaseItem(db: Db, userId: string, itemKey: string) {
 
   return db.transaction(async (tx) => {
     const profile = await lockProfile(tx, userId);
-    if (profile.sparksBalance < item.price) {
-      throw new ServiceError("insufficient_funds", `Needs ${item.price} Sparks, you have ${profile.sparksBalance}`);
+    if (profile.coins < item.price) {
+      throw new ServiceError("insufficient_funds", `Needs ${item.price} coins, you have ${profile.coins}`);
     }
 
     if (item.category === "shield") {
@@ -40,7 +40,7 @@ export async function purchaseItem(db: Db, userId: string, itemKey: string) {
       await tx
         .update(playerProfiles)
         .set({
-          sparksBalance: profile.sparksBalance - item.price,
+          coins: profile.coins - item.price,
           streakShields: profile.streakShields + 1,
           updatedAt: new Date(),
         })
@@ -53,22 +53,25 @@ export async function purchaseItem(db: Db, userId: string, itemKey: string) {
       await tx.insert(inventoryItems).values({ userId, itemKey, category: item.category });
       await tx
         .update(playerProfiles)
-        .set({ sparksBalance: sql`${playerProfiles.sparksBalance} - ${item.price}`, updatedAt: new Date() })
+        .set({ coins: sql`${playerProfiles.coins} - ${item.price}`, updatedAt: new Date() })
         .where(eq(playerProfiles.userId, userId));
     }
   }).then(() => getShop(db, userId));
 }
 
-export async function equipFlameSkin(db: Db, userId: string, itemKey: string) {
+/** Switches the background pattern drawn over the trait gradient. */
+export async function equipPattern(db: Db, userId: string, itemKey: string) {
   const item = getShopItem(itemKey);
-  if (!item || item.category !== "flame_skin") throw new ServiceError("bad_request", "Not a flame skin");
-  const owned = await db.query.inventoryItems.findFirst({
-    where: and(eq(inventoryItems.userId, userId), eq(inventoryItems.itemKey, itemKey)),
-  });
-  if (!owned) throw new ServiceError("forbidden", "Buy this skin first");
+  if (!item || item.category !== "pattern") throw new ServiceError("bad_request", "Not a background pattern");
+  if (item.price > 0) {
+    const owned = await db.query.inventoryItems.findFirst({
+      where: and(eq(inventoryItems.userId, userId), eq(inventoryItems.itemKey, itemKey)),
+    });
+    if (!owned) throw new ServiceError("forbidden", "Unlock this pattern first");
+  }
   await db
     .update(playerProfiles)
-    .set({ activeFlameSkin: itemKey, updatedAt: new Date() })
+    .set({ activePattern: itemKey, updatedAt: new Date() })
     .where(eq(playerProfiles.userId, userId));
   return getShop(db, userId);
 }

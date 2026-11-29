@@ -12,8 +12,9 @@ import { CoinIcon } from "@/components/art/Coin";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
-import { HEAT, RHYTHM_COLOR } from "@/lib/palette";
+import { RHYTHM_COLOR } from "@/lib/palette";
 import { LanguagePicker } from "@/components/LanguagePicker";
+import { DayHistory } from "@/components/DayHistory";
 import { setAccountUser, useI18n } from "@/lib/i18n";
 
 const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
@@ -121,7 +122,7 @@ export default function ProfilePage() {
             {m.profile.exploreStreaks}
           </Link>
         </h2>
-        <Heatmap days={data.heatmap} />
+        <DayHistory days={data.heatmap} />
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
           {Object.entries(RHYTHM_COLOR).map(([rhythm, color]) => (
             <span key={rhythm} className="flex items-center gap-1">
@@ -214,39 +215,6 @@ function Metric({ label, value, suffix }: { label: string; value: number; suffix
         {suffix && <span className="ml-1 text-xs font-medium text-zinc-500">{suffix}</span>}
       </p>
       <p className="text-xs text-zinc-500">{label}</p>
-    </div>
-  );
-}
-
-function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
-  const { m, fmt } = useI18n();
-  // Pad the start so columns are calendar weeks (Mon..Sun).
-  const first = new Date(`${days[0]!.date}T00:00:00Z`).getUTCDay();
-  const pad = (first + 6) % 7;
-  const cells = [...Array.from({ length: pad }, () => null), ...days];
-  const weeks: (typeof cells)[] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-  return (
-    <div className="grid w-full max-w-md gap-1" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
-      {weeks.map((week, wi) => (
-        <div key={wi} className="grid gap-1">
-          {week.map((d, di) =>
-            d ? (
-              <span
-                key={d.date}
-                style={{
-                  background: d.rhythm ? RHYTHM_COLOR[d.rhythm] : HEAT[0],
-                  animationDelay: `${wi * 25 + di * 6}ms`,
-                }}
-                title={`${fmt.weekdayDate(d.date)}: ${d.rhythm ? m.rhythm.legend[d.rhythm as keyof typeof m.rhythm.legend] : m.profile.noData}${d.outcome === "shielded" ? m.profile.shieldUsedSuffix : ""}`}
-                className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-info" : ""}`}
-              />
-            ) : (
-              <span key={`pad-${di}`} className="aspect-square w-full" />
-            ),
-          )}
-        </div>
-      ))}
     </div>
   );
 }

@@ -10,18 +10,25 @@ import { Segmented } from "@/components/ui/Segmented";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitEmblem } from "@/components/art/TraitIcon";
 import { CoinIcon } from "@/components/art/Coin";
-import { TraitRadar } from "@/components/traits/TraitRadar";
+import { TraitRadar, COMPARE_STYLES, type RadarSeries } from "@/components/traits/TraitRadar";
+import { MonthChips, MonthDeltas, MonthLegend } from "@/components/traits/MonthCompare";
 import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type RadarMode = "recent" | "levels";
+type RadarMode = "months" | "recent" | "levels";
+
+/** XP a trait earned in a month; the running month counts at its projected pace so it compares fairly. */
+function monthXp(p: { xp: number; projected?: number }) {
+  return Math.max(p.xp, p.projected ?? 0);
+}
 
 export default function TraitsPage() {
   const [data, setData] = useState<TraitOverview | null>(null);
-  const [mode, setMode] = useState<RadarMode>("recent");
+  const [mode, setMode] = useState<RadarMode>("months");
+  const [picked, setPicked] = useState<string[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
   const { m, fmt } = useI18n();
@@ -32,15 +39,45 @@ export default function TraitsPage() {
       .catch((err: Error) => toast("error", err.message));
   }, [toast]);
 
-  const radar = useMemo(() => {
+  const months = data?.months ?? [];
+  const currentMonth = months.at(-1) ?? "";
+  // Default comparison: this month against the two before it.
+  const selected = useMemo(() => picked ?? months.slice(-3), [picked, months]);
+  const focusMonth = [...selected].sort().at(-1) ?? currentMonth;
+  const againstMonth = [...selected].sort().at(-2) ?? null;
+
+  /** trait -> month -> XP, with the running month at its projected pace. */
+  const monthValues = useMemo(() => {
+    const out: Record<string, Record<string, number>> = {};
+    for (const t of data?.traits ?? []) out[t.key] = Object.fromEntries(t.months.map((p) => [p.month, monthXp(p)]));
+    return out;
+  }, [data]);
+
+  const radar = useMemo((): RadarSeries[] | null => {
     if (!data) return null;
     if (mode === "levels") {
       const max = Math.max(5, ...data.traits.map((t) => t.level.level));
-      return { current: data.traits.map((t) => t.level.level / max), previous: undefined };
+      return [{ key: "levels", values: data.traits.map((t) => t.level.level / max), main: true }];
     }
-    const max = Math.max(1, ...data.traits.flatMap((t) => [t.trend.last30, t.trend.prev30]));
-    return { current: data.traits.map((t) => t.trend.last30 / max), previous: data.traits.map((t) => t.trend.prev30 / max) };
-  }, [data, mode]);
+    if (mode === "recent") {
+      const max = Math.max(1, ...data.traits.flatMap((t) => [t.trend.last30, t.trend.prev30]));
+      return [
+        { key: "prev30", values: data.traits.map((t) => t.trend.prev30 / max), ...COMPARE_STYLES[1] },
+        { key: "last30", values: data.traits.map((t) => t.trend.last30 / max), main: true },
+      ];
+    }
+    // Square-root scale: one big trait no longer squashes the others into the centre.
+    const max = Math.max(1, ...data.traits.flatMap((t) => selected.map((mo) => monthValues[t.key]?.[mo] ?? 0)));
+    const scale = (v: number) => Math.sqrt(v / max);
+    const newestFirst = [...selected].sort().reverse();
+    return newestFirst
+      .map((mo, i): RadarSeries => ({
+        key: mo,
+        values: data.traits.map((t) => scale(monthValues[t.key]?.[mo] ?? 0)),
+        ...(i === 0 ? { main: true } : COMPARE_STYLES[Math.min(i - 1, COMPARE_STYLES.length - 1)]),
+      }))
+      .reverse();
+  }, [data, mode, selected, monthValues]);
 
   if (!data || !radar) {
     return (
@@ -85,20 +122,26 @@ export default function TraitsPage() {
               </div>
               <TrendBadge trend={data.overall} />
             </div>
-            <TraitRadar current={radar.current} previous={radar.previous} highlight={open} onSelect={(k) => setOpen(k)} />
+            <TraitRadar series={radar} highlight={open} onSelect={(k) => setOpen(k)} />
+            {mode === "months" && <MonthLegend selected={selected} current={currentMonth} />}
             <Segmented
               ariaLabel={m.traitsPage.radarView}
               size="sm"
               className="w-full"
               value={mode}
               options={[
+                { value: "months", label: m.traitsPage.byMonth },
                 { value: "recent", label: m.traitsPage.last30 },
                 { value: "levels", label: m.traitsPage.levels },
               ]}
               onChange={setMode}
             />
-            <p className="text-center text-[11px] text-zinc-500">{mode === "recent" ? m.traitsPage.recentNote : m.traitsPage.levelsNote}</p>
-            {(rising.length > 0 || easing.length > 0) && (
+            {mode === "months" && <MonthChips months={months} selected={selected} current={currentMonth} onChange={setPicked} />}
+            <p className="text-center text-[11px] text-zinc-500">
+              {mode === "months" ? m.traitsPage.monthsNote : mode === "recent" ? m.traitsPage.recentNote : m.traitsPage.levelsNote}
+            </p>
+            {mode === "months" && againstMonth && <MonthDeltas focus={focusMonth} against={againstMonth} values={monthValues} />}
+            {mode !== "months" && (rising.length > 0 || easing.length > 0) && (
               <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
                 {rising.length > 0 && (
                   <p className="text-zinc-300">
@@ -235,9 +278,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                   {t.evidence.returns > 0 && <span className="text-xs text-zinc-500">{m.traitsPage.cameBack(t.evidence.returns)}</span>}
                   {t.evidence.minimumCompletions > 0 && (
                     <span className="text-xs text-zinc-500">{m.traitsPage.minimumKept(t.evidence.minimumCompletions)}</span>
-                  )}
-                  {t.evidence.minimumCompletions > 0 && (
-                    <span className="text-xs text-zinc-500"> · {t.evidence.minimumCompletions} minimum days kept it alive</span>
                   )}
                 </p>
                 <ul className="mt-1.5 grid gap-1">

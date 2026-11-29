@@ -8,6 +8,7 @@ import {
   questTrait,
   tierDef,
   TRAIT_KEYS,
+  weekStartOf,
 } from "@habit-fire/core";
 import type { Db } from "../client.js";
 import { badges, completionLogs, dailyRecords, habitDayProgress, habits, tasks } from "../schema.js";
@@ -172,10 +173,13 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   };
 }
 
-/** Profile: personal level, lifetime stats, badges and an 84-day history of day rhythms. */
+/** Weeks of day history on the profile: a full year, so the grid can fill wide screens. */
+export const HISTORY_WEEKS = 53;
+
+/** Profile: personal level, lifetime stats, badges and a year of day rhythms (whole Mon..Sun weeks). */
 export async function getProfile(db: Db, userId: string, now = new Date()) {
   const { user, profile, today } = await ensureDayReady(db, userId, now);
-  const from = addDays(today, -83);
+  const from = addDays(weekStartOf(today), -(HISTORY_WEEKS - 1) * 7);
   const [records, owned, stats, traits] = await Promise.all([
     db.query.dailyRecords.findMany({
       where: and(eq(dailyRecords.userId, userId), gte(dailyRecords.logicalDate, from)),

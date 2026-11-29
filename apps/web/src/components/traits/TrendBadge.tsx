@@ -8,8 +8,8 @@ export interface Trend {
   change: number | null;
 }
 
-/** 30-day trend vs the 30 days before: arrow, word and percentage. */
-export function TrendBadge({ trend, compact = false }: { trend: Trend; compact?: boolean }) {
+/** Trend arrow, word and percentage (by default the last 30 days vs the 30 days before). */
+export function TrendBadge({ trend, compact = false, title }: { trend: Trend; compact?: boolean; title?: string }) {
   const m = useT();
   const label = (m.trend as Record<string, string>)[trend.direction] ?? trend.direction;
   const Icon =
@@ -24,7 +24,7 @@ export function TrendBadge({ trend, compact = false }: { trend: Trend; compact?:
             : Minus;
   const pct = trend.change != null && trend.direction !== "flat" ? `${trend.change > 0 ? "+" : ""}${Math.round(trend.change * 100)}%` : null;
   return (
-    <span className={`trend trend-${trend.direction}`} title={m.trend.tooltip}>
+    <span className={`trend trend-${trend.direction}`} title={title ?? m.trend.tooltip}>
       <Icon className="h-3.5 w-3.5" />
       {!compact && <span>{label}</span>}
       {pct && <span className="tabular-nums">{pct}</span>}

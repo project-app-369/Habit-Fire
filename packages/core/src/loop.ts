@@ -38,8 +38,9 @@ export function loopStage(key: LoopStage): LoopStageDef {
 
 // ---------------------------------------------------------------- chapters
 
-export type ChapterGoalKind = "trait_level" | "trait_tier" | "completions";
-export const CHAPTER_GOAL_KINDS: readonly ChapterGoalKind[] = ["trait_level", "trait_tier", "completions"];
+/** "criteria": the chapter is done when every one of its criteria is met (see chapters.ts). */
+export type ChapterGoalKind = "trait_level" | "trait_tier" | "completions" | "criteria";
+export const CHAPTER_GOAL_KINDS: readonly ChapterGoalKind[] = ["trait_level", "trait_tier", "completions", "criteria"];
 export const MAX_FOCUS_TRAITS = 3;
 /** Coins paid once when a chapter is completed with a review. */
 export const CHAPTER_REWARD_COINS = 150;
@@ -65,6 +66,7 @@ export function chapterProgress(p: { goalKind: ChapterGoalKind; goalTarget: numb
 export function describeGoal(goalKind: ChapterGoalKind, target: number, traitShort?: string): string {
   if (goalKind === "trait_level") return `${traitShort ?? "Trait"} level ${target}`;
   if (goalKind === "trait_tier") return `${traitShort ?? "Trait"} tier ${target}`;
+  if (goalKind === "criteria") return `${target} criteria`;
   return `${target} completions`;
 }
 

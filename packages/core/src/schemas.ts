@@ -3,6 +3,7 @@ import { isValidFrequencyRule } from "./calendar.js";
 import { REPEAT_RULES } from "./tasks.js";
 import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
 import { LOCALES } from "./i18n/index.js";
+import { CRITERION_KINDS, MAX_CRITERIA, clampTarget, type CriterionKind } from "./chapters.js";
 
 export const effortSchema = z.enum(["easy", "medium", "hard", "intense"]);
 export const traitKeySchema = z.enum(TRAIT_KEYS);
@@ -226,9 +227,28 @@ export const createInspirationSchema = z
   })
   .refine((v) => v.kind !== "image" || v.imageUrl, { message: "Add an image link", path: ["imageUrl"] });
 
-export const chapterGoalKindSchema = z.enum(["trait_level", "trait_tier", "completions"]);
+export const chapterGoalKindSchema = z.enum(["trait_level", "trait_tier", "completions", "criteria"]);
+export const chapterCriterionSchema = z
+  .object({
+    id: z.string().trim().min(1).max(40),
+    kind: z.enum(CRITERION_KINDS as [CriterionKind, ...CriterionKind[]]),
+    target: z.number().int().min(1).max(1500),
+    label: z.string().trim().max(160).optional(),
+    done: z.boolean().optional(),
+  })
+  .transform((c) => ({ ...c, target: clampTarget(c.kind, c.target) }))
+  .refine((c) => c.kind !== "free" || (c.label ?? "").length > 0, { message: "Write the criterion", path: ["label"] });
+const criteriaListSchema = z
+  .array(chapterCriterionSchema)
+  .max(MAX_CRITERIA)
+  .refine((list) => new Set(list.map((c) => c.id)).size === list.length, { message: "Duplicate criterion" });
+const answerField = (max: number) => z.string().trim().max(max).default("");
 const chapterFields = {
   title: z.string().trim().min(1).max(120),
+  /** Who I am now. */
+  selfNow: answerField(400),
+  /** What I want. */
+  want: answerField(400),
   identity: z.string().trim().max(240).default(""),
   why: z.string().trim().max(400).default(""),
   /** Empty = every check-in counts toward a completions goal (the focus edition never asks for traits). */
@@ -239,15 +259,30 @@ const chapterFields = {
     .transform((list) => Array.from(new Set(list))),
   goalKind: chapterGoalKindSchema,
   goalTrait: traitKeySchema.nullable().default(null),
-  goalTarget: z.number().int().min(1).max(1000),
+  goalTarget: z.number().int().min(1).max(1000).default(1),
   dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  /** Prefilled chapter this one started from (null = written by the user). */
+  templateKey: z.enum(["foundation", "tiny", "system", "deep", "grit"]).nullable().default(null),
+  lengthDays: z.number().int().min(1).max(365).nullable().default(null),
+  criteria: criteriaListSchema.default([]),
 };
 export const createChapterSchema = z
   .object(chapterFields)
-  .refine((v) => v.goalKind === "completions" || v.goalTrait, { message: "Pick the trait for this goal", path: ["goalTrait"] })
+  .refine((v) => v.goalKind !== "criteria" || v.criteria.length > 0, { message: "Add at least one criterion", path: ["criteria"] })
+  .refine((v) => v.goalKind === "completions" || v.goalKind === "criteria" || v.goalTrait, { message: "Pick the trait for this goal", path: ["goalTrait"] })
   .refine((v) => v.goalKind !== "trait_tier" || v.goalTarget <= 5, { message: "Tiers go up to 5", path: ["goalTarget"] });
 export const updateChapterSchema = z
-  .object({ title: chapterFields.title, identity: z.string().trim().max(240), why: z.string().trim().max(400), dueOn: chapterFields.dueOn })
+  .object({
+    title: chapterFields.title,
+    selfNow: z.string().trim().max(400),
+    want: z.string().trim().max(400),
+    identity: z.string().trim().max(240),
+    why: z.string().trim().max(400),
+    dueOn: chapterFields.dueOn,
+    lengthDays: z.number().int().min(1).max(365),
+    reflection: z.string().trim().max(2000),
+    criteria: criteriaListSchema.refine((l) => l.length > 0, { message: "Add at least one criterion" }),
+  })
   .partial();
 export const completeChapterSchema = z.object({
   wentWell: z.string().trim().max(1000).default(""),

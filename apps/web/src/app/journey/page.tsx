@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { stageName, type LoopStage } from "@habit-fire/core";
-import { Check, Plus, Quote, X } from "lucide-react";
+import { Check, Plus, Quote } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { TimerRing } from "@/components/focus/FocusDock";
 import { LoopRing } from "@/components/loop/LoopRing";
 import { KeepSpark, liteMilestone } from "@/components/lite/JourneyLoop";
 import { useToast } from "@/components/Toasts";
+import { ChapterSetup } from "@/components/chapters/ChapterSetup";
+import { ChapterPlanPanel, useChapterTitle } from "@/components/chapters/ChapterPlanPanel";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { api, type ChapterData, type JourneyData } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -15,8 +17,8 @@ import { useDailyQuote } from "@/lib/quote";
 
 /**
  * Journey, focus edition: the growth loop's seven stages (forward only, one lap per chapter), the
- * one chapter you are in (a name, a number of check-ins, an optional deadline), what has added up
- * so far, and the chapters behind you. No traits, rewards or reviews.
+ * chapter you are in (chapters 1-5 prefilled with criteria, your own from 6), what has added up
+ * so far, and the chapters behind you. No traits or rewards.
  */
 export default function JourneyPage() {
   const [data, setData] = useState<JourneyData | null>(null);
@@ -54,7 +56,8 @@ export default function JourneyPage() {
           {data.chapter ? (
             <Chapter chapter={data.chapter} onChanged={load} />
           ) : creating ? (
-            <NewChapter
+            <ChapterSetup
+              plan={data.plan}
               onCancel={() => setCreating(false)}
               onCreated={() => {
                 setCreating(false);
@@ -62,7 +65,7 @@ export default function JourneyPage() {
               }}
             />
           ) : (
-            <Empty onStart={() => setCreating(true)} />
+            <Empty plan={data.plan} onStart={() => setCreating(true)} />
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
@@ -82,12 +85,13 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const pct = Math.round(ch.progress.ratio * 100);
+  const titleOf = useChapterTitle();
 
   async function finish() {
     setBusy(true);
     try {
       await api(`/api/chapters/${ch.id}/complete`, { body: {} });
-      celebrate({ kind: "chapter", title: ch.title, colors: ["#3d7bff"] });
+      celebrate({ kind: "chapter", title: titleOf(ch), colors: ["#3d7bff"] });
       toast("achievement", j.finished);
       onChanged();
     } catch (err) {
@@ -112,16 +116,17 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
   }
 
   return (
-    <section className="card flex items-center gap-4 p-4">
+    <section className="card flex flex-col gap-4 p-4">
+      <div className="flex items-center gap-4">
       <TimerRing size={96} stroke={8} progress={ch.progress.ratio} phase="focus">
         <span className="font-display text-xl font-bold tabular-nums text-zinc-50">{pct}%</span>
       </TimerRing>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-          {j.chapter} · {j.day(ch.daysIn)}
+          {m.chapterPlan.chapterN(ch.number)} · {j.day(ch.daysIn)}
           {ch.daysLeft != null && <span className="text-zinc-500"> · {ch.daysLeft >= 0 ? j.left(ch.daysLeft) : j.over(-ch.daysLeft)}</span>}
         </span>
-        <h2 className="truncate font-display text-lg font-bold leading-snug text-zinc-50">{ch.title}</h2>
+        <h2 className="truncate font-display text-lg font-bold leading-snug text-zinc-50">{titleOf(ch)}</h2>
         <span className="text-sm font-medium tabular-nums text-zinc-500">
           {ch.progress.value}/{ch.progress.target}
         </span>
@@ -135,6 +140,8 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
           </button>
         )}
       </div>
+      </div>
+      <ChapterPlanPanel chapter={ch} onChanged={onChanged} />
     </section>
   );
 }
@@ -176,75 +183,18 @@ function Loop({ data, onChanged }: { data: JourneyData; onChanged: () => void })
   );
 }
 
-function Empty({ onStart }: { onStart: () => void }) {
+function Empty({ plan, onStart }: { plan: JourneyData["plan"]; onStart: () => void }) {
   const { m } = useI18n();
+  const tpl = plan.template ? m.chapterPlan.templates[plan.template.key] : null;
   return (
     <section className="card flex flex-col items-center gap-3 px-4 py-5 text-center">
-      <p className="text-sm text-zinc-500">{m.lite.journey.empty}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">{m.chapterPlan.chapterN(plan.nextNumber)}</p>
+      {tpl ? <p className="font-display text-lg font-bold text-zinc-50">{tpl.title}</p> : null}
+      <p className="text-sm text-zinc-500">{tpl ? tpl.blurb : m.chapterPlan.ownRequired}</p>
       <button type="button" className="btn btn-primary" onClick={onStart}>
         <Plus className="h-4 w-4" /> {m.lite.journey.newChapter}
       </button>
     </section>
-  );
-}
-
-const TARGETS = [10, 20, 30, 50, 100];
-const WEEKS = [0, 2, 4, 8];
-
-function NewChapter({ onCancel, onCreated }: { onCancel: () => void; onCreated: () => void }) {
-  const { m } = useI18n();
-  const j = m.lite.journey;
-  const toast = useToast();
-  const [title, setTitle] = useState("");
-  const [target, setTarget] = useState(30);
-  const [weeks, setWeeks] = useState(4);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const dueOn = weeks ? new Date(Date.now() + weeks * 7 * 86_400_000).toISOString().slice(0, 10) : null;
-      await api("/api/chapters", { body: { title, focusTraits: [], goalKind: "completions", goalTarget: target, dueOn } });
-      toast("info", j.started);
-      onCreated();
-    } catch (err) {
-      toast("error", (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="card flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold text-zinc-50">{j.newChapter}</h2>
-        <button type="button" className="icon-btn h-8 w-8" onClick={onCancel} aria-label={m.common.close}>
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <input className="input" placeholder={j.namePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} autoFocus />
-      <Choice label={j.goal} value={target} options={TARGETS.map((n) => ({ value: n, label: String(n) }))} onChange={setTarget} />
-      <Choice label={j.deadline} value={weeks} options={WEEKS.map((n) => ({ value: n, label: n ? j.weeks(n) : j.noDeadline }))} onChange={setWeeks} />
-      <button className="btn btn-primary self-start" disabled={busy || !title.trim()}>
-        {j.start}
-      </button>
-    </form>
-  );
-}
-
-function Choice({ label, value, options, onChange }: { label: string; value: number; options: { value: number; label: string }[]; onChange: (v: number) => void }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="meta">{label}</span>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
-        {options.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className="chip-soft px-3 tabular-nums" data-on={value === o.value} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -283,6 +233,7 @@ function AddedUp({ data }: { data: JourneyData }) {
 
 function Past({ chapters }: { chapters: ChapterData[] }) {
   const { m, fmt } = useI18n();
+  const titleOf = useChapterTitle();
   return (
     <section className="flex flex-col gap-2">
       <h2 className="eyebrow px-1">{m.lite.journey.past}</h2>
@@ -290,7 +241,7 @@ function Past({ chapters }: { chapters: ChapterData[] }) {
         {chapters.map((c) => (
           <li key={c.id} className="flex items-center gap-3 px-4 py-3">
             <Check className="h-4 w-4 shrink-0 text-accent" />
-            <span className="min-w-0 flex-1 truncate font-medium text-zinc-100">{c.title}</span>
+            <span className="min-w-0 flex-1 truncate font-medium text-zinc-100">{titleOf(c)}</span>
             <span className="shrink-0 text-xs tabular-nums text-zinc-500">{c.completedOn ? fmt.dayMonth(c.completedOn) : `${c.daysIn}d`}</span>
           </li>
         ))}

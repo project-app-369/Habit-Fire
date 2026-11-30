@@ -495,8 +495,6 @@ export const en = {
   },
 
   today: {
-    details: "Details",
-    minimal: "Minimal",
     doneOf: (done: number, due: number) => `${done} / ${due} done`,
     doneOfShort: (done: number, due: number) => `${done}/${due} done`,
     dayStreak: (n: number) => `${n} day streak`,

@@ -46,7 +46,6 @@ export type PublicUser = {
   displayName: string;
   timezone: string;
   dayResetHour: number;
-  minimalistMode: boolean;
   locale: string | null;
 };
 
@@ -57,7 +56,6 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     displayName: u.displayName,
     timezone: u.timezone,
     dayResetHour: u.dayResetHour,
-    minimalistMode: u.minimalistMode,
     locale: u.locale,
   };
 }

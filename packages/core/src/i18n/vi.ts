@@ -482,8 +482,6 @@ export const vi: Messages = {
   },
 
   today: {
-    details: "Chi tiết",
-    minimal: "Tối giản",
     doneOf: (done, due) => `Xong ${done} / ${due}`,
     doneOfShort: (done, due) => `Xong ${done}/${due}`,
     dayStreak: (n) => `Chuỗi ${n} ngày`,

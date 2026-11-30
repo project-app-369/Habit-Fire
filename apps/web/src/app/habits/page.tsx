@@ -44,7 +44,7 @@ function readView(): { layout: Layout; period: Period } {
 }
 
 /**
- * Habits, laid out like the Minimalism edition with more detail: Week / Month / Year chips and a
+ * Habits page: Week / Month / Year chips and a
  * cards / grid / list switch on top, a period stepper, and each habit with its days as dots.
  * Tapping a habit opens its detail page; only the tick (or the value pill) records anything.
  * The round button at the bottom right adds a habit.

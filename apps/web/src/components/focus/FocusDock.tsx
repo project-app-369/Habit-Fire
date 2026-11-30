@@ -3,11 +3,14 @@
 import { useEffect } from "react";
 import { ChevronDown, Coffee, Pause, Play, SkipForward, Square, Timer } from "lucide-react";
 import { PomodoroRow } from "@/components/ui/PomodoroIcon";
+import { MAX_BREAK_MINUTES, MIN_BREAK_MINUTES } from "@habit-fire/core";
 import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
+/** Break lengths offered in the timer and in Settings. */
+export const BREAK_OPTIONS = numberOptions(numberRange(MIN_BREAK_MINUTES, MAX_BREAK_MINUTES));
 
 export function clock(sec: number) {
   const m = Math.floor(sec / 60);
@@ -156,6 +159,23 @@ export function FocusDock() {
                 options={numberOptions(numberRange(5, 120, 5, [Math.round(timer.plannedSec / 60)]))}
                 onChange={(m) => f.setMinutes(m)}
               />
+            )}
+
+            {(ready || timer.phase === "short") && (
+              <div className="flex w-full max-w-xs flex-col items-center gap-1">
+                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                  <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {m.focus.breakLength}
+                </span>
+                <WheelPicker
+                  orientation="horizontal"
+                  ariaLabel={m.focus.breakLength}
+                  unit={m.common.min}
+                  className="w-full"
+                  value={f.breakMinutes}
+                  options={BREAK_OPTIONS}
+                  onChange={(v) => f.setBreakMinutes(v)}
+                />
+              </div>
             )}
 
             <div className="flex items-center gap-4">

@@ -47,6 +47,7 @@ export type PublicUser = {
   timezone: string;
   dayResetHour: number;
   locale: string | null;
+  breakMinutes: number;
 };
 
 export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
@@ -57,6 +58,7 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     timezone: u.timezone,
     dayResetHour: u.dayResetHour,
     locale: u.locale,
+    breakMinutes: u.breakMinutes,
   };
 }
 

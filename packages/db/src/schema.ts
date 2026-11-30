@@ -24,6 +24,8 @@ export const users = pgTable("users", {
   dayResetHour: integer("day_reset_hour").notNull().default(4),
   /** Interface language ("vi", "en"). Null = follow the browser or device. */
   locale: text("locale"),
+  /** Break after each pomodoro, in minutes. */
+  breakMinutes: integer("break_minutes").notNull().default(5),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

@@ -1520,7 +1520,7 @@ body[data-focus-dock] .layout-fab {
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem);
 }
 
-/* ================= Habits page (aligned with Minimalism): period chips, layout switch, dot maps ================= */
+/* ================= Habits page: period chips, layout switch, dot maps ================= */
 /* Each habit carries its colour as --hc; text and filled marks use a theme-tuned shade of it. */
 [style*="--hc"] {
   --hc-ink: color-mix(in srgb, var(--hc) 85%, #fff);

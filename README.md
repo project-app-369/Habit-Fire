@@ -123,7 +123,7 @@ All endpoints are under `/api`, return JSON, and accept either the `hf_session` 
 | `GET /profile` | Level, traits, stats, badges, 84-day day history |
 | `GET /traits` | Trait overview: levels, tiers, gates, weekly streaks, 6 months of XP, trends, what trains each trait |
 | `GET /appearance` | Background colours, accent, intensity and pattern |
-| `PATCH /settings` | Name, timezone, day reset hour, minimalist mode |
+| `PATCH /settings` | Name, timezone, day reset hour, language |
 | `GET/POST /habits`, `PATCH/DELETE /habits/:id`, `POST /habits/:id/progress` | Habits, counter/duration progress |
 | `GET/POST /tasks`, `PATCH/DELETE /tasks/:id`, `POST /tasks/:id/rekindle` | Tasks |
 | `GET/POST /projects`, `DELETE /projects/:id` | Projects |

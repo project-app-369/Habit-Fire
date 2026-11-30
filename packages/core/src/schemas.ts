@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidFrequencyRule } from "./calendar.js";
-import { REPEAT_RULES } from "./tasks.js";
+import { MAX_BREAK_MINUTES, MIN_BREAK_MINUTES, REPEAT_RULES } from "./tasks.js";
 import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
 import { LOCALES } from "./i18n/index.js";
 import { CRITERION_KINDS, MAX_CRITERIA, clampTarget, type CriterionKind } from "./chapters.js";
@@ -229,6 +229,8 @@ export const updateSettingsSchema = z
     dayResetHour: z.number().int().min(0).max(23),
     minimalistMode: z.boolean(),
     locale: z.enum(LOCALES).nullable(),
+    /** Pomodoro break length in minutes (default 5). */
+    breakMinutes: z.number().int().min(MIN_BREAK_MINUTES).max(MAX_BREAK_MINUTES),
   })
   .partial();
 

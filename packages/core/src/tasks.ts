@@ -15,10 +15,20 @@ export const REPEAT_LABELS: Record<RepeatRule, string> = {
 };
 
 export const DEFAULT_POMODORO_MINUTES = 25;
-export const SHORT_BREAK_MINUTES = 5;
+/** Break after each finished pomodoro unless the user picked another length (users.break_minutes). */
+export const DEFAULT_BREAK_MINUTES = 5;
+export const SHORT_BREAK_MINUTES = DEFAULT_BREAK_MINUTES;
+export const MIN_BREAK_MINUTES = 1;
+export const MAX_BREAK_MINUTES = 30;
 export const LONG_BREAK_MINUTES = 15;
 /** A long break follows every Nth finished pomodoro. */
 export const LONG_BREAK_EVERY = 4;
+
+/** Length of the break that follows pomodoro number `cycle` (1-based): every 4th is long, never shorter than the chosen break. */
+export function breakMinutesAfter(cycle: number, breakMinutes: number = DEFAULT_BREAK_MINUTES): { long: boolean; minutes: number } {
+  const long = cycle > 0 && cycle % LONG_BREAK_EVERY === 0;
+  return { long, minutes: long ? Math.max(LONG_BREAK_MINUTES, breakMinutes) : breakMinutes };
+}
 
 export interface Subtask {
   id: string;

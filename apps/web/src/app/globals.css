@@ -6,6 +6,7 @@
   --surface: #151a22;
   --line: #262c38;
   --text: #eef0f4;
+  --ink: 255 255 255; /* rgb triplet for faint overlays: white on dark, black on light */
   --coin: #f2c75c;
   --info: #7dd3fc;
   --accent: #8b93ff; /* dominant trait colour */
@@ -255,7 +256,7 @@ html {
 .skeleton {
   border-radius: 0.75rem;
   border: 1px solid var(--line);
-  background: linear-gradient(90deg, var(--surface) 0%, #1d232e 50%, var(--surface) 100%);
+  background: linear-gradient(90deg, var(--surface) 0%, color-mix(in srgb, var(--surface), var(--text) 6%) 50%, var(--surface) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
@@ -268,7 +269,7 @@ html {
 }
 .lift:hover {
   transform: translateY(-2px);
-  border-color: #3a3e4f;
+  border-color: var(--color-zinc-700);
   box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6);
 }
 
@@ -325,7 +326,7 @@ body::before {
   padding: 0.5rem 0.75rem;
   /* 16px on phones stops iOS Safari from zooming into a focused field. */
   font-size: 1rem;
-  color: #f4f4f5;
+  color: var(--color-zinc-100);
   outline: none;
 }
 .input:focus {
@@ -394,10 +395,10 @@ body::before {
 .btn-ghost {
   border: 1px solid var(--line);
   background: var(--surface);
-  color: #d4d4d8;
+  color: var(--color-zinc-300);
 }
 .btn-ghost:hover:not(:disabled) {
-  border-color: #52525b;
+  border-color: var(--color-zinc-600);
 }
 }
 
@@ -445,7 +446,7 @@ body::before {
   border-radius: 9999px;
   border: 1px solid var(--line);
   background: color-mix(in oklab, var(--accent) 22%, var(--surface));
-  color: #fafafa;
+  color: var(--color-zinc-50);
   font-family: var(--font-display);
   font-size: 0.875rem;
   font-weight: 700;
@@ -485,7 +486,7 @@ body::before {
   border-radius: 0.5rem;
   border: 1px solid var(--line);
   background: var(--surface);
-  color: #d4d4d8;
+  color: var(--color-zinc-300);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.3;
@@ -502,7 +503,7 @@ body::before {
   flex-shrink: 0;
 }
 button.shell-action:hover {
-  border-color: #52525b;
+  border-color: var(--color-zinc-600);
 }
 button.shell-action:active {
   transform: scale(0.96);
@@ -515,6 +516,26 @@ button.shell-action:active {
 button.shell-action-primary:hover {
   border-color: color-mix(in srgb, var(--accent) 85%, white);
   background: color-mix(in srgb, var(--accent) 85%, white);
+}
+/* Icon-only header button (theme switch): a square, like the avatar. */
+.shell-icon,
+.shell-icon:has(svg) {
+  width: 2.5rem;
+  padding-inline: 0;
+}
+/* Coin balance in the top bar: no box, just the coin and the number. */
+.shell-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 2.5rem;
+  padding-inline: 0.25rem;
+  color: var(--coin);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  cursor: default;
 }
 .shell-stat {
   color: var(--coin);
@@ -546,7 +567,7 @@ button.shell-action-primary:hover {
   padding: 0.25rem 0.5rem;
   border-radius: 0.5rem;
   border: 1px solid var(--line);
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.3;
@@ -564,7 +585,7 @@ button.shell-action-primary:hover {
   }
 }
 .subnav-chip:hover {
-  color: #e4e4e7;
+  color: var(--color-zinc-200);
 }
 .subnav-chip-active,
 .subnav-chip-active:hover {
@@ -729,7 +750,7 @@ body[data-focus-dock] main {
   gap: 0.3rem;
   height: 3.75rem;
   border-radius: 0.75rem;
-  color: #8b8b95;
+  color: var(--color-zinc-500);
   font-size: 0.6875rem;
   font-weight: 500;
   line-height: 1.3;
@@ -739,8 +760,8 @@ body[data-focus-dock] main {
     transform 0.2s var(--ease-out);
 }
 .side-link:hover {
-  color: #e4e4e7;
-  background: rgb(255 255 255 / 0.035);
+  color: var(--color-zinc-200);
+  background: rgb(var(--ink) / 0.035);
 }
 .side-link:active {
   transform: scale(0.96);
@@ -844,7 +865,7 @@ body[data-focus-dock] main {
     justify-content: center;
     border-radius: 0.3rem;
     border: 1px solid var(--line);
-    color: #52525b;
+    color: var(--color-zinc-600);
     font-family: var(--font-display);
     font-size: 0.6875rem;
     opacity: 0;
@@ -916,7 +937,7 @@ body[data-focus-dock] main {
   font-size: 0.8125rem;
   line-height: 1.3;
   text-align: center;
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
   overflow-wrap: break-word;
   hyphens: auto;
   touch-action: manipulation;
@@ -931,8 +952,8 @@ body[data-focus-dock] main {
   font-size: 0.75rem;
 }
 .seg-btn:hover {
-  color: #f4f4f5;
-  background: rgb(255 255 255 / 0.04);
+  color: var(--color-zinc-100);
+  background: rgb(var(--ink) / 0.04);
 }
 .seg-btn:active {
   transform: scale(0.95);
@@ -1030,14 +1051,14 @@ body[data-focus-dock] main {
   scroll-snap-align: center;
   font-variant-numeric: tabular-nums;
   font-size: 1rem;
-  color: #71717a;
+  color: var(--color-zinc-500);
   backface-visibility: hidden;
   will-change: transform, opacity;
   transition: color 0.15s;
   cursor: pointer;
 }
 .wheel-item[data-center] {
-  color: #fafafa;
+  color: var(--color-zinc-50);
   font-weight: 700;
 }
 .wheel-band {
@@ -1093,7 +1114,7 @@ body[data-focus-dock] main {
   border-radius: 0.6rem;
   border: 1px solid var(--line);
   background: var(--bg);
-  color: #71717a;
+  color: var(--color-zinc-500);
   touch-action: manipulation;
   transition: border-color 0.2s, box-shadow 0.25s var(--ease-out), transform 0.25s var(--ease-spring);
 }
@@ -1138,7 +1159,7 @@ body[data-focus-dock] main {
   transition: background-color 0.15s, box-shadow 0.2s, transform 0.2s var(--ease-spring);
 }
 .icon-cell:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
   transform: scale(1.12);
 }
 .icon-cell-on {
@@ -1166,7 +1187,7 @@ body[data-focus-dock] main {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #a1a1aa;
+    color: var(--color-zinc-400);
   }
   .eyebrow > svg {
     width: 0.875rem;
@@ -1183,7 +1204,7 @@ body[data-focus-dock] main {
     line-height: 1rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #71717a;
+    color: var(--color-zinc-500);
   }
   .meta > svg {
     width: 0.75rem;
@@ -1194,7 +1215,7 @@ body[data-focus-dock] main {
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
-    color: #fafafa;
+    color: var(--color-zinc-50);
   }
   .meter {
     display: block;
@@ -1203,7 +1224,7 @@ body[data-focus-dock] main {
     overflow: hidden;
     border-radius: 9999px;
     background: var(--bg);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.03);
+    box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.03);
   }
   .meter-lg {
     height: 0.625rem;
@@ -1219,14 +1240,14 @@ body[data-focus-dock] main {
     align-items: center;
     border-radius: 0.375rem;
     border: 1px solid var(--line);
-    background: rgb(255 255 255 / 0.03);
+    background: rgb(var(--ink) / 0.03);
     padding: 0.125rem 0.5rem;
     font-size: 0.6875rem;
     line-height: 1rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #a1a1aa;
+    color: var(--color-zinc-400);
   }
   .icon-btn {
     display: inline-flex;
@@ -1235,7 +1256,7 @@ body[data-focus-dock] main {
     min-width: 2.5rem;
     min-height: 2.5rem;
     border-radius: 0.5rem;
-    color: #71717a;
+    color: var(--color-zinc-500);
     touch-action: manipulation;
     transition:
       color 0.15s,
@@ -1272,13 +1293,13 @@ body[data-focus-dock] main {
     padding: 2rem 1.25rem;
     text-align: center;
     font-size: 0.875rem;
-    color: #a1a1aa;
+    color: var(--color-zinc-400);
   }
   .empty-title {
     font-family: var(--font-display);
     font-size: 1.125rem;
     font-weight: 700;
-    color: #f4f4f5;
+    color: var(--color-zinc-100);
   }
 }
 
@@ -1310,7 +1331,7 @@ body[data-focus-dock] main {
 }
 .celebration-hint {
   font-size: 0.75rem;
-  color: #71717a;
+  color: var(--color-zinc-500);
 }
 
 /* Sidebar foot: the eight trait icons as a quiet legend. */
@@ -1366,7 +1387,7 @@ body[data-focus-dock] main {
   border-radius: 0.45rem;
   font-size: 0.6875rem;
   line-height: 1.3;
-  color: #8b8f99;
+  color: var(--color-zinc-500);
   touch-action: manipulation;
   transition:
     color 0.2s var(--ease-out),
@@ -1375,8 +1396,8 @@ body[data-focus-dock] main {
     transform 0.25s var(--ease-spring);
 }
 .trait-toggle:hover:not(:disabled) {
-  color: #f4f4f5;
-  background: rgb(255 255 255 / 0.04);
+  color: var(--color-zinc-100);
+  background: rgb(var(--ink) / 0.04);
 }
 .trait-toggle:active:not(:disabled) {
   transform: scale(0.95);
@@ -1421,7 +1442,7 @@ body[data-focus-dock] main {
 }
 .trend-flat,
 .trend-idle {
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
 }
 .trend-new {
   color: var(--info);
@@ -1446,10 +1467,10 @@ body[data-focus-dock] main {
   align-items: center;
   gap: 0.375rem;
   font-size: 0.75rem;
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
 }
 .gate-step[data-met="true"] {
-  color: #e4e4e7;
+  color: var(--color-zinc-200);
 }
 
 /* Floating layout switcher on Habits: above the phone bottom bar, bottom-right on wider screens. */
@@ -1470,4 +1491,53 @@ body[data-focus-dock] main {
 }
 body[data-focus-dock] .layout-fab {
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem);
+}
+
+/* ================= Light theme (toggle in the top bar): invert the zinc scale so every utility reads dark-on-light ================= */
+html[data-theme="light"] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --line: #e3e6ec;
+  --text: #1c1f26;
+  --ink: 0 0 0;
+  --coin: #d99a00;
+  --info: #0ea5b7;
+  --heat-0: #e6e8ed;
+  --color-zinc-50: #15171c;
+  --color-zinc-100: #1f232b;
+  --color-zinc-200: #333844;
+  --color-zinc-300: #4a505d;
+  --color-zinc-400: #646b78;
+  --color-zinc-500: #8a909c;
+  --color-zinc-600: #b3b8c2;
+  --color-zinc-700: #d3d7de;
+  --color-zinc-800: #e6e8ed;
+  --color-zinc-900: #f1f2f5;
+  --color-zinc-950: #f8f9fb;
+  /* bg-white/[x] overlays become faint dark washes */
+  --color-white: #000;
+}
+html[data-theme="light"] .card {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
+}
+@media (min-width: 640px) {
+  html[data-theme="light"] .sidebar {
+    background: rgb(255 255 255 / 0.9);
+  }
+}
+
+/* Small phones: coins, theme and avatar share the top bar with the title, so the logo steps aside
+   (the tab bar already says where you are) and the right-hand group sits a little tighter. */
+@media (max-width: 419px) {
+  .shell-bar header .brand-mark {
+    display: none;
+  }
+  .shell-bar header > div:last-child {
+    gap: 0.375rem;
+  }
+  .shell-coins {
+    padding-inline: 0;
+    font-size: 0.8125rem;
+  }
 }

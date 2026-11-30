@@ -59,10 +59,10 @@ export function TraitRadar({
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full max-w-[360px]" role="img" aria-label={m.traitsPage.profileLabel}>
       {rings.map((r) => (
-        <polygon key={r} points={shift(radarPoints(TRAITS.map(() => r), inner, 0))} fill="none" stroke="#fff" strokeOpacity={r === 1 ? 0.14 : 0.07} />
+        <polygon key={r} points={shift(radarPoints(TRAITS.map(() => r), inner, 0))} fill="none" style={{ stroke: "rgb(var(--ink))" }} strokeOpacity={r === 1 ? 0.14 : 0.07} />
       ))}
       {axis.map(([x, y], i) => (
-        <line key={i} x1={size / 2} y1={size / 2} x2={x + pad} y2={y + pad} stroke="#fff" strokeOpacity={0.07} />
+        <line key={i} x1={size / 2} y1={size / 2} x2={x + pad} y2={y + pad} style={{ stroke: "rgb(var(--ink))" }} strokeOpacity={0.07} />
       ))}
       {shapes
         .filter((s) => !s.main)

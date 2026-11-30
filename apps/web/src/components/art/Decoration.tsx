@@ -9,7 +9,7 @@ export function OrbitDecoration({ weights, className = "" }: { weights: Partial<
   return (
     <svg viewBox="0 0 200 200" className={`pointer-events-none ${className}`} aria-hidden>
       {[92, 70, 48].map((r, i) => (
-        <circle key={r} cx={100} cy={100} r={r} fill="none" stroke="#fff" strokeOpacity={0.05 + i * 0.015} strokeDasharray={i === 1 ? "2 6" : undefined} />
+        <circle key={r} cx={100} cy={100} r={r} fill="none" style={{ stroke: "rgb(var(--ink))" }} strokeOpacity={0.05 + i * 0.015} strokeDasharray={i === 1 ? "2 6" : undefined} />
       ))}
       {TRAIT_KEYS.map((k, i) => {
         const w = (weights[k] ?? 0) / max;

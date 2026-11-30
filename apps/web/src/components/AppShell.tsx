@@ -8,6 +8,7 @@ import { TRAITS, traitName } from "@habit-fire/core";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
+import { HeaderCoins, ThemeToggle } from "./HeaderExtras";
 import { TraitIcon } from "./art/TraitIcon";
 
 type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey" | "settings";
@@ -293,6 +294,8 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {actions}
+              <HeaderCoins />
+              <ThemeToggle />
               <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop" || pathname === "/settings"} label={m.nav.openProfile} />
             </div>
           </header>

@@ -3,9 +3,18 @@
 import { useEffect } from "react";
 import { patternSvg } from "@habit-fire/core";
 import { api, type AppearanceData } from "@/lib/api";
+import { THEME_COLOR, THEME_EVENT, currentTheme } from "@/lib/theme";
 
 const CACHE_KEY = "hf.appearance";
 export const APPEARANCE_REFRESH_EVENT = "hf:appearance-refresh";
+/** Fired when the coin balance (sent with the appearance) changes. */
+export const COINS_EVENT = "hf:coins";
+
+type Look = Pick<AppearanceData, "stops" | "accent" | "intensity" | "pattern">;
+let last: Look | null = null;
+let coins: number | null = null;
+/** Latest known coin balance, or null before the first load. */
+export const lastCoins = () => coins;
 
 /** Ask the shell to re-read the user's trait colours (e.g. after a completion). */
 export function refreshAppearance() {
@@ -17,7 +26,8 @@ export function refreshAppearance() {
  * @property in globals.css, so the background and accent glide over a few seconds when
  * the dominant traits shift instead of snapping.
  */
-export function applyAppearance(a: Pick<AppearanceData, "stops" | "accent" | "intensity" | "pattern">) {
+export function applyAppearance(a: Look) {
+  last = a;
   const root = document.documentElement.style;
   const stops = a.stops.length > 0 ? a.stops : [];
   const pick = (i: number) => stops[i] ?? stops[0];
@@ -31,9 +41,10 @@ export function applyAppearance(a: Pick<AppearanceData, "stops" | "accent" | "in
   root.setProperty("--mix-a", `${(5 + 17 * weight(0) * k).toFixed(1)}%`);
   root.setProperty("--mix-b", `${(3 + 15 * weight(1) * k).toFixed(1)}%`);
   root.setProperty("--mix-c", `${(2 + 13 * weight(2) * k).toFixed(1)}%`);
-  const svg = patternSvg(a.pattern, "#ffffff");
+  const theme = currentTheme();
+  const svg = patternSvg(a.pattern, theme === "light" ? "#000000" : "#ffffff");
   root.setProperty("--pattern", svg ? `url("data:image/svg+xml,${encodeURIComponent(svg)}")` : "none");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0e1116");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
 }
 
 export function AppearanceSync() {
@@ -50,6 +61,10 @@ export function AppearanceSync() {
         .then((a) => {
           if (!alive) return;
           applyAppearance(a);
+          if (typeof a.coins === "number" && a.coins !== coins) {
+            coins = a.coins;
+            window.dispatchEvent(new Event(COINS_EVENT));
+          }
           try {
             localStorage.setItem(CACHE_KEY, JSON.stringify(a));
           } catch {
@@ -57,11 +72,15 @@ export function AppearanceSync() {
           }
         })
         .catch(() => {});
+    // The pattern is drawn in the theme's ink, so redraw it when the theme flips.
+    const retint = () => last && applyAppearance(last);
     void load();
     window.addEventListener(APPEARANCE_REFRESH_EVENT, load);
+    window.addEventListener(THEME_EVENT, retint);
     return () => {
       alive = false;
       window.removeEventListener(APPEARANCE_REFRESH_EVENT, load);
+      window.removeEventListener(THEME_EVENT, retint);
     };
   }, []);
   return null;

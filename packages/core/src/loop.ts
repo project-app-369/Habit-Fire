@@ -6,36 +6,30 @@ import type { TraitKey } from "./traits.js";
 // ---------------------------------------------------------------- the growth loop
 
 /**
- * The growth loop: eight stages a person moves through, and back around.
- * After a goal is reached the next chapter starts from Inspiration; a slip
- * anywhere returns to Resilience, which rebuilds the rhythm.
+ * The growth loop: seven stages, walked once per chapter and never backwards.
+ * Aspiration names the chapter, Inspiration gives it a spark, then the rhythm
+ * carries it through Motivation, Discipline and Persistence. Resilience is
+ * earned by coming back after a missed beat (or by a long steady run), and
+ * Achievement closes the chapter. A missed beat never moves the marker back:
+ * Today offers a comeback instead.
  */
-export type LoopStage =
-  | "inspiration"
-  | "aspiration"
-  | "motivation"
-  | "discipline"
-  | "resilience"
-  | "persistence"
-  | "acceleration"
-  | "achievement";
+export type LoopStage = "aspiration" | "inspiration" | "motivation" | "discipline" | "persistence" | "resilience" | "achievement";
 
 export interface LoopStageDef {
   key: LoopStage;
   name: string;
-  /** What the app offers at this stage. */
+  /** What reaching this stage means. */
   description: string;
 }
 
 export const LOOP_STAGES: readonly LoopStageDef[] = [
-  { key: "inspiration", name: "Inspiration", description: "Save quotes, images and role models that spark something." },
-  { key: "aspiration", name: "Aspiration", description: "Decide who you are becoming, which traits matter and the goal." },
-  { key: "motivation", name: "Motivation", description: "Remember why you started and take one small next step." },
-  { key: "discipline", name: "Discipline", description: "Do the tasks, habits and focus sessions planned for today." },
-  { key: "resilience", name: "Resilience", description: "Missed a beat? Do the minimum version or plan your return." },
-  { key: "persistence", name: "Persistence", description: "See what has added up: streaks, history and every comeback." },
-  { key: "acceleration", name: "Acceleration", description: "The rhythm is steady, so raise the challenge a little." },
-  { key: "achievement", name: "Goal achieved", description: "Celebrate, review the chapter and open the next one." },
+  { key: "aspiration", name: "Aspiration", description: "Decide who you are becoming: a chapter with traits and one goal." },
+  { key: "inspiration", name: "Inspiration", description: "Save a quote, image or role model that keeps the chapter alive." },
+  { key: "motivation", name: "Motivation", description: "The chapter is under way: take one small step a day." },
+  { key: "discipline", name: "Discipline", description: "A week of active days in this chapter." },
+  { key: "persistence", name: "Persistence", description: "Three weeks of active days: the rhythm is yours." },
+  { key: "resilience", name: "Resilience", description: "Came back after a missed beat, or held the rhythm for six weeks." },
+  { key: "achievement", name: "Achievement", description: "The chapter goal is reached: celebrate, review, open the next." },
 ];
 
 export function loopStage(key: LoopStage): LoopStageDef {
@@ -198,29 +192,71 @@ export function nextSmallStep<T extends StepCandidate>(queue: readonly T[], focu
 
 // ---------------------------------------------------------------- current stage
 
+/** Active days in a chapter needed to reach Discipline, Persistence, and Resilience without a comeback. */
+export const DISCIPLINE_DAYS = 7;
+export const PERSISTENCE_DAYS = 21;
+export const RESILIENCE_DAYS = 42;
+
 export interface StageInput {
   hasChapter: boolean;
   inspirationCount: number;
-  slipped: boolean;
+  /** Distinct days with a completion since the chapter started. */
+  chapterActiveDays: number;
+  /** Comebacks inside the chapter: an active day after a gap of more than SLIP_GAP_DAYS. */
+  chapterReturns: number;
   goalMet: boolean;
-  hasAcceleration: boolean;
-  currentStreak: number;
-  completedToday: number;
-  remainingToday: number;
 }
 
 /**
- * Where the user is in the loop right now. Derived, never stored, so it always
- * reflects today's state. Order matters: a met goal outranks everything, a slip
- * outranks daily routine, and a fresh day starts at Motivation.
+ * Where the user is in the loop: the furthest stage reached in this chapter.
+ * Built only from counts that never shrink inside a chapter, so the marker
+ * only moves forward; a slip shows as a comeback on Today, not as a step back.
  */
 export function currentStage(s: StageInput): LoopStage {
+  if (!s.hasChapter) return "aspiration";
   if (s.goalMet) return "achievement";
-  if (!s.hasChapter) return s.inspirationCount === 0 ? "inspiration" : "aspiration";
-  if (s.slipped && s.completedToday === 0) return "resilience";
-  if (s.completedToday === 0 && s.remainingToday > 0) return "motivation";
-  if (s.remainingToday > 0) return "discipline";
-  if (s.hasAcceleration) return "acceleration";
-  if (s.currentStreak >= 7) return "persistence";
-  return "discipline";
+  if (s.inspirationCount === 0) return "inspiration";
+  if (s.chapterActiveDays < DISCIPLINE_DAYS) return "motivation";
+  if (s.chapterActiveDays < PERSISTENCE_DAYS) return "discipline";
+  if (s.chapterReturns === 0 && s.chapterActiveDays < RESILIENCE_DAYS) return "persistence";
+  return "resilience";
+}
+
+export type MilestoneKind = "chapter" | "inspiration" | "active_days" | "comeback_or_days" | "goal";
+
+export interface StageMilestone {
+  /** The stage this milestone unlocks. */
+  stage: LoopStage;
+  kind: MilestoneKind;
+  value: number;
+  target: number;
+}
+
+/** What it takes to reach the next stage, for the hint under the loop. Null once the goal is met. */
+export function nextMilestone(s: StageInput, goal?: { value: number; target: number }): StageMilestone | null {
+  const stage = currentStage(s);
+  const days = (to: LoopStage, target: number, kind: MilestoneKind = "active_days") => ({ stage: to, kind, value: s.chapterActiveDays, target });
+  switch (stage) {
+    case "aspiration":
+      return { stage: "inspiration", kind: "chapter", value: 0, target: 1 };
+    case "inspiration":
+      return { stage: "motivation", kind: "inspiration", value: 0, target: 1 };
+    case "motivation":
+      return days("discipline", DISCIPLINE_DAYS);
+    case "discipline":
+      return days("persistence", PERSISTENCE_DAYS);
+    case "persistence":
+      return days("resilience", RESILIENCE_DAYS, "comeback_or_days");
+    case "resilience":
+      return { stage: "achievement", kind: "goal", value: goal?.value ?? 0, target: goal?.target ?? 1 };
+    default:
+      return null;
+  }
+}
+
+/** Distinct active dates (ascending) → active days and comebacks inside them. */
+export function chapterRhythm(activeDates: readonly string[]): { activeDays: number; returns: number } {
+  let returns = 0;
+  for (let i = 1; i < activeDates.length; i++) if (diffDays(activeDates[i - 1]!, activeDates[i]!) > SLIP_GAP_DAYS) returns++;
+  return { activeDays: activeDates.length, returns };
 }

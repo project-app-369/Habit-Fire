@@ -8,7 +8,7 @@ import { ItemIcon } from "../ui/IconPicker";
 import { TraitChips } from "../traits/TraitPicker";
 import { useToast } from "../Toasts";
 import { api, type LoopData, type QueueItem } from "@/lib/api";
-import { LoopStrip } from "./LoopRing";
+import { LoopStrip, milestoneText } from "./LoopRing";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -31,11 +31,15 @@ export function LoopCard({
   const m = useT();
   const stage = loop.stage as LoopStage;
   const step = loop.nextStep ? queue.find((q) => q.kind === loop.nextStep!.kind && q.id === loop.nextStep!.id) : undefined;
+  // Once the chapter is under way, Today shows the next small step, or the comeback after a missed beat.
+  const underway = stage === "motivation" || stage === "discipline" || stage === "persistence" || stage === "resilience";
+  const comeback = underway && loop.comebackNow;
   const focusColor = loop.chapter?.focusTraits[0] ? getTrait(loop.chapter.focusTraits[0])?.color : undefined;
 
   return (
     <section className="card flex flex-col gap-3 p-4" style={focusColor ? ({ "--meter-color": focusColor } as CSSProperties) : undefined}>
-      <LoopStrip stage={stage} />
+      <LoopStrip stage={stage} missed={loop.comebackNow} />
+      {milestoneText(m, loop.milestone) && <p className="-mt-1 text-[11px] text-zinc-500">{milestoneText(m, loop.milestone)}</p>}
       <div className="border-t border-line pt-3">
         {stage === "inspiration" && (
           <Prompt
@@ -61,7 +65,7 @@ export function LoopCard({
             {m.loopCard.aspirationBody}
           </Prompt>
         )}
-        {stage === "resilience" && <Comeback loop={loop} queue={queue} busy={busy} onComplete={onComplete} onChanged={onChanged} />}
+        {comeback && <Comeback loop={loop} queue={queue} busy={busy} onComplete={onComplete} onChanged={onChanged} />}
         {stage === "achievement" && loop.chapter && (
           <Prompt
             title={m.loopCard.goalReached(loop.chapter.title)}
@@ -74,7 +78,7 @@ export function LoopCard({
             {m.loopCard.goalReachedBody(goalLabel(m, loop.chapter), loop.chapter.daysIn)}
           </Prompt>
         )}
-        {(stage === "motivation" || stage === "discipline" || stage === "persistence" || stage === "acceleration") && (
+        {underway && !comeback && (
           <div className="flex flex-col gap-3">
             {loop.chapter && (
               <Link href="/journey" className="group flex flex-col gap-1.5">
@@ -146,7 +150,7 @@ function Prompt({ title, children, action }: { title: string; children: React.Re
   );
 }
 
-/** Resilience: missed a beat. Offer the minimum version now, or plan the return for tomorrow. */
+/** Missed a beat (at any stage). Offer the minimum version now, or plan the return for tomorrow. */
 function Comeback({
   loop,
   queue,

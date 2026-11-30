@@ -10,7 +10,7 @@ import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPi
 import { TraitChips, TraitPicker } from "@/components/traits/TraitPicker";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { CoinIcon } from "@/components/art/Coin";
-import { LoopRing } from "@/components/loop/LoopRing";
+import { LoopRing, milestoneText } from "@/components/loop/LoopRing";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { refreshAppearance } from "@/components/Appearance";
@@ -74,13 +74,14 @@ function Journey() {
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
           <section className="card flex flex-col gap-3 p-4">
             <h2 className="eyebrow">{m.journey.growthLoop}</h2>
-            <LoopRing stage={stage} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
+            <LoopRing stage={stage} missed={data.comebackNow} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
             <div className="rounded-lg border border-line p-3">
               <p className="text-sm font-medium text-zinc-100">
                 {stageName(m, shown)}
                 {shown === stage && <span className="ml-2 text-xs font-normal text-accent">{m.journey.youAreHere}</span>}
               </p>
               <p className="mt-1 text-xs text-zinc-400">{m.journey.stageHelp[shown]}</p>
+              {shown === stage && milestoneText(m, data.milestone) && <p className="mt-2 text-xs text-accent">{milestoneText(m, data.milestone)}</p>}
             </div>
             <p className="text-[11px] text-zinc-500">{m.journey.loopNote}</p>
           </section>

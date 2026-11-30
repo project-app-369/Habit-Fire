@@ -193,7 +193,7 @@ export function DayHistory({
             <span>
               {t("More activity")} · 1/15/30/60 {t("min")}
             </span>
-            <span className="ml-auto">{t("Tap a dot to see the date")}</span>
+            <span className="ml-auto">{t("Select a day for details")}</span>
           </div>
           {chosen && (
             <div className="rounded-xl border border-line p-3 text-sm">

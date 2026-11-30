@@ -1,4 +1,5 @@
 "use client";
+import { PageLoadState } from "@/components/ui/PageLoadState";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
@@ -15,23 +16,22 @@ import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
 export default function StreaksPage() {
   const { t: tx, localeTag } = useLocale();
+  const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<ActivityData | null>(null);
   const [lens, setLens] = useState<Lens>("none");
   const toast = useToast();
   useEffect(() => {
     api<ActivityData>("/api/activity")
       .then(setData)
-      .catch((e) => toast("error", e.message));
+      .catch((e: Error) => {
+        setLoadError(e.message);
+        toast("error", e.message);
+      });
   }, [toast]);
   if (!data) {
     return (
       <AppShell>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="skeleton h-36" />
-          <div className="skeleton h-36" />
-          <div className="skeleton h-36" />
-        </div>
-        <div className="skeleton h-72" />
+        <PageLoadState error={loadError} />
       </AppShell>
     );
   }

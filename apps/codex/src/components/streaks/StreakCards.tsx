@@ -62,8 +62,10 @@ export function StreakCards({
         }}
         hint={
           <span className="flex items-center gap-1">
-            <Shield className="h-3.5 w-3.5 text-info" /> {daily.shields} shield
-            {daily.shields === 1 ? "" : "s"} left · ring = today
+            <Shield className="h-3.5 w-3.5 text-info" />{" "}
+            {tx("{count} shields left · ring = today", {
+              count: daily.shields,
+            })}
           </span>
         }
       />

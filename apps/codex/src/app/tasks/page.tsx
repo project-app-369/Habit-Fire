@@ -150,11 +150,20 @@ export default function TasksPage() {
   activeList.current = list;
   const [listsOpen, setListsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const task = query.get("task");
+    if (task) {
+      setSelectedId(task);
+      if (query.get("status") === "completed") setList("completed");
+    }
+  }, []);
   const [today, setToday] = useState(todayLocal);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
   useEffect(() => {
     try {
+      if (new URLSearchParams(window.location.search).has("task")) return;
       const saved = localStorage.getItem(LIST_STORAGE) as ListKey | null;
       if (saved) setList(saved);
     } catch {

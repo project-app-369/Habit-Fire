@@ -58,7 +58,8 @@ export const HabitTile = memo(function HabitTile({
                 ? "Completed"
                 : date > today
                   ? "Upcoming"
-                  : isHabitDueOn(h.frequencyRule, date)
+                  : isHabitDueOn(h.frequencyRule, date) &&
+                      date >= h.createdAt.slice(0, 10)
                     ? "Not completed"
                     : "Rest day",
             ),

@@ -1,4 +1,5 @@
 "use client";
+import { PageLoadState } from "@/components/ui/PageLoadState";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -17,7 +18,11 @@ import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 type RadarMode = "months" | "recent" | "3m" | "6m" | "1y" | "levels";
-const SPAN_MONTHS: Partial<Record<RadarMode, number>> = { "3m": 3, "6m": 6, "1y": 12 };
+const SPAN_MONTHS: Partial<Record<RadarMode, number>> = {
+  "3m": 3,
+  "6m": 6,
+  "1y": 12,
+};
 /** XP per trait over the last `span` months (current month included) and the `span` months before. */
 function spanTotals(traits: TraitInfo[], span: number) {
   return traits.map((t) => {
@@ -32,6 +37,7 @@ function spanTotals(traits: TraitInfo[], span: number) {
 }
 export default function TraitsPage() {
   const { t: tx, localeTag } = useLocale();
+  const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<TraitOverview | null>(null);
   const [mode, setMode] = useState<RadarMode>("months");
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
@@ -48,7 +54,10 @@ export default function TraitsPage() {
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)
-      .catch((err: Error) => toast("error", err.message));
+      .catch((e: Error) => {
+        setLoadError(e.message);
+        toast("error", e.message);
+      });
   }, [toast]);
   const radar = useMemo(() => {
     if (!data) return null;
@@ -62,7 +71,10 @@ export default function TraitsPage() {
     const span = SPAN_MONTHS[mode];
     if (span) {
       const totals = spanTotals(data.traits, span);
-      const max = Math.max(1, ...totals.flatMap((t) => [t.current, t.previous]));
+      const max = Math.max(
+        1,
+        ...totals.flatMap((t) => [t.current, t.previous]),
+      );
       return {
         current: totals.map((t) => t.current / max),
         previous: totals.map((t) => t.previous / max),
@@ -93,8 +105,7 @@ export default function TraitsPage() {
   if (!data || !radar) {
     return (
       <AppShell>
-        <div className="skeleton h-72" />
-        <div className="skeleton h-40" />
+        <PageLoadState error={loadError} />
       </AppShell>
     );
   }
@@ -108,7 +119,9 @@ export default function TraitsPage() {
         .filter((t) => t.current > t.previous * 1.1 && t.current > 0)
         .map((t) => getTrait(t.key)!.short)
     : data.traits
-        .filter((t) => t.trend.direction === "up" || t.trend.direction === "new")
+        .filter(
+          (t) => t.trend.direction === "up" || t.trend.direction === "new",
+        )
         .map((t) => getTrait(t.key)!.short);
   const easing = span
     ? totals
@@ -245,25 +258,25 @@ export default function TraitsPage() {
           </p>
           {(mode === "recent" || !!span) &&
             (rising.length > 0 || easing.length > 0) && (
-            <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
-              {rising.length > 0 && (
-                <p className="text-zinc-300">
-                  <span className="trend trend-up mr-1">
-                    <LocaleText text={"Rising"} />
-                  </span>
-                  {rising.map((name) => tx(name)).join(", ")}
-                </p>
-              )}
-              {easing.length > 0 && (
-                <p className="text-zinc-300">
-                  <span className="trend trend-down mr-1">
-                    <LocaleText text={"Easing"} />
-                  </span>
-                  {easing.map((name) => tx(name)).join(", ")}
-                </p>
-              )}
-            </div>
-          )}
+              <div className="grid w-full gap-1 border-t border-line pt-3 text-xs">
+                {rising.length > 0 && (
+                  <p className="text-zinc-300">
+                    <span className="trend trend-up mr-1">
+                      <LocaleText text={"Rising"} />
+                    </span>
+                    {rising.map((name) => tx(name)).join(", ")}
+                  </p>
+                )}
+                {easing.length > 0 && (
+                  <p className="text-zinc-300">
+                    <span className="trend trend-down mr-1">
+                      <LocaleText text={"Easing"} />
+                    </span>
+                    {easing.map((name) => tx(name)).join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
           <Link href="/streaks" className="traits-streaks-link">
             <Flame size={16} aria-hidden />
             <span className="flex-1">

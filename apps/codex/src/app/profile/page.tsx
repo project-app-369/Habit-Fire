@@ -1,4 +1,5 @@
 "use client";
+import { PageLoadState } from "@/components/ui/PageLoadState";
 import { DayHistoryPanel } from "@/components/streaks/DayHistory";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -20,17 +21,21 @@ import { api, type ProfileData } from "@/lib/api";
 
 export default function ProfilePage() {
   const { t: tx, localeTag } = useLocale();
+  const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
   useEffect(() => {
     api<ProfileData>("/api/profile")
       .then(setData)
-      .catch((e) => toast("error", e.message));
+      .catch((e: Error) => {
+        setLoadError(e.message);
+        toast("error", e.message);
+      });
   }, [toast]);
   if (!data) {
     return (
       <AppShell>
-        <div className="skeleton h-48" />
+        <PageLoadState error={loadError} />
       </AppShell>
     );
   }
@@ -77,7 +82,11 @@ export default function ProfilePage() {
           </p>
           <p className="-mt-1 text-xs text-zinc-400">
             {strongest.length > 0
-              ? `Strongest in ${strongest.map((t) => getTrait(t.key)!.short).join(" and ")}`
+              ? tx("Strongest in {traits}", {
+                  traits: strongest
+                    .map((t) => tx(getTrait(t.key)!.short))
+                    .join(tx(" and ")),
+                })
               : tx("Complete habits to grow your traits")}
           </p>
           <div className="meter meter-lg max-w-sm">
@@ -269,7 +278,6 @@ export default function ProfilePage() {
         </span>
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
-
     </AppShell>
   );
 }

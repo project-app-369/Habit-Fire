@@ -204,6 +204,26 @@ describe("completion loop", () => {
     // only item → complete day x1.5, minimum x0.5 → 100 * 1.5 * 0.5 = 75
     expect(res.xpAwarded).toBe(75);
   });
+
+  it.each(["counter", "duration"] as const)("reverts a %s completion and its rewards when progress falls below target", async (trackingType) => {
+    const h = await habitAtT0(userId, { title: "Measured practice", frequencyRule: "daily", trackingType, targetValue: 8, effort: "easy", traits: ["knowledge"], timeBucket: "anytime" });
+    const first = await recordHabitProgress(db, userId, h.id, 8, T0);
+    expect(first.completion).not.toBeNull();
+    const completed = await getTodayState(db, userId, T0);
+    const removed = await recordHabitProgress(db, userId, h.id, -3, hoursLater(1));
+    expect(removed.value).toBe(5);
+    const reduced = await getTodayState(db, userId, T0);
+    const item = reduced.queue.find(q => q.id === h.id)!;
+    expect(item.done).toBe(false);
+    expect(item.progressValue).toBe(5);
+    expect(reduced.profile.totalXp).toBe(completed.profile.totalXp - first.completion!.xpAwarded);
+    expect(reduced.profile.coins).toBe(completed.profile.coins - first.completion!.coinsAwarded);
+    const restored = await recordHabitProgress(db, userId, h.id, 3, hoursLater(2));
+    expect(restored.completion).not.toBeNull();
+    const extra = await recordHabitProgress(db, userId, h.id, 1, hoursLater(3));
+    expect(extra.completion).toBeNull();
+    expect((await getTodayState(db, userId, hoursLater(3))).queue.find(q => q.id === h.id)?.done).toBe(true);
+  });
 });
 
 describe("day rollover", () => {

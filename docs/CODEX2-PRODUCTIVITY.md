@@ -28,4 +28,4 @@ Decorative icons have accessible action labels. Sheets retain focus trapping, Es
 - An isolated local QA account verified task creation, completion, undo, mood selection/reopening, English switching and focus start/pause/resume/stop. The QA timer was stopped; the account was removed after verification.
 - Habit monthly calendars, trait colours and actual period statistics were inspected against existing local data without changing the user's completions or timer.
 
-Run with `corepack pnpm --filter @habit-fire/codex dev` from the repository root. Codex 2 currently uses port 3002 and the same backend as Codex; it is a branch variant, not a separate deployment or database.
+Run with `corepack pnpm --filter @habit-fire/codex dev` from the repository root. Codex 2 uses port 3002. To run the original alongside it on port 3003, use `powershell -NoProfile -File scripts/dev-codex-pair.ps1`. Both use the local backend. See [the full mobile audit](CODEX2-MOBILE-AUDIT.md) for secondary-page changes, functional corrections and validation.

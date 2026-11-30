@@ -1,4 +1,5 @@
 "use client";
+import { PageLoadState } from "@/components/ui/PageLoadState";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import { MAX_STREAK_SHIELDS, patternSvg } from "@habit-fire/core";
@@ -28,13 +29,17 @@ const SECTIONS: {
 ];
 export default function ShopPage() {
   const { t: tx, localeTag } = useLocale();
+  const [loadError, setLoadError] = useState("");
   const [shop, setShop] = useState<ShopData | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const toast = useToast();
   useEffect(() => {
     api<ShopData>("/api/shop")
       .then(setShop)
-      .catch((e) => toast("error", e.message));
+      .catch((e: Error) => {
+        setLoadError(e.message);
+        toast("error", e.message);
+      });
   }, [toast]);
   async function act(path: string, item: Item, success: string) {
     setBusy(item.key);
@@ -66,7 +71,7 @@ export default function ShopPage() {
         />
       </p>
       {!shop ? (
-        <div className="skeleton h-48" />
+        <PageLoadState error={loadError} />
       ) : (
         SECTIONS.map((section) => {
           const items = shop.items.filter(
@@ -75,9 +80,11 @@ export default function ShopPage() {
           if (items.length === 0) return null;
           return (
             <section key={section.category} className="flex flex-col gap-2">
-              <h2 className="eyebrow">{section.title}</h2>
+              <h2 className="eyebrow">{tx(section.title)}</h2>
               {section.hint && (
-                <p className="-mt-1 text-xs text-zinc-500">{section.hint}</p>
+                <p className="-mt-1 text-xs text-zinc-500">
+                  {tx(section.hint)}
+                </p>
               )}
               <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((item) => (

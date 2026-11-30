@@ -1,5 +1,9 @@
 # Codex change record
 
+## Codex 2 full mobile audit and parallel runtimes
+
+Unified clean styling across secondary pages, added Back/skip navigation and retry states, reduced Journey's initial density, and linked Today items directly to their details. Fixed Journey return-date persistence and atomic completion/reward rollback when measured habit progress drops below its goal. Added two regression tests and a launcher for Codex 2 (3002) plus the original (3003). See [audit scope, verification and running instructions](CODEX2-MOBILE-AUDIT.md).
+
 ## Codex 2 productivity branch
 
 Created `codex/v2-productivity`: light surfaces, a concise Today workspace, floating mobile navigation, trait-coloured habit calendars and period completion statistics. Monthly grid is the default; week/month rectangles and year dots remain distinct. Removed the duplicate Tasks timer hero and moved syntax help into a disclosure. Added an optional device-local mood sheet. See [implementation and validation](CODEX2-PRODUCTIVITY.md).

@@ -12,9 +12,9 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type TouchEvent,
 } from "react";
 import {
+  ArrowLeft,
   CalendarDays,
   Compass,
   LayoutGrid,
@@ -130,56 +130,6 @@ function useIndicator(name: string, pathname: string) {
   }, [name, pathname]);
   return { container, box, animate };
 }
-/** Horizontal swipe on the page body moves to the neighbouring tab (touch screens only). */
-function useSwipeNav(pathname: string) {
-  const router = useRouter();
-  const start = useRef<{
-    x: number;
-    y: number;
-    t: number;
-  } | null>(null);
-  const scrollsSideways = (el: Element | null): boolean => {
-    for (
-      let node = el;
-      node && node !== document.body;
-      node = node.parentElement
-    ) {
-      if (node.matches("input, textarea, select, [data-no-swipe]")) return true;
-      const style = getComputedStyle(node);
-      if (
-        /(auto|scroll)/.test(style.overflowX) &&
-        node.scrollWidth > node.clientWidth + 1
-      )
-        return true;
-    }
-    return false;
-  };
-  return {
-    onTouchStart(e: TouchEvent) {
-      const t = e.touches[0];
-      start.current =
-        e.touches.length === 1 && !scrollsSideways(e.target as Element)
-          ? { x: t.clientX, y: t.clientY, t: Date.now() }
-          : null;
-    },
-    onTouchEnd(e: TouchEvent) {
-      const s = start.current;
-      start.current = null;
-      if (!s) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - s.x;
-      const dy = t.clientY - s.y;
-      if (
-        Date.now() - s.t > 600 ||
-        Math.abs(dx) < 70 ||
-        Math.abs(dx) < Math.abs(dy) * 2
-      )
-        return;
-      const target = NAV[tabIndex(pathname) + (dx < 0 ? 1 : -1)];
-      if (target) router.push(target.href);
-    },
-  };
-}
 function tapFeedback() {
   if (!prefersReducedMotion()) navigator.vibrate?.(8);
 }
@@ -288,7 +238,6 @@ export function AppShell({
   const dir = useDirection(pathname);
   const side = useIndicator("side", pathname);
   const mobile = useIndicator("mobile", pathname);
-  const swipe = useSwipeNav(pathname);
   useTabHotkeys();
   const title =
     SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.label ?? "ASCEND";
@@ -300,6 +249,9 @@ export function AppShell({
   const glide = (on: boolean) => (on ? "nav-glide" : "");
   return (
     <div className="app-frame">
+      <a className="p-skip-link" href="#main-content">
+        {localeTag.startsWith("vi") ? "Đến nội dung" : "Skip to content"}
+      </a>
       <AppearanceSync />
       <aside
         className={`${firstMount ? "animate-side-in" : ""} sidebar`}
@@ -370,6 +322,15 @@ export function AppShell({
         >
           <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
+              {SUBPAGES[pathname] && (
+                <Link
+                  className="p-back-link"
+                  href={pathname === "/settings" ? "/profile" : "/traits"}
+                  aria-label={tx("Back")}
+                >
+                  <ArrowLeft size={20} aria-hidden />
+                </Link>
+              )}
               <div className="brand-mark flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:hidden">
                 <BrandMark className="h-6 w-6" />
               </div>
@@ -389,23 +350,25 @@ export function AppShell({
             <div className="flex shrink-0 items-center gap-2">
               {actions}
               <LanguageSwitcher compact />
-              <Link
-                href="/profile"
-                aria-label={tx("Hồ sơ cá nhân")}
-                className="ascend-header-avatar"
-              >
-                <AscendAvatar size={34} />
-              </Link>
+              {!SUBPAGES[pathname] && (
+                <Link
+                  href="/profile"
+                  aria-label={tx("Hồ sơ cá nhân")}
+                  className="ascend-header-avatar"
+                >
+                  <AscendAvatar size={34} />
+                </Link>
+              )}
             </div>
           </header>
         </div>
 
         <main
+          id="main-content"
+          tabIndex={-1}
           key={pathname}
           className="page-enter stagger flex flex-1 flex-col gap-4 sm:gap-5"
           style={{ ["--dir" as string]: dir }}
-          onTouchStart={swipe.onTouchStart}
-          onTouchEnd={swipe.onTouchEnd}
         >
           {<LocaleText text={children} />}
         </main>

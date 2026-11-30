@@ -1,6 +1,12 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -25,6 +31,7 @@ import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 type Data = Awaited<ReturnType<typeof getJourney>>;
 export default function JourneyPage() {
+  const cycle = useRef<HTMLElement>(null);
   const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<Data | null>(null);
   const [plan, setPlan] = useState<JourneyPlan | null>(null);
@@ -44,6 +51,13 @@ export default function JourneyPage() {
       .then(accept)
       .catch((e) => setError(e.message));
   }, [accept]);
+  useEffect(() => {
+    const nav = cycle.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (nav && active && nav.scrollWidth > nav.clientWidth)
+      nav.scrollLeft =
+        active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [view, data?.document.chapter.stage]);
   async function send(command: JourneyCommand) {
     setBusy(true);
     setError("");
@@ -120,7 +134,7 @@ export default function JourneyPage() {
         <h2 className="mt-3 font-display text-2xl font-semibold sm:text-3xl">
           {chapter.plan.title}
         </h2>
-        <p className="mt-2 max-w-xl text-sm text-zinc-400">
+        <p className="p-journey-intro mt-2 max-w-xl text-sm text-zinc-400">
           <LocaleText
             text={
               "T\u1EEBng h\u00E0nh \u0111\u1ED9ng nh\u1ECF, m\u1ED9t h\u00E0nh tr\u00ECnh l\u1EDBn. Nh\u00ECn th\u1EA5y con ng\u01B0\u1EDDi b\u1EA1n \u0111ang tr\u1EDF th\u00E0nh."
@@ -149,11 +163,19 @@ export default function JourneyPage() {
           aria-label={tx("Chapter action target")}
         />
       </section>
-      <JourneyMilestones
-        chapter={chapter}
-        completions={data.evidence.completions}
-      />
-      <nav aria-label={tx("Development cycle")} className="journey-cycle">
+      <details className="p-journey-milestones">
+        <summary>{tx("Milestones")}</summary>
+        <JourneyMilestones
+          chapter={chapter}
+          completions={data.evidence.completions}
+        />
+      </details>
+      <nav
+        ref={cycle}
+        data-no-swipe
+        aria-label={tx("Development cycle")}
+        className="journey-cycle"
+      >
         {JOURNEY_STAGES.map((s, i) => (
           <button
             key={s.key}
@@ -409,11 +431,11 @@ export default function JourneyPage() {
                   type="datetime-local"
                   disabled={locked || busy}
                   value={plan.returnAt ? toLocalInput(plan.returnAt) : ""}
-                  onChange={(e) =>
+                  onInput={(e) =>
                     update(
                       "returnAt",
-                      e.target.value
-                        ? new Date(e.target.value).toISOString()
+                      e.currentTarget.value
+                        ? new Date(e.currentTarget.value).toISOString()
                         : null,
                     )
                   }

@@ -297,7 +297,11 @@ const ProductivityRow = memo(function ProductivityRow({
         {item.done ? <Check size={18} /> : <Circle size={21} />}
       </button>
       <Link
-        href={item.kind === "task" ? "/tasks" : "/habits"}
+        href={
+          item.kind === "task"
+            ? `/tasks?task=${item.id}${item.done ? "&status=completed" : ""}`
+            : `/habits?habit=${item.id}`
+        }
         className="p-row-title"
       >
         <ItemIcon icon={item.icon} />

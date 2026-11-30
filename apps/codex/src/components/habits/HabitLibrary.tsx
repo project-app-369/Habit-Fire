@@ -77,7 +77,10 @@ function shiftAnchor(anchor: string, period: string, step: number) {
   return d.toISOString().slice(0, 10);
 }
 
-function rangeIncludes(range: { from: string; to: string } | null, date: string) {
+function rangeIncludes(
+  range: { from: string; to: string } | null,
+  date: string,
+) {
   return !!range && range.from <= date && date <= range.to;
 }
 
@@ -108,6 +111,13 @@ export function HabitLibrary({
   const toast = useToast();
   const focus = useFocus();
   const [selected, setSelected] = useState<string | null>(null);
+  const linkedHabitOpened = useRef(false);
+  useEffect(() => {
+    if (!habits || linkedHabitOpened.current) return;
+    linkedHabitOpened.current = true;
+    const id = new URLSearchParams(window.location.search).get("habit");
+    if (id && habits.some((h) => h.id === id)) setSelected(id);
+  }, [habits]);
   const [archived, setArchived] = useState(false);
   const [period, setPeriodState] = useState("month");
   const [layout, setLayoutState] = useState("grid");
@@ -345,7 +355,8 @@ export function HabitLibrary({
               ? "Completed"
               : date > today
                 ? "Upcoming"
-                : isHabitDueOn(h.frequencyRule, date)
+                : isHabitDueOn(h.frequencyRule, date) &&
+                    date >= h.createdAt.slice(0, 10)
                   ? "Not completed"
                   : "Rest day",
           ),

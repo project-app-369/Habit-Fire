@@ -1,6 +1,17 @@
 export type Locale = "vi" | "en";
 /** English source and Vietnamese translation. User-authored text never passes through this catalog. */
 export const messages: readonly (readonly [string, string])[] = [
+  ["Milestones", "Cột mốc"],
+  ["Select a day for details", "Chọn ngày để xem chi tiết"],
+  [
+    "{count} shields left · ring = today",
+    "Còn {count} lá chắn · vòng tròn là hôm nay",
+  ],
+  ["Strongest in {traits}", "Nổi bật: {traits}"],
+  [
+    "Saves your daily streak on one missed day. Hold up to 3.",
+    "Giữ chuỗi khi lỡ một ngày. Tối đa 3 lá chắn.",
+  ],
   ["Saved", "Đã lưu"],
   ["{count} pomodoros left", "Còn {count} phiên tập trung"],
   [

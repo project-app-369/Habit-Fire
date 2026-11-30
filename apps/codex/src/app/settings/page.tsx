@@ -1,4 +1,5 @@
 "use client";
+import { PageLoadState } from "@/components/ui/PageLoadState";
 import {
   LocaleText,
   useLocale,
@@ -22,12 +23,16 @@ const DAY_HOURS = numberOptions(
 
 /** Settings live on their own page, reached from the gear on Profile. */
 export default function SettingsPage() {
+  const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
   useEffect(() => {
     api<ProfileData>("/api/profile")
       .then(setData)
-      .catch((e) => toast("error", e.message));
+      .catch((e: Error) => {
+        setLoadError(e.message);
+        toast("error", e.message);
+      });
   }, [toast]);
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -36,15 +41,18 @@ export default function SettingsPage() {
   return (
     <AppShell
       actions={
-        <ShellAction onClick={logout}>
-          <LogOut /> Sign out
+        <ShellAction label="Sign out" onClick={logout}>
+          <LogOut />
+          <span className="hidden sm:inline">
+            <LocaleText text="Sign out" />
+          </span>
         </ShellAction>
       }
     >
       {data ? (
         <Settings data={data} onSaved={(user) => setData({ ...data, user })} />
       ) : (
-        <div className="skeleton h-48" />
+        <PageLoadState error={loadError} />
       )}
     </AppShell>
   );
@@ -60,9 +68,12 @@ function Settings({
   const [displayName, setDisplayName] = useState(data.user.displayName);
   const [timezone, setTimezone] = useState(data.user.timezone);
   const [dayResetHour, setDayResetHour] = useState(data.user.dayResetHour);
+  const [saving, setSaving] = useState(false);
   const toast = useToast();
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
       const res = await api<{
         user: ProfileData["user"];
@@ -74,6 +85,8 @@ function Settings({
       toast("info", "Settings saved");
     } catch (err) {
       toast("error", (err as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
   return (
@@ -112,8 +125,11 @@ function Settings({
           onChange={setDayResetHour}
         />
       </label>
-      <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">
-        <LocaleText text={"Save settings"} />
+      <button
+        disabled={saving}
+        className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start"
+      >
+        <LocaleText text={saving ? "Saving…" : "Save settings"} />
       </button>
     </form>
   );

@@ -15,6 +15,7 @@ export function Sheet({
   variant = "dialog",
   children,
   footer,
+  className = "",
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function Sheet({
   variant?: "dialog" | "drawer";
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
 }) {
   const { t: tx, localeTag } = useLocale();
   const dialog = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ export function Sheet({
         aria-label={title ? undefined : "Dialog"}
         ref={dialog}
         tabIndex={-1}
-        className={`card flex max-h-[88dvh] w-full flex-col rounded-b-none border-b-0 shadow-2xl shadow-black/70 ${
+        className={`${className} card flex max-h-[88dvh] w-full flex-col rounded-b-none border-b-0 shadow-2xl shadow-black/70 ${
           drawer
             ? "drawer sm:max-h-none sm:w-[420px] sm:rounded-none sm:border-y-0 sm:border-r-0"
             : "sheet-up sm:max-w-md sm:rounded-b-xl sm:border-b"

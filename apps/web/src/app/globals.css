@@ -401,7 +401,6 @@ body::before {
 }
 }
 
-/* Slim dark scrollbar for sideways-scrolling strips (focus map, filter chips). */
 /* Hairline under the top bar. */
 .bar-rule {
   border-bottom: 1px solid var(--line);
@@ -590,16 +589,22 @@ button.shell-action-primary:hover {
   }
 }
 
+/*
+ * No scrollbars drawn anywhere (page, sheets, sideways strips such as day history and the radar).
+ * Everything still scrolls by wheel, touch, trackpad and keyboard; only the track and thumb are hidden.
+ */
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .thin-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #3a3e4f transparent;
-}
-.thin-scroll::-webkit-scrollbar {
-  height: 6px;
-}
-.thin-scroll::-webkit-scrollbar-thumb {
-  border-radius: 9999px;
-  background: #3a3e4f;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

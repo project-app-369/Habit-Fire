@@ -32,9 +32,10 @@ export function applyAppearance(a: Look) {
   const stops = a.stops.length > 0 ? a.stops : [];
   const pick = (i: number) => stops[i] ?? stops[0];
   const k = a.intensity;
-  const color = (i: number, fallback: string) => pick(i)?.color ?? fallback;
+  // Trait colours go in as theme variables (--t-<key>), so light and dark each get their own readable shade.
+  const color = (i: number, fallback: string) => (pick(i) ? `var(--t-${pick(i)!.trait})` : fallback);
   const weight = (i: number) => stops[i]?.weight ?? (stops.length ? 0.15 : 0.3);
-  root.setProperty("--accent", a.accent);
+  root.setProperty("--accent", stops[0] ? `var(--t-${stops[0].trait})` : "var(--t-neutral)");
   root.setProperty("--trait-a", color(0, "#8b93ff"));
   root.setProperty("--trait-b", color(1, "#5eead4"));
   root.setProperty("--trait-c", color(2, color(1, "#f0abfc")));

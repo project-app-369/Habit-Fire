@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import {
   Bell,
   CalendarDays,
@@ -212,7 +213,8 @@ export function TaskDetail({
             <WheelPicker
               label={m.tasks.estimate}
               rows={3}
-              unit="🍅"
+              unit={<PomodoroIcon size={14} className="text-accent" />}
+              unitLabel={m.tasks.pomodoro}
               value={t.estimatedPomodoros}
               options={numberOptions(numberRange(0, 50, 1, [t.estimatedPomodoros]))}
               onChange={(v) => patch({ estimatedPomodoros: v })}
@@ -405,7 +407,7 @@ export function TaskDetail({
             />
           </Stack>
           <div className="px-1 py-2">
-            <TraitPicker value={t.traits} onChange={(traits) => patch({ traits })} />
+            <TraitPicker value={t.traits} customValue={t.customTraits} onChange={(traits, customTraits) => patch({ traits, customTraits })} />
           </div>
         </section>
 

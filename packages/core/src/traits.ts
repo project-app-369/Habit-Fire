@@ -6,14 +6,14 @@ import { addDays } from "./calendar.js";
  * Every habit or task is linked to up to three traits; completing it grows those traits.
  */
 export const TRAIT_KEYS = [
-  "fitness",
-  "energy",
+  "body",
+  "mind",
   "intellect",
-  "resilience",
-  "focus",
-  "knowledge",
-  "charisma",
   "creativity",
+  "connection",
+  "discipline",
+  "healthy",
+  "career",
 ] as const;
 export type TraitKey = (typeof TRAIT_KEYS)[number];
 
@@ -25,22 +25,37 @@ export interface TraitDef {
   description: string;
   /** Examples shown when picking traits for a habit. */
   examples: string;
-  /** Base colour (works on the dark UI); also drives the app background. */
+  /** Colour on the dark theme (≥4.5:1 on the dark surface); also drives the app background. */
   color: string;
+  /** Same hue, darker, for the light theme (≥4.5:1 on white and on its own 14% tint). */
+  light: string;
   /** Hue in degrees, for blending backgrounds. */
   hue: number;
 }
 
 export const TRAITS: readonly TraitDef[] = [
-  { key: "fitness", name: "Physical fitness", short: "Fitness", description: "Strength, stamina and a body that carries you.", examples: "Workouts, walks, sleep, stretching", color: "#4ade80", hue: 142 },
-  { key: "energy", name: "Mental energy", short: "Energy", description: "Fuel for the day: rest, recovery and drive.", examples: "Sleep routine, breaks, hydration, sunlight", color: "#facc15", hue: 50 },
-  { key: "intellect", name: "Intellect", short: "Intellect", description: "Reasoning, problem solving and sharp thinking.", examples: "Puzzles, coding, maths, strategy", color: "#818cf8", hue: 234 },
-  { key: "resilience", name: "Psychological resilience", short: "Resilience", description: "Staying steady under pressure and bouncing back.", examples: "Journaling, meditation, cold showers, therapy", color: "#a3e635", hue: 84 },
-  { key: "focus", name: "Focus", short: "Focus", description: "Attention you can aim and hold.", examples: "Deep work, pomodoros, no-phone hours", color: "#38bdf8", hue: 199 },
-  { key: "knowledge", name: "Knowledge", short: "Knowledge", description: "What you know and keep learning.", examples: "Reading, courses, languages, notes", color: "#2dd4bf", hue: 172 },
-  { key: "charisma", name: "Charisma", short: "Charisma", description: "Connection, voice and presence with people.", examples: "Calls with friends, public speaking, networking", color: "#fb7185", hue: 351 },
-  { key: "creativity", name: "Creativity", short: "Creativity", description: "Making new things and seeing new angles.", examples: "Drawing, music, writing, side projects", color: "#e879f9", hue: 292 },
+  { key: "body", name: "Body", short: "Body", description: "Strength, stamina and a body that carries you.", examples: "Workouts, walks, stretching, sport", color: "#4ade80", light: "#166534", hue: 142 },
+  { key: "mind", name: "Mind", short: "Mind", description: "A calm, rested mind with energy for the day.", examples: "Meditation, journaling, rest, time outdoors", color: "#60a5fa", light: "#1d4ed8", hue: 214 },
+  { key: "intellect", name: "Intellect", short: "Intellect", description: "Thinking, learning and knowing more.", examples: "Reading, courses, languages, puzzles", color: "#a78bfa", light: "#6d28d9", hue: 262 },
+  { key: "creativity", name: "Creativity", short: "Creativity", description: "Making new things and seeing new angles.", examples: "Drawing, music, writing, side projects", color: "#e879f9", light: "#a21caf", hue: 300 },
+  { key: "connection", name: "Connection", short: "Connection", description: "Family, friends and the people around you.", examples: "Calls with friends, family time, helping others", color: "#fb7185", light: "#be123c", hue: 351 },
+  { key: "discipline", name: "Discipline", short: "Discipline", description: "Doing what you planned, even on hard days.", examples: "Early rising, deep work, no-phone hours, cold showers", color: "#fb923c", light: "#9a3412", hue: 27 },
+  { key: "healthy", name: "Healthy living", short: "Healthy", description: "Habits and chores that keep life healthy.", examples: "Water, sleep on time, cooking, tidying up", color: "#2dd4bf", light: "#115e59", hue: 172 },
+  { key: "career", name: "Career", short: "Career", description: "Work, skills and progress in your career.", examples: "Work goals, portfolio, networking, skill practice", color: "#facc15", light: "#854d0e", hue: 48 },
 ];
+
+/**
+ * Trait keys from the first trait set (before 2026-12) and where their data now lives.
+ * Used by migration 0007 and to read anything older that still carries an old key.
+ */
+export const LEGACY_TRAIT_MAP: Readonly<Record<string, TraitKey>> = {
+  fitness: "body",
+  energy: "mind",
+  resilience: "discipline",
+  focus: "discipline",
+  knowledge: "intellect",
+  charisma: "connection",
+};
 
 const TRAIT_BY_KEY = new Map(TRAITS.map((t) => [t.key, t]));
 

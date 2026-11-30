@@ -17,6 +17,7 @@ import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 type RadarMode = "months" | "period" | "levels";
 type Period = "30d" | "3m" | "6m" | "12m";
@@ -243,8 +244,8 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
   const { m, fmt } = useI18n();
   const short = traitShort(m, t.key);
   const style = {
-    "--meter-color": def.color,
-    "--trait": def.color,
+    "--meter-color": traitColor(def.key),
+    "--trait": traitColor(def.key),
   } as CSSProperties;
   const thisMonth = t.months.at(-1)!;
   const lastMonth = t.months.at(-2);
@@ -279,7 +280,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
 
           <div className="flex flex-col gap-2">
             <h3 className="meta">{m.traitsPage.monthByMonth}</h3>
-            <MonthBars months={t.months.slice(-CHIP_MONTHS)} color={def.color} />
+            <MonthBars months={t.months.slice(-CHIP_MONTHS)} color={traitColor(def.key)} />
             <p className="text-[11px] text-zinc-500">
               {m.traitsPage.thisMonth(thisMonth.xp)}
               {thisMonth.projected != null && thisMonth.projected > thisMonth.xp && m.traitsPage.onPace(thisMonth.projected)}

@@ -3,30 +3,31 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { addDays, effortLabel, isHabitDueOn } from "@habit-fire/core";
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Pencil, Play, Timer, Trash2 } from "lucide-react";
+import { effortLabel } from "@habit-fire/core";
+import { Archive, ArchiveRestore, ChevronLeft, Pencil, Play, Timer, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
 import { HabitForm, frequencyLabel, toForm } from "@/components/habits/HabitForm";
-import { CheckButton, MonthGrid, StreakBadge } from "@/components/habits/HabitViews";
+import { CheckButton, StreakBadge } from "@/components/habits/HabitViews";
+import { HabitStats } from "@/components/habits/HabitStats";
 import { useHabits } from "@/components/habits/useHabits";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { localDay } from "@/components/tasks/taskUi";
 
 /** One habit: month calendar, check, timer, notes, and edit / archive / delete, with a back link. */
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { habits, today, doneOf, doneToday, streakOf, toggle, busy, load } = useHabits(371);
+  const { habits, history, today, doneOf, doneToday, streakOf, toggle, busy, load } = useHabits(1500);
   const [editing, setEditing] = useState(false);
-  const [month, setMonth] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
   const focus = useFocus();
   const toast = useToast();
-  const { m, fmt } = useI18n();
+  const { m } = useI18n();
 
   const h = habits?.find((x) => x.id === id) ?? null;
   useEffect(() => {
@@ -51,17 +52,6 @@ export default function HabitDetailPage() {
   }
 
   const done = doneOf(h.id);
-  const shown = month ?? today.slice(0, 7);
-  const firstShown = `${shown}-01`;
-  const prevMonth = addDays(firstShown, -1).slice(0, 7);
-  const nextMonth = addDays(`${shown}-28`, 7).slice(0, 7);
-  // Due and done days in the shown month, up to today.
-  let due = 0;
-  let hits = 0;
-  for (let d = firstShown; d.slice(0, 7) === shown && d <= today; d = addDays(d, 1)) {
-    if (isHabitDueOn(h.frequencyRule, d)) due++;
-    if (done.has(d)) hits++;
-  }
   const running = focus.timer?.target?.id === h.id;
 
   async function patch(body: Record<string, unknown>, okMsg?: string) {
@@ -111,7 +101,7 @@ export default function HabitDetailPage() {
             )}
           </div>
           <p className="meta -mt-1 flex flex-wrap items-center gap-x-1.5">
-            <TraitChips traits={h.traits} size={12} />
+            <TraitChips traits={h.traits} customTraits={h.customTraits} size={12} />
             {frequencyLabel(m, h.frequencyRule)} · {m.buckets[h.timeBucket as keyof typeof m.buckets] ?? h.timeBucket} · {effortLabel(m, h.effort)}
             {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? ` ${m.common.min}` : "×"}`}
           </p>
@@ -143,23 +133,14 @@ export default function HabitDetailPage() {
         </section>
       )}
 
-      <section className="card flex flex-col gap-3 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="eyebrow">{fmt.monthYear(firstShown)}</h2>
-          <div className="flex items-center gap-1">
-            <span className="mr-1 whitespace-nowrap text-xs text-zinc-400">{m.habits.doneOfDue(hits, due)}</span>
-            <button type="button" className="icon-btn" aria-label={m.habits.prevMonth} onClick={() => setMonth(prevMonth)}>
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button type="button" className="icon-btn" aria-label={m.habits.nextMonth} disabled={shown >= today.slice(0, 7)} onClick={() => setMonth(nextMonth)}>
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        <div className="mx-auto w-full max-w-sm">
-          <MonthGrid rule={h.frequencyRule} done={done} today={today} month={shown} />
-        </div>
-      </section>
+      <HabitStats
+        key={h.id}
+        rule={h.frequencyRule}
+        done={done}
+        today={today}
+        start={[localDay(h.createdAt), ...done].sort()[0]!}
+        earliest={history?.from ?? today}
+      />
 
       <section className="card flex flex-col gap-2 p-4">
         <h2 className="eyebrow">{m.habits.notes}</h2>

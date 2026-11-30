@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { FLAT_ICONS, ICON_COLORS, encodeFlatIcon, parseFlatIcon } from "./flatIcons";
+import { themedColor } from "@/lib/palette";
 
 /** Emoji offered in the picker. Nothing is assigned automatically: the user picks one, or none. */
 export const ICON_GROUPS: {
@@ -36,7 +37,7 @@ export function ItemIcon({ icon, className = "" }: { icon?: string | null; class
     const { Icon, color } = flat;
     return (
       <span className={`item-icon ${className}`} aria-hidden>
-        <Icon style={{ color, width: "1em", height: "1em" }} strokeWidth={2} />
+        <Icon style={{ color: themedColor(color), width: "1em", height: "1em" }} strokeWidth={2} />
       </span>
     );
   }

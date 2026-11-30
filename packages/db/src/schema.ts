@@ -91,6 +91,8 @@ export const habits = pgTable(
     effort: text("effort").notNull().default("medium"),
     /** Personal traits this habit trains (0-3 TraitKeys). */
     traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
+    /** User-made trait types (custom_traits ids) shown on this habit; their base traits are in `traits`. */
+    customTraits: text("custom_traits").array().notNull().default(sql`'{}'::text[]`),
     timeBucket: text("time_bucket").notNull().default("anytime"),
     currentHabitStreak: integer("current_habit_streak").notNull().default(0),
     isArchived: boolean("is_archived").notNull().default(false),
@@ -137,6 +139,8 @@ export const tasks = pgTable(
     effort: text("effort").notNull().default("medium"),
     /** Personal traits this task trains (0-3 TraitKeys). */
     traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
+    /** User-made trait types (custom_traits ids) shown on this task; their base traits are in `traits`. */
+    customTraits: text("custom_traits").array().notNull().default(sql`'{}'::text[]`),
     isMit: boolean("is_mit").notNull().default(false),
     dueAt: timestamp("due_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -297,6 +301,27 @@ export const traitProgress = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.trait] })],
+);
+
+/**
+ * A trait type the user made (the "+" in the trait picker): own name, flat icon and colour,
+ * grouped under one of the eight base traits, which receives its XP on the radar.
+ */
+export const customTraits = pgTable(
+  "custom_traits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Flat icon key from the icon picker (e.g. "dumbbell"). */
+    icon: text("icon").notNull(),
+    color: text("color").notNull(),
+    baseTrait: text("base_trait").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("custom_traits_user_idx").on(t.userId)],
 );
 
 /** Inspiration wall: quotes, image links and role models the user saved. */

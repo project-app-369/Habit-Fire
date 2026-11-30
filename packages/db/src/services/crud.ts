@@ -24,8 +24,8 @@ export async function listHabits(db: Db, userId: string, opts: { includeArchived
   return rows;
 }
 
-export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros"> &
-  Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros">>;
+export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros" | "customTraits"> &
+  Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros" | "customTraits">>;
 
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   const [row] = await db
@@ -53,7 +53,7 @@ export async function updateHabit(db: Db, userId: string, id: string, input: Upd
 export async function habitHistory(db: Db, userId: string, days: number, now = new Date()) {
   const user = await loadUser(db, userId);
   const today = logicalToday(user, now);
-  const from = addDays(today, -(Math.max(1, Math.min(days, 400)) - 1));
+  const from = addDays(today, -(Math.max(1, Math.min(days, 2000)) - 1));
   const rows = await db
     .select({ id: completionLogs.entityId, date: completionLogs.logicalDate })
     .from(completionLogs)
@@ -98,7 +98,7 @@ async function assertProject(db: Db, userId: string, projectId: string | null | 
   if (!p) throw new ServiceError("bad_request", "Unknown project");
 }
 
-type PlanKey = "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "reminderAt" | "repeatRule" | "tags" | "subtasks";
+type PlanKey = "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "reminderAt" | "repeatRule" | "tags" | "subtasks" | "customTraits";
 /** Planning fields are optional for internal callers; the API schema fills their defaults. */
 export type NewTaskInput = Omit<CreateTaskInput, PlanKey> & Partial<Pick<CreateTaskInput, PlanKey>>;
 
@@ -126,6 +126,7 @@ export async function createTask(db: Db, userId: string, input: NewTaskInput, no
       status,
       effort: input.effort,
       traits: input.traits,
+      customTraits: input.customTraits ?? [],
       isMit: input.isMit,
       dueAt,
       projectId: input.projectId ?? null,

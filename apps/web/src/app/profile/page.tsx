@@ -14,6 +14,7 @@ import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { DayHistory } from "@/components/DayHistory";
 import { useI18n } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -162,13 +163,13 @@ export default function ProfilePage() {
                 <li
                   key={def.key}
                   className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2"
-                  style={{ "--trait": def.color } as CSSProperties}
+                  style={{ "--trait": traitColor(def.key) } as CSSProperties}
                 >
                   <span className="w-20 shrink-0 text-xs text-zinc-300">{traitShort(m, def.key)}</span>
                   <span className="flex flex-1 items-center justify-between gap-1">
                     {mine.map((b) => (
                       <span key={b.key} title={`${badgeText(m, b).name}${b.unlockedAt ? "" : m.profile.locked}`}>
-                        <Emblem glyph={def.key} tier={b.rank} color={def.color} size={30} locked={!b.unlockedAt} />
+                        <Emblem glyph={def.key} tier={b.rank} color={traitColor(def.key)} size={30} locked={!b.unlockedAt} />
                       </span>
                     ))}
                   </span>

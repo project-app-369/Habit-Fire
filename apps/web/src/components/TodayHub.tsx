@@ -20,6 +20,7 @@ import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 
@@ -252,8 +253,8 @@ export function TodayHub() {
                     const def = getTrait(t.key)!;
                     const e = todayTraits.get(t.key)!;
                     return (
-                      <div key={t.key} className="flex items-center gap-3" style={{ "--meter-color": def.color } as CSSProperties}>
-                        <span className="trait-chip h-8 w-8 shrink-0 justify-center" style={{ "--trait": def.color } as CSSProperties}>
+                      <div key={t.key} className="flex items-center gap-3" style={{ "--meter-color": traitColor(def.key) } as CSSProperties}>
+                        <span className="trait-chip h-8 w-8 shrink-0 justify-center" style={{ "--trait": traitColor(def.key) } as CSSProperties}>
                           <TraitIcon trait={t.key} size={18} />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -287,7 +288,7 @@ export function TodayHub() {
                   <Flag className="h-3.5 w-3.5" /> {m.today.quests}
                 </h2>
                 {state.quests.map((q) => {
-                  const color = q.trait ? getTrait(q.trait)?.color : undefined;
+                  const color = q.trait && getTrait(q.trait) ? traitColor(q.trait) : undefined;
                   return (
                     <div
                       key={q.id}
@@ -503,7 +504,7 @@ function QueueRow({
       >
         <span
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
-            item.done ? "animate-check border-accent bg-accent text-black" : "border-zinc-600 bg-base hover:border-accent"
+            item.done ? "animate-check border-accent bg-accent text-base" : "border-zinc-600 bg-base hover:border-accent"
           }`}
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -520,7 +521,7 @@ function QueueRow({
             {item.title}
           </span>
           <span className="meta flex flex-wrap items-center gap-x-1.5">
-            <TraitChips traits={item.traits} size={12} />
+            <TraitChips traits={item.traits} customTraits={item.customTraits} size={12} />
             {item.kind === "habit" && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
             {item.minimumDone && <span>· {m.today.minimumTag}</span>}
             {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}

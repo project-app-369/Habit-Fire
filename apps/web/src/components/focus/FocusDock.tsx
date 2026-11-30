@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { ChevronDown, Coffee, Pause, Play, SkipForward, Square, Timer } from "lucide-react";
+import { PomodoroRow } from "@/components/ui/PomodoroIcon";
 import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
@@ -64,7 +65,7 @@ export function FocusDock() {
   useEffect(() => {
     if (!timer) return;
     const base = "Habit Fire";
-    document.title = `${clock(remaining)} ${timer.phase === "focus" ? "🍅" : "☕"} · ${base}`;
+    document.title = `${clock(remaining)} · ${PHASE_LABEL[timer.phase]} · ${base}`;
     return () => {
       document.title = base;
     };
@@ -180,7 +181,9 @@ export function FocusDock() {
             </div>
 
             <div className="flex w-full items-center justify-between border-t border-line pt-4 text-xs text-zinc-500">
-              <span>{m.focus.run("🍅".repeat(Math.min(timer.cycle, 8)))}</span>
+              <span className="inline-flex items-center gap-1">
+                {m.focus.run(timer.cycle)} {timer.cycle > 0 && <PomodoroRow n={timer.cycle} />}
+              </span>
               {f.summary && <span>{m.focus.todayLine(f.summary.pomodoros, formatMinutes(Math.round(f.summary.seconds / 60)))}</span>}
             </div>
             <p className="-mt-2 text-center text-[11px] text-zinc-600">{m.focus.note}</p>

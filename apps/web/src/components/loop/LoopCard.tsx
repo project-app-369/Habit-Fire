@@ -10,6 +10,7 @@ import { useToast } from "../Toasts";
 import { api, type LoopData, type QueueItem } from "@/lib/api";
 import { LoopStrip, milestoneText } from "./LoopRing";
 import { useT } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 /**
  * The growth loop on Today: where the user is, and the one thing that stage asks for.
@@ -34,7 +35,7 @@ export function LoopCard({
   // Once the chapter is under way, Today shows the next small step, or the comeback after a missed beat.
   const underway = stage === "motivation" || stage === "discipline" || stage === "persistence" || stage === "resilience";
   const comeback = underway && loop.comebackNow;
-  const focusColor = loop.chapter?.focusTraits[0] ? getTrait(loop.chapter.focusTraits[0])?.color : undefined;
+  const focusColor = loop.chapter?.focusTraits[0] ? traitColor(loop.chapter.focusTraits[0]) : undefined;
 
   return (
     <section className="card flex flex-col gap-3 p-4" style={focusColor ? ({ "--meter-color": focusColor } as CSSProperties) : undefined}>

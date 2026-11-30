@@ -39,6 +39,7 @@ import {
   traitShort,
   type SmartListKey,
   type Subtask,
+  type TraitKey,
 } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
@@ -46,6 +47,8 @@ import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { Sheet } from "@/components/Sheet";
+import { TraitPicker } from "@/components/traits/TraitPicker";
+import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
@@ -338,7 +341,13 @@ export default function TasksPage() {
             <SummaryStat
               label={m.tasks.estimated}
               value={isClosedList ? "—" : formatMinutes(summary.minutes)}
-              hint={isClosedList ? undefined : m.tasks.pomosLeft(summary.pomos)}
+              hint={
+                isClosedList ? undefined : (
+                  <span className="inline-flex items-center gap-1">
+                    <PomodoroIcon size={12} className="text-accent" /> {m.tasks.pomosLeft(summary.pomos)}
+                  </span>
+                )
+              }
             />
             <SummaryStat label={isClosedList ? m.tasks.tasksLabel : m.tasks.toComplete} value={String(summary.count)} hint={listLabel(list)} />
             <button
@@ -351,7 +360,7 @@ export default function TasksPage() {
                 value={formatMinutes(focus.summary ? Math.round(focus.summary.seconds / 60) : 0)}
                 hint={
                   <span className="inline-flex items-center gap-1 text-accent">
-                    <Timer className="h-3 w-3" /> {focus.summary?.pomodoros ?? 0} 🍅 · {focus.timer ? m.tasks.open : m.tasks.start}
+                    <PomodoroIcon size={12} /> {focus.summary?.pomodoros ?? 0} · {focus.timer ? m.tasks.open : m.tasks.start}
                   </span>
                 }
               />
@@ -543,6 +552,8 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState<string | null>(null);
   const [estimate, setEstimate] = useState(0);
+  const [traits, setTraits] = useState<TraitKey[]>([]);
+  const [customTraits, setCustomTraits] = useState<string[]>([]);
   const [priority, setPriority] = useState(0);
   /** undefined = follow the list's default date; "" = explicitly no date. */
   const [day, setDay] = useState<string | undefined>(undefined);
@@ -568,6 +579,8 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
         body: {
           title: parsed.title,
           icon,
+          traits,
+          customTraits,
           status: "inbox",
           priority: parsed.priority ?? shownPriority,
           estimatedPomodoros: parsed.pomodoros ?? estimate,
@@ -579,6 +592,8 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
       onCreated(res.task);
       setTitle("");
       setIcon(null);
+      setTraits([]);
+      setCustomTraits([]);
       setEstimate(0);
       setPriority(0);
       setDay(undefined);
@@ -617,7 +632,8 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
             <WheelPicker
               orientation="horizontal"
               ariaLabel={m.tasks.pomodoroEstimate}
-              unit="🍅"
+              unit={<PomodoroIcon size={16} />}
+              unitLabel={m.tasks.pomodoro}
               itemSize={48}
               className="min-w-0 flex-1"
               value={estimate}
@@ -658,6 +674,17 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
             </button>
           </div>
           {estimate > 0 && <p className="w-full text-[11px] text-zinc-500">{m.tasks.estimateLine(estimate, formatMinutes(estimate * 25))}</p>}
+          <div className="w-full">
+            <TraitPicker
+              value={traits}
+              customValue={customTraits}
+              onChange={(t, c) => {
+                setTraits(t);
+                setCustomTraits(c);
+              }}
+              hint={false}
+            />
+          </div>
         </div>
       )}
     </form>

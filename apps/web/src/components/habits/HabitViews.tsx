@@ -22,7 +22,22 @@ export function WeekStrip({ rule, done, today }: { rule: string; done: Set<strin
 }
 
 /** Month grid: the current calendar month, Monday-first, one square per day. */
-export function MonthGrid({ rule, done, today, month, compact = false }: { rule: string; done: Set<string>; today: string; month?: string; compact?: boolean }) {
+export function MonthGrid({
+  rule,
+  done,
+  today,
+  month,
+  compact = false,
+  before,
+}: {
+  rule: string;
+  done: Set<string>;
+  today: string;
+  month?: string;
+  compact?: boolean;
+  /** Days to draw faint (outside a chosen range, or before the habit existed). */
+  before?: (date: string) => boolean;
+}) {
   const { m, fmt } = useI18n();
   const first = `${(month ?? today).slice(0, 7)}-01`;
   const start = weekStartOf(first);
@@ -38,6 +53,7 @@ export function MonthGrid({ rule, done, today, month, compact = false }: { rule:
             rule={rule}
             done={done}
             today={today}
+            before={before?.(d)}
             square
             label={compact ? undefined : String(Number(d.slice(8)))}
             title={`${fmt.weekdayDate(d)}${done.has(d) ? ` · ${m.habits.doneMark}` : ""}`}
@@ -50,11 +66,12 @@ export function MonthGrid({ rule, done, today, month, compact = false }: { rule:
   );
 }
 
-function DayDot({
+export function DayDot({
   date,
   rule,
   done,
   today,
+  before = false,
   square = false,
   label,
   title,
@@ -63,6 +80,8 @@ function DayDot({
   rule: string;
   done: Set<string>;
   today: string;
+  /** Before the habit existed: drawn faint, never as missed. */
+  before?: boolean;
   square?: boolean;
   label?: string;
   title: string;
@@ -72,7 +91,7 @@ function DayDot({
   const due = isHabitDueOn(rule, date);
   const tone = isDone
     ? "bg-accent text-base"
-    : future
+    : future || before
       ? "bg-white/[0.03] text-zinc-600"
       : due
         ? "bg-white/[0.07] text-zinc-400"

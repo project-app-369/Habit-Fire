@@ -269,7 +269,7 @@ function Row({
   onProgress: (i: QueueItem, d: number) => void;
 }) {
   const measured = item.kind === "habit" && item.trackingType !== "binary";
-  const step = item.trackingType === "duration" ? 5 : 1;
+  const step = 1;
   const focus = useFocus();
   const router = useRouter();
   const running = focus.timer?.target?.id === item.id;
@@ -286,7 +286,7 @@ function Row({
           </Text>
           <Text style={styles.meta}>
             {[...item.traits.map((t) => traitShort(m, t)), effortLabel(m, item.effort)].join(" · ").toLocaleUpperCase()}
-            {measured ? ` · ${item.progressValue}/${item.targetValue}` : ""}
+            {measured ? ` · ${item.progressValue}/${item.targetValue}${item.trackingType === "pomodoro" ? " ×" : item.unit ? ` ${item.unit}` : ""}` : ""}
             {item.habitStreak > 0 ? ` · ${m.common.daysShort(item.habitStreak)}` : ""}
           </Text>
         </View>

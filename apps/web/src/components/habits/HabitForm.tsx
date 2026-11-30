@@ -24,7 +24,10 @@ import { api, type Habit } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
-const TRACKING = ["binary", "counter", "duration"] as const;
+const TRACKING = ["binary", "counter", "pomodoro"] as const;
+/** Counter targets on the dial: 1-100, then bigger round numbers (steps, ml, pages). */
+const COUNTER_TARGETS = (current: number) =>
+  [...new Set([...numberRange(1, 100, 1, [current]), 150, 200, 250, 300, 500, 1000, 2000, 5000, 10000])].sort((a, b) => a - b);
 
 export interface FormState {
   title: string;
@@ -32,6 +35,8 @@ export interface FormState {
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
   targetValue: number;
+  /** Counter only: "glasses", "km"… (empty = plain count). */
+  unit: string;
   /** 0 = no minimum version. */
   minimumValue: number;
   effort: Effort;
@@ -48,6 +53,7 @@ export const EMPTY: FormState = {
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
+  unit: "",
   minimumValue: 0,
   effort: "medium",
   traits: [],
@@ -62,8 +68,9 @@ export function toForm(h: Habit): FormState {
     title: h.title,
     icon: h.icon,
     days: parseFrequencyRule(h.frequencyRule),
-    trackingType: h.trackingType as FormState["trackingType"],
+    trackingType: (TRACKING as readonly string[]).includes(h.trackingType) ? (h.trackingType as FormState["trackingType"]) : "counter",
     targetValue: h.targetValue,
+    unit: h.unit ?? "",
     minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
@@ -80,7 +87,20 @@ export function frequencyLabel(m: Messages, rule: string) {
 }
 
 /** Create or edit a habit. `habitId` null = new habit. */
-export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: string | null; initial: FormState; onSaved: (h: Habit) => void; onCancel: () => void }) {
+export function HabitForm({
+  habitId,
+  initial,
+  onSaved,
+  onCancel,
+  bare = false,
+}: {
+  habitId: string | null;
+  initial: FormState;
+  onSaved: (h: Habit) => void;
+  onCancel: () => void;
+  /** Inside a sheet: no card and no title row (the sheet has them). */
+  bare?: boolean;
+}) {
   const [form, setForm] = useState<FormState>(initial);
   const toast = useToast();
   const m = useT();
@@ -94,13 +114,15 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
       frequencyRule: form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
+      unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
       minimumValue: form.minimumValue > 0 ? form.minimumValue : null,
       effort: form.effort,
       traits: form.traits,
       customTraits: form.customTraits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
-      estimatedPomodoros: Number(form.estimatedPomodoros),
+      // A pomodoro habit's daily focus goal is its pomodoro count.
+      estimatedPomodoros: form.trackingType === "pomodoro" ? Number(form.targetValue) : 0,
     };
     try {
       const res = habitId
@@ -114,13 +136,15 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
   }
 
   return (
-    <form onSubmit={save} className="card flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">{habitId ? m.habits.editHabit : m.habits.newHabit}</h2>
-        <button type="button" onClick={onCancel} aria-label={m.common.close}>
-          <X className="h-4 w-4 text-zinc-400" />
-        </button>
-      </div>
+    <form onSubmit={save} className={bare ? "flex flex-col gap-3 pb-2" : "card flex flex-col gap-3 p-4"}>
+      {!bare && (
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">{habitId ? m.habits.editHabit : m.habits.newHabit}</h2>
+          <button type="button" onClick={onCancel} aria-label={m.common.close}>
+            <X className="h-4 w-4 text-zinc-400" />
+          </button>
+        </div>
+      )}
       <IconField value={form.icon} onChange={(icon) => setForm({ ...form, icon })}>
         <input
           className="input"
@@ -161,25 +185,25 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
 
       <TraitPicker value={form.traits} customValue={form.customTraits} onChange={(traits, customTraits) => setForm({ ...form, traits, customTraits })} />
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="flex flex-col gap-1.5">
         <Segmented
-          label={m.habits.tracking}
+          label={m.habits.mode}
           value={form.trackingType}
-          options={TRACKING.map((v) => ({
-            value: v,
-            label: m.trackingShort[v],
-            title: m.tracking[v],
-          }))}
+          options={TRACKING.map((v) => ({ value: v, label: m.trackingShort[v], title: m.tracking[v] }))}
           onChange={(v) =>
             setForm({
               ...form,
               trackingType: v,
               minimumValue: 0,
-              // Give each measured type a sensible starting target on the dial.
-              targetValue: v === "duration" && form.targetValue < 5 ? 30 : v === "counter" && form.trackingType === "duration" ? 1 : form.targetValue,
+              // A sensible starting target for each mode.
+              targetValue: v === "binary" ? 1 : v === "pomodoro" ? Math.min(Math.max(form.targetValue, 2), 24) : Math.max(form.targetValue, 1),
             })
           }
         />
+        <p className="text-xs text-zinc-500">{m.habits.modeHint[form.trackingType]}</p>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
         <Segmented
           label={m.habits.effort}
           value={form.effort}
@@ -195,26 +219,49 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {form.trackingType !== "binary" && (
-          <WheelPicker
-            label={form.trackingType === "duration" ? m.habits.target : m.habits.targetCount}
-            unit={form.trackingType === "duration" ? m.common.min : "×"}
-            value={form.targetValue}
-            options={numberOptions(
-              form.trackingType === "duration" ? numberRange(5, 300, 5, [form.targetValue]) : numberRange(1, 100, 1, [form.targetValue]),
-            )}
-            onChange={(v) =>
-              setForm({
-                ...form,
-                targetValue: v,
-                minimumValue: form.minimumValue >= v ? 0 : form.minimumValue,
-              })
-            }
-          />
+        {form.trackingType === "counter" && (
+          <>
+            <WheelPicker
+              label={m.habits.targetCount}
+              unit={form.unit.trim() || "×"}
+              value={form.targetValue}
+              options={numberOptions(COUNTER_TARGETS(form.targetValue))}
+              onChange={(v) => setForm({ ...form, targetValue: v, minimumValue: form.minimumValue >= v ? 0 : form.minimumValue })}
+            />
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-zinc-400">{m.habits.unit}</span>
+              <input
+                className="input"
+                placeholder={m.habits.unitPlaceholder}
+                value={form.unit}
+                maxLength={16}
+                onChange={(e) => setForm({ ...form, unit: e.target.value })}
+              />
+            </label>
+          </>
+        )}
+        {form.trackingType === "pomodoro" && (
+          <>
+            <WheelPicker
+              label={m.habits.pomodoroCount}
+              unit={<PomodoroIcon size={14} className="text-accent" />}
+              unitLabel={m.tasks.pomodoro}
+              value={form.targetValue}
+              options={numberOptions(numberRange(1, 24, 1, [form.targetValue]))}
+              onChange={(v) => setForm({ ...form, targetValue: v, minimumValue: form.minimumValue >= v ? 0 : form.minimumValue })}
+            />
+            <WheelPicker
+              label={m.habits.pomodoroLength}
+              unit={m.common.min}
+              value={form.pomodoroMinutes}
+              options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
+              onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
+            />
+          </>
         )}
         <WheelPicker
           label={m.habits.minimumVersion}
-          unit={form.minimumValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "duration" ? m.common.min : "×") : undefined}
+          unit={form.minimumValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "pomodoro" ? "×" : form.unit.trim() || "×") : undefined}
           value={form.minimumValue}
           options={numberOptions(
             [
@@ -225,21 +272,15 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
           )}
           onChange={(v) => setForm({ ...form, minimumValue: v })}
         />
-        <WheelPicker
-          label={m.habits.pomodoroLength}
-          unit={m.common.min}
-          value={form.pomodoroMinutes}
-          options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
-          onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
-        />
-        <WheelPicker
-          label={m.habits.dailyFocusGoal}
-          unit={form.estimatedPomodoros > 0 ? <PomodoroIcon size={14} className="text-accent" /> : undefined}
-          unitLabel={m.tasks.pomodoro}
-          value={form.estimatedPomodoros}
-          options={numberOptions(numberRange(0, 20), (n) => (n === 0 ? m.common.off : String(n)))}
-          onChange={(v) => setForm({ ...form, estimatedPomodoros: v })}
-        />
+        {form.trackingType !== "pomodoro" && (
+          <WheelPicker
+            label={m.habits.pomodoroLength}
+            unit={m.common.min}
+            value={form.pomodoroMinutes}
+            options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
+            onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
+          />
+        )}
       </div>
       <p className="text-xs text-zinc-500">
         {m.habits.baseReward(

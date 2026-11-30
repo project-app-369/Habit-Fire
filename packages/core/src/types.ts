@@ -4,7 +4,7 @@ export type DayRhythm = "none" | "started" | "steady" | "strong" | "complete";
 /** How demanding one habit or task is. Sets its base XP and coins. */
 export type Effort = "easy" | "medium" | "hard" | "intense";
 
-export type HabitTrackingType = "binary" | "counter" | "duration";
+export type HabitTrackingType = "binary" | "counter" | "pomodoro";
 
 export type TimeBucket = "morning" | "afternoon" | "evening" | "anytime";
 

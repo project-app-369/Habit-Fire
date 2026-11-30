@@ -11,6 +11,8 @@ import { TraitChips } from "@/components/traits/TraitPicker";
 import { HabitForm, frequencyLabel, toForm } from "@/components/habits/HabitForm";
 import { CheckButton, StreakBadge } from "@/components/habits/HabitViews";
 import { HabitStats } from "@/components/habits/HabitStats";
+import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
+import { isMeasured, targetText } from "@/lib/habitActions";
 import { useHabits } from "@/components/habits/useHabits";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
@@ -22,7 +24,7 @@ import { localDay } from "@/components/tasks/taskUi";
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { habits, history, today, doneOf, doneToday, streakOf, toggle, busy, load } = useHabits(1500);
+  const { habits, history, today, doneOf, doneToday, streakOf, toggle, change, valueOf, busy, load } = useHabits(1500);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<string | null>(null);
   const focus = useFocus();
@@ -103,8 +105,23 @@ export default function HabitDetailPage() {
           <p className="meta -mt-1 flex flex-wrap items-center gap-x-1.5">
             <TraitChips traits={h.traits} customTraits={h.customTraits} size={12} />
             {frequencyLabel(m, h.frequencyRule)} · {m.buckets[h.timeBucket as keyof typeof m.buckets] ?? h.timeBucket} · {effortLabel(m, h.effort)}
-            {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? ` ${m.common.min}` : "×"}`}
+            · {m.trackingShort[h.trackingType as keyof typeof m.trackingShort] ?? h.trackingType}
+            {isMeasured(h) && ` · ${targetText(m, h)}`}
           </p>
+          {isMeasured(h) && !h.isArchived && (
+            <div className="flex items-center gap-2">
+              <ProgressPill
+                habit={h}
+                color={habitHue(h)}
+                value={valueOf(h)}
+                done={doneToday(h.id)}
+                busy={busy === h.id}
+                onDelta={(delta) => change(h, { delta })}
+                onSet={(value) => change(h, { value })}
+              />
+              <span className="text-xs text-zinc-500">{doneToday(h.id) ? m.habits.reached : m.habits.left(Math.max(0, h.targetValue - valueOf(h)))}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {!h.isArchived && (

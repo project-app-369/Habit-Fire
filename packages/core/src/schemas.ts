@@ -26,7 +26,18 @@ export const createCustomTraitSchema = z.object({
   baseTrait: z.enum(TRAIT_KEYS),
 });
 export const updateCustomTraitSchema = createCustomTraitSchema.partial();
-export const habitTrackingTypeSchema = z.enum(["binary", "counter", "duration"]);
+/**
+ * How a habit is completed: binary (yes / no), counter (a value against a target, in `unit`) or
+ * pomodoro (a number of focus blocks of `pomodoroMinutes` each; the target is the block count).
+ */
+export const habitTrackingTypeSchema = z.enum(["binary", "counter", "pomodoro"]);
+/** Unit shown after a counter habit's value ("glasses", "km"); empty clears it. */
+export const habitUnitSchema = z
+  .string()
+  .trim()
+  .max(16)
+  .nullable()
+  .transform((v) => (v ? v : null));
 export const timeBucketSchema = z.enum(["morning", "afternoon", "evening", "anytime"]);
 export const taskStatusSchema = z.enum(["inbox", "today", "scheduled", "completed", "extinguished"]);
 
@@ -50,6 +61,7 @@ const habitFields = {
   frequencyRule: frequencyRuleSchema,
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
+  unit: habitUnitSchema,
   /** Smaller fallback target ("minimum version") that still keeps the streak. */
   minimumValue: z.number().int().positive().max(100_000).nullable(),
   effort: effortSchema,
@@ -73,6 +85,7 @@ export const createHabitSchema = z
     frequencyRule: habitFields.frequencyRule.default("daily"),
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
+    unit: habitFields.unit.optional(),
     minimumValue: habitFields.minimumValue.optional(),
     effort: habitFields.effort.default("medium"),
     traits: habitFields.traits.default([]),
@@ -85,6 +98,10 @@ export const createHabitSchema = z
   .refine((h) => h.minimumValue == null || h.minimumValue < h.targetValue || h.trackingType === "binary", {
     message: "The minimum must be smaller than the target",
     path: ["minimumValue"],
+  })
+  .refine((h) => h.trackingType !== "pomodoro" || h.targetValue <= 24, {
+    message: "At most 24 pomodoros a day",
+    path: ["targetValue"],
   });
 
 export const updateHabitSchema = z
@@ -181,9 +198,13 @@ export const recordCompletionSchema = z.object({
   occurredAt: z.string().datetime().optional(),
 });
 
-export const habitProgressSchema = z.object({
-  delta: z.number().int().min(-100_000).max(100_000),
-});
+/** Counter / pomodoro progress for today: add `delta`, or set the day's `value` outright. */
+export const habitProgressSchema = z
+  .object({
+    delta: z.number().int().min(-100_000).max(100_000).optional(),
+    value: z.number().int().min(0).max(100_000).optional(),
+  })
+  .refine((p) => (p.delta === undefined) !== (p.value === undefined), { message: "Send either delta or value" });
 
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),

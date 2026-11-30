@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Check, Minus, Play, Plus } from "lucide-react";
+import { useFocus } from "@/components/focus/FocusProvider";
+import { useT } from "@/lib/i18n";
+import { parseFlatIcon } from "@/components/ui/flatIcons";
+import { progressText, type HabitLike } from "@/lib/habitActions";
+import { themedColor, traitColor } from "@/lib/palette";
+
+/** A habit's colour on the Habits page: its flat icon's colour, else its first trait's. */
+export function habitHue(h: { icon: string | null; traits: readonly string[] }): string {
+  const flat = parseFlatIcon(h.icon);
+  return flat ? themedColor(flat.color) : traitColor(h.traits[0]);
+}
+
+/**
+ * Today's value of a counter or pomodoro habit as a pill. Tapping it opens a small panel to
+ * step the value down or up, type it in, or (pomodoro) start a focus block on the habit.
+ * Reaching the target completes the day; going back under it undoes the day.
+ */
+export function ProgressPill({
+  habit,
+  value,
+  done,
+  busy,
+  color,
+  onDelta,
+  onSet,
+  align = "start",
+}: {
+  habit: HabitLike;
+  value: number;
+  done: boolean;
+  busy?: boolean;
+  color?: string;
+  onDelta: (delta: number) => void;
+  onSet: (value: number) => void;
+  align?: "start" | "end";
+}) {
+  const m = useT();
+  const focus = useFocus();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setDraft(String(value));
+    const close = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open, value]);
+
+  const typed = Number(draft);
+  const valid = draft.trim() !== "" && Number.isInteger(typed) && typed >= 0 && typed <= 100_000;
+  const pct = Math.min(100, Math.round((value / habit.targetValue) * 100));
+  const stop = (e: React.SyntheticEvent) => {
+    // Pills sit inside links to the habit's detail: only the pill acts here.
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  return (
+    <div ref={box} className="relative inline-flex" style={color ? ({ "--hc": color } as CSSProperties) : undefined} onClick={stop}>
+      <button
+        type="button"
+        className="progress-pill"
+        data-on={done}
+        aria-expanded={open}
+        aria-label={`${habit.title}: ${progressText(m, habit, value)}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {done && <Check className="h-3 w-3" strokeWidth={3} />}
+        {progressText(m, habit, value)}
+      </button>
+      {open && (
+        <div
+          className={`animate-fade absolute top-full z-30 mt-1.5 flex w-60 flex-col gap-2 rounded-2xl border border-line bg-surface p-2.5 shadow-xl ${align === "end" ? "right-0" : "left-0"}`}
+          role="dialog"
+          aria-label={m.habits.enterValue}
+          data-no-swipe
+        >
+          <div className="meter h-1.5">
+            <span className="meter-fill" style={{ width: `${pct}%`, background: "var(--hc-fill, var(--accent))" }} />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button type="button" className="icon-btn" disabled={busy || value <= 0} onClick={() => onDelta(-1)} aria-label={m.habits.minusOne(habit.title)}>
+              <Minus className="h-4 w-4" />
+            </button>
+            <input
+              className="input min-w-0 flex-1 py-1 text-center font-semibold tabular-nums"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              aria-label={m.habits.enterValue}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                if (valid) {
+                  onSet(typed);
+                  setOpen(false);
+                }
+              }}
+            />
+            <button type="button" className="icon-btn" disabled={busy} onClick={() => onDelta(1)} aria-label={m.habits.addOne(habit.title)}>
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">
+              {habit.trackingType === "pomodoro" ? `/${habit.targetValue} × ${habit.pomodoroMinutes}′` : `/${habit.targetValue}${habit.unit ? ` ${habit.unit}` : ""}`}
+            </span>
+            {habit.trackingType === "pomodoro" && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={m.habits.startFocus}
+                title={m.habits.startFocus}
+                onClick={() => {
+                  focus.start({ kind: "habit", id: habit.id, title: habit.title }, habit.pomodoroMinutes);
+                  setOpen(false);
+                }}
+              >
+                <Play className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary px-3 py-1 text-xs"
+              disabled={busy || !valid || typed === value}
+              onClick={() => {
+                onSet(typed);
+                setOpen(false);
+              }}
+            >
+              {m.habits.setValue}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

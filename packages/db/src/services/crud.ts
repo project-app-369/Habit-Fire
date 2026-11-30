@@ -9,19 +9,30 @@ import type {
   UpdateSettingsInput,
 } from "@habit-fire/core";
 import type { Db } from "../client.js";
-import { completionLogs, habits, projects, tasks, users } from "../schema.js";
+import { completionLogs, habitDayProgress, habits, projects, tasks, users } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { isValidTimeZone, toPublicUser } from "./auth.js";
 import { loadUser, logicalToday } from "./day.js";
 
 // ---------- Habits ----------
 
-export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean } = {}) {
+/** The user's habits, each with `todayValue`: today's counter value or pomodoros done (0 for binary). */
+export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean; now?: Date } = {}) {
+  const user = await loadUser(db, userId);
+  const today = logicalToday(user, opts.now ?? new Date());
   const rows = await db.query.habits.findMany({
     where: opts.includeArchived ? eq(habits.userId, userId) : and(eq(habits.userId, userId), eq(habits.isArchived, false)),
     orderBy: [asc(habits.createdAt)],
   });
-  return rows;
+  const ids = rows.map((r) => r.id);
+  const progress = ids.length
+    ? await db
+        .select({ id: habitDayProgress.habitId, value: habitDayProgress.value })
+        .from(habitDayProgress)
+        .where(and(inArray(habitDayProgress.habitId, ids), eq(habitDayProgress.logicalDate, today)))
+    : [];
+  const byId = new Map(progress.map((p) => [p.id, p.value]));
+  return rows.map((r) => ({ ...r, todayValue: byId.get(r.id) ?? 0 }));
 }
 
 export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros" | "customTraits"> &
@@ -30,7 +41,7 @@ export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimate
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   const [row] = await db
     .insert(habits)
-    .values({ ...input, icon: input.icon ?? null, minimumValue: input.minimumValue ?? null, userId })
+    .values({ ...input, icon: input.icon ?? null, unit: input.unit ?? null, minimumValue: input.minimumValue ?? null, userId })
     .returning();
   return row!;
 }

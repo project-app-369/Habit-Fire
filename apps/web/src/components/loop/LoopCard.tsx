@@ -188,7 +188,7 @@ function Comeback({
       <ul className="flex flex-col gap-2">
         {loop.slip.habits.map((h) => {
           const item = queue.find((q) => q.kind === "habit" && q.id === h.id);
-          const unit = h.trackingType === "duration" ? ` ${m.common.min}` : "";
+          const unit = h.trackingType === "pomodoro" ? " ×" : "";
           return (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 text-sm text-zinc-200">
@@ -250,7 +250,7 @@ export function LevelUpCards({ items, onChanged }: { items: LoopData["accelerati
         <ChevronsUp className="h-3.5 w-3.5" /> {m.loopCard.readyForMore}
       </h2>
       {items.slice(0, 2).map((a) => {
-        const unit = a.trackingType === "duration" ? ` ${m.common.min}` : "";
+        const unit = a.trackingType === "pomodoro" ? " ×" : "";
         const change = a.kind === "target" ? `${a.from}${unit} → ${a.to}${unit}` : `${effortLabel(m, String(a.from))} → ${effortLabel(m, String(a.to))}`;
         return (
           <div key={a.habitId} className="flex flex-col gap-2">

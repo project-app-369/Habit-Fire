@@ -1,5 +1,9 @@
 # Codex change record
 
+## 320px/375px header and habit follow-up
+
+Fixed mobile reward stacking, Vietnamese heading wrapping and calendar label readability in both versions. Authoritative reward balances now travel with successful mutations and update the header before the item action resolves. Added three regression tests. See [mobile verification details](HEADER-THEME-HABIT-CELLS.md#narrow-mobile-follow-up).
+
 ## Header themes, reward balances and compact habit labels
 
 Both versions now offer light/dark switching and live coin/XP balances in the header. Language selection stays in Settings. Month dates and week weekday initials are inside their habit cells, retaining full accessible dates. See [implementation and validation](HEADER-THEME-HABIT-CELLS.md).

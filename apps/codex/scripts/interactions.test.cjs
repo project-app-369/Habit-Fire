@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
-function load(name) {
+function load(name, context = {}) {
   const output = ts.transpileModule(
     fs.readFileSync(path.join(__dirname, "../src/lib", name), "utf8"),
     {
@@ -15,11 +15,71 @@ function load(name) {
     },
   ).outputText;
   const box = {};
-  vm.runInNewContext(output, { exports: box });
+  vm.runInNewContext(output, { exports: box, ...context });
   return box;
 }
 const { reconcileRows } = load("collections.ts");
 const { remainingSeconds } = load("focus-clock.ts");
+
+test("reward balances reject malformed or non-finite amounts", () => {
+  const { isRewardBalance } = load("reward-events.ts");
+  assert.equal(isRewardBalance({ coins: 10, totalXp: 25 }), true);
+  for (const value of [
+    null,
+    {},
+    { coins: NaN, totalXp: 2 },
+    { coins: -1, totalXp: 2 },
+    { coins: 1, totalXp: Infinity },
+    { coins: "10", totalXp: 2 },
+  ])
+    assert.equal(isRewardBalance(value), false);
+});
+
+function rewardApi(response) {
+  const events = [];
+  const context = {
+    window: { dispatchEvent: (e) => events.push(e) },
+    CustomEvent: class {
+      constructor(type, options) {
+        this.type = type;
+        this.detail = options.detail;
+      }
+    },
+  };
+  const rewards = load("reward-events.ts", context);
+  const api = load("api.ts", {
+    ...context,
+    require: () => rewards,
+    fetch: async () => ({
+      ok: response.ok,
+      status: response.ok ? 200 : 400,
+      statusText: "Bad request",
+      json: async () => response.body,
+    }),
+  }).api;
+  return { api, events };
+}
+test("mutation balances are published before the caller receives success", async () => {
+  const { api, events } = rewardApi({
+    ok: true,
+    body: { rewardBalance: { coins: 15, totalXp: 25 } },
+  });
+  const response = await api("/api/completions", { body: {} });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].type, "ascend:reward-balance");
+  assert.equal(events[0].detail, response.rewardBalance);
+});
+test("failed mutations do not publish rewards", async () => {
+  const { api, events } = rewardApi({
+    ok: false,
+    body: {
+      error: { code: "bad_request", message: "Rejected" },
+      rewardBalance: { coins: 99, totalXp: 99 },
+    },
+  });
+  await assert.rejects(() => api("/api/completions", { body: {} }), /Rejected/);
+  assert.equal(events.length, 0);
+});
 test("background refresh retains unchanged collection and row identities", () => {
   const rows = [
     { id: "one", title: "Đọc sách" },

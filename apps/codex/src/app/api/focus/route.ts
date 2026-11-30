@@ -1,3 +1,4 @@
+import { withRewardBalance } from "@/server/reward-balance";
 import { logFocusSchema } from "@habit-fire/core";
 import { getFocusSummary, logFocusSession } from "@habit-fire/db";
 import { getDb } from "@/server/db";
@@ -15,5 +16,5 @@ export const GET = route(async () => {
 export const POST = route(async (req) => {
   const user = await requireUser();
   const input = await parseBody(req, logFocusSchema);
-  return logFocusSession(getDb(), user.id, input);
+  return withRewardBalance(logFocusSession(getDb(), user.id, input), user.id);
 });

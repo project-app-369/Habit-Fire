@@ -31,7 +31,8 @@ describe("accelerationSuggestion", () => {
   const base = { trackingType: "counter" as const, targetValue: 20, effort: "medium" as const, dueDays: 21, fullDays: 18, leveledUpOn: null, today: "2026-11-29" };
   it("raises a measured target by about 25%", () => {
     expect(accelerationSuggestion(base)).toMatchObject({ kind: "target", from: 20, to: 25 });
-    expect(accelerationSuggestion({ ...base, targetValue: 60, trackingType: "duration" })).toMatchObject({ to: 75 });
+    expect(accelerationSuggestion({ ...base, targetValue: 60, trackingType: "counter" })).toMatchObject({ to: 75 });
+    expect(accelerationSuggestion({ ...base, targetValue: 4, trackingType: "pomodoro" })).toMatchObject({ to: 5 });
     expect(accelerationSuggestion({ ...base, targetValue: 2 })).toMatchObject({ to: 3 });
   });
   it("moves binary habits up one effort step", () => {

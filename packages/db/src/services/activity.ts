@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from "drizzle-orm";
+import { sql, and, asc, eq, gte } from "drizzle-orm";
 import {
   addDays,
   computePeriodStreak,
@@ -22,7 +22,7 @@ export interface ActivityDay {
   date: string;
   focusMinutes: number;
   level: FocusLevel;
-  /** Focus minutes per duration habit id. */
+  /** Focus minutes per pomodoro habit id. */
   focusByHabit: Record<string, number>;
   /** Habits completed that day. */
   habitIds: string[];
@@ -37,7 +37,7 @@ export interface ActivityDay {
 const MAP_WEEKS = 53;
 
 /**
- * Streaks page data: a year of days with focus minutes (sum of duration-habit progress),
+ * Streaks page data: a year of days with focus minutes (pomodoros done on pomodoro habits × their length),
  * completions per habit, plus daily / weekly / monthly streaks.
  */
 export async function getActivity(db: Db, userId: string, now = new Date()) {
@@ -50,10 +50,10 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
       orderBy: [asc(dailyRecords.logicalDate)],
     }),
     db
-      .select({ habitId: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: habitDayProgress.value })
+      .select({ habitId: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: sql<number>`(${habitDayProgress.value} * ${habits.pomodoroMinutes})::int` })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
-      .where(and(eq(habits.userId, userId), eq(habits.trackingType, "duration"), gte(habitDayProgress.logicalDate, from))),
+      .where(and(eq(habits.userId, userId), eq(habits.trackingType, "pomodoro"), gte(habitDayProgress.logicalDate, from))),
     db
       .select({ date: completionLogs.logicalDate, entityType: completionLogs.entityType, entityId: completionLogs.entityId, traits: completionLogs.traits })
       .from(completionLogs)

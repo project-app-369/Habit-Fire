@@ -39,7 +39,8 @@ export type AppearanceData = Jsonify<Awaited<ReturnType<typeof getAppearance>>>;
 export type ShopData = Jsonify<Awaited<ReturnType<typeof getShop>>>;
 export type CompletionResult = Jsonify<Awaited<ReturnType<typeof recordCompletion>>>;
 export type ProgressResult = Jsonify<Awaited<ReturnType<typeof recordHabitProgress>>>;
-export type Habit = Jsonify<typeof habits.$inferSelect>;
+/** A habit as GET /api/habits returns it: the row plus today's counter value / pomodoros done. */
+export type Habit = Jsonify<typeof habits.$inferSelect> & { todayValue?: number };
 export type Task = Jsonify<typeof tasks.$inferSelect>;
 export type Project = Jsonify<typeof projects.$inferSelect>;
 export type FocusSummary = Jsonify<Awaited<ReturnType<typeof getFocusSummary>>>;

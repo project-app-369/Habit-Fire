@@ -5,8 +5,20 @@ import {
   LOOP_STAGES,
   SLIP_GAP_DAYS,
   TRAIT_KEYS,
+  TEMPLATE_CHAPTERS,
   accelerationSuggestion,
   addDays,
+  answersCount,
+  chapterTemplate,
+  criteriaProgress,
+  evaluateCriteria,
+  isTinyHabit,
+  quickReturns,
+  reasonLevel,
+  templateForNumber,
+  type ChapterCriterion,
+  type ChapterMetrics,
+  type CriterionStatus,
   chapterProgress,
   chapterRhythm,
   currentStage,
@@ -29,7 +41,7 @@ import {
   type UpdateChapterInput,
 } from "@habit-fire/core";
 import type { Db, Executor, Tx } from "../client.js";
-import { chapters, completionLogs, dailyRecords, habits, inspirations, playerProfiles, tasks } from "../schema.js";
+import { chapters, completionLogs, dailyRecords, focusSessions, habits, inspirations, playerProfiles, tasks } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { ensureDayReady, habitsDueOn, loadUser, lockProfile, logicalToday, type DayCounts, type ProfileRow, type UserRow } from "./day.js";
 import { applyRewards, loadTraitActivity, loadTraitRows, traitStatuses, unlockBadges } from "./progression.js";
@@ -126,15 +138,28 @@ function levelsOf(statuses: Record<TraitKey, TraitStatus>): Record<string, numbe
   return out;
 }
 
-function chapterView(ch: ChapterRow, current: number, today: string) {
+/** Stored criteria as statuses without measuring again (past chapters, or before metrics load). */
+function storedCriteria(ch: ChapterRow): CriterionStatus[] {
+  return ch.criteria.map((c) => ({ ...c, value: c.metOn ? c.target : 0, met: Boolean(c.metOn), newlyMet: false }));
+}
+
+function chapterView(ch: ChapterRow, current: number, today: string, criteria: CriterionStatus[] = storedCriteria(ch)) {
   const goalKind = ch.goalKind as ChapterGoalKind;
-  const progress = chapterProgress({ goalKind, goalTarget: ch.goalTarget, baseline: ch.baseline, current });
+  const progress =
+    goalKind === "criteria" ? criteriaProgress(criteria) : chapterProgress({ goalKind, goalTarget: ch.goalTarget, baseline: ch.baseline, current });
   const traitShort = ch.goalTrait && isTraitKey(ch.goalTrait) ? getTrait(ch.goalTrait)!.short : undefined;
   return {
     id: ch.id,
     title: ch.title,
     identity: ch.identity,
     why: ch.why,
+    selfNow: ch.selfNow,
+    want: ch.want,
+    number: ch.number,
+    templateKey: ch.templateKey,
+    lengthDays: ch.lengthDays,
+    reflection: ch.reflection,
+    criteria: criteria.map(({ newlyMet: _n, ...c }) => c),
     focusTraits: ch.focusTraits.filter(isTraitKey),
     goalKind,
     goalTrait: ch.goalTrait,
@@ -154,12 +179,120 @@ function chapterView(ch: ChapterRow, current: number, today: string) {
 }
 export type ChapterView = ReturnType<typeof chapterView>;
 
-export async function createChapter(db: Db, userId: string, input: CreateChapterInput, now = new Date()) {
+// ---------------------------------------------------------------- chapter criteria
+
+/** Counts every criterion is measured from, since the chapter started. */
+export async function chapterMetrics(db: Executor, user: UserRow, ch: ChapterRow, today: string): Promise<ChapterMetrics> {
+  const start = ch.startedOn;
+  const [habitList, dates, taskRows, focus, logs] = await Promise.all([
+    db.query.habits.findMany({ where: and(eq(habits.userId, user.id), eq(habits.isArchived, false)) }),
+    activeDatesSince(db, user.id, start, today),
+    db
+      .select({
+        total: count(),
+        done: sql<number>`count(*) filter (where ${tasks.completedOn} >= ${start})`,
+        pTotal: sql<number>`count(*) filter (where ${tasks.isMit} or ${tasks.priority} >= 2)`,
+        pDone: sql<number>`count(*) filter (where (${tasks.isMit} or ${tasks.priority} >= 2) and ${tasks.completedOn} >= ${start})`,
+      })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.userId, user.id),
+          sql`(${tasks.completedOn} >= ${start} or (${tasks.status} not in ('completed', 'extinguished') and ${tasks.createdAt} >= ${start}::date))`,
+        ),
+      ),
+    db
+      .select({
+        pomodoros: sql<number>`count(*) filter (where ${focusSessions.completed})`,
+        seconds: sql<number>`coalesce(sum(${focusSessions.durationSec}), 0)`,
+      })
+      .from(focusSessions)
+      .where(and(eq(focusSessions.userId, user.id), gte(focusSessions.logicalDate, start), lte(focusSessions.logicalDate, today))),
+    db
+      .select({ entityId: completionLogs.entityId, date: completionLogs.logicalDate })
+      .from(completionLogs)
+      .where(and(eq(completionLogs.userId, user.id), eq(completionLogs.entityType, "habit"), gte(completionLogs.logicalDate, start), lte(completionLogs.logicalDate, today))),
+  ]);
+  const done = new Set(logs.map((l) => `${l.entityId}:${l.date}`));
+  let habitDueDays = 0;
+  let habitDoneDays = 0;
+  for (let d = start; d <= today; d = addDays(d, 1)) {
+    for (const h of habitsDueOn(habitList, user, d)) {
+      const isDone = done.has(`${h.id}:${d}`);
+      // Today only counts once it is done: the day is not over yet.
+      if (d === today && !isDone) continue;
+      habitDueDays++;
+      if (isDone) habitDoneDays++;
+    }
+  }
+  return {
+    setupAnswers: answersCount(ch),
+    habits: habitList.length,
+    tinyHabits: habitList.filter(isTinyHabit).length,
+    activeDays: dates.length,
+    bestStreak: habitList.reduce((best, h) => Math.max(best, h.currentHabitStreak), 0),
+    tasksTotal: Number(taskRows[0]?.total ?? 0),
+    tasksDone: Number(taskRows[0]?.done ?? 0),
+    priorityTotal: Number(taskRows[0]?.pTotal ?? 0),
+    priorityDone: Number(taskRows[0]?.pDone ?? 0),
+    cuedHabits: habitList.filter((h) => h.timeBucket !== "anytime").length,
+    pomodoros: Number(focus[0]?.pomodoros ?? 0),
+    focusMinutes: Math.floor(Number(focus[0]?.seconds ?? 0) / 60),
+    daysIn: diffDays(start, today) + 1,
+    quickReturns: quickReturns(dates),
+    habitDueDays,
+    habitDoneDays,
+    hasReflection: ch.reflection.trim().length > 0,
+  };
+}
+
+/** Measures the chapter's criteria and stores the day each one was first met. */
+export async function evaluateChapter(db: Executor, user: UserRow, ch: ChapterRow, today: string): Promise<{ row: ChapterRow; criteria: CriterionStatus[] }> {
+  if (ch.goalKind !== "criteria" || ch.status !== "active") return { row: ch, criteria: storedCriteria(ch) };
+  const statuses = evaluateCriteria(ch.criteria, await chapterMetrics(db, user, ch, today), today);
+  const changed = statuses.some((c, i) => (c.metOn ?? null) !== (ch.criteria[i]?.metOn ?? null));
+  if (!changed) return { row: ch, criteria: statuses };
+  const stored: ChapterCriterion[] = statuses.map(({ value: _v, met: _m, newlyMet: _n, ...c }) => c);
+  const [row] = await db.update(chapters).set({ criteria: stored }).where(eq(chapters.id, ch.id)).returning();
+  return { row: row ?? ch, criteria: statuses };
+}
+
+/** Number the next chapter gets: one more than the chapters finished so far. */
+export async function nextChapterNumber(db: Executor, userId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(chapters)
+    .where(and(eq(chapters.userId, userId), eq(chapters.status, "completed")));
+  return Number(row?.n ?? 0) + 1;
+}
+
+/** Keeps metOn for criteria that come back with the same id and kind. */
+function mergeCriteria(prev: readonly ChapterCriterion[], next: readonly ChapterCriterion[]): ChapterCriterion[] {
+  const byId = new Map(prev.map((c) => [c.id, c]));
+  return next.map((c) => {
+    const old = byId.get(c.id);
+    const keep = old && old.kind === c.kind && old.target >= c.target && c.kind !== "free" ? old.metOn : null;
+    return { id: c.id, kind: c.kind, target: c.target, ...(c.label ? { label: c.label } : {}), ...(c.kind === "free" ? { done: Boolean(c.done) } : {}), metOn: keep ?? null };
+  });
+}
+
+/** Fields added with the chapter plan are optional for callers that build chapters by hand (seed, tests). */
+type NewChapter = Omit<CreateChapterInput, "selfNow" | "want" | "templateKey" | "lengthDays" | "criteria"> &
+  Partial<Pick<CreateChapterInput, "selfNow" | "want" | "templateKey" | "lengthDays" | "criteria">>;
+
+export async function createChapter(db: Db, userId: string, chapterInput: NewChapter, now = new Date()) {
+  const input: CreateChapterInput = { selfNow: "", want: "", templateKey: null, lengthDays: null, criteria: [], ...chapterInput };
   return db.transaction(async (tx) => {
     const user = await loadUser(tx, userId);
     const today = logicalToday(user, now);
     await lockProfile(tx, userId);
     if (await activeChapter(tx, userId)) throw new ServiceError("conflict", "Finish or close the current chapter first");
+    const number = await nextChapterNumber(tx, userId);
+    const template = chapterTemplate(input.templateKey);
+    if (template && number > TEMPLATE_CHAPTERS) throw new ServiceError("bad_request", "From chapter 6 on, write your own chapter");
+    const isCriteria = input.goalKind === "criteria";
+    const criteria = isCriteria ? mergeCriteria([], input.criteria) : [];
+    const dueOn = input.dueOn ?? (input.lengthDays ? addDays(today, input.lengthDays - 1) : null);
     const statuses = await loadStatuses(tx, userId, today);
     const [row] = await tx
       .insert(chapters)
@@ -168,17 +301,24 @@ export async function createChapter(db: Db, userId: string, input: CreateChapter
         title: input.title,
         identity: input.identity,
         why: input.why,
+        selfNow: input.selfNow,
+        want: input.want,
+        number,
+        templateKey: template?.key ?? null,
+        lengthDays: input.lengthDays,
+        criteria,
         focusTraits: input.focusTraits,
         goalKind: input.goalKind,
-        goalTrait: input.goalKind === "completions" ? null : input.goalTrait,
-        goalTarget: input.goalTarget,
+        goalTrait: input.goalKind === "completions" || isCriteria ? null : input.goalTrait,
+        goalTarget: isCriteria ? criteria.length : input.goalTarget,
         baseline: 0,
-        dueOn: input.dueOn,
+        dueOn,
         startedOn: today,
         startLevels: levelsOf(statuses),
       })
       .returning();
-    return chapterView(row!, await chapterCurrent(tx, row!, statuses), today);
+    const evaluated = await evaluateChapter(tx, user, row!, today);
+    return chapterView(evaluated.row, await chapterCurrent(tx, row!, statuses), today, evaluated.criteria);
   });
 }
 
@@ -186,13 +326,22 @@ export async function updateChapter(db: Db, userId: string, id: string, input: U
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
   const user = await loadUser(db, userId);
   const today = logicalToday(user, now);
-  const [row] = await db
-    .update(chapters)
-    .set(input)
-    .where(and(eq(chapters.id, id), eq(chapters.userId, userId), eq(chapters.status, "active")))
-    .returning();
-  if (!row) throw new ServiceError("not_found", "Chapter not found");
-  return chapterView(row, await chapterCurrent(db, row, await loadStatuses(db, userId, today)), today);
+  const existing = await db.query.chapters.findFirst({ where: and(eq(chapters.id, id), eq(chapters.userId, userId), eq(chapters.status, "active")) });
+  if (!existing) throw new ServiceError("not_found", "Chapter not found");
+  const { criteria: nextCriteria, lengthDays, ...rest } = input;
+  const patch: Partial<typeof chapters.$inferInsert> = { ...rest };
+  if (nextCriteria) {
+    if (existing.goalKind !== "criteria") throw new ServiceError("bad_request", "This chapter has no criteria");
+    patch.criteria = mergeCriteria(existing.criteria, nextCriteria);
+    patch.goalTarget = nextCriteria.length;
+  }
+  if (lengthDays) {
+    patch.lengthDays = lengthDays;
+    if (input.dueOn === undefined) patch.dueOn = addDays(existing.startedOn, lengthDays - 1);
+  }
+  const [row] = await db.update(chapters).set(patch).where(eq(chapters.id, id)).returning();
+  const evaluated = await evaluateChapter(db, user, row!, today);
+  return chapterView(evaluated.row, await chapterCurrent(db, row!, await loadStatuses(db, userId, today)), today, evaluated.criteria);
 }
 
 /** Closes the active chapter without finishing it (e.g. to change direction). No reward. */
@@ -218,9 +367,12 @@ export async function completeChapter(db: Db, userId: string, id: string, review
     if (ch.status !== "active") throw new ServiceError("conflict", "Chapter already closed");
     const statuses = await loadStatuses(tx, userId, today);
     const current = await chapterCurrent(tx, ch, statuses);
-    if (!chapterProgress({ goalKind: ch.goalKind as ChapterGoalKind, goalTarget: ch.goalTarget, baseline: ch.baseline, current }).met) {
-      throw new ServiceError("bad_request", "The chapter goal is not reached yet");
-    }
+    const evaluated = await evaluateChapter(tx, user, ch, today);
+    const met =
+      ch.goalKind === "criteria"
+        ? criteriaProgress(evaluated.criteria).met
+        : chapterProgress({ goalKind: ch.goalKind as ChapterGoalKind, goalTarget: ch.goalTarget, baseline: ch.baseline, current }).met;
+    if (!met) throw new ServiceError("bad_request", "The chapter goal is not reached yet");
     const [row] = await tx
       .update(chapters)
       .set({ status: "completed", completedOn: today, review, endLevels: levelsOf(statuses) })
@@ -229,7 +381,7 @@ export async function completeChapter(db: Db, userId: string, id: string, review
     ({ profile } = await applyRewards(tx, profile, { xp: 0, coins: CHAPTER_REWARD_COINS }));
     const unlocked = await unlockBadges(tx, profile, now);
     return {
-      chapter: chapterView(row!, current, today),
+      chapter: chapterView(row!, current, today, evaluated.criteria),
       coins: CHAPTER_REWARD_COINS,
       badgesUnlocked: unlocked.unlocked.map((b) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph })),
     };
@@ -371,7 +523,8 @@ export async function loopSummary(db: Executor, user: UserRow, profile: ProfileR
   ]);
   const broken = lastActive && lastActive < today ? await streakBrokenBetween(db, user.id, lastActive, today) : false;
   const slip = slipState({ today, lastActive, streakJustLost: broken });
-  const chapterOut = chapter ? chapterView(chapter, await chapterCurrent(db, chapter, statuses), today) : null;
+  const evaluated = chapter ? await evaluateChapter(db, user, chapter, today) : null;
+  const chapterOut = chapter && evaluated ? chapterView(evaluated.row, await chapterCurrent(db, chapter, statuses), today, evaluated.criteria) : null;
   const levelUps = await accelerations(db, user, habitList, today);
   const rhythm = chapter ? chapterRhythm(await activeDatesSince(db, user.id, chapter.startedOn, today)) : { activeDays: 0, returns: 0 };
   const stageInput = {
@@ -403,6 +556,50 @@ export async function loopSummary(db: Executor, user: UserRow, profile: ProfileR
     accelerations: levelUps,
     comebacks: profile.comebacks,
     comebackToday: profile.lastComebackOn === today,
+    reason: await yourReason(db, user.id, profile, chapter),
+  };
+}
+
+// ---------------------------------------------------------------- your reason
+
+/**
+ * Records that the app was opened today. After two or more days away the next
+ * open keeps the "your reason" card waiting until the user dismisses it.
+ */
+export async function recordOpen(db: Executor, profile: ProfileRow, today: string): Promise<ProfileRow> {
+  if (profile.lastOpenOn === today) return profile;
+  const away = profile.lastOpenOn ? diffDays(profile.lastOpenOn, today) : 0;
+  const reasonAwayDays = reasonLevel(away) > 0 ? away : profile.reasonAwayDays;
+  const [row] = await db
+    .update(playerProfiles)
+    .set({ lastOpenOn: today, reasonAwayDays })
+    .where(eq(playerProfiles.userId, profile.userId))
+    .returning();
+  return row ?? profile;
+}
+
+export async function dismissReason(db: Db, userId: string) {
+  await db.update(playerProfiles).set({ reasonAwayDays: 0 }).where(eq(playerProfiles.userId, userId));
+}
+
+/** The user's own setup answers, shown back after days away. Null when nothing waits or nothing was written. */
+async function yourReason(db: Executor, userId: string, profile: ProfileRow, active: ChapterRow | null) {
+  const level = reasonLevel(profile.reasonAwayDays);
+  if (level === 0) return null;
+  const ch =
+    active ??
+    (await db.query.chapters.findFirst({ where: eq(chapters.userId, userId), orderBy: [desc(chapters.createdAt)] })) ??
+    null;
+  if (!ch || answersCount(ch) === 0) return null;
+  return {
+    daysAway: profile.reasonAwayDays,
+    level,
+    chapterTitle: ch.title,
+    chapterNumber: ch.number,
+    selfNow: ch.selfNow,
+    want: ch.want,
+    identity: ch.identity,
+    why: ch.why,
   };
 }
 
@@ -441,10 +638,18 @@ export async function getJourney(db: Db, userId: string, now = new Date()) {
     return { weekStart: start, activeDays: days };
   });
 
+  const nextNumber = await nextChapterNumber(db, userId);
+  const last = past[0] ?? null;
   return {
     today,
     stages: LOOP_STAGES,
     ...summary,
+    /** For a new chapter: its number, the prefilled template (null from chapter 6) and last chapter's answers to start from. */
+    plan: {
+      nextNumber,
+      template: templateForNumber(nextNumber),
+      previousAnswers: last ? { selfNow: last.selfNow, want: last.want, identity: last.identity, why: last.why } : null,
+    },
     inspirations: inspirationList,
     traitLevels: Object.fromEntries(TRAIT_KEYS.map((k) => [k, { level: statuses[k].level.level, tier: statuses[k].tier }])) as Record<TraitKey, { level: number; tier: number }>,
     pastChapters: past.map((c) => chapterView(c, c.goalTarget, today)),

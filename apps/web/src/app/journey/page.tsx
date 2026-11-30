@@ -2,15 +2,16 @@
 
 import { Suspense, useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { TIERS, badgeText, getTrait, goalLabel, stageName, tierName, traitShort, type ChapterGoalKind, type LoopStage, type TraitKey } from "@habit-fire/core";
+import { badgeText, getTrait, goalLabel, stageName, type LoopStage, type TraitKey } from "@habit-fire/core";
 import { BookOpen, Image as ImageIcon, Plus, Quote, RotateCcw, Trash2, User, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Segmented } from "@/components/ui/Segmented";
-import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { TraitChips, TraitPicker } from "@/components/traits/TraitPicker";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { CoinIcon } from "@/components/art/Coin";
 import { LoopRing, milestoneText } from "@/components/loop/LoopRing";
+import { ChapterSetup } from "@/components/chapters/ChapterSetup";
+import { ChapterPlanPanel, useChapterTitle } from "@/components/chapters/ChapterPlanPanel";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { refreshAppearance } from "@/components/Appearance";
@@ -93,8 +94,8 @@ function Journey() {
           {data.chapter ? (
             <ActiveChapter chapter={data.chapter} onChanged={load} />
           ) : creating ? (
-            <ChapterForm
-              data={data}
+            <ChapterSetup
+              plan={data.plan}
               onCancel={() => setCreating(false)}
               onCreated={() => {
                 setCreating(false);
@@ -104,9 +105,12 @@ function Journey() {
           ) : (
             <section className="card flex flex-col items-start gap-2 p-4">
               <h2 className="eyebrow">
-                <BookOpen className="h-3.5 w-3.5" /> {data.pastChapters.length > 0 ? m.journey.nextChapter : m.journey.firstChapter}
+                <BookOpen className="h-3.5 w-3.5" /> {m.chapterPlan.chapterN(data.plan.nextNumber)}
               </h2>
-              <p className="font-medium text-zinc-100">{m.journey.whoNext}</p>
+              <p className="font-medium text-zinc-100">
+                {data.plan.template ? m.chapterPlan.templates[data.plan.template.key].title : m.journey.whoNext}
+              </p>
+              {data.plan.template && <p className="text-xs text-zinc-300">{m.chapterPlan.templates[data.plan.template.key].blurb}</p>}
               <p className="text-xs text-zinc-400">
                 {data.pastChapters.length > 0
                   ? m.journey.carriedOver(data.pastChapters[0]!.review?.carryOver || m.journey.keepGoing)
@@ -135,6 +139,8 @@ function ActiveChapter({ chapter: ch, onChanged }: { chapter: ChapterData; onCha
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const color = ch.focusTraits[0] ? traitColor(ch.focusTraits[0]) : undefined;
+  const isPlan = ch.goalKind === "criteria";
+  const titleOf = useChapterTitle();
 
   async function complete(e: FormEvent) {
     e.preventDefault();
@@ -182,14 +188,14 @@ function ActiveChapter({ chapter: ch, onChanged }: { chapter: ChapterData; onCha
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="eyebrow">
-            <BookOpen className="h-3.5 w-3.5" /> {m.journey.currentChapter(ch.daysIn)}
+            <BookOpen className="h-3.5 w-3.5" /> {m.chapterPlan.chapterN(ch.number)} · {m.journey.currentChapter(ch.daysIn)}
           </h2>
-          <p className="mt-1 font-display text-xl font-semibold text-zinc-100">{ch.title}</p>
+          <p className="mt-1 font-display text-xl font-semibold text-zinc-100">{titleOf(ch)}</p>
           {ch.identity && <p className="text-sm text-zinc-300">{m.journey.becoming(ch.identity)}</p>}
         </div>
         <TraitChips traits={ch.focusTraits} showNames size={13} />
       </div>
-      {ch.why && <p className="border-l-2 border-line pl-3 text-xs text-zinc-400">{ch.why}</p>}
+      {ch.why && !isPlan && <p className="border-l-2 border-line pl-3 text-xs text-zinc-400">{ch.why}</p>}
       <div>
         <div className="flex items-baseline justify-between text-xs">
           <span className="font-medium text-zinc-200">{m.journey.goal(goalLabel(m, ch))}</span>
@@ -202,6 +208,7 @@ function ActiveChapter({ chapter: ch, onChanged }: { chapter: ChapterData; onCha
           <div className="bar-fill meter-fill" style={{ width: `${Math.round(ch.progress.ratio * 100)}%` }} />
         </div>
       </div>
+      <ChapterPlanPanel chapter={ch} onChanged={onChanged} />
 
       {ch.progress.met ? (
         <form onSubmit={complete} className="flex flex-col gap-2 border-t border-line pt-3">
@@ -233,154 +240,9 @@ function ReviewField({ label, value, onChange }: { label: string; value: string;
   );
 }
 
-const GOAL_KINDS: ChapterGoalKind[] = ["trait_level", "trait_tier", "completions"];
-const DEADLINES = [0, 4, 8, 12];
-
-function ChapterForm({ data, onCancel, onCreated }: { data: JourneyData; onCancel: () => void; onCreated: () => void }) {
-  const toast = useToast();
-  const m = useT();
-  const [form, setForm] = useState({
-    title: "",
-    identity: "",
-    why: "",
-    focusTraits: [] as TraitKey[],
-    goalKind: "completions" as ChapterGoalKind,
-    goalTrait: null as TraitKey | null,
-    goalTarget: 30,
-    weeks: 8,
-  });
-  const [busy, setBusy] = useState(false);
-  const goalTrait = form.goalTrait && form.focusTraits.includes(form.goalTrait) ? form.goalTrait : (form.focusTraits[0] ?? null);
-  const now = goalTrait ? data.traitLevels[goalTrait] : null;
-
-  function setKind(goalKind: ChapterGoalKind) {
-    const base = goalTrait ? data.traitLevels[goalTrait] : { level: 1, tier: 0 };
-    const goalTarget = goalKind === "trait_level" ? base.level + 3 : goalKind === "trait_tier" ? Math.min(5, base.tier + 1) : 30;
-    setForm({ ...form, goalKind, goalTarget });
-  }
-
-  const targetOptions =
-    form.goalKind === "trait_level"
-      ? numberOptions(numberRange(Math.max(2, (now?.level ?? 1) + 1), 40, 1, [form.goalTarget]))
-      : form.goalKind === "trait_tier"
-        ? TIERS.filter((t) => t.index > (now?.tier ?? 0)).map((t) => ({
-            value: t.index,
-            label: tierName(m, t.index),
-          }))
-        : numberOptions(numberRange(5, 300, 5, [form.goalTarget]));
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (form.focusTraits.length === 0) return toast("error", m.journey.pickFocusTrait);
-    setBusy(true);
-    try {
-      const dueOn = form.weeks ? new Date(Date.now() + form.weeks * 7 * 86_400_000).toISOString().slice(0, 10) : null;
-      await api("/api/chapters", {
-        body: {
-          title: form.title,
-          identity: form.identity,
-          why: form.why,
-          focusTraits: form.focusTraits,
-          goalKind: form.goalKind,
-          goalTrait: form.goalKind === "completions" ? null : goalTrait,
-          goalTarget: form.goalTarget,
-          dueOn,
-        },
-      });
-      toast("info", m.journey.chapterStarted);
-      onCreated();
-    } catch (err) {
-      toast("error", (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const validTarget = targetOptions.some((o) => o.value === form.goalTarget);
-  return (
-    <form onSubmit={submit} className="card flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">{m.journey.newChapter}</h2>
-        <button type="button" onClick={onCancel} aria-label={m.common.close}>
-          <X className="h-4 w-4 text-zinc-400" />
-        </button>
-      </div>
-      <input
-        className="input"
-        placeholder={m.journey.namePlaceholder}
-        value={form.title}
-        onChange={(e) => setForm({ ...form, title: e.target.value })}
-        required
-        maxLength={120}
-      />
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        {m.journey.becomingLabel}
-        <input
-          className="input"
-          placeholder={m.journey.becomingPlaceholder}
-          value={form.identity}
-          onChange={(e) => setForm({ ...form, identity: e.target.value })}
-          maxLength={240}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        {m.journey.whyLabel}
-        <textarea className="input min-h-16" value={form.why} onChange={(e) => setForm({ ...form, why: e.target.value })} maxLength={400} rows={2} />
-      </label>
-      <TraitPicker label={m.journey.focusTraits} hint={false} value={form.focusTraits} onChange={(focusTraits) => setForm({ ...form, focusTraits })} />
-      <Segmented
-        label={m.journey.goalLabel}
-        value={form.goalKind}
-        options={GOAL_KINDS.map((value) => ({
-          value,
-          label: m.journey.goalKinds[value],
-        }))}
-        onChange={setKind}
-      />
-      {form.goalKind !== "completions" && form.focusTraits.length > 1 && (
-        <Segmented
-          label={m.journey.forTrait}
-          value={goalTrait ?? form.focusTraits[0]!}
-          options={form.focusTraits.map((t) => ({
-            value: t,
-            label: traitShort(m, t),
-          }))}
-          onChange={(t) => setForm({ ...form, goalTrait: t })}
-        />
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <WheelPicker
-          label={form.goalKind === "completions" ? m.journey.completions : form.goalKind === "trait_level" ? m.journey.reachLevel : m.journey.reachTier}
-          value={validTarget ? form.goalTarget : (targetOptions[0]?.value ?? 1)}
-          options={targetOptions}
-          onChange={(goalTarget) => setForm({ ...form, goalTarget })}
-        />
-        <div className="flex flex-col justify-center gap-1 text-xs text-zinc-500">
-          {form.goalKind === "completions"
-            ? m.journey.completionsHint
-            : goalTrait && now
-              ? m.journey.traitNow(traitShort(m, goalTrait), now.level, tierName(m, now.tier))
-              : m.journey.pickTraitFirst}
-        </div>
-      </div>
-      <Segmented
-        label={m.journey.deadline}
-        value={form.weeks}
-        options={DEADLINES.map((value) => ({
-          value,
-          label: m.journey.deadlines[value]!,
-        }))}
-        onChange={(weeks) => setForm({ ...form, weeks })}
-      />
-      <button className="btn btn-primary self-start" disabled={busy || (form.goalKind !== "completions" && !goalTrait)}>
-        {m.journey.startChapterBtn}
-      </button>
-    </form>
-  );
-}
-
 function PastChapters({ chapters }: { chapters: ChapterData[] }) {
   const { m, fmt } = useI18n();
+  const titleOf = useChapterTitle();
   return (
     <section className="flex flex-col gap-2">
       <h2 className="eyebrow">{m.journey.pastChapters}</h2>
@@ -389,7 +251,7 @@ function PastChapters({ chapters }: { chapters: ChapterData[] }) {
           <li key={c.id} className="card flex flex-col gap-2 p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="font-medium text-zinc-100">{c.title}</p>
+                <p className="font-medium text-zinc-100">{titleOf(c)}</p>
                 <p className="text-[11px] text-zinc-500">{m.journey.pastMeta(goalLabel(m, c), c.daysIn, c.completedOn ? fmt.longDate(c.completedOn) : "")}</p>
               </div>
               <TraitChips traits={c.focusTraits} size={12} />

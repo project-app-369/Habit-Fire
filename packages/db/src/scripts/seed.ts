@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { CHAPTER_TEMPLATES } from "@habit-fire/core";
 import { createDbClient } from "../client.js";
 import { chapters, users } from "../schema.js";
 import { createChapter, createInspiration } from "../services/journey.js";
@@ -67,18 +68,25 @@ if (userId && !(await db.query.chapters.findFirst({ where: eq(chapters.userId, u
     { kind: "quote" as const, text: "You do not rise to the level of your goals. You fall to the level of your systems.", author: "James Clear", imageUrl: null, traits: [] },
   ];
   for (const q of quotes) await createInspiration(db, userId, q);
+  // Chapter 1 from the prefilled plan, with the four setup answers written.
+  const foundation = CHAPTER_TEMPLATES[0]!;
   const ch = await createChapter(db, userId, {
-    title: "Steady deep worker",
-    identity: "someone who protects two focused hours every weekday",
+    title: "Foundation",
+    selfNow: "Someone with good intentions who ends most days feeling scattered.",
+    want: "Two calm, focused hours on my own project every weekday.",
+    identity: "someone who protects focused time and keeps small promises to myself",
     why: "Finish the side project and stop ending days feeling scattered.",
-    focusTraits: ["discipline", "intellect"],
-    goalKind: "completions",
+    focusTraits: [],
+    goalKind: "criteria",
     goalTrait: null,
-    goalTarget: 60,
+    goalTarget: foundation.criteria.length,
     dueOn: null,
+    templateKey: foundation.key,
+    lengthDays: foundation.lengthDays,
+    criteria: foundation.criteria.map((c, i) => ({ id: `c${i + 1}`, kind: c.kind, target: c.target })),
   });
-  const started = new Date(Date.now() - 24 * 86_400_000).toISOString().slice(0, 10);
-  const due = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  const started = new Date(Date.now() - 4 * 86_400_000).toISOString().slice(0, 10);
+  const due = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await db.update(chapters).set({ startedOn: started, dueOn: due }).where(eq(chapters.id, ch.id));
   console.log("Seeded a demo chapter and inspirations");
 }

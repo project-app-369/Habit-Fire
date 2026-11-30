@@ -3,28 +3,28 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, House, ListTodo, Timer, UserRound } from "lucide-react";
+import { CalendarDays, House, ListTodo, Mountain, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 
-type NavKey = "today" | "habits" | "focus" | "tasks";
+type NavKey = "today" | "habits" | "focus" | "tasks" | "journey";
 
-/** The four tabs, on every screen size: a floating pill at the bottom, icons only. */
+/** The five tabs, on every screen size: a floating pill at the bottom, icons only. */
 const NAV: { href: string; key: NavKey; icon: typeof House }[] = [
   { href: "/", key: "today", icon: House },
   { href: "/habits", key: "habits", icon: CalendarDays },
   { href: "/focus", key: "focus", icon: Timer },
   { href: "/tasks", key: "tasks", icon: ListTodo },
+  { href: "/journey", key: "journey", icon: Mountain },
 ];
 
 /** Pages outside the tab bar keep no tab lit; their title comes from the general nav labels. */
-const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | "traits" | "journey"> = {
+const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | "traits"> = {
   "/profile": "profile",
   "/settings": "settings",
   "/shop": "rewards",
   "/streaks": "streaks",
   "/traits": "traits",
-  "/journey": "journey",
 };
 
 const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -151,7 +151,7 @@ export function ShellStat({ children, label }: { children: ReactNode; label?: st
   );
 }
 
-/** Desktop: number keys 1–4 jump straight to a tab (ignored while typing). */
+/** Desktop: number keys 1–5 jump straight to a tab (ignored while typing). */
 function useTabHotkeys() {
   const router = useRouter();
   useEffect(() => {

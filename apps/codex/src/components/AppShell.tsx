@@ -1,10 +1,7 @@
 "use client";
-import {
-  LocaleText,
-  useLocale,
-  LanguageSwitcher,
-} from "@/components/i18n/LocaleProvider";
+import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import Link from "next/link";
+import { HeaderRewards, ThemeToggle } from "./HeaderUtilities";
 import { usePathname, useRouter } from "next/navigation";
 import {
   useEffect,
@@ -349,7 +346,8 @@ export function AppShell({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {actions}
-              <LanguageSwitcher compact />
+              <HeaderRewards />
+              <ThemeToggle />
               {!SUBPAGES[pathname] && (
                 <Link
                   href="/profile"

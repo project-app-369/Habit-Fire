@@ -203,7 +203,7 @@ html.codex2 {
 .codex2 .habit-filter-foot {
   font-size: 11px;
 }
-.codex2 .habit-library-page > .meta,
+.codex2 .habit-library-page > .meta:not([role]),
 .codex2 .habit-library-page > ul + .meta {
   display: none;
 }

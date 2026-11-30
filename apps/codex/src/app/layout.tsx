@@ -10,6 +10,7 @@ import "./globals.css";
 import "./ascend.css";
 import "./productivity.css";
 import "./scrollbars.css";
+import "./header-theme.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex 2",
@@ -45,7 +46,7 @@ export default async function RootLayout({
             app never flashes the default purple and then glides to the real accent. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var v=JSON.parse(localStorage.getItem("ascend.theme.vars")||"null");if(v)for(var k in v)if(/^--[a-z-]+$/.test(k)&&typeof v[k]==="string")document.documentElement.style.setProperty(k,v[k])}catch(e){}`,
+            __html: `try{var v=JSON.parse(localStorage.getItem("ascend.theme.vars")||"null");if(v)for(var k in v)if(/^--[a-z-]+$/.test(k)&&typeof v[k]==="string")document.documentElement.style.setProperty(k,v[k]);var m=localStorage.getItem("ascend.color-mode");document.documentElement.dataset.theme=m==="light"||m==="dark"?m:document.documentElement.classList.contains("codex2")?"light":"dark"}catch(e){}`,
           }}
         />
       </head>

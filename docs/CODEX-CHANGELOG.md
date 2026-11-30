@@ -1,5 +1,9 @@
 # Codex change record
 
+## Header themes, reward balances and compact habit labels
+
+Both versions now offer light/dark switching and live coin/XP balances in the header. Language selection stays in Settings. Month dates and week weekday initials are inside their habit cells, retaining full accessible dates. See [implementation and validation](HEADER-THEME-HABIT-CELLS.md).
+
 ## Seven-stage Journey and hidden scrollbar chrome
 
 Changed the Journey to Aspiration → Inspiration → Motivation → Discipline → Perseverance → Recovery → Achievement. New chapters begin at Aspiration; Recovery leads back to Discipline, and achievement keeps the linked-action/review requirements. Both Codex interfaces hide scrollbar chrome while preserving native scrolling. Existing stages are normalized without discarding plans or history. See [logic, compatibility and verification](JOURNEY-SEVEN-STAGES.md).

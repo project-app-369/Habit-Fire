@@ -481,8 +481,8 @@ function QueueRow({
   const m = useT();
   const running = focus.timer?.target?.id === item.id;
   const measured = item.kind === "habit" && item.trackingType !== "binary";
-  const unit = item.trackingType === "duration" ? m.common.min : "";
-  const step = item.trackingType === "duration" ? 5 : 1;
+  const unit = item.trackingType === "pomodoro" ? `× ${item.pomodoroMinutes}′` : (item.unit ?? "");
+  const step = 1;
 
   return (
     <div

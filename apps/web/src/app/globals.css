@@ -1500,7 +1500,7 @@ body[data-focus-dock] main {
   color: var(--color-zinc-200);
 }
 
-/* Floating layout switcher on Habits: above the phone bottom bar, bottom-right on wider screens. */
+/* Floating "new habit" button on Habits: above the phone bottom bar, bottom-right on wider screens. */
 .layout-fab {
   position: fixed;
   right: 1rem;
@@ -1518,6 +1518,153 @@ body[data-focus-dock] main {
 }
 body[data-focus-dock] .layout-fab {
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem);
+}
+
+/* ================= Habits page (aligned with Minimalism): period chips, layout switch, dot maps ================= */
+/* Each habit carries its colour as --hc; text and filled marks use a theme-tuned shade of it. */
+[style*="--hc"] {
+  --hc-ink: color-mix(in srgb, var(--hc) 85%, #fff);
+  --hc-fill: var(--hc);
+}
+html[data-theme="light"] [style*="--hc"] {
+  --hc-ink: color-mix(in srgb, var(--hc) 62%, #000);
+  --hc-fill: color-mix(in srgb, var(--hc) 72%, #000);
+}
+:root {
+  --day-empty: rgb(255 255 255 / 0.08);
+}
+html[data-theme="light"] {
+  --day-empty: #eceef2;
+}
+.chip-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--color-zinc-300);
+  font-size: 0.875rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.chip-soft[data-on="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.layout-group {
+  display: flex;
+  padding: 0.125rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.layout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-500);
+  touch-action: manipulation;
+}
+.layout-btn[data-on="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+}
+.stepper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+}
+.stepper-btn:hover:not(:disabled) {
+  background: var(--color-zinc-800);
+}
+.stepper-btn:disabled {
+  opacity: 0.3;
+}
+.corner-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.75rem;
+  border: 1.5px solid color-mix(in srgb, var(--hc) 45%, var(--surface));
+  color: var(--hc-ink);
+  touch-action: manipulation;
+  transition: transform 0.15s var(--ease-spring), background-color 0.2s;
+}
+.corner-check[data-on="true"] {
+  border-color: var(--hc-fill);
+  background: var(--hc-fill);
+  color: var(--surface);
+}
+.corner-check:active {
+  transform: scale(0.88);
+}
+.progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hc) 14%, var(--surface));
+  color: var(--hc-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.progress-pill[data-on="true"] {
+  background: var(--hc-fill);
+  color: var(--surface);
+}
+.dot {
+  display: block;
+  border-radius: 9999px;
+  background: var(--day-empty);
+  touch-action: manipulation;
+}
+.dot[data-kind="off"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.25px var(--day-empty);
+}
+.dot[data-picked] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--color-zinc-300);
+}
+.dot[data-today]:not([data-picked]) {
+  box-shadow: inset 0 0 0 1.5px var(--color-zinc-400);
+}
+.dot[data-today][data-kind="done"]:not([data-picked]) {
+  box-shadow: none;
+}
+.dot-sm {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+.dot-md {
+  width: 100%;
+  max-width: 1.375rem;
+  aspect-ratio: 1;
+  justify-self: center;
+}
+.dot-lg {
+  width: 100%;
+  max-width: 2.25rem;
+  aspect-ratio: 1;
+  justify-self: center;
 }
 
 /* ================= Light theme (toggle in the top bar): invert the zinc scale so every utility reads dark-on-light ================= */

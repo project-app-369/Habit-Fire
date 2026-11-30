@@ -283,7 +283,7 @@ export function quickReturns(activeDates: readonly string[]): number {
 
 /** A habit counts as tiny when it is easy, has a minimum version, or takes two minutes or less. */
 export function isTinyHabit(h: { effort: string; minimumValue: number | null; trackingType: string; targetValue: number }): boolean {
-  return h.effort === "easy" || h.minimumValue != null || (h.trackingType === "duration" && h.targetValue <= 2);
+  return h.effort === "easy" || h.minimumValue != null || (h.trackingType === "pomodoro" && h.targetValue <= 1);
 }
 
 // ---------------------------------------------------------------- your reason

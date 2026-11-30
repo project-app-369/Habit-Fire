@@ -89,7 +89,10 @@ export const habits = pgTable(
     icon: text("icon"),
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
+    /** Counter: the value to reach. Pomodoro: how many pomodoros make the day. Binary: 1. */
     targetValue: integer("target_value").notNull().default(1),
+    /** Unit after a counter value ("glasses", "km"); null = plain count. */
+    unit: text("unit"),
     /** Smaller fallback target ("minimum version") that still keeps the streak for half reward. */
     minimumValue: integer("minimum_value"),
     effort: text("effort").notNull().default("medium"),
@@ -113,7 +116,7 @@ export const habits = pgTable(
   (t) => [index("habits_user_idx").on(t.userId)],
 );
 
-/** Running value of counter/duration habits for one logical day. */
+/** Running value of counter habits (or pomodoros done on pomodoro habits) for one logical day. */
 export const habitDayProgress = pgTable(
   "habit_day_progress",
   {

@@ -70,7 +70,7 @@ function weekdayIndex(date: string) {
  * The explore bar picks a lens that highlights matching days and dims the rest.
  */
 export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; lens: Lens; onLensChange: (l: Lens) => void }) {
-  const durationHabits = data.habits.filter((h) => h.trackingType === "duration");
+  const durationHabits = data.habits.filter((h) => h.trackingType === "pomodoro");
   const [source, setSource] = useState<string>("all");
   const [minMinutes, setMinMinutes] = useState(30);
   const [habitId, setHabitId] = useState<string>(data.habits[0]?.id ?? "");

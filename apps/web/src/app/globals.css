@@ -1658,6 +1658,33 @@ html[data-theme="light"] {
   aspect-ratio: 1;
   justify-self: center;
 }
+.month-cal {
+  container-type: inline-size;
+}
+.dot-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 1.25rem;
+  max-height: 2.25rem;
+  aspect-ratio: 2 / 1;
+  border-radius: 0.375rem;
+  color: var(--color-zinc-400);
+  /* Shrinks with the card (see .month-cal) so two digits fit a narrow grid card. */
+  font-size: clamp(0.5625rem, 4.4cqi, 0.75rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.dot-num[data-kind="off"] {
+  color: var(--color-zinc-600);
+}
+.dot-num[data-kind="done"],
+.dot-num[data-kind="custom"] {
+  color: var(--surface);
+}
 
 /* ================= Light theme (toggle in the top bar): invert the zinc scale so every utility reads dark-on-light ================= */
 html[data-theme="light"] {

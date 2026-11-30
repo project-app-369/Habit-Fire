@@ -441,7 +441,7 @@ function DotMap({
     return () => ro.disconnect();
   }, [period, range.from]);
 
-  const dot = (d: string, extra = "") => {
+  const dot = (d: string, extra = "", label?: string) => {
     const k = kindOf(d);
     return (
       <button
@@ -454,7 +454,9 @@ function DotMap({
         style={k === "done" ? { background: color } : undefined}
         onClick={() => onPick(picked === d ? null : d)}
         aria-label={fmt.weekdayDate(d)}
-      />
+      >
+        {label}
+      </button>
     );
   };
 
@@ -464,7 +466,7 @@ function DotMap({
         {days.map((d, i) => (
           <div key={d} className="flex flex-col items-center gap-1">
             <span className={`text-[10px] leading-tight ${d === today ? "font-semibold text-zinc-200" : "text-zinc-500"}`}>
-              {m.weekdays.tiny[(["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const)[i]!]}
+              {m.weekdays.tiny[WEEKDAYS[i]!]}
             </span>
             {dot(d, "dot-lg")}
           </div>
@@ -475,12 +477,18 @@ function DotMap({
 
   if (period === "month") {
     const lead = (new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7;
+    // Monday-first calendar: weekday letters on top, the day's number in each cell.
     return (
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="month-cal grid grid-cols-7 gap-[3px] min-[400px]:gap-1 sm:gap-1.5">
+        {WEEKDAYS.map((w) => (
+          <span key={w} className="text-center text-[10px] leading-tight text-zinc-500">
+            {m.weekdays.tiny[w]}
+          </span>
+        ))}
         {Array.from({ length: lead }, (_, i) => (
           <span key={`l${i}`} />
         ))}
-        {days.map((d) => dot(d, "dot-md"))}
+        {days.map((d) => dot(d, "dot-num", String(Number(d.slice(8)))))}
       </div>
     );
   }
@@ -504,6 +512,8 @@ function DotMap({
     </div>
   );
 }
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 /** Renders on <body>: page wrappers animate with transforms, which would pin a fixed button to them. */
 function OnBody({ children }: { children: ReactNode }) {

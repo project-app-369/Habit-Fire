@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { RemotionInteractions } from "@/components/RemotionInteractions";
 import { FocusProvider } from "@/components/focus/FocusProvider";
 import { CelebrationProvider } from "@/components/celebrate/CelebrationProvider";
 import { cookies } from "next/headers";
@@ -10,6 +11,7 @@ import "./globals.css";
 import "./ascend.css";
 import "./scrollbars.css";
 import "./header-theme.css";
+import "./growth.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex Edition",
@@ -58,6 +60,7 @@ export default async function RootLayout({
           </ToastProvider>
         </LocaleProvider>
         <ServiceWorker />
+        <RemotionInteractions />
       </body>
     </html>
   );

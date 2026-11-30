@@ -21,6 +21,7 @@ import {
   Timer,
   TrendingUp,
 } from "lucide-react";
+import { DailyReflection } from "./DailyReflection";
 import { AppShell } from "./AppShell";
 import { JourneyPrompt } from "./journey/JourneyPrompt";
 import { AscendHomeHero } from "./ascend/AscendHomeHero";
@@ -236,6 +237,7 @@ export function TodayHub() {
   const weights = Object.fromEntries(state.traits.map((t) => [t.key, t.xp]));
   return (
     <AppShell>
+      <DailyReflection />
       {/* Phones: hero, traits and quests, then the queue. Wide screens: hero and queue on the left, traits and quests beside them. */}
       <JourneyPrompt />
       <div

@@ -1,7 +1,9 @@
 import {
   boolean,
+  check,
   date,
   index,
+  foreignKey,
   integer,
   jsonb,
   pgTable,
@@ -13,7 +15,21 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { JourneyDocument, QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
+import type { DailyOutcome, JourneyDocument, QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
+
+export const dailyReflections = pgTable("daily_reflections", {
+  userId: uuid("user_id").notNull(),
+  day: date("day").notNull(),
+  mood: integer("mood").notNull(),
+  satisfied: boolean("satisfied").notNull(),
+  note: text("note").notNull().default(""),
+  outcome: jsonb("outcome").$type<DailyOutcome>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ name: "daily_reflections_pkey", columns: [t.userId, t.day] }),
+  foreignKey({ name: "daily_reflections_user_id_fkey", columns: [t.userId], foreignColumns: [users.id] }).onDelete("cascade"),
+  check("daily_reflections_mood_check", sql`${t.mood} BETWEEN 1 AND 7`),
+]);
 
 export const growthJourneys = pgTable("growth_journeys", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),

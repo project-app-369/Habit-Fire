@@ -1,5 +1,9 @@
 # Codex change record
 
+## Chapter cycles, daily emotion records and shared Remotion feedback
+
+Both versions display a development cycle per chapter and persist daily emotion/satisfaction records with task/habit outcome evidence. Removed the selected circle from Codex 2 navigation and added shared spring feedback plus chapter/save animations. See [behavior, migration and validation](CHAPTER-CYCLES-DAILY-REFLECTIONS.md).
+
 ## Icon navigation, separate balances and multi-year habit dots
 
 Codex 2 mobile navigation now uses icons with an outlined, enlarged selected item. Both versions separate coin/XP badges and accept multi-year custom habit histories as dots (up to 3,660 days). See [behavior and validation](ICON-NAV-MULTIYEAR-HABITS.md).

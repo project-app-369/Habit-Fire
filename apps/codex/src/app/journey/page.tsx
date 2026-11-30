@@ -18,6 +18,7 @@ import {
   type JourneyStage,
 } from "@habit-fire/core";
 import type { getJourney } from "@habit-fire/db";
+import { ChapterCycle } from "@/components/journey/ChapterCycle";
 import { AppShell } from "@/components/AppShell";
 import { JourneyMilestones } from "@/components/ascend/JourneyMilestones";
 import { api } from "@/lib/api";
@@ -153,27 +154,7 @@ export default function JourneyPage() {
         chapter={chapter}
         completions={data.evidence.completions}
       />
-      <nav aria-label={tx("Development cycle")} className="journey-cycle">
-        {JOURNEY_STAGES.map((s, i) => (
-          <button
-            key={s.key}
-            type="button"
-            aria-current={s.key === view ? "step" : undefined}
-            onClick={() => setView(s.key)}
-            className={
-              view === s.key ? "journey-step selected" : "journey-step"
-            }
-          >
-            <span>{String(i + 1).padStart(2, "0")}</span>
-            {tx(s.title)}
-            {s.key === chapter.stage && (
-              <span className="sr-only">
-                <LocaleText text={"Current chapter stage"} />
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
+      <ChapterCycle number={chapter.number} stage={chapter.stage} achieved={locked} selected={view} onSelect={setView} />
       {error && (
         <p role="alert" className="card border-red-400/40 p-4 text-sm">
           {tx(error)}
@@ -637,7 +618,8 @@ export default function JourneyPage() {
                     {c.number}. {c.plan.title}
                     <LocaleText text={" \u00B7 Achieved"} />
                   </summary>
-                  <p className="mt-2 whitespace-pre-wrap text-xs text-zinc-400">
+                  <ChapterCycle number={c.number} stage={c.stage} achieved={!!c.achievedAt} />
+<p className="mt-2 whitespace-pre-wrap text-xs text-zinc-400">
                     {c.review}
                   </p>
                 </details>

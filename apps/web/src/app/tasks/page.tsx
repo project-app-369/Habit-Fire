@@ -98,6 +98,15 @@ export default function TasksPage() {
 
   const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
 
+  // Today links here as /tasks?task=<id>: open that task's detail sheet.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("task");
+    if (id) {
+      setSelectedId(id);
+      window.history.replaceState(null, "", "/tasks");
+    }
+  }, []);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(LIST_STORAGE) as ListKey | null;

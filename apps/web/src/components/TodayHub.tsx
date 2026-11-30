@@ -490,20 +490,29 @@ function QueueRow({
       {floater && (
         <span className="animate-float-up pointer-events-none absolute right-4 top-0 max-w-[90%] truncate text-xs font-semibold text-coin">{floater}</span>
       )}
+      {/* Only the tick completes; tapping the rest of the row opens the item. */}
+      <div className="flex min-w-0 flex-1 basis-0 items-center gap-1">
       <button
         type="button"
         onClick={() => onToggle(item)}
         disabled={busy}
-        className="flex min-w-0 flex-1 basis-0 items-center gap-3 text-left"
+        className="-my-1.5 -ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+        aria-pressed={item.done}
         aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
+        title={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
       >
         <span
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
-            item.done ? "animate-check border-accent bg-accent text-black" : "border-zinc-600 bg-base"
+            item.done ? "animate-check border-accent bg-accent text-black" : "border-zinc-600 bg-base hover:border-accent"
           }`}
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
         </span>
+      </button>
+      <Link
+        href={item.kind === "habit" ? `/habits/${item.id}` : `/tasks?task=${item.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-0.5 pr-1 text-left"
+      >
         <ItemIcon icon={item.icon} className="text-xl" />
         <span className="min-w-0">
           <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
@@ -527,7 +536,8 @@ function QueueRow({
             </span>
           )}
         </span>
-      </button>
+      </Link>
+      </div>
 
       <div className={`flex shrink-0 items-center gap-1.5 ${measured && !item.done ? "w-full justify-end" : ""}`}>
         {measured && !item.done && (

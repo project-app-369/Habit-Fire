@@ -1,5 +1,31 @@
 # Codex change record
 
+## 320px/375px header and habit follow-up
+
+Fixed mobile reward stacking, Vietnamese heading wrapping and calendar label readability in both versions. Authoritative reward balances now travel with successful mutations and update the header before the item action resolves. Added three regression tests. See [mobile verification details](HEADER-THEME-HABIT-CELLS.md#narrow-mobile-follow-up).
+
+## Header themes, reward balances and compact habit labels
+
+Both versions now offer light/dark switching and live coin/XP balances in the header. Language selection stays in Settings. Month dates and week weekday initials are inside their habit cells, retaining full accessible dates. See [implementation and validation](HEADER-THEME-HABIT-CELLS.md).
+
+## Seven-stage Journey and hidden scrollbar chrome
+
+Changed the Journey to Aspiration → Inspiration → Motivation → Discipline → Perseverance → Recovery → Achievement. New chapters begin at Aspiration; Recovery leads back to Discipline, and achievement keeps the linked-action/review requirements. Both Codex interfaces hide scrollbar chrome while preserving native scrolling. Existing stages are normalized without discarding plans or history. See [logic, compatibility and verification](JOURNEY-SEVEN-STAGES.md).
+
+## Codex 2 full mobile audit and parallel runtimes
+
+Unified clean styling across secondary pages, added Back/skip navigation and retry states, reduced Journey's initial density, and linked Today items directly to their details. Fixed Journey return-date persistence and atomic completion/reward rollback when measured habit progress drops below its goal. Added two regression tests and a launcher for Codex 2 (3002) plus the original (3003). See [audit scope, verification and running instructions](CODEX2-MOBILE-AUDIT.md).
+
+## Codex 2 productivity branch
+
+Created `codex/v2-productivity`: light surfaces, a concise Today workspace, floating mobile navigation, trait-coloured habit calendars and period completion statistics. Monthly grid is the default; week/month rectangles and year dots remain distinct. Removed the duplicate Tasks timer hero and moved syntax help into a disclosure. Added an optional device-local mood sheet. See [implementation and validation](CODEX2-PRODUCTIVITY.md).
+
+## Period-aware rounded streak calendars
+
+Only year history uses circular dots. Week and month calendars use rounded rectangular day buttons with dates inside. Card layouts use wider cells; two-column grids use compact cells and retain the selected period's history. List remains title-only. Layout changes preserve the current week/month/year selection and existing completion data. The shared calendar applies to habit cards, habit details and day history.
+
+Verified all nine period/layout combinations at 390px, plus narrow 320px sizing, with no page overflow. Codex typecheck, 16 tests and production build passed.
+
 ## Floating layout controls and flat Pomodoro icons
 
 The habit card/grid/list selector floats above bottom navigation, moves above an active focus dock, and stays fixed through page scrolling via a body portal. Icon buttons retain accessible labels, selected states and 44px touch targets. Pomodoro counts, estimates, wheel units and session runs share a flat TimerReset icon; browser titles and notifications use plain text. Wheel units retain a spoken text label for assistive technology.

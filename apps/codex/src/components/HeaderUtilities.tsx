@@ -6,6 +6,7 @@ import { useLocale } from "./i18n/LocaleProvider";
 import { APPEARANCE_REFRESH_EVENT } from "./Appearance";
 import { FOCUS_LOGGED_EVENT } from "./focus/FocusProvider";
 import { api } from "@/lib/api";
+import { REWARD_BALANCE_EVENT, isRewardBalance } from "@/lib/reward-events";
 
 const THEME_KEY = "ascend.color-mode";
 type Mode = "light" | "dark";
@@ -73,12 +74,21 @@ export function HeaderRewards() {
         })
         .catch(() => {});
     };
+    const acceptBalance = (event: Event) => {
+      const value = (event as CustomEvent<unknown>).detail;
+      if (alive && isRewardBalance(value)) {
+        request++;
+        setBalance(value);
+      }
+    };
     load();
+    window.addEventListener(REWARD_BALANCE_EVENT, acceptBalance);
     window.addEventListener(APPEARANCE_REFRESH_EVENT, load);
     window.addEventListener(FOCUS_LOGGED_EVENT, load);
     window.addEventListener("focus", load);
     return () => {
       alive = false;
+      window.removeEventListener(REWARD_BALANCE_EVENT, acceptBalance);
       window.removeEventListener(APPEARANCE_REFRESH_EVENT, load);
       window.removeEventListener(FOCUS_LOGGED_EVENT, load);
       window.removeEventListener("focus", load);

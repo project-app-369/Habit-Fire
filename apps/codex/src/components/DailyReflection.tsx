@@ -21,17 +21,46 @@ function Face({ value }: { value: number }) {
   return (
     <svg viewBox="0 0 60 60" aria-hidden="true">
       <circle cx="30" cy="30" r="29" fill={moods[value - 1][2]} />
-      <circle cx="22" cy="24" r="2.8" fill="#253240" />
-      <circle cx="38" cy="24" r="2.8" fill="#253240" />
+      {value === 7 ? (
+        <path
+          d="M18 25 Q22 18 26 25 M34 25 Q38 18 42 25"
+          fill="none"
+          stroke="#253240"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      ) : (
+        <>
+          <circle cx="22" cy="24" r="2.8" fill="#253240" />
+          <circle cx="38" cy="24" r="2.8" fill="#253240" />
+        </>
+      )}
+      {value === 1 && (
+        <path
+          d="m18 17 9 5 m15-5-9 5"
+          fill="none"
+          stroke="#253240"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      )}
       <path
         d={
           value < 4
-            ? "M19 40 Q30 30 41 40"
+            ? value === 1
+              ? "M18 43 Q30 28 42 43"
+              : value === 2
+                ? "M19 40 Q30 29 41 40"
+                : "M20 38 Q30 34 40 38"
             : value === 4
               ? "M19 37 H41"
-              : "M19 34 Q30 47 41 34"
+              : value === 5
+                ? "M22 35 Q30 41 38 35"
+                : value === 6
+                  ? "M19 34 Q30 47 41 34"
+                  : "M18 34 Q30 51 42 34 Z"
         }
-        fill="none"
+        fill={value === 7 ? "#253240" : "none"}
         stroke="#253240"
         strokeWidth="3"
         strokeLinecap="round"
@@ -118,6 +147,7 @@ export function DailyReflection({ compact = false }: { compact?: boolean }) {
         )}
       </button>
       <Sheet
+        className="reflection-sheet"
         open={open}
         onClose={() => {
           if (!busy) setOpen(false);
@@ -148,6 +178,7 @@ export function DailyReflection({ compact = false }: { compact?: boolean }) {
             <fieldset className="mood-wheel">
               <legend>
                 {vi ? "Bạn cảm thấy thế nào?" : "How do you feel?"}
+                <small>{mood ? moods[mood - 1][vi ? 0 : 1] : ""}</small>
               </legend>
               {moods.map(([vn, en], i) => {
                 const angle = Math.PI + (i * Math.PI) / 6;
@@ -158,6 +189,7 @@ export function DailyReflection({ compact = false }: { compact?: boolean }) {
                     disabled={busy}
                     aria-pressed={mood === i + 1}
                     aria-label={vi ? vn : en}
+                    title={vi ? vn : en}
                     style={{
                       left: `${50 + 39 * Math.cos(angle)}%`,
                       top: `${74 + 57 * Math.sin(angle)}%`,
@@ -229,20 +261,22 @@ export function DailyReflection({ compact = false }: { compact?: boolean }) {
                   ? "Lưu hôm nay"
                   : "Save today"}
             </button>
-            {saved && (
-              <div className="reflection-saved" role="status">
-                {motion ? (
-                  <span aria-hidden="true">
-                    <Saved />
-                  </span>
-                ) : (
-                  <Check aria-hidden="true" />
-                )}
-                {vi
-                  ? "Đã lưu cảm xúc và kết quả hôm nay"
-                  : "Saved your mood and today's outcome"}
-              </div>
-            )}
+            <div className="reflection-saved" role="status">
+              {saved && (
+                <>
+                  {motion ? (
+                    <span aria-hidden="true">
+                      <Saved />
+                    </span>
+                  ) : (
+                    <Check aria-hidden="true" />
+                  )}
+                  {vi
+                    ? "Đã lưu cảm xúc và kết quả hôm nay"
+                    : "Saved your mood and today's outcome"}
+                </>
+              )}
+            </div>
             {data.entry && (
               <p className="reflection-outcome">
                 {vi ? "Kết quả lúc lưu" : "Outcome when saved"}: Tasks{" "}

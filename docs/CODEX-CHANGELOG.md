@@ -1,5 +1,9 @@
 # Codex change record
 
+## Mobile Chapter and emotion reference polish
+
+Fixed an emotion caption/face collision, matched the reference's icon-only semicircle, enlarged Chapter labels and stabilised the reflection sheet during saves. Notes now use 16px input text. See [320px/375px measurements and checks](CHAPTER-CYCLES-DAILY-REFLECTIONS.md#mobile-reference-follow-up).
+
 ## Chapter cycles, daily emotion records and shared Remotion feedback
 
 Both versions display a development cycle per chapter and persist daily emotion/satisfaction records with task/habit outcome evidence. Removed the selected circle from Codex 2 navigation and added shared spring feedback plus chapter/save animations. See [behavior, migration and validation](CHAPTER-CYCLES-DAILY-REFLECTIONS.md).

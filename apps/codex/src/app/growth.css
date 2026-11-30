@@ -122,7 +122,7 @@ details[open] > :not(summary) {
 .chapter-cycle-label {
   position: absolute;
   width: 76px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
   text-align: center;
@@ -141,8 +141,11 @@ details[open] > :not(summary) {
   font-weight: 700;
 }
 .chapter-cycle-node[aria-pressed="true"] .chapter-cycle-label {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  color: var(--ink-accent, var(--accent));
+  font-weight: 700;
+}
+.reflection-sheet {
+  height: min(88dvh, 840px);
 }
 .daily-reflection-open {
   display: flex;
@@ -186,7 +189,7 @@ details[open] > :not(summary) {
 .mood-wheel button {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 52px;
+  width: clamp(52px, 16vw, 60px);
   min-height: 68px;
   border: 0;
   background: none;
@@ -198,17 +201,23 @@ details[open] > :not(summary) {
   color: var(--text);
 }
 .mood-wheel button svg {
-  width: 46px;
-  height: 46px;
+  width: clamp(46px, 15vw, 56px);
+  height: clamp(46px, 15vw, 56px);
   border-radius: 50%;
   transition:
     transform var(--motion-settle) var(--motion-ease),
     box-shadow var(--motion-settle) ease;
 }
 .mood-wheel button span {
-  font-size: 10px;
-  line-height: 1.2;
-  text-align: center;
+  display: none;
+}
+.mood-wheel legend small {
+  display: block;
+  min-height: 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--p-muted, var(--text));
 }
 .mood-wheel button[aria-pressed="true"] svg {
   transform: scale(1.12);
@@ -253,6 +262,7 @@ details[open] > :not(summary) {
   font-size: 13px;
 }
 .reflection-note textarea {
+  font-size: 16px;
   width: 100%;
   min-height: 72px;
   resize: vertical;
@@ -268,10 +278,15 @@ details[open] > :not(summary) {
   min-height: 44px;
 }
 .reflection-saved {
+  min-height: 64px;
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+.reflection-saved > span {
+  width: 64px;
+  min-width: 64px;
 }
 .reflection-outcome,
 .reflection-error {
@@ -312,7 +327,7 @@ details[open] > :not(summary) {
 @media (max-width: 359px) {
   .chapter-cycle-label {
     width: 62px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .chapter-cycle-label.label-right {
     left: 30px;

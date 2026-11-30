@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Flame, LayoutGrid, List, Plus, Rows3 } from "lucide-react";
 import { addDays } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
@@ -176,6 +177,7 @@ export default function HabitsPage() {
 
       {/* Room under the last item so the floating button never covers it. */}
       <div className="h-16" aria-hidden />
+      <OnBody>
       <div className="layout-fab" data-no-swipe>
         <button
           type="button"
@@ -187,6 +189,7 @@ export default function HabitsPage() {
           <Plus className="h-6 w-6" strokeWidth={2.6} />
         </button>
       </div>
+      </OnBody>
 
       <Sheet open={creating} onClose={() => setCreating(false)} title={m.habits.newHabit}>
         {creating && (
@@ -500,4 +503,11 @@ function DotMap({
       </div>
     </div>
   );
+}
+
+/** Renders on <body>: page wrappers animate with transforms, which would pin a fixed button to them. */
+function OnBody({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready ? createPortal(children, document.body) : null;
 }

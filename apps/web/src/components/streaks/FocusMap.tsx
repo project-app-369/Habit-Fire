@@ -427,7 +427,7 @@ function ExploreBar(props: {
                 value: h.id,
                 label: (
                   <span className="truncate normal-case">
-                    {h.icon ? `${h.icon} ` : ""}
+                    {h.icon && !h.icon.startsWith("i:") ? `${h.icon} ` : ""}
                     {h.title}
                     {h.isArchived ? m.focusMap.archivedSuffix : ""}
                   </span>

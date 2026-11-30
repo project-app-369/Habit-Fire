@@ -1744,3 +1744,9 @@ html[data-theme="light"] .card {
     font-size: 0.8125rem;
   }
 }
+/* Lift the card whose value panel is open above its neighbours. */
+.card:has(.progress-pill[aria-expanded="true"]),
+li:has(.progress-pill[aria-expanded="true"]) {
+  position: relative;
+  z-index: 20;
+}

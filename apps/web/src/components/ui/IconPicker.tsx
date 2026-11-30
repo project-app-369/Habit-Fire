@@ -134,7 +134,7 @@ export function IconField({
                         setColorIndex(i);
                         if (flatValue) onChange(encodeFlatIcon(flatValue.key, i));
                       }}
-                      className={`h-7 w-7 rounded-full border-2 transition-transform ${colorIndex === i ? "scale-110 border-white" : "border-transparent"}`}
+                      className={`h-7 w-7 rounded-full border-2 transition-transform ${colorIndex === i ? "scale-110 border-zinc-100" : "border-transparent"}`}
                       style={{ background: c }}
                     />
                   ))}

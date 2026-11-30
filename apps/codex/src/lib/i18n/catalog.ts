@@ -5,7 +5,21 @@ export const messages: readonly (readonly [string, string])[] = [
   ["Recovery", "Phục hồi"],
   ["Achievement", "Thành tựu"],
   ["Begin the next chapter", "Bắt đầu chương tiếp theo"],
-  ["Save an inspiration before continuing.", "Lưu một nguồn cảm hứng trước khi tiếp tục."],
+  [
+    "Save an inspiration before continuing.",
+    "Lưu một nguồn cảm hứng trước khi tiếp tục.",
+  ],
+  ["Milestones", "Cột mốc"],
+  ["Select a day for details", "Chọn ngày để xem chi tiết"],
+  [
+    "{count} shields left · ring = today",
+    "Còn {count} lá chắn · vòng tròn là hôm nay",
+  ],
+  ["Strongest in {traits}", "Nổi bật: {traits}"],
+  [
+    "Saves your daily streak on one missed day. Hold up to 3.",
+    "Giữ chuỗi khi lỡ một ngày. Tối đa 3 lá chắn.",
+  ],
   ["Saved", "Đã lưu"],
   ["{count} pomodoros left", "Còn {count} phiên tập trung"],
   [
@@ -79,8 +93,8 @@ export const messages: readonly (readonly [string, string])[] = [
   ["Grid", "Lưới"],
   ["Archived habits", "Thói quen đã lưu trữ"],
   [
-    "Choose a valid period of up to 366 days",
-    "Chọn khoảng ngày hợp lệ, tối đa 366 ngày",
+    "Choose a valid period of up to 3660 days",
+    "Chọn khoảng ngày hợp lệ, tối đa 3660 ngày",
   ],
   ["No habits in this period", "Không có thói quen trong khoảng này"],
   [

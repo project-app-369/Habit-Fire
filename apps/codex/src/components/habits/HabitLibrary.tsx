@@ -53,8 +53,8 @@ type Props = {
   onRemove: (habit: Habit) => Promise<void>;
 };
 
-const PERIOD_KEY = "ascend.habits.period";
-const LAYOUT_KEY = "ascend.habits.layout";
+const PERIOD_KEY = "codex2.habits.period";
+const LAYOUT_KEY = "codex2.habits.layout";
 const PERIODS = ["week", "month", "year", "custom"];
 const LAYOUTS = ["card", "grid", "list"];
 
@@ -77,7 +77,10 @@ function shiftAnchor(anchor: string, period: string, step: number) {
   return d.toISOString().slice(0, 10);
 }
 
-function rangeIncludes(range: { from: string; to: string } | null, date: string) {
+function rangeIncludes(
+  range: { from: string; to: string } | null,
+  date: string,
+) {
   return !!range && range.from <= date && date <= range.to;
 }
 
@@ -108,9 +111,16 @@ export function HabitLibrary({
   const toast = useToast();
   const focus = useFocus();
   const [selected, setSelected] = useState<string | null>(null);
+  const linkedHabitOpened = useRef(false);
+  useEffect(() => {
+    if (!habits || linkedHabitOpened.current) return;
+    linkedHabitOpened.current = true;
+    const id = new URLSearchParams(window.location.search).get("habit");
+    if (id && habits.some((h) => h.id === id)) setSelected(id);
+  }, [habits]);
   const [archived, setArchived] = useState(false);
-  const [period, setPeriodState] = useState("week");
-  const [layout, setLayoutState] = useState("card");
+  const [period, setPeriodState] = useState("month");
+  const [layout, setLayoutState] = useState("grid");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   // Remember the viewer's chosen period and layout on this device.
@@ -178,7 +188,7 @@ export function HabitLibrary({
     /^\d{4}-\d{2}-\d{2}$/.test(range.from) &&
     /^\d{4}-\d{2}-\d{2}$/.test(range.to) &&
     range.from <= range.to &&
-    diffDays(range.from, range.to) <= 365;
+    diffDays(range.from, range.to) < 3660;
   const rangeFrom = valid ? range.from : "";
   const rangeTo = valid ? range.to : "";
   const activeRange = useRef({ from: rangeFrom, to: rangeTo });
@@ -345,7 +355,8 @@ export function HabitLibrary({
               ? "Completed"
               : date > today
                 ? "Upcoming"
-                : isHabitDueOn(h.frequencyRule, date)
+                : isHabitDueOn(h.frequencyRule, date) &&
+                    date >= h.createdAt.slice(0, 10)
                   ? "Not completed"
                   : "Rest day",
           ),
@@ -694,7 +705,7 @@ export function HabitLibrary({
       </div>
       {!valid && anchor && (
         <p className="meta" role="alert">
-          {t("Choose a valid period of up to 366 days")}
+          {t("Choose a valid period of up to 3660 days")}
         </p>
       )}
       {error && (

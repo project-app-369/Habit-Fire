@@ -13,7 +13,7 @@ export function dotWeeks(from: string, to: string): (string | null)[][] {
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     !Number.isNaN(Date.parse(date)) &&
     new Date(date).toISOString().slice(0, 10) === date;
-  if (!valid(from) || !valid(to) || from > to || diffDays(from, to) > 365)
+  if (!valid(from) || !valid(to) || from > to || diffDays(from, to) >= 3660)
     return [];
   const start = weekStartOf(from);
   return Array.from(

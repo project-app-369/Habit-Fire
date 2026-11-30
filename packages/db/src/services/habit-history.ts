@@ -29,11 +29,11 @@ export async function getHabitHistory(
     !validDate(start) ||
     !validDate(end) ||
     start > end ||
-    diffDays(start, end) > 365
+    diffDays(start, end) >= 3660
   ) {
     throw new ServiceError(
       "bad_request",
-      "Choose a valid period of up to 366 days",
+      "Choose a valid period of up to 3660 days",
     );
   }
   const completions = await db

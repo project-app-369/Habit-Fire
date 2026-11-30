@@ -1,5 +1,9 @@
 # Codex change record
 
+## Icon navigation, separate balances and multi-year habit dots
+
+Codex 2 mobile navigation now uses icons with an outlined, enlarged selected item. Both versions separate coin/XP badges and accept multi-year custom habit histories as dots (up to 3,660 days). See [behavior and validation](ICON-NAV-MULTIYEAR-HABITS.md).
+
 ## 320px/375px header and habit follow-up
 
 Fixed mobile reward stacking, Vietnamese heading wrapping and calendar label readability in both versions. Authoritative reward balances now travel with successful mutations and update the header before the item action resolves. Added three regression tests. See [mobile verification details](HEADER-THEME-HABIT-CELLS.md#narrow-mobile-follow-up).

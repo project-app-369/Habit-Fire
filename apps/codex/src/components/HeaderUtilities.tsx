@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Coins, Moon, Sun } from "lucide-react";
+import { Coins, Moon, Sun, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocale } from "./i18n/LocaleProvider";
 import { APPEARANCE_REFRESH_EVENT } from "./Appearance";
@@ -108,11 +108,14 @@ export function HeaderRewards() {
       aria-label={label}
       title={label}
     >
-      <Coins size={15} aria-hidden />
-      <span>{balance ? short.format(balance.coins) : "—"}</span>
-      {balance && (
-        <span className="header-xp">{short.format(balance.totalXp)} XP</span>
-      )}
+      <span className="header-balance-value header-coins">
+        <Coins size={13} aria-hidden />
+        <span>{balance ? short.format(balance.coins) : "—"}</span>
+      </span>
+      <span className="header-balance-value header-xp">
+        <Sparkles size={12} aria-hidden />
+        <span>{balance ? short.format(balance.totalXp) : "—"} XP</span>
+      </span>
     </Link>
   );
 }

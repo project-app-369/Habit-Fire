@@ -1,4 +1,5 @@
 import { getTrait, glyphPaths, type TraitKey } from "@habit-fire/core";
+import { traitColor } from "@/lib/palette";
 import type { CSSProperties } from "react";
 
 /** Line icon for a trait (or a badge glyph), drawn from the shared art in packages/core/src/art.ts. */
@@ -18,14 +19,14 @@ export function TraitIcon({
   strokeWidth?: number;
   title?: string;
 }) {
-  const stroke = color ?? getTrait(trait)?.color ?? "currentColor";
+  const stroke = color ?? (getTrait(trait) ? traitColor(trait) : "currentColor");
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="none"
-      stroke={stroke}
+      style={{ stroke }}
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -64,11 +65,11 @@ export function Emblem({
   style?: CSSProperties;
   title?: string;
 }) {
-  const ink = locked ? "#59606e" : color;
+  const ink = locked ? "var(--color-zinc-500)" : color;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" className={`shrink-0 ${className}`} style={style} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <circle cx={32} cy={32} r={30} fill={locked ? "#1b2029" : color} fillOpacity={locked ? 1 : 0.14} />
-      <g transform="translate(18 18) scale(1.1667)" fill="none" stroke={ink} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+      <circle cx={32} cy={32} r={30} style={{ fill: locked ? "var(--heat-0)" : color }} fillOpacity={locked ? 1 : 0.14} />
+      <g transform="translate(18 18) scale(1.1667)" fill="none" style={{ stroke: ink }} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
         {glyphPaths(glyph).map((d) => (
           <path key={d} d={d} />
         ))}
@@ -79,8 +80,8 @@ export function Emblem({
 
 export function TraitEmblem({ trait, tier, size = 48, locked, className }: { trait: TraitKey | string; tier: number; size?: number; locked?: boolean; className?: string }) {
   const def = getTrait(trait);
-  return <Emblem glyph={trait} tier={tier} color={def?.color ?? "#8b93ff"} size={size} locked={locked} className={className} title={def?.name} />;
+  return <Emblem glyph={trait} tier={tier} color={traitColor(def?.key)} size={size} locked={locked} className={className} title={def?.name} />;
 }
 
 /** Neutral colours for non-trait badges, by rank. */
-export const RANK_COLORS = ["#94a3b8", "#7dd3fc", "#c4b5fd", "#f2c75c"] as const;
+export const RANK_COLORS = ["var(--rank-0)", "var(--rank-1)", "var(--rank-2)", "var(--rank-3)"] as const;

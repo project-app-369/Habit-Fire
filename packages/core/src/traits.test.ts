@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./calendar.js";
 import {
   TIERS,
+  TRAITS,
   evaluateTrait,
   splitTraitXp,
   traitConsistency,
@@ -126,5 +127,28 @@ describe("art", () => {
     expect(patternSvg("dots")).toContain("<circle");
     const pts = radarPoints([1, 0.5, 0, 1], 100, 0);
     expect(pts[0]).toEqual([50, 0]);
+  });
+});
+
+describe("trait colours", () => {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+  it("reach WCAG AA text contrast on both themes", () => {
+    for (const t of TRAITS) {
+      expect(contrast(t.color, "#151a22"), `${t.key} dark`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.light, "#ffffff"), `${t.key} light`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.light, "#f6f7f9"), `${t.key} light bg`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("use eight distinct hues", () => {
+    const hues = TRAITS.map((t) => t.hue).sort((a, b) => a - b);
+    const gaps = hues.map((h, i) => (i === 0 ? h + 360 - hues.at(-1)! : h - hues[i - 1]!));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(20);
   });
 });

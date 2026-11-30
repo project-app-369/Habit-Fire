@@ -10,6 +10,21 @@
   --coin: #f2c75c;
   --info: #7dd3fc;
   --accent: #8b93ff; /* dominant trait colour */
+  /* Trait colours per theme (packages/core traits.ts: color / light). All reach 4.5:1 on the surface. */
+  --t-fitness: #4ade80;
+  --t-energy: #facc15;
+  --t-intellect: #a78bfa;
+  --t-resilience: #fb923c;
+  --t-focus: #60a5fa;
+  --t-knowledge: #2dd4bf;
+  --t-charisma: #fb7185;
+  --t-creativity: #e879f9;
+  --t-neutral: #8b93ff;
+  --on-accent: #0e1116; /* text and icons drawn on a filled accent */
+  --rank-0: #94a3b8; /* non-trait badge ranks */
+  --rank-1: #7dd3fc;
+  --rank-2: #c4b5fd;
+  --rank-3: #f2c75c;
   --trait-a: #8b93ff;
   --trait-b: #5eead4;
   --trait-c: #f0abfc;
@@ -25,6 +40,7 @@
   --shell-x: 1rem; /* page gutter */
   --side-w: 0px; /* left sidebar width (none on phones) */
   --heat-0: #1b2029; /* empty calendar cell, see lib/palette.ts HEAT */
+  --color-zinc-500: #8a8a94; /* hint text: lifted from #71717a to reach 5:1 on the surface */
   /* Selected things get a crisp accent ring, no blur or glow. */
   --ring-accent: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
   --ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
@@ -387,10 +403,10 @@ body::before {
 }
 .btn-primary {
   background: var(--accent);
-  color: #0e1116;
+  color: var(--on-accent);
 }
 .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 85%, white);
+  background: color-mix(in srgb, var(--accent) 85%, var(--on-accent));
 }
 .btn-ghost {
   border: 1px solid var(--line);
@@ -511,11 +527,11 @@ button.shell-action:active {
 .shell-action-primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #0e1116;
+  color: var(--on-accent);
 }
 button.shell-action-primary:hover {
-  border-color: color-mix(in srgb, var(--accent) 85%, white);
-  background: color-mix(in srgb, var(--accent) 85%, white);
+  border-color: color-mix(in srgb, var(--accent) 85%, var(--on-accent));
+  background: color-mix(in srgb, var(--accent) 85%, var(--on-accent));
 }
 /* Icon-only header button (theme switch): a square, like the avatar. */
 .shell-icon,
@@ -1361,6 +1377,17 @@ body[data-focus-dock] main {
 }
 
 /* ---------- Personal traits ---------- */
+/* Habit year view: 31 equal dot columns per month row (components/habits/HabitStats.tsx). */
+.year-dots {
+  display: grid;
+  grid-template-columns: repeat(31, minmax(0, 1fr));
+  gap: 2px;
+}
+@media (min-width: 640px) {
+  .year-dots {
+    gap: 3px;
+  }
+}
 .trait-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1495,20 +1522,35 @@ body[data-focus-dock] .layout-fab {
 
 /* ================= Light theme (toggle in the top bar): invert the zinc scale so every utility reads dark-on-light ================= */
 html[data-theme="light"] {
+  --t-fitness: #166534;
+  --t-energy: #854d0e;
+  --t-intellect: #6d28d9;
+  --t-resilience: #9a3412;
+  --t-focus: #1d4ed8;
+  --t-knowledge: #115e59;
+  --t-charisma: #be123c;
+  --t-creativity: #a21caf;
+  --t-neutral: #4f46e5;
+  --accent: var(--t-neutral);
+  --on-accent: #ffffff;
+  --rank-0: #475569;
+  --rank-1: #0369a1;
+  --rank-2: #6d28d9;
+  --rank-3: #a16207;
   --bg: #f6f7f9;
   --surface: #ffffff;
   --line: #e3e6ec;
   --text: #1c1f26;
   --ink: 0 0 0;
-  --coin: #d99a00;
-  --info: #0ea5b7;
+  --coin: #a16207; /* 4.9:1 on white */
+  --info: #0e7490; /* 5.4:1 on white */
   --heat-0: #e6e8ed;
   --color-zinc-50: #15171c;
   --color-zinc-100: #1f232b;
   --color-zinc-200: #333844;
-  --color-zinc-300: #4a505d;
-  --color-zinc-400: #646b78;
-  --color-zinc-500: #8a909c;
+  --color-zinc-300: #3f4450;
+  --color-zinc-400: #555c69;
+  --color-zinc-500: #6b7280; /* hint text: 4.8:1 on white */
   --color-zinc-600: #b3b8c2;
   --color-zinc-700: #d3d7de;
   --color-zinc-800: #e6e8ed;
@@ -1516,6 +1558,20 @@ html[data-theme="light"] {
   --color-zinc-950: #f8f9fb;
   /* bg-white/[x] overlays become faint dark washes */
   --color-white: #000;
+  /* Pale reds read on dark only; deepen them so error text keeps 4.5:1 on white */
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-red-400: #b91c1c;
+}
+html[data-theme="light"] .trend-up {
+  color: #166534;
+}
+html[data-theme="light"] .trend-down {
+  color: #9a3412;
+}
+html[data-theme="light"] .subnav-chip-danger,
+html[data-theme="light"] .icon-btn-danger:hover:not(:disabled) {
+  color: #b91c1c;
 }
 html[data-theme="light"] .card {
   border-color: transparent;

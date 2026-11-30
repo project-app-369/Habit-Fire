@@ -1,4 +1,5 @@
 import { getTrait, radarPoints, TRAIT_KEYS } from "@habit-fire/core";
+import { traitColor } from "@/lib/palette";
 
 /**
  * Quiet SVG decoration for hero cards: concentric orbit rings with one dot per trait,
@@ -15,7 +16,7 @@ export function OrbitDecoration({ weights, className = "" }: { weights: Partial<
         const w = (weights[k] ?? 0) / max;
         const a = -Math.PI / 2 + (2 * Math.PI * i) / TRAIT_KEYS.length;
         const r = 48 + (1 - w) * 44;
-        return <circle key={k} cx={100 + Math.cos(a) * r} cy={100 + Math.sin(a) * r} r={2 + w * 3.5} fill={getTrait(k)!.color} fillOpacity={0.25 + w * 0.6} />;
+        return <circle key={k} cx={100 + Math.cos(a) * r} cy={100 + Math.sin(a) * r} r={2 + w * 3.5} style={{ fill: traitColor(k) }} fillOpacity={0.25 + w * 0.6} />;
       })}
     </svg>
   );

@@ -13,6 +13,7 @@ import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 export default function StreaksPage() {
   const [data, setData] = useState<ActivityData | null>(null);
@@ -98,7 +99,7 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
         {active.map((s) => {
           const def = getTrait(s.trait)!;
           return (
-            <li key={s.trait} className="flex items-center gap-3" style={{ "--trait": def.color } as CSSProperties}>
+            <li key={s.trait} className="flex items-center gap-3" style={{ "--trait": traitColor(def.key) } as CSSProperties}>
               <span className="trait-chip h-8 w-8 shrink-0 justify-center">
                 <TraitIcon trait={s.trait} size={18} />
               </span>
@@ -116,8 +117,8 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
                       title={m.streaks.weekOf(fmt.dayMonth(w.start), w.activeDays)}
                       className="h-2 flex-1 rounded-[2px]"
                       style={{
-                        background: w.met ? def.color : w.inProgress ? "transparent" : "var(--line)",
-                        border: w.inProgress ? `1px dashed ${def.color}` : undefined,
+                        background: w.met ? traitColor(def.key) : w.inProgress ? "transparent" : "var(--line)",
+                        border: w.inProgress ? `1px dashed ${traitColor(def.key)}` : undefined,
                         opacity: w.met ? 0.9 : 1,
                       }}
                     />

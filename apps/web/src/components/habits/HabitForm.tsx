@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import {
   EFFORTS,
   WEEKDAYS,
@@ -229,7 +230,8 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
         />
         <WheelPicker
           label={m.habits.dailyFocusGoal}
-          unit={form.estimatedPomodoros > 0 ? "🍅" : undefined}
+          unit={form.estimatedPomodoros > 0 ? <PomodoroIcon size={14} className="text-accent" /> : undefined}
+          unitLabel={m.tasks.pomodoro}
           value={form.estimatedPomodoros}
           options={numberOptions(numberRange(0, 20), (n) => (n === 0 ? m.common.off : String(n)))}
           onChange={(v) => setForm({ ...form, estimatedPomodoros: v })}

@@ -53,7 +53,7 @@ export async function updateHabit(db: Db, userId: string, id: string, input: Upd
 export async function habitHistory(db: Db, userId: string, days: number, now = new Date()) {
   const user = await loadUser(db, userId);
   const today = logicalToday(user, now);
-  const from = addDays(today, -(Math.max(1, Math.min(days, 400)) - 1));
+  const from = addDays(today, -(Math.max(1, Math.min(days, 800)) - 1));
   const rows = await db
     .select({ id: completionLogs.entityId, date: completionLogs.logicalDate })
     .from(completionLogs)

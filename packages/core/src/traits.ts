@@ -25,21 +25,23 @@ export interface TraitDef {
   description: string;
   /** Examples shown when picking traits for a habit. */
   examples: string;
-  /** Base colour (works on the dark UI); also drives the app background. */
+  /** Colour on the dark theme (≥4.5:1 on the dark surface); also drives the app background. */
   color: string;
+  /** Same hue, darker, for the light theme (≥4.5:1 on white and on its own 14% tint). */
+  light: string;
   /** Hue in degrees, for blending backgrounds. */
   hue: number;
 }
 
 export const TRAITS: readonly TraitDef[] = [
-  { key: "fitness", name: "Physical fitness", short: "Fitness", description: "Strength, stamina and a body that carries you.", examples: "Workouts, walks, sleep, stretching", color: "#4ade80", hue: 142 },
-  { key: "energy", name: "Mental energy", short: "Energy", description: "Fuel for the day: rest, recovery and drive.", examples: "Sleep routine, breaks, hydration, sunlight", color: "#facc15", hue: 50 },
-  { key: "intellect", name: "Intellect", short: "Intellect", description: "Reasoning, problem solving and sharp thinking.", examples: "Puzzles, coding, maths, strategy", color: "#818cf8", hue: 234 },
-  { key: "resilience", name: "Psychological resilience", short: "Resilience", description: "Staying steady under pressure and bouncing back.", examples: "Journaling, meditation, cold showers, therapy", color: "#a3e635", hue: 84 },
-  { key: "focus", name: "Focus", short: "Focus", description: "Attention you can aim and hold.", examples: "Deep work, pomodoros, no-phone hours", color: "#38bdf8", hue: 199 },
-  { key: "knowledge", name: "Knowledge", short: "Knowledge", description: "What you know and keep learning.", examples: "Reading, courses, languages, notes", color: "#2dd4bf", hue: 172 },
-  { key: "charisma", name: "Charisma", short: "Charisma", description: "Connection, voice and presence with people.", examples: "Calls with friends, public speaking, networking", color: "#fb7185", hue: 351 },
-  { key: "creativity", name: "Creativity", short: "Creativity", description: "Making new things and seeing new angles.", examples: "Drawing, music, writing, side projects", color: "#e879f9", hue: 292 },
+  { key: "fitness", name: "Physical fitness", short: "Fitness", description: "Strength, stamina and a body that carries you.", examples: "Workouts, walks, sleep, stretching", color: "#4ade80", light: "#166534", hue: 142 },
+  { key: "energy", name: "Mental energy", short: "Energy", description: "Fuel for the day: rest, recovery and drive.", examples: "Sleep routine, breaks, hydration, sunlight", color: "#facc15", light: "#854d0e", hue: 48 },
+  { key: "intellect", name: "Intellect", short: "Intellect", description: "Reasoning, problem solving and sharp thinking.", examples: "Puzzles, coding, maths, strategy", color: "#a78bfa", light: "#6d28d9", hue: 262 },
+  { key: "resilience", name: "Psychological resilience", short: "Resilience", description: "Staying steady under pressure and bouncing back.", examples: "Journaling, meditation, cold showers, therapy", color: "#fb923c", light: "#9a3412", hue: 27 },
+  { key: "focus", name: "Focus", short: "Focus", description: "Attention you can aim and hold.", examples: "Deep work, pomodoros, no-phone hours", color: "#60a5fa", light: "#1d4ed8", hue: 214 },
+  { key: "knowledge", name: "Knowledge", short: "Knowledge", description: "What you know and keep learning.", examples: "Reading, courses, languages, notes", color: "#2dd4bf", light: "#115e59", hue: 172 },
+  { key: "charisma", name: "Charisma", short: "Charisma", description: "Connection, voice and presence with people.", examples: "Calls with friends, public speaking, networking", color: "#fb7185", light: "#be123c", hue: 351 },
+  { key: "creativity", name: "Creativity", short: "Creativity", description: "Making new things and seeing new angles.", examples: "Drawing, music, writing, side projects", color: "#e879f9", light: "#a21caf", hue: 300 },
 ];
 
 const TRAIT_BY_KEY = new Map(TRAITS.map((t) => [t.key, t]));

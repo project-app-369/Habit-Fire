@@ -112,7 +112,7 @@ export default function FocusScreen() {
             {f.summary?.pomodoros ?? 0} 🍅 · {m.common.duration(Math.round((f.summary?.seconds ?? 0) / 60))}
           </Text>
         </View>
-        {t && t.cycle > 0 && <Text style={[styles.muted, { marginTop: 6 }]}>{m.mobile.thisRun("🍅".repeat(Math.min(t.cycle, 8)))}</Text>}
+        {t && t.cycle > 0 && <Text style={[styles.muted, { marginTop: 6 }]}>{m.mobile.thisRun(t.cycle)}</Text>}
       </View>
 
       <View style={{ gap: 8, alignSelf: "stretch" }}>

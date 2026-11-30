@@ -16,6 +16,7 @@ import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { refreshAppearance } from "@/components/Appearance";
 import { api, type ChapterCompleteResult, type ChapterData, type InspirationData, type JourneyData } from "@/lib/api";
 import { useI18n, useT } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 export default function JourneyPage() {
   return (
@@ -133,7 +134,7 @@ function ActiveChapter({ chapter: ch, onChanged }: { chapter: ChapterData; onCha
   const [review, setReview] = useState({ wentWell: "", hard: "", carryOver: "" });
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
-  const color = ch.focusTraits[0] ? getTrait(ch.focusTraits[0])?.color : undefined;
+  const color = ch.focusTraits[0] ? traitColor(ch.focusTraits[0]) : undefined;
 
   async function complete(e: FormEvent) {
     e.preventDefault();
@@ -398,7 +399,7 @@ function PastChapters({ chapters }: { chapters: ChapterData[] }) {
                 const from = c.startLevels[t] ?? 1;
                 const to = c.endLevels?.[t] ?? from;
                 return (
-                  <span key={t} className="trait-chip" style={{ "--trait": getTrait(t)!.color } as CSSProperties}>
+                  <span key={t} className="trait-chip" style={{ "--trait": traitColor(t) } as CSSProperties}>
                     <TraitIcon trait={t} size={12} /> {m.common.lv(from)} → {to}
                   </span>
                 );

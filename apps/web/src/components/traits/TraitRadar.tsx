@@ -3,6 +3,7 @@
 import { TRAITS, radarPoints, traitName } from "@habit-fire/core";
 import { useT } from "@/lib/i18n";
 import { TraitIcon } from "../art/TraitIcon";
+import { traitColor } from "@/lib/palette";
 
 /** One shape on the radar. Values are 0..1 per trait, in TRAITS order. */
 export interface RadarSeries {
@@ -17,9 +18,9 @@ export interface RadarSeries {
 
 /** Outline styles for comparison shapes, newest first, so each earlier month reads as further back. */
 export const COMPARE_STYLES = [
-  { color: "#d4d4d8", dash: "4 4", opacity: 0.85 },
-  { color: "#a1a1aa", dash: "1.5 3.5", opacity: 0.7 },
-  { color: "#71717a", dash: "7 3 1.5 3", opacity: 0.65 },
+  { color: "var(--color-zinc-300)", dash: "4 4", opacity: 0.85 },
+  { color: "var(--color-zinc-400)", dash: "1.5 3.5", opacity: 0.7 },
+  { color: "var(--color-zinc-500)", dash: "7 3 1.5 3", opacity: 0.65 },
 ] as const;
 
 /**
@@ -71,7 +72,7 @@ export function TraitRadar({
             key={s.key}
             points={shift(radarPoints(s.values, inner, 0))}
             fill="none"
-            stroke={s.color ?? "#a1a1aa"}
+            style={{ stroke: s.color ?? "var(--color-zinc-400)" }}
             strokeOpacity={s.opacity ?? 0.7}
             strokeDasharray={s.dash ?? "3 4"}
             strokeWidth={1.4}
@@ -91,7 +92,7 @@ export function TraitRadar({
             className="radar-shape"
           />
           {radarPoints(main.values, inner, 0).map(([x, y], i) => (
-            <circle key={TRAITS[i]!.key} cx={x + pad} cy={y + pad} r={highlight === TRAITS[i]!.key ? 4.5 : 3} fill={TRAITS[i]!.color} className="radar-shape" />
+            <circle key={TRAITS[i]!.key} cx={x + pad} cy={y + pad} r={highlight === TRAITS[i]!.key ? 4.5 : 3} style={{ fill: traitColor(TRAITS[i]!.key) }} className="radar-shape" />
           ))}
         </>
       )}

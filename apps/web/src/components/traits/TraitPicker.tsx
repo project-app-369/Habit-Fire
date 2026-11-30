@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { MAX_TRAITS_PER_ITEM, TRAITS, getTrait, traitName, traitShort, type TraitKey } from "@habit-fire/core";
 import { useT } from "@/lib/i18n";
 import { TraitIcon } from "../art/TraitIcon";
+import { traitColor } from "@/lib/palette";
 
 /**
  * Pick the traits a habit or task trains: a grid of toggle buttons (4 per row on phones,
@@ -50,9 +51,9 @@ export function TraitPicker({
               title={`${traitName(m, t.key)}: ${m.traits[t.key].examples}`}
               onClick={() => toggle(t.key)}
               className={`trait-toggle ${on ? "trait-toggle-on" : ""}`}
-              style={{ "--trait": t.color } as CSSProperties}
+              style={{ "--trait": traitColor(t.key) } as CSSProperties}
             >
-              <TraitIcon trait={t.key} size={18} color={on ? t.color : "currentColor"} />
+              <TraitIcon trait={t.key} size={18} color={on ? traitColor(t.key) : "currentColor"} />
               <span className="truncate">{traitShort(m, t.key)}</span>
             </button>
           );
@@ -79,7 +80,7 @@ export function TraitChips({ traits, showNames = false, size = 14 }: { traits: r
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {list.map((t) => (
-        <span key={t!.key} className="trait-chip" style={{ "--trait": t!.color } as CSSProperties} title={traitName(m, t!.key)}>
+        <span key={t!.key} className="trait-chip" style={{ "--trait": traitColor(t!.key) } as CSSProperties} title={traitName(m, t!.key)}>
           <TraitIcon trait={t!.key} size={size} />
           {showNames && <span>{traitShort(m, t!.key)}</span>}
         </span>

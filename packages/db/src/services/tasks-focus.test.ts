@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { createDbClient, type Db } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { registerUser } from "./auth.js";
-import { createHabit, createTask, updateTask } from "./crud.js";
+import { createHabit, createTask, updateSettings, updateTask } from "./crud.js";
 import { recordCompletion, undoCompletion } from "./completions.js";
 import { getFocusSummary, logFocusSession } from "./focus.js";
 import { getTodayState } from "./state.js";
@@ -109,6 +109,14 @@ describe("repeating tasks", () => {
 });
 
 describe("focus sessions", () => {
+  it("keeps a 5 minute break by default and saves the user's own length", async () => {
+    const userId = await newUser();
+    expect((await getFocusSummary(db, userId, T0)).breakMinutes).toBe(5);
+    const user = await updateSettings(db, userId, { breakMinutes: 10 });
+    expect(user.breakMinutes).toBe(10);
+    expect((await getFocusSummary(db, userId, T0)).breakMinutes).toBe(10);
+  });
+
   it("counts full pomodoros on the task and sums focus time", async () => {
     const userId = await newUser();
     const t = await createTask(db, userId, { ...base, title: "Deep work", status: "today", estimatedPomodoros: 3 }, T0);

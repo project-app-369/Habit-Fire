@@ -139,6 +139,8 @@ export const en = {
     homeToday: "Habit Fire, Today",
     yourTraits: "Your traits",
     openProfile: "Open profile",
+    lightTheme: "Light theme",
+    darkTheme: "Dark theme",
     /** Bottom tab bar on phones: about 55px per label at 340px wide. */
     short: {
       today: "Today",

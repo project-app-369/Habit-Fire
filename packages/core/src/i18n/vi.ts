@@ -134,6 +134,8 @@ export const vi: Messages = {
     homeToday: "Habit Fire, Hôm nay",
     yourTraits: "Phẩm chất của bạn",
     openProfile: "Mở hồ sơ",
+    lightTheme: "Giao diện sáng",
+    darkTheme: "Giao diện tối",
     short: {
       today: "Hôm nay",
       habits: "Thói quen",

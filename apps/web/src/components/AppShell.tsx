@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Touc
 import { CalendarDays, House, ListTodo, Mountain, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
+import { ThemeToggle } from "./ThemeToggle";
 
 type NavKey = "today" | "habits" | "focus" | "tasks" | "journey";
 
@@ -212,6 +213,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
             </h1>
             <div className="flex shrink-0 items-center gap-2">
               {actions}
+              <ThemeToggle />
               <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/settings"} label={m.nav.openProfile} />
             </div>
           </header>

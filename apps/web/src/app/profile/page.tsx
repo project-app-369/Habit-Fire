@@ -43,7 +43,7 @@ export default function ProfilePage() {
   return (
     <AppShell actions={settings}>
       <section className="card flex items-center gap-4 p-4 sm:p-5">
-        <span className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,white)] text-lg font-bold text-accent">
+        <span className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-lg font-bold text-accent">
           {initials(data.user.displayName)}
         </span>
         <div className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ export default function ProfilePage() {
 function Metric({ icon, color, label, value }: { icon: React.ReactNode; color: string; label: string; value: number }) {
   return (
     <div className="card flex flex-col gap-2 p-3.5" title={label}>
-      <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ color, background: `color-mix(in srgb, ${color} 14%, white)` }}>
+      <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ color, background: `color-mix(in srgb, ${color} 14%, var(--paper))` }}>
         {icon}
       </span>
       <span className="font-display text-2xl font-bold tabular-nums text-zinc-50">

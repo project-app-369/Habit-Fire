@@ -7,6 +7,8 @@ import { Be_Vietnam_Pro, Lexend } from "next/font/google";
 import { messagesFor } from "@habit-fire/core";
 import { I18nProvider } from "@/lib/i18n";
 import { requestLocale } from "@/server/locale";
+import { requestTheme } from "@/server/theme";
+import { THEME_COLOR } from "@/lib/theme";
 import "./globals.css";
 
 // Both faces ship the full Vietnamese set (ă â ê ô ơ ư đ and every stacked tone mark), so
@@ -40,21 +42,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  themeColor: "#f6f7f9",
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-};
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    themeColor: THEME_COLOR[await requestTheme()],
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+  };
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await requestLocale();
+  const [locale, theme] = await Promise.all([requestLocale(), requestTheme()]);
   return (
-    <html lang={locale} className={`${display.variable} ${body.variable}`}>
+    <html lang={locale} data-theme={theme} style={{ colorScheme: theme }} className={`${display.variable} ${body.variable}`}>
       <body className="min-h-screen antialiased">
         <I18nProvider initialLocale={locale}>
           <ToastProvider>

@@ -1,3 +1,4 @@
+import { getTraitCatalog } from "./trait-catalog.js";
 import { and, desc, eq, gte } from "drizzle-orm";
 import {
   addDays,
@@ -47,7 +48,7 @@ export async function getAppearance(db: Db, userId: string, now = new Date()) {
     loadTraitRows(db, userId),
     db.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, userId) }),
   ]);
-  return { ...computeAppearance(days, lifetimeXp(rows), today), pattern: profile?.activePattern ?? "plain" };
+  return { ...computeAppearance(days, lifetimeXp(rows), today, await getTraitCatalog(db, userId)), pattern: profile?.activePattern ?? "plain" };
 }
 
 /**
@@ -75,13 +76,14 @@ export async function getTraitOverview(db: Db, userId: string, now = new Date())
       .orderBy(desc(completionLogs.createdAt)).limit(500),
   ]);
 
-  const statuses = traitStatuses(rows, activity, today);
-  const insights = buildInsights(days, today, 6);
-  const longInsights = buildInsights(days, today, 24);
+  const definitions = await getTraitCatalog(db, userId);
+  const statuses = traitStatuses(rows, activity, today, definitions.map((t) => t.key));
+  const insights = buildInsights(days, today, 6, definitions);
+  const longInsights = buildInsights(days, today, 24, definitions);
   const appearance = computeAppearance(days, lifetimeXp(rows), today);
   const ownedKeys = new Set(owned.map((b) => b.key));
 
-  const traits = TRAITS.map((def) => {
+  const traits = definitions.map((def) => {
     const s = statuses[def.key];
     const insight = insights.traits.find((t) => t.trait === def.key)!;
     const gate = s.nextGate;

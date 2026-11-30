@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
   useCallback,
@@ -64,6 +65,7 @@ const EFFORT_SHORT: Record<string, string> = {
   intense: "Intense",
 };
 export function TodayHub() {
+  const router=useRouter();
   const { t: tx, localeTag } = useLocale();
   const [state, setState] = useState<TodayState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -148,6 +150,7 @@ export function TodayHub() {
     refreshAppearance();
   }
   async function toggle(item: QueueItem) {
+    if(!item.done && item.kind === "habit" && item.trackingType !== "binary") {router.push(`/habits?habit=${item.id}`);return;}
     if (busyId) return;
     setBusyId(item.id);
     try {
@@ -544,7 +547,7 @@ function QueueRow({
   const focus = useFocus();
   const running = focus.timer?.target?.id === item.id;
   const measured = item.kind === "habit" && item.trackingType !== "binary";
-  const unit = item.trackingType === "duration" ? "min" : "";
+  const unit = item.trackingType === "duration" ? "min" : item.trackingType === "pomodoro" ? "Pomodoro" : item.unit ?? "";
   const step = item.trackingType === "duration" ? 5 : 1;
   return (
     <div

@@ -16,3 +16,4 @@ export * from "./migrate.js";
 export * from "./services/journey.js";
 export * from "./services/habit-history.js";
 export * from "./services/reflections.js";
+export * from "./services/trait-catalog.js";

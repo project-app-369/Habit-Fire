@@ -9,6 +9,8 @@ import { recordCompletion, recordHabitProgress, undoCompletion } from "./complet
 import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
 import { getHabitHistory } from "./habit-history.js";
+import { createCustomTrait, getTraitCatalog } from "./trait-catalog.js";
+import { logFocusSession, getFocusSummary } from "./focus.js";
 import { getDailyReflections, saveDailyReflection } from "./reflections.js";
 import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
@@ -75,6 +77,34 @@ describe("auth", () => {
     await expect(
       registerUser(db, { email, password: "another-pass", displayName: "Dup" }),
     ).rejects.toMatchObject({ code: "conflict" });
+  });
+});
+
+describe("custom traits and habit modes", () => {
+  it("keeps custom types account-scoped, awards their XP and undoes it", async () => {
+    const {user}=await newUser(); const {user:other}=await newUser();
+    const catalog=await createCustomTrait(db,user.id,{name:"Âm nhạc",color:"#a855f7",icon:"🎵"});
+    const key=catalog.at(-1)!.key;
+    expect((await getTraitCatalog(db,other.id)).some(t=>t.key===key)).toBe(false);
+    await expect(createHabit(db,other.id,{title:"No access",trackingType:"binary",targetValue:1,frequencyRule:"daily",effort:"easy",traits:[key],timeBucket:"anytime"})).rejects.toMatchObject({code:"bad_request"});
+    const h=await habitAtT0(user.id,{title:"Piano",trackingType:"binary",targetValue:1,frequencyRule:"daily",effort:"easy",traits:[key],timeBucket:"anytime"});
+    const result=await complete(user.id,"habit",h.id);expect(result.traitGains.some(g=>g.trait===key&&g.name==="Âm nhạc")).toBe(true);
+    expect((await getTraitOverview(db,user.id,T0)).traits.find(t=>t.key===key)!.xp).toBeGreaterThan(0);
+    await undoCompletion(db,user.id,"habit",h.id,T0);
+    expect((await getTraitOverview(db,user.id,T0)).traits.find(t=>t.key===key)!.xp).toBe(0);
+  });
+  it("persists counter units and completes Pomodoro goals only after full configured sessions", async()=>{
+    const {user}=await newUser();
+    const c=await createHabit(db,user.id,{title:"Read",trackingType:"counter",targetValue:20,unit:"trang",frequencyRule:"daily",effort:"easy",traits:[],timeBucket:"anytime"});
+    expect((await updateHabit(db,user.id,c.id,{unit:"chương"})).unit).toBe("chương");
+    const h=await habitAtT0(user.id,{title:"Focus",trackingType:"pomodoro",targetValue:2,pomodoroMinutes:5,estimatedPomodoros:2,frequencyRule:"daily",effort:"easy",traits:[],timeBucket:"anytime"});
+    const log=(durationSec:number,completed:boolean)=>logFocusSession(db,user.id,{entityType:"habit",entityId:h.id,plannedSec:300,durationSec,completed},T0);
+    await log(120,false);await log(120,true);
+    expect((await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!.progressValue).toBe(0);
+    await log(300,true);expect((await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!.done).toBe(false);
+    await log(300,true);expect((await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!.done).toBe(true);
+    expect((await getFocusSummary(db,user.id,T0)).pomodoros).toBe(2);
+    await recordHabitProgress(db,user.id,h.id,-1,T0);expect((await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!.done).toBe(false);
   });
 });
 

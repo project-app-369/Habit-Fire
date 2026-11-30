@@ -1,16 +1,18 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
-import { TRAITS, radarPoints } from "@habit-fire/core";
+import { TRAITS, radarPoints, type TraitDef } from "@habit-fire/core";
 import { TraitIcon } from "../art/TraitIcon";
 /** Icons share the exact spoke angle; their centres sit outside the outer ring. */
 export function TraitRadar({
   current,
+  definitions = TRAITS,
   previous,
   size = 280,
   highlight,
   onSelect,
 }: {
   current: number[];
+  definitions?: readonly TraitDef[];
   previous?: number[];
   size?: number;
   highlight?: string | null;
@@ -27,7 +29,7 @@ export function TraitRadar({
     points(values)
       .map((p) => p.join(","))
       .join(" ");
-  const axis = points(TRAITS.map(() => 1));
+  const axis = points(definitions.map(() => 1));
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
@@ -38,7 +40,7 @@ export function TraitRadar({
       {[0.25, 0.5, 0.75, 1].map((r) => (
         <polygon
           key={r}
-          points={polygon(TRAITS.map(() => r))}
+          points={polygon(definitions.map(() => r))}
           fill="none"
           stroke="currentColor"
           strokeOpacity={r === 1 ? 0.24 : 0.12}
@@ -76,15 +78,15 @@ export function TraitRadar({
       />
       {points(current).map(([x, y], i) => (
         <circle
-          key={TRAITS[i]!.key}
+          key={definitions[i]!.key}
           cx={x}
           cy={y}
-          r={highlight === TRAITS[i]!.key ? 4 : 2.8}
+          r={highlight === definitions[i]!.key ? 4 : 2.8}
           fill="var(--accent)"
         />
       ))}
       {axis.map(([x, y], i) => {
-        const trait = TRAITS[i]!;
+        const trait = definitions[i]!;
         const scale = (radius + 26) / radius;
         const lx = centre + (x - centre) * scale;
         const ly = centre + (y - centre) * scale;

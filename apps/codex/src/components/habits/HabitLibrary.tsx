@@ -1,6 +1,5 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import { HabitTile } from "./HabitTile";
 import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
 import {
@@ -121,8 +120,6 @@ export function HabitLibrary({
   const [archived, setArchived] = useState(false);
   const [period, setPeriodState] = useState("month");
   const [layout, setLayoutState] = useState("grid");
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
   // Remember the viewer's chosen period and layout on this device.
   useEffect(() => {
     try {
@@ -482,14 +479,23 @@ export function HabitLibrary({
               <span className="meta">
                 {t("Today's progress")}: {item?.progressValue ?? 0}/
                 {habit.targetValue}{" "}
-                {habit.trackingType === "duration" ? t("min") : t("times")}
+                {habit.trackingType === "duration"
+                  ? t("min")
+                  : habit.trackingType === "pomodoro"
+                    ? "Pomodoro"
+                    : habit.unit || t("times")}
               </span>
+              {habit.trackingType === "pomodoro" && (
+                <span className="meta">
+                  {habit.targetValue} × {habit.pomodoroMinutes} {t("min")}
+                </span>
+              )}
               <label className="journey-field">
                 {t("Amount to log")}
                 <input
                   className="input"
                   type="number"
-                  min={1}
+                  min={0}
                   max={100000}
                   value={progressInput}
                   onChange={(e) => setProgressInput(Number(e.target.value))}
@@ -538,6 +544,28 @@ export function HabitLibrary({
                 >
                   <Plus size={16} />
                   {t("Log progress")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={
+                    busy ||
+                    !item ||
+                    !Number.isInteger(progressInput) ||
+                    progressInput < 0 ||
+                    progressInput > 100000
+                  }
+                  onClick={() =>
+                    void action(() =>
+                      api(`/api/habits/${habit.id}/progress`, {
+                        body: {
+                          delta: progressInput - (item?.progressValue ?? 0),
+                        },
+                      }),
+                    )
+                  }
+                >
+                  {t("Set value")}
                 </button>
               </div>
             </div>
@@ -623,18 +651,43 @@ export function HabitLibrary({
   return (
     <section className="habit-library-page flex min-w-0 flex-col gap-4">
       <div className="card habit-filters p-3">
-        <Segmented
-          ariaLabel={t("Period")}
-          value={period}
-          size="sm"
-          options={[
-            { value: "week", label: "Week" },
-            { value: "month", label: "Month" },
-            { value: "year", label: "Year" },
-            { value: "custom", label: "Custom" },
-          ]}
-          onChange={setPeriod}
-        />
+        <div className="habit-toolbar">
+          {" "}
+          <Segmented
+            ariaLabel={t("Period")}
+            value={period}
+            size="sm"
+            options={[
+              { value: "week", label: "Week" },
+              { value: "month", label: "Month" },
+              { value: "year", label: "Year" },
+            ]}
+            onChange={setPeriod}
+          />
+          <div
+            className="habit-layout-picker"
+            role="group"
+            aria-label={t("Layout")}
+          >
+            {[
+              { key: "card", label: "Cards", Icon: Rows3 },
+              { key: "grid", label: "Grid", Icon: LayoutGrid },
+              { key: "list", label: "List", Icon: List },
+            ].map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={t(label)}
+                title={t(label)}
+                aria-pressed={layout === key}
+                onClick={() => setLayout(key)}
+              >
+                <Icon size={20} />
+                <span className="sr-only">{t(label)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         {period === "custom" ? (
           <div className="habit-filter-dates">
             <label className="journey-field">
@@ -684,6 +737,14 @@ export function HabitLibrary({
           </div>
         )}
         <div className="habit-filter-foot">
+          <button
+            type="button"
+            className="habit-custom-action"
+            aria-pressed={period === "custom"}
+            onClick={() => setPeriod(period === "custom" ? "month" : "custom")}
+          >
+            {t("Custom")}
+          </button>
           <label className="habit-archived-toggle">
             <input
               type="checkbox"
@@ -779,34 +840,6 @@ export function HabitLibrary({
           </>
         )
       )}
-      {mounted &&
-        createPortal(
-          // Portaled to <body>: page-transition transforms would otherwise anchor "fixed" to the page.
-          <div
-            className="habit-layout-picker"
-            role="group"
-            aria-label={t("Layout")}
-          >
-            {[
-              { key: "card", label: "Cards", Icon: Rows3 },
-              { key: "grid", label: "Grid", Icon: LayoutGrid },
-              { key: "list", label: "List", Icon: List },
-            ].map(({ key, label, Icon }) => (
-              <button
-                key={key}
-                type="button"
-                aria-label={t(label)}
-                title={t(label)}
-                aria-pressed={layout === key}
-                onClick={() => setLayout(key)}
-              >
-                <Icon size={20} />
-                <span className="sr-only">{t(label)}</span>
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
     </section>
   );
 }

@@ -200,6 +200,7 @@ export function IconField({
     flatParts(value)?.color ?? ICON_COLORS[0]!,
   );
   const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => { const flat=flatParts(value); setMode(value && !flat ? "emoji" : "flat"); if(flat)setColor(flat.color); }, [value]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);

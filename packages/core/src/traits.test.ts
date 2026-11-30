@@ -19,6 +19,11 @@ function every(step: number, count: number): string[] {
 }
 
 describe("trait XP", () => {
+  it("shares XP with UUID-backed custom traits and rejects arbitrary keys", () => {
+    const key = "custom_12345678-1234-1234-1234-123456789abc";
+    expect(splitTraitXp(50, [key, "fitness"])).toEqual({ [key]: 35, fitness: 35 });
+    expect(splitTraitXp(50, ["custom_other", "custom_"])).toEqual({});
+  });
   it("splits XP over linked traits with diminishing shares", () => {
     expect(splitTraitXp(50, ["fitness"])).toEqual({ fitness: 50 });
     expect(splitTraitXp(50, ["fitness", "energy"])).toEqual({ fitness: 35, energy: 35 });

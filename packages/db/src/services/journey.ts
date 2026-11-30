@@ -1,3 +1,4 @@
+import { assertTraitOwnership } from "./trait-catalog.js";
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import {
   addDays,
@@ -111,6 +112,7 @@ export async function updateJourney(
   command: JourneyCommand,
   now = new Date(),
 ) {
+  if(command.action === "save") await assertTraitOwnership(db,userId,command.plan.traits);
   return db.transaction(async (tx) => {
     const current = await snapshot(tx, userId, now);
     if (current.version !== command.version)

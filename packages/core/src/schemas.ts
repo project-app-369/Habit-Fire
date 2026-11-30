@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { isValidFrequencyRule } from "./calendar.js";
 import { REPEAT_RULES } from "./tasks.js";
-import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
+import { MAX_TRAITS_PER_ITEM, isTraitKey, type TraitKey } from "./traits.js";
 
 export const effortSchema = z.enum(["easy", "medium", "hard", "intense"]);
-export const traitKeySchema = z.enum(TRAIT_KEYS);
+export const traitKeySchema = z.custom<TraitKey>((value) => typeof value === "string" && isTraitKey(value));
 /** Traits a habit or task trains: 0 to 3, de-duplicated. */
 export const traitListSchema = z
   .array(traitKeySchema)
   .max(MAX_TRAITS_PER_ITEM)
   .transform((list) => Array.from(new Set(list)));
-export const habitTrackingTypeSchema = z.enum(["binary", "counter", "duration"]);
+export const habitTrackingTypeSchema = z.enum(["binary", "counter", "pomodoro", "duration"]);
 export const timeBucketSchema = z.enum(["morning", "afternoon", "evening", "anytime"]);
 export const taskStatusSchema = z.enum(["inbox", "today", "scheduled", "completed", "extinguished"]);
 
@@ -35,6 +35,7 @@ const habitFields = {
   frequencyRule: frequencyRuleSchema,
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
+  unit: z.string().trim().max(32).nullable(),
   /** Smaller fallback target ("minimum version") that still keeps the streak. */
   minimumValue: z.number().int().positive().max(100_000).nullable(),
   effort: effortSchema,
@@ -52,6 +53,7 @@ export const createHabitSchema = z
     frequencyRule: habitFields.frequencyRule.default("daily"),
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
+    unit: habitFields.unit.optional(),
     minimumValue: habitFields.minimumValue.optional(),
     effort: habitFields.effort.default("medium"),
     traits: habitFields.traits.default([]),

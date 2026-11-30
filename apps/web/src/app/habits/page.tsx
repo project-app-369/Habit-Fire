@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Archive, ArchiveRestore, CalendarCheck, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
 import { WEEKDAYS, addDays, parseFrequencyRule, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
@@ -12,7 +13,8 @@ import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
-import { IconField } from "@/components/ui/IconPicker";
+import { IconField, ItemIcon } from "@/components/ui/IconPicker";
+import { ProgressPill } from "@/components/habits/HabitProgress";
 import { HABIT_COLORS, MOOD_COLORS, habitColor } from "@/lib/palette";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
 import { api, newKey, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
@@ -20,7 +22,10 @@ import { useI18n } from "@/lib/i18n";
 
 type Layout = "cards" | "grid" | "list";
 const LAYOUT_KEY = "hf.habits.layout";
-const TRACKING = ["binary", "counter", "duration"] as const;
+const TRACKING = ["binary", "counter", "pomodoro"] as const;
+/** Counter targets on the dial: 1-100, then bigger round numbers. */
+const COUNTER_TARGETS = (current: number) =>
+  [...new Set([...numberRange(1, 100, 1, [current]), 150, 200, 250, 300, 500, 1000, 2000, 5000, 10000])].sort((a, b) => a - b);
 
 /* ------------------------------------------------------------------ page */
 
@@ -129,7 +134,22 @@ export default function HabitsPage() {
     try {
       if (item.done) await api("/api/completions", { method: "DELETE", body: { entityType: "habit", entityId: item.id } });
       else if (item.trackingType === "binary") await api("/api/completions", { body: { entityType: "habit", entityId: item.id, idempotencyKey: newKey() } });
-      else await api(`/api/habits/${item.id}/progress`, { body: { delta: item.trackingType === "duration" ? 5 : 1 } });
+      // Counter / pomodoro: the corner "+" adds one; the day counts once the target is reached.
+      else await api(`/api/habits/${item.id}/progress`, { body: { delta: 1 } });
+      await refresh();
+    } catch (err) {
+      toast("error", (err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Value pill: step (delta) or type (value) today's counter value / pomodoros done. */
+  async function changeValue(id: string, change: { delta: number } | { value: number }) {
+    if (busy) return;
+    setBusy(id);
+    try {
+      await api(`/api/habits/${id}/progress`, { body: change });
       await refresh();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -150,9 +170,6 @@ export default function HabitsPage() {
         <>
           <ShellAction label={m.lite.showArchived} className={showArchived ? "text-accent" : ""} onClick={() => setShowArchived((v) => !v)}>
             <Archive />
-          </ShellAction>
-          <ShellAction tone="primary" label={m.lite.newHabit} onClick={() => setEditing("new")}>
-            <Plus />
           </ShellAction>
         </>
       }
@@ -239,6 +256,7 @@ export default function HabitsPage() {
               today: today!,
               onCheck: check,
               onEdit: () => setEditing(h),
+              onChange: (c: { delta: number } | { value: number }) => changeValue(h.id, c),
             };
             return layout === "list" ? <HabitRow key={h.id} {...props} /> : <HabitCard key={h.id} {...props} compact={layout === "grid"} />;
           })}
@@ -247,6 +265,14 @@ export default function HabitsPage() {
           )}
         </div>
       )}
+
+      {/* Room under the last card so the round button never covers it. */}
+      <div className="h-16" aria-hidden />
+      <OnBody>
+      <button type="button" className="habit-fab" onClick={() => setEditing("new")} aria-label={m.lite.newHabit} title={m.lite.newHabit} data-no-swipe>
+        <Plus className="h-6 w-6" strokeWidth={2.6} />
+      </button>
+      </OnBody>
 
       <HabitSheet
         editing={editing}
@@ -273,6 +299,7 @@ interface CardProps {
   today: string;
   onCheck: (item: QueueItem) => void;
   onEdit: () => void;
+  onChange: (change: { delta: number } | { value: number }) => void;
 }
 
 function countRange(habit: Habit, createdOn: string, done: Set<string>, range: { from: string; to: string }, today: string) {
@@ -306,7 +333,23 @@ function CheckButton({ item, busy, onCheck, color }: { item?: QueueItem; busy: b
   );
 }
 
-function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today, onCheck, onEdit, compact }: CardProps & { compact?: boolean }) {
+/** Counter / pomodoro habits due today: today's value as a pill (step it or type it). */
+function ValuePill({ habit: h, item, busy, onChange, align }: Pick<CardProps, "habit" | "item" | "busy" | "onChange"> & { align?: "start" | "end" }) {
+  if (!item || h.trackingType === "binary") return null;
+  return (
+    <ProgressPill
+      habit={h}
+      value={item.progressValue}
+      done={item.done}
+      busy={busy}
+      align={align}
+      onDelta={(delta) => onChange({ delta })}
+      onSet={(value) => onChange({ value })}
+    />
+  );
+}
+
+function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today, onCheck, onEdit, onChange, compact }: CardProps & { compact?: boolean }) {
   const { m, fmt } = useI18n();
   const color = habitColor(h);
   const [picked, setPicked] = useState<string | null>(null);
@@ -323,7 +366,11 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
           </span>
           <span className="min-w-0">
             <span className={`block text-[15px] font-semibold leading-tight text-zinc-50 ${compact ? "line-clamp-2 max-sm:text-sm" : "truncate"}`}>
-              {compact && h.icon && <span className="mr-1 sm:hidden">{h.icon}</span>}
+              {compact && h.icon && (
+                <span className="mr-1 sm:hidden">
+                  <ItemIcon icon={h.icon} />
+                </span>
+              )}
               {h.title}
             </span>
             <span className="flex items-center gap-1 text-xs font-semibold tabular-nums" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }}>
@@ -334,6 +381,12 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
         </button>
         <CheckButton item={item} busy={busy} onCheck={onCheck} color={color} />
       </div>
+
+      {item && h.trackingType !== "binary" && (
+        <div className="-mt-1">
+          <ValuePill habit={h} item={item} busy={busy} onChange={onChange} />
+        </div>
+      )}
 
       <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
@@ -357,7 +410,7 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
   );
 }
 
-function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck, onEdit }: CardProps) {
+function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck, onEdit, onChange }: CardProps) {
   const { m } = useI18n();
   const color = habitColor(h);
   const { n } = countRange(h, createdOn, done, range, today);
@@ -367,6 +420,7 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
         <HabitDot icon={h.icon} title={h.title} on={false} size={36} />
         <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-zinc-100 sm:text-sm">{h.title}</span>
       </button>
+      <ValuePill habit={h} item={item} busy={busy} onChange={onChange} align="end" />
       <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500">
         <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : undefined }} />
         {h.currentHabitStreak}
@@ -445,9 +499,22 @@ function DotMap({
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    // Open the year at today's week (or the end of a past year).
-    const target = el.querySelector<HTMLElement>("[data-today]");
-    el.scrollLeft = target ? target.offsetLeft - el.clientWidth + 40 : el.scrollWidth;
+    // Open the year at today's week (or the end of a past year), again when the card changes width.
+    const open = () => {
+      const target = el.querySelector<HTMLElement>("[data-today]");
+      if (!target) el.scrollLeft = el.scrollWidth;
+      else el.scrollLeft += target.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientWidth + 40;
+    };
+    open();
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== width) {
+        width = el.clientWidth;
+        open();
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [period, range.from]);
 
   const dot = (d: string, extra = "") => {
@@ -514,6 +581,8 @@ interface FormState {
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
   targetValue: number;
+  /** Counter only: "glasses", "km"… (empty = plain count). */
+  unit: string;
   minimumValue: number;
   effort: Effort;
   traits: TraitKey[];
@@ -530,6 +599,7 @@ const EMPTY: FormState = {
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
+  unit: "",
   minimumValue: 0,
   effort: "medium",
   traits: [],
@@ -545,8 +615,9 @@ function toForm(h: Habit): FormState {
     icon: h.icon,
     color: h.color,
     days: parseFrequencyRule(h.frequencyRule),
-    trackingType: h.trackingType as FormState["trackingType"],
+    trackingType: (TRACKING as readonly string[]).includes(h.trackingType) ? (h.trackingType as FormState["trackingType"]) : "counter",
     targetValue: h.targetValue,
+    unit: h.unit ?? "",
     minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
@@ -579,13 +650,15 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
       frequencyRule: form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
+      unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
       minimumValue: form.minimumValue > 0 && form.minimumValue < form.targetValue ? form.minimumValue : null,
       effort: form.effort,
       traits: form.traits,
       customTraits: form.customTraits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
-      estimatedPomodoros: Number(form.estimatedPomodoros),
+      // A pomodoro habit's daily focus goal is its pomodoro count.
+      estimatedPomodoros: form.trackingType === "pomodoro" ? Number(form.targetValue) : 0,
     };
     try {
       if (habit) await api(`/api/habits/${habit.id}`, { method: "PATCH", body });
@@ -708,39 +781,64 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
           })}
         </div>
 
-        <Segmented
-          value={form.trackingType}
-          ariaLabel={m.habits.tracking}
-          options={TRACKING.map((v) => ({ value: v, label: m.trackingShort[v], title: m.tracking[v] }))}
-          onChange={(v) =>
-            setForm({
-              ...form,
-              trackingType: v,
-              minimumValue: 0,
-              targetValue: v === "duration" && form.targetValue < 5 ? 30 : v === "counter" && form.trackingType === "duration" ? 1 : form.targetValue,
-            })
-          }
-        />
+        <div className="flex flex-col gap-1.5">
+          <Segmented
+            value={form.trackingType}
+            ariaLabel={m.habits.mode}
+            options={TRACKING.map((v) => ({ value: v, label: m.trackingShort[v], title: m.tracking[v] }))}
+            onChange={(v) =>
+              setForm({
+                ...form,
+                trackingType: v,
+                minimumValue: 0,
+                targetValue: v === "binary" ? 1 : v === "pomodoro" ? Math.min(Math.max(form.targetValue, 2), 24) : Math.max(form.targetValue, 1),
+              })
+            }
+          />
+          <p className="px-1 text-xs text-zinc-500">{m.habits.modeHint[form.trackingType]}</p>
+        </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          {form.trackingType !== "binary" && (
+        {form.trackingType === "counter" && (
+          <div className="grid grid-cols-2 gap-3">
             <WheelPicker
-              label={form.trackingType === "duration" ? m.habits.target : m.habits.targetCount}
-              unit={form.trackingType === "duration" ? m.common.min : "×"}
+              label={m.habits.targetCount}
+              unit={form.unit.trim() || "×"}
               value={form.targetValue}
-              options={numberOptions(form.trackingType === "duration" ? numberRange(5, 300, 5, [form.targetValue]) : numberRange(1, 100, 1, [form.targetValue]))}
+              options={numberOptions(COUNTER_TARGETS(form.targetValue))}
               onChange={(v) => setForm({ ...form, targetValue: v })}
             />
-          )}
-          <WheelPicker
-            label={m.habits.pomodoroLength}
-            unit={m.common.min}
-            value={form.pomodoroMinutes}
-            options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
-            onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
-          />
-        </div>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-zinc-500">{m.habits.unit}</span>
+              <input className="input" placeholder={m.habits.unitPlaceholder} value={form.unit} maxLength={16} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
+            </label>
+          </div>
+        )}
+        {form.trackingType === "pomodoro" && (
+          <div className="grid grid-cols-2 gap-3">
+            <WheelPicker
+              label={m.habits.pomodoroCount}
+              unit="×"
+              value={form.targetValue}
+              options={numberOptions(numberRange(1, 24, 1, [form.targetValue]))}
+              onChange={(v) => setForm({ ...form, targetValue: v })}
+            />
+            <WheelPicker
+              label={m.habits.pomodoroLength}
+              unit={m.common.min}
+              value={form.pomodoroMinutes}
+              options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
+              onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
+            />
+          </div>
+        )}
       </form>
     </Sheet>
   );
+}
+
+/** Renders on <body>: page wrappers animate with transforms, which would pin a fixed button to them. */
+function OnBody({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready ? createPortal(children, document.body) : null;
 }

@@ -140,14 +140,14 @@ export interface AccelerationSuggestion {
 
 /** Round a raised target to a friendly step for its size. */
 function friendlyStep(value: number, trackingType: HabitTrackingType): number {
-  if (trackingType === "duration") return value >= 30 ? 5 : 1;
+  if (trackingType === "pomodoro") return 1;
   return value >= 40 ? 5 : 1;
 }
 
 /**
  * Suggest raising a habit's challenge once it has been done at full target on
- * at least 80% of its due days in the last 21 days. Counter and duration
- * habits get a target about 25% higher; binary habits move up one effort step.
+ * at least 80% of its due days in the last 21 days. Counter and pomodoro
+ * habits get a target about 25% higher (pomodoros at most 24); binary habits move up one effort step.
  * Nothing is suggested within a window of the last level-up, or at the top.
  */
 export function accelerationSuggestion(h: AccelerationInput): AccelerationSuggestion | null {
@@ -162,6 +162,7 @@ export function accelerationSuggestion(h: AccelerationInput): AccelerationSugges
   }
   const step = friendlyStep(h.targetValue, h.trackingType);
   const raised = Math.max(h.targetValue + step, Math.round((h.targetValue * 1.25) / step) * step);
+  if (h.trackingType === "pomodoro" && raised > 24) return null;
   return { kind: "target", from: h.targetValue, to: raised, ratio };
 }
 

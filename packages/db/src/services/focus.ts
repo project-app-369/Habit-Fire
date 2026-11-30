@@ -8,7 +8,7 @@ import { recordHabitProgress } from "./completions.js";
 
 /**
  * Logs one focus block. A full block on a task bumps its pomodoro count; focus time on a
- * duration habit (tracked in minutes) is added to today's progress, which can complete it.
+ * pomodoro habit counts one block toward today's target when it runs to the end.
  */
 export async function logFocusSession(db: Db, userId: string, input: LogFocusInput, now = new Date()) {
   const user = await loadUser(db, userId);
@@ -50,9 +50,9 @@ export async function logFocusSession(db: Db, userId: string, input: LogFocusInp
   }
 
   let progress: Awaited<ReturnType<typeof recordHabitProgress>> | null = null;
-  const minutes = Math.floor(durationSec / 60);
-  if (habit && habit.trackingType === "duration" && !habit.isArchived && minutes > 0) {
-    progress = await recordHabitProgress(db, userId, habit.id, minutes, now).catch(() => null);
+  // A full pomodoro on a pomodoro habit counts one block toward its target.
+  if (habit && habit.trackingType === "pomodoro" && !habit.isArchived && input.completed) {
+    progress = await recordHabitProgress(db, userId, habit.id, 1, now).catch(() => null);
   }
 
   return { session: session!, task: task ?? null, progress };

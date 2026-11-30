@@ -14,6 +14,7 @@ import { prefersReducedMotion } from "./motion";
 import { habitColor } from "@/lib/palette";
 import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
 
 /**
@@ -80,11 +81,10 @@ export function TodayHub() {
         : api("/api/completions", { body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey() } }),
     );
 
-  /** Counter/duration habits: a tap adds one step until the target is reached; a tap on a done one undoes it. */
+  /** Counter / pomodoro habits: a tap adds one until the target is reached; a tap on a done one undoes it. */
   const tapHabit = (item: QueueItem) => {
     if (item.trackingType === "binary" || item.done) return toggle(item);
-    const step = item.trackingType === "duration" ? 5 : 1;
-    return run(item, () => api(`/api/habits/${item.id}/progress`, { body: { delta: step } }));
+    return run(item, () => api(`/api/habits/${item.id}/progress`, { body: { delta: 1 } }));
   };
 
   async function pickMood(next: number) {
@@ -217,7 +217,7 @@ export function HabitDot({
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       <span className="habit-dot h-full w-full" data-on={on} style={{ fontSize: icon ? size * 0.46 : size * 0.4 }}>
-        {icon ?? Array.from(title.trim())[0]?.toLocaleUpperCase()}
+        {icon ? <ItemIcon icon={icon} /> : Array.from(title.trim())[0]?.toLocaleUpperCase()}
       </span>
       {progress !== undefined && !on && (
         <svg className="pointer-events-none absolute -rotate-90" style={{ inset: -5 }} width={size + 10} height={size + 10} aria-hidden>
@@ -257,7 +257,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
       <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-zinc-100">{item.title}</span>
       <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color: "var(--hc-ink)" }}>
         {measured && !item.done ? (
-          `${item.progressValue}/${item.targetValue}${item.trackingType === "duration" ? m.common.min : ""}`
+          `${item.progressValue}/${item.targetValue}${item.trackingType === "pomodoro" ? " ×" : item.unit ? ` ${item.unit}` : ""}`
         ) : item.habitStreak > 0 ? (
           <>
             <Flame className="h-3 w-3" strokeWidth={2.6} />
@@ -286,7 +286,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
         {item.done && <Check className="h-3.5 w-3.5" strokeWidth={3.2} />}
       </button>
       <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`}>
-        {item.icon && <span className="mr-1.5">{item.icon}</span>}
+        {item.icon && <ItemIcon icon={item.icon} className="mr-1.5" />}
         {item.title}
       </span>
       {!item.done && (

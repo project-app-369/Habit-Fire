@@ -352,12 +352,21 @@ export async function undoCompletion(db: Db, userId: string, entityType: "habit"
 }
 
 /**
- * Adds to a counter/duration habit's value for today. Reaching the target completes the habit
- * automatically (full reward).
+ * Changes a counter or pomodoro habit's value for today: adds `delta`, or sets `value` outright
+ * (typed in). Reaching the target completes the habit (full reward); a pomodoro habit counts
+ * blocks, so its target is the number of pomodoros. Dropping back under the target undoes
+ * today's completion, so streaks and stats only count days that really reached it.
  */
-export async function recordHabitProgress(db: Db, userId: string, habitId: string, delta: number, now = new Date()) {
+export async function recordHabitProgress(
+  db: Db,
+  userId: string,
+  habitId: string,
+  change: number | { delta?: number; value?: number },
+  now = new Date(),
+) {
+  const { delta, value: absolute } = typeof change === "number" ? { delta: change, value: undefined } : change;
   await ensureDayReady(db, userId, now);
-  const { value, target, shouldComplete, today } = await db.transaction(async (tx) => {
+  const { value, target, shouldComplete, shouldUndo, today } = await db.transaction(async (tx) => {
     const user = await loadUser(tx, userId);
     const today = logicalToday(user, now);
     await lockProfile(tx, userId);
@@ -365,18 +374,30 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
     if (!habit) throw new ServiceError("not_found", "Habit not found");
     if (habit.trackingType === "binary") throw new ServiceError("bad_request", "Binary habits are completed directly");
 
+    const start = absolute ?? Math.max(0, delta ?? 0);
     const [row] = await tx
       .insert(habitDayProgress)
-      .values({ habitId, logicalDate: today, value: Math.max(0, delta), updatedAt: now })
+      .values({ habitId, logicalDate: today, value: start, updatedAt: now })
       .onConflictDoUpdate({
         target: [habitDayProgress.habitId, habitDayProgress.logicalDate],
-        set: { value: sql`greatest(${habitDayProgress.value} + ${delta}, 0)`, updatedAt: now },
+        set: {
+          value: absolute !== undefined ? absolute : sql`greatest(${habitDayProgress.value} + ${delta ?? 0}, 0)`,
+          updatedAt: now,
+        },
       })
       .returning();
     const done = await tx.query.completionLogs.findFirst({
       where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
     });
-    return { value: row!.value, target: habit.targetValue, shouldComplete: !done && row!.value >= habit.targetValue, today };
+    const v = row!.value;
+    const floor = done?.isMinimum ? (habit.minimumValue ?? habit.targetValue) : habit.targetValue;
+    return {
+      value: v,
+      target: habit.targetValue,
+      shouldComplete: !done && v >= habit.targetValue,
+      shouldUndo: !!done && v < floor,
+      today,
+    };
   });
 
   let completion: CompletionResult | null = null;
@@ -387,8 +408,10 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
       { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today), isMinimum: false },
       now,
     );
+  } else if (shouldUndo) {
+    await undoCompletion(db, userId, "habit", habitId, now);
   }
-  return { value, target, completion };
+  return { value, target, completion, undone: shouldUndo };
 }
 
 /** Deterministic UUID-shaped key so an auto-completion from progress can only happen once per day. */

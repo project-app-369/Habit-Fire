@@ -127,20 +127,20 @@ describe("focus sessions", () => {
     expect(state.queue.find((q) => q.id === t.id)?.completedPomodoros).toBe(1);
   });
 
-  it("adds focus minutes to a duration habit and completes it at the target", async () => {
+  it("counts a full pomodoro on a pomodoro habit and completes it at the target", async () => {
     const userId = await newUser();
     const h = await createHabit(db, userId, {
       title: "Study",
       frequencyRule: "daily",
-      trackingType: "duration",
-      targetValue: 25,
+      trackingType: "pomodoro",
+      targetValue: 1,
       minimumValue: null,
       effort: "medium",
       traits: ["intellect"],
       timeBucket: "anytime",
     });
     const res = await logFocusSession(db, userId, { entityType: "habit", entityId: h.id, plannedSec: 1500, durationSec: 1500, completed: true }, T0);
-    expect(res.progress?.value).toBe(25);
+    expect(res.progress?.value).toBe(1);
     expect(res.progress?.completion?.xpAwarded).toBeGreaterThan(0);
   });
 

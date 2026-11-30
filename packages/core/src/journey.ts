@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TRAIT_KEYS } from "./traits.js";
+import { isTraitKey, type TraitKey } from "./traits.js";
 
 export const JOURNEY_STAGES = [
   {
@@ -52,7 +52,7 @@ export const journeyPlanSchema = z.object({
   returnAt: z.string().datetime({ offset: true }).nullable(),
   challenge: z.string().trim().max(300),
   traits: z
-    .array(z.enum(TRAIT_KEYS))
+    .array(z.custom<TraitKey>((value) => typeof value === "string" && isTraitKey(value)))
     .max(3)
     .refine((v) => new Set(v).size === v.length),
   target: z.number().int().min(1).max(1000),

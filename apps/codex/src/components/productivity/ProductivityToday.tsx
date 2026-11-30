@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, Check, Circle, Flame, Plus, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DailyReflection } from "@/components/DailyReflection";
@@ -20,6 +21,7 @@ import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
 import { reconcileRows } from "@/lib/collections";
 
 export function ProductivityToday() {
+  const router=useRouter();
   const { localeTag } = useLocale();
   const vi = localeTag.startsWith("vi");
   const [state, setState] = useState<TodayState | null>(null);
@@ -57,6 +59,7 @@ export function ProductivityToday() {
   }, [load]);
   const toggle = useCallback(
     async (item: QueueItem) => {
+      if(!item.done && item.kind === "habit" && item.trackingType !== "binary") {router.push(`/habits?habit=${item.id}`);return;}
       if (locks.current.has(item.id)) return;
       locks.current.add(item.id);
       setPending(new Set(locks.current));
@@ -97,7 +100,7 @@ export function ProductivityToday() {
         setPending(new Set(locks.current));
       }
     },
-    [load, toast],
+    [load, toast, router],
   );
   async function add(e: FormEvent) {
     e.preventDefault();

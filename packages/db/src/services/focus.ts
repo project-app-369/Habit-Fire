@@ -24,6 +24,7 @@ export async function logFocusSession(db: Db, userId: string, input: LogFocusInp
   }
 
   const durationSec = Math.min(input.durationSec, input.plannedSec);
+  const completed = input.completed && durationSec === input.plannedSec;
   const startedAt = input.startedAt ? new Date(input.startedAt) : new Date(now.getTime() - durationSec * 1000);
   const [session] = await db
     .insert(focusSessions)
@@ -33,7 +34,7 @@ export async function logFocusSession(db: Db, userId: string, input: LogFocusInp
       entityId: input.entityId ?? null,
       plannedSec: input.plannedSec,
       durationSec,
-      completed: input.completed,
+      completed,
       logicalDate: today,
       startedAt,
       endedAt: now,
@@ -41,7 +42,7 @@ export async function logFocusSession(db: Db, userId: string, input: LogFocusInp
     .returning();
 
   let task: typeof tasks.$inferSelect | undefined;
-  if (input.entityType === "task" && input.completed) {
+  if (input.entityType === "task" && completed) {
     [task] = await db
       .update(tasks)
       .set({ completedPomodoros: sql`${tasks.completedPomodoros} + 1`, lastTouchedAt: now })
@@ -53,6 +54,9 @@ export async function logFocusSession(db: Db, userId: string, input: LogFocusInp
   const minutes = Math.floor(durationSec / 60);
   if (habit && habit.trackingType === "duration" && !habit.isArchived && minutes > 0) {
     progress = await recordHabitProgress(db, userId, habit.id, minutes, now).catch(() => null);
+  }
+  if (habit && habit.trackingType === "pomodoro" && !habit.isArchived && completed && durationSec >= habit.pomodoroMinutes * 60) {
+    progress = await recordHabitProgress(db, userId, habit.id, 1, now);
   }
 
   return { session: session!, task: task ?? null, progress };

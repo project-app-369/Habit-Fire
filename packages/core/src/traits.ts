@@ -15,9 +15,10 @@ export const TRAIT_KEYS = [
   "charisma",
   "creativity",
 ] as const;
-export type TraitKey = (typeof TRAIT_KEYS)[number];
+export type TraitKey = (typeof TRAIT_KEYS)[number] | `custom_${string}`;
 
 export interface TraitDef {
+  icon?: string | null;
   key: TraitKey;
   name: string;
   /** One-word label for tight spaces (chips, radar axes). */
@@ -32,24 +33,25 @@ export interface TraitDef {
 }
 
 export const TRAITS: readonly TraitDef[] = [
-  { key: "fitness", name: "Physical fitness", short: "Fitness", description: "Strength, stamina and a body that carries you.", examples: "Workouts, walks, sleep, stretching", color: "#4ade80", hue: 142 },
-  { key: "energy", name: "Mental energy", short: "Energy", description: "Fuel for the day: rest, recovery and drive.", examples: "Sleep routine, breaks, hydration, sunlight", color: "#facc15", hue: 50 },
+  { key: "fitness", name: "Physical", short: "Physical", description: "Strength, stamina and a body that carries you.", examples: "Workouts, walks, sleep, stretching", color: "#4ade80", hue: 142 },
+  { key: "energy", name: "Mental", short: "Mental", description: "Fuel for the day: rest, recovery and drive.", examples: "Sleep routine, breaks, hydration, sunlight", color: "#60a5fa", hue: 217 },
   { key: "intellect", name: "Intellect", short: "Intellect", description: "Reasoning, problem solving and sharp thinking.", examples: "Puzzles, coding, maths, strategy", color: "#818cf8", hue: 234 },
-  { key: "resilience", name: "Psychological resilience", short: "Resilience", description: "Staying steady under pressure and bouncing back.", examples: "Journaling, meditation, cold showers, therapy", color: "#a3e635", hue: 84 },
-  { key: "focus", name: "Focus", short: "Focus", description: "Attention you can aim and hold.", examples: "Deep work, pomodoros, no-phone hours", color: "#38bdf8", hue: 199 },
-  { key: "knowledge", name: "Knowledge", short: "Knowledge", description: "What you know and keep learning.", examples: "Reading, courses, languages, notes", color: "#2dd4bf", hue: 172 },
-  { key: "charisma", name: "Charisma", short: "Charisma", description: "Connection, voice and presence with people.", examples: "Calls with friends, public speaking, networking", color: "#fb7185", hue: 351 },
+  { key: "resilience", name: "Discipline", short: "Discipline", description: "Staying steady under pressure and bouncing back.", examples: "Journaling, meditation, cold showers, therapy", color: "#a3e635", hue: 84 },
+  { key: "focus", name: "Career", short: "Career", description: "Attention you can aim and hold.", examples: "Deep work, pomodoros, no-phone hours", color: "#38bdf8", hue: 199 },
+  { key: "knowledge", name: "Wellbeing", short: "Wellbeing", description: "What you know and keep learning.", examples: "Reading, courses, languages, notes", color: "#2dd4bf", hue: 172 },
+  { key: "charisma", name: "Connection", short: "Connection", description: "Connection, voice and presence with people.", examples: "Calls with friends, public speaking, networking", color: "#fb7185", hue: 351 },
   { key: "creativity", name: "Creativity", short: "Creativity", description: "Making new things and seeing new angles.", examples: "Drawing, music, writing, side projects", color: "#e879f9", hue: 292 },
 ];
 
 const TRAIT_BY_KEY = new Map(TRAITS.map((t) => [t.key, t]));
 
 export function getTrait(key: string): TraitDef | undefined {
-  return TRAIT_BY_KEY.get(key as TraitKey);
+  return TRAIT_BY_KEY.get(key as TraitKey) ?? (isCustomTraitKey(key) ? { key, name: "Custom trait", short: "Custom trait", color: "#818cf8", hue: 234, description: "", examples: "" } : undefined);
 }
+export function isCustomTraitKey(key: string): key is `custom_${string}` { return /^custom_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key); }
 
 export function isTraitKey(key: string): key is TraitKey {
-  return TRAIT_BY_KEY.has(key as TraitKey);
+  return TRAIT_BY_KEY.has(key as TraitKey) || isCustomTraitKey(key);
 }
 
 /** A habit or task may train at most this many traits. */

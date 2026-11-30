@@ -1,4 +1,6 @@
 "use client";
+import { TraitPicker } from "@/components/traits/TraitPicker";
+import { useTraitCatalog } from "@/components/traits/TraitCatalog";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -27,6 +29,7 @@ import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 type Data = Awaited<ReturnType<typeof getJourney>>;
 export default function JourneyPage() {
   const { t: tx, localeTag } = useLocale();
+  const {traits: catalog} = useTraitCatalog();
   const [data, setData] = useState<Data | null>(null);
   const [plan, setPlan] = useState<JourneyPlan | null>(null);
   const [view, setView] = useState<JourneyStage>("aspiration");
@@ -285,37 +288,7 @@ export default function JourneyPage() {
                 "Someone who follows through and makes time to learn",
                 500,
               )}
-              <fieldset>
-                <legend className="journey-field">
-                  <LocaleText text={"Traits to practise (up to three)"} />
-                </legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {TRAITS.map((t) => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      aria-pressed={plan.traits.includes(t.key)}
-                      disabled={
-                        locked ||
-                        busy ||
-                        (!plan.traits.includes(t.key) &&
-                          plan.traits.length >= 3)
-                      }
-                      className={`btn ${plan.traits.includes(t.key) ? "btn-primary" : ""}`}
-                      onClick={() =>
-                        update(
-                          "traits",
-                          plan.traits.includes(t.key)
-                            ? plan.traits.filter((k) => k !== t.key)
-                            : [...plan.traits, t.key],
-                        )
-                      }
-                    >
-                      {tx(t.short)}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
+              <fieldset disabled={locked || busy}><TraitPicker label="Traits to practise (up to three)" value={plan.traits} onChange={v=>update("traits",v)}/></fieldset>
               <label className="journey-field">
                 <LocaleText
                   text={"Goal: completed actions linked to these traits"}
@@ -595,7 +568,7 @@ export default function JourneyPage() {
                     <p className="mt-1 text-xs text-zinc-500">
                       {item.date} ·{" "}
                       {item.traits
-                        .map((k) => TRAITS.find((t) => t.key === k)?.short ?? k)
+                        .map((k) => catalog.find((t) => t.key === k)?.short ?? k)
                         .join(" · ")}
                     </p>
                   </li>

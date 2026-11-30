@@ -1,3 +1,4 @@
+import { TraitCatalogProvider } from "@/components/traits/TraitCatalog";
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -13,6 +14,7 @@ import "./productivity.css";
 import "./scrollbars.css";
 import "./header-theme.css";
 import "./growth.css";
+import "./habit-alignment.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex 2",
@@ -54,11 +56,11 @@ export default async function RootLayout({
       </head>
       <body className="min-h-screen antialiased">
         <LocaleProvider initialLocale={locale}>
-          <ToastProvider>
+          <TraitCatalogProvider><ToastProvider>
             <CelebrationProvider>
               <FocusProvider>{children}</FocusProvider>
             </CelebrationProvider>
-          </ToastProvider>
+          </ToastProvider></TraitCatalogProvider>
         </LocaleProvider>
         <ServiceWorker />
         <RemotionInteractions />

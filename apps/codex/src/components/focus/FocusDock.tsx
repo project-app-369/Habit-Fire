@@ -108,7 +108,7 @@ export const FocusDock = memo(function FocusDock() {
   return (
     <>
       {!sheetOpen && (
-        <div className="animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
+        <div className="focus-mini-dock animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
           <div className="card flex items-center gap-3 px-3 py-2 shadow-2xl shadow-black/60">
             <button
               type="button"
@@ -169,12 +169,9 @@ export const FocusDock = memo(function FocusDock() {
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
           title={tx("Focus timer")}
+          className="focus-dialog"
         >
           <div className="focus-sheet flex flex-col items-center gap-5 py-3">
-            <div
-              className="mx-auto h-1 w-10 rounded-full bg-line sm:hidden"
-              aria-hidden
-            />
             <div className="flex w-full items-center justify-between">
               <p
                 className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}

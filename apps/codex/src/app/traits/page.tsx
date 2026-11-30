@@ -3,7 +3,7 @@ import { PageLoadState } from "@/components/ui/PageLoadState";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { getTrait } from "@habit-fire/core";
+import { useTraitCatalog } from "@/components/traits/TraitCatalog";
 import { Check, ChevronDown, Flame, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -37,6 +37,7 @@ function spanTotals(traits: TraitInfo[], span: number) {
 }
 export default function TraitsPage() {
   const { t: tx, localeTag } = useLocale();
+  const { getTrait } = useTraitCatalog();
   const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<TraitOverview | null>(null);
   const [mode, setMode] = useState<RadarMode>("months");
@@ -152,6 +153,7 @@ export default function TraitsPage() {
             {mode === "recent" && <TrendBadge trend={data.overall} />}
           </div>
           <TraitRadar
+            definitions={data.traits.map((t) => getTrait(t.key)!)}
             current={radar.current}
             previous={radar.previous}
             highlight={open}
@@ -398,6 +400,7 @@ function TraitCard({
   onToggle: () => void;
 }) {
   const { t: tx, localeTag } = useLocale();
+  const { getTrait } = useTraitCatalog();
   const def = getTrait(t.key)!;
   const style = {
     "--meter-color": def.color,
@@ -618,6 +621,7 @@ function GateStep({
   have: string;
 }) {
   const { t: tx, localeTag } = useLocale();
+  const { getTrait } = useTraitCatalog();
   return (
     <span className="gate-step" data-met={met}>
       {met ? (

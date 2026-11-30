@@ -48,6 +48,15 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const customTraits = pgTable("codex_trait_types", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  color: text("color").notNull(),
+  icon: text("icon"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("codex_trait_types_user_idx").on(t.userId)]);
+
 export const sessions = pgTable(
   "sessions",
   {
@@ -103,6 +112,7 @@ export const habits = pgTable(
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
     targetValue: integer("target_value").notNull().default(1),
+    unit: text("unit"),
     /** Smaller fallback target ("minimum version") that still keeps the streak for half reward. */
     minimumValue: integer("minimum_value"),
     effort: text("effort").notNull().default("medium"),

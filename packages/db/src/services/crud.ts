@@ -1,3 +1,4 @@
+import { assertTraitOwnership } from "./trait-catalog.js";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { resolveLogicalDate } from "@habit-fire/core";
 import type {
@@ -28,6 +29,7 @@ export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimate
   Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros">>;
 
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
+  await assertTraitOwnership(db, userId, input.traits);
   const [row] = await db
     .insert(habits)
     .values({ ...input, icon: input.icon ?? null, minimumValue: input.minimumValue ?? null, userId })
@@ -36,6 +38,7 @@ export async function createHabit(db: Db, userId: string, input: NewHabitInput) 
 }
 
 export async function updateHabit(db: Db, userId: string, id: string, input: UpdateHabitInput) {
+  await assertTraitOwnership(db, userId, input.traits);
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
   const [row] = await db
     .update(habits)
@@ -91,6 +94,7 @@ async function statusForDue(db: Db, userId: string, dueAt: Date, now: Date): Pro
 }
 
 export async function createTask(db: Db, userId: string, input: NewTaskInput, now = new Date()) {
+  await assertTraitOwnership(db, userId, input.traits);
   await assertProject(db, userId, input.projectId);
   if (input.status === "scheduled" && !input.dueAt) {
     throw new ServiceError("bad_request", "Scheduled tasks need a due date");
@@ -124,6 +128,7 @@ export async function createTask(db: Db, userId: string, input: NewTaskInput, no
 }
 
 export async function updateTask(db: Db, userId: string, id: string, input: UpdateTaskInput, now = new Date()) {
+  await assertTraitOwnership(db, userId, input.traits);
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
   await assertProject(db, userId, input.projectId);
   const current = await db.query.tasks.findFirst({ where: and(eq(tasks.id, id), eq(tasks.userId, userId)) });

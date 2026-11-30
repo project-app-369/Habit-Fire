@@ -1,3 +1,4 @@
+import { getTraitCatalog } from "./trait-catalog.js";
 import { and, count, eq, gte, isNotNull } from "drizzle-orm";
 import {
   addDays,
@@ -66,9 +67,9 @@ export async function loadTraitRows(db: Executor, userId: string): Promise<Map<T
 }
 
 /** Status of every trait (XP, visible level, tier, gate) from stored rows and recent activity. */
-export function traitStatuses(rows: Map<TraitKey, TraitRow>, activity: Map<TraitKey, Set<string>>, today: string): Record<TraitKey, TraitStatus> {
+export function traitStatuses(rows: Map<TraitKey, TraitRow>, activity: Map<TraitKey, Set<string>>, today: string, keys: readonly TraitKey[] = TRAIT_KEYS): Record<TraitKey, TraitStatus> {
   const out = {} as Record<TraitKey, TraitStatus>;
-  for (const key of TRAIT_KEYS) {
+  for (const key of new Set([...keys, ...rows.keys(), ...activity.keys()])) {
     const row = rows.get(key);
     out[key] = evaluateTrait(row?.xp ?? 0, row?.tier ?? 0, traitConsistency({ activeDates: activity.get(key) ?? [], today }));
   }
@@ -99,6 +100,7 @@ export async function applyTraitXp(tx: Tx, userId: string, today: string, traitX
   const entries = (Object.entries(traitXp) as [TraitKey, number][]).filter(([k, v]) => isTraitKey(k) && v);
   if (entries.length === 0) return { gains: [] as TraitGain[], coins: 0, badges: [] as BadgeDef[] };
 
+  const catalog = await getTraitCatalog(tx,userId);
   const rows = await loadTraitRows(tx, userId);
   const activity = await loadTraitActivity(tx, userId, today);
   const gains: TraitGain[] = [];
@@ -145,7 +147,7 @@ export async function applyTraitXp(tx: Tx, userId: string, today: string, traitX
 
     gains.push({
       trait,
-      name: getTrait(trait)!.short,
+      name: (catalog.find(t=>t.key===trait) ?? getTrait(trait))!.short,
       xp: delta,
       level: status.level.level,
       leveledUp: nextRewarded > rewardedLevel,

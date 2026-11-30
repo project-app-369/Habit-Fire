@@ -1,10 +1,12 @@
 "use client";
 import { memo, useMemo, useRef, type CSSProperties } from "react";
-import { Check, Flame, Plus, ChartPie, CalendarCheck } from "lucide-react";
-import { addDays, diffDays, isHabitDueOn, getTrait } from "@habit-fire/core";
+import { Check, Flame, Plus, CalendarCheck } from "lucide-react";
+import { addDays, diffDays, isHabitDueOn } from "@habit-fire/core";
 import type { Habit } from "@/lib/api";
+import { useTraitCatalog } from "@/components/traits/TraitCatalog";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { ItemIcon } from "@/components/ui/IconPicker";
+import { TraitIcon } from "@/components/art/TraitIcon";
 import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
 
 export const HabitTile = memo(function HabitTile({
@@ -33,6 +35,7 @@ export const HabitTile = memo(function HabitTile({
   onCheck: (habit: Habit) => void;
 }) {
   const { t } = useLocale();
+  const { getTrait } = useTraitCatalog();
   const opener = useRef<HTMLButtonElement>(null);
   const renders = useRef(0);
   renders.current += 1;
@@ -107,9 +110,22 @@ export const HabitTile = memo(function HabitTile({
           onClick={() => onOpen(h, opener.current)}
           aria-label={`${t("Habit details")}: ${h.title}`}
         >
-          {layout !== "list" && <ItemIcon icon={h.icon} />}
-          <span className="min-w-0 break-words text-left font-medium">
-            {h.title}
+          {layout !== "list" && (
+            <span className="habit-tile-icon">
+              {h.icon ? <ItemIcon icon={h.icon} /> : <TraitIcon trait={h.traits[0] ?? "focus"} size={18} />}
+            </span>
+          )}
+          <span className="habit-title-stack">
+            <span className="habit-tile-title">{h.title}</span>
+            {layout !== "list" && (
+              <span
+                className="habit-tile-streak"
+                title={`${h.currentHabitStreak} ${t("day streak")}`}
+              >
+                <Flame size={12} aria-hidden />
+                {h.currentHabitStreak}
+              </span>
+            )}
           </span>
         </button>
         {layout !== "list" && (
@@ -135,14 +151,6 @@ export const HabitTile = memo(function HabitTile({
         )}
       </div>
       {layout !== "list" && (
-        <p className="habit-row-meta">
-          <span className={h.currentHabitStreak > 0 ? "habit-streak-on" : ""}>
-            <Flame size={14} aria-hidden />
-            {h.currentHabitStreak} {t("day streak")}
-          </span>
-        </p>
-      )}
-      {layout !== "list" && (
         <DotHeatmap
           from={from}
           to={to}
@@ -154,13 +162,13 @@ export const HabitTile = memo(function HabitTile({
       )}
       {layout !== "list" && (
         <div className="p-habit-stats">
-          <span title={t("Completed")}>
-            <ChartPie size={14} aria-hidden />
-            {percent}%
-          </span>
-          <span title={t("Active days")}>
+          <span title={t("Completed")}>{percent}%</span>
+          <span
+            title={t("Active days")}
+            aria-label={`${t("Active days")}: ${completedDays}`}
+          >
             <CalendarCheck size={14} aria-hidden />
-            {completedDays} {t("days")}
+            {completedDays}
           </span>
         </div>
       )}

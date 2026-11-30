@@ -1,5 +1,5 @@
 "use client";
-import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
+import { createPortal } from "react-dom";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -29,13 +29,14 @@ import {
 import { IconField } from "@/components/ui/IconPicker";
 import { api, type Habit } from "@/lib/api";
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
-const TRACKING = ["binary", "counter", "duration"] as const;
+const TRACKING = ["binary", "counter", "pomodoro"] as const;
 interface FormState {
   title: string;
   notes: string;
   icon: string | null;
   days: WeekdayKey[];
-  trackingType: (typeof TRACKING)[number];
+  trackingType: (typeof TRACKING)[number] | "duration";
+  unit: string;
   targetValue: number;
   effort: Effort;
   traits: TraitKey[];
@@ -49,6 +50,7 @@ const EMPTY: FormState = {
   icon: null,
   days: [...WEEKDAYS],
   trackingType: "binary",
+  unit: "",
   targetValue: 1,
   effort: "medium",
   traits: [],
@@ -64,6 +66,7 @@ function toForm(h: Habit): FormState {
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: h.trackingType as FormState["trackingType"],
     targetValue: h.targetValue,
+    unit: h.unit ?? "",
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
     timeBucket: h.timeBucket as FormState["timeBucket"],
@@ -72,6 +75,8 @@ function toForm(h: Habit): FormState {
   };
 }
 export default function HabitsPage() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const { t: tx, localeTag } = useLocale();
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -115,12 +120,16 @@ export default function HabitsPage() {
       trackingType: form.trackingType,
       targetValue:
         form.trackingType === "binary" ? 1 : Number(form.targetValue),
+      unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
       minimumValue: null,
       effort: form.effort,
       traits: form.traits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
-      estimatedPomodoros: Number(form.estimatedPomodoros),
+      estimatedPomodoros:
+        form.trackingType === "pomodoro"
+          ? Number(form.targetValue)
+          : Number(form.estimatedPomodoros),
     };
     try {
       if (editing === "new") await api("/api/habits", { body });
@@ -159,22 +168,23 @@ export default function HabitsPage() {
   }
 
   return (
-    <AppShell
-      actions={
-        <ShellAction
-          tone="primary"
-          label="New habit"
-          className="habit-create-action"
-          onClick={() => {
-            setForm(EMPTY);
-            setEditing("new");
-          }}
-        >
-          <Plus />
-          <span className="hidden sm:inline">{tx("New habit")}</span>
-        </ShellAction>
-      }
-    >
+    <AppShell>
+      {!editing &&
+        mounted &&
+        createPortal(
+          <button
+            type="button"
+            className="habit-add-fab"
+            aria-label={tx("New habit")}
+            onClick={() => {
+              setForm(EMPTY);
+              setEditing("new");
+            }}
+          >
+            <Plus size={25} aria-hidden />
+          </button>,
+          document.body,
+        )}
       {editing && (
         <form onSubmit={save} className="card flex flex-col gap-3 p-4">
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
@@ -269,7 +279,18 @@ export default function HabitsPage() {
                 label={tx("Tracking")}
                 className="capitalize"
                 value={form.trackingType}
-                options={TRACKING.map((v) => ({ value: v, label: v }))}
+                options={(form.trackingType === "duration"
+                  ? ([...TRACKING, "duration"] as const)
+                  : TRACKING
+                ).map((v) => ({
+                  value: v,
+                  label: {
+                    binary: "Yes / No",
+                    counter: "Counter",
+                    pomodoro: "Pomodoro",
+                    duration: "Duration (legacy)",
+                  }[v],
+                }))}
                 onChange={(v) =>
                   setForm({
                     ...form,
@@ -278,7 +299,7 @@ export default function HabitsPage() {
                     targetValue:
                       v === "duration" && form.targetValue < 5
                         ? 30
-                        : v === "counter" && form.trackingType === "duration"
+                        : v !== "duration" && form.trackingType !== "binary"
                           ? 1
                           : form.targetValue,
                   })
@@ -303,17 +324,44 @@ export default function HabitsPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {form.trackingType === "counter" && (
+                <label className="journey-field">
+                  {tx("Unit")}
+                  <input
+                    className="input"
+                    value={form.unit}
+                    maxLength={32}
+                    placeholder={tx("e.g. pages, glasses, km")}
+                    onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                  />
+                </label>
+              )}
               {form.trackingType !== "binary" && (
                 <WheelPicker
                   label={
-                    form.trackingType === "duration" ? "Target" : "Target count"
+                    form.trackingType === "duration"
+                      ? "Target"
+                      : form.trackingType === "pomodoro"
+                        ? "Pomodoro sessions"
+                        : "Target count"
                   }
-                  unit={form.trackingType === "duration" ? "min" : "×"}
+                  unit={
+                    form.trackingType === "duration"
+                      ? "min"
+                      : form.trackingType === "counter"
+                        ? form.unit || "×"
+                        : "×"
+                  }
                   value={form.targetValue}
                   options={numberOptions(
                     form.trackingType === "duration"
                       ? numberRange(5, 300, 5, [form.targetValue])
-                      : numberRange(1, 100, 1, [form.targetValue]),
+                      : numberRange(
+                          1,
+                          form.trackingType === "pomodoro" ? 20 : 100,
+                          1,
+                          [form.targetValue],
+                        ),
                   )}
                   onChange={(v) =>
                     setForm({
@@ -323,27 +371,18 @@ export default function HabitsPage() {
                   }
                 />
               )}
-              <WheelPicker
-                label={tx("Pomodoro length")}
-                unit={tx("min")}
-                value={form.pomodoroMinutes}
-                options={numberOptions(
-                  numberRange(5, 120, 5, [form.pomodoroMinutes]),
-                )}
-                onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
-              />
-              <WheelPicker
-                label={tx("Daily focus goal")}
-                unit={
-                  form.estimatedPomodoros > 0 ? <PomodoroIcon /> : undefined
-                }
-                unitLabel="Pomodoro"
-                value={form.estimatedPomodoros}
-                options={numberOptions(numberRange(0, 20), (n) =>
-                  n === 0 ? "Off" : String(n),
-                )}
-                onChange={(v) => setForm({ ...form, estimatedPomodoros: v })}
-              />
+              {(form.trackingType === "pomodoro" ||
+                form.trackingType === "duration") && (
+                <WheelPicker
+                  label={tx("Pomodoro length")}
+                  unit={tx("min")}
+                  value={form.pomodoroMinutes}
+                  options={numberOptions(
+                    numberRange(5, 120, 5, [form.pomodoroMinutes]),
+                  )}
+                  onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
+                />
+              )}
             </div>
             <p className="text-xs text-zinc-500">
               <LocaleText text={"Base reward "} />
@@ -355,11 +394,12 @@ export default function HabitsPage() {
                 )
                   .map(([k, v]) => `${v} ${getTrait(k)?.short ?? k}`)
                   .join(", ")})`}
-              <LocaleText
-                text={
-                  ". Focus time on a duration habit counts toward its target."
-                }
-              />
+              {form.trackingType === "pomodoro" && (
+                <span>
+                  {" "}
+                  · {form.targetValue} × {form.pomodoroMinutes} {tx("min")}
+                </span>
+              )}
             </p>
             <button className="btn btn-primary self-start" disabled={saving}>
               {saving ? tx("Saving…") : tx("Save habit")}

@@ -1,5 +1,5 @@
 import { addDays, diffDays } from "./calendar.js";
-import { TRAITS, TRAIT_KEYS, getTrait, type TraitKey, type TraitXp } from "./traits.js";
+import { TRAITS, TRAIT_KEYS, getTrait, type TraitDef, type TraitKey, type TraitXp } from "./traits.js";
 
 /**
  * Trait insights: how each trait moved over recent months, its trend, and the colour
@@ -73,14 +73,14 @@ export interface InsightSummary {
   ranking: TraitKey[];
 }
 
-export function buildInsights(days: DayTraitXp[], today: string, monthCount = 6): InsightSummary {
+export function buildInsights(days: DayTraitXp[], today: string, monthCount = 6, definitions: readonly TraitDef[] = TRAITS): InsightSummary {
   const months = recentMonths(today, monthCount);
   const monthIndex = new Map(months.map((m, i) => [m, i]));
   const from30 = addDays(today, -29);
   const from60 = addDays(today, -59);
 
   const per = new Map<TraitKey, { months: MonthPoint[]; activeDates: Set<string>[]; last30: number; prev30: number }>();
-  for (const k of TRAIT_KEYS) {
+  for (const k of definitions.map((t) => t.key)) {
     per.set(k, { months: months.map((month) => ({ month, xp: 0, activeDays: 0 })), activeDates: months.map(() => new Set()), last30: 0, prev30: 0 });
   }
 
@@ -104,7 +104,7 @@ export function buildInsights(days: DayTraitXp[], today: string, monthCount = 6)
   const totalLast30 = [...per.values()].reduce((s, p) => s + p.last30, 0);
   const totalPrev30 = [...per.values()].reduce((s, p) => s + p.prev30, 0);
 
-  const traits: TraitInsight[] = TRAITS.map((t) => {
+  const traits: TraitInsight[] = definitions.map((t) => {
     const p = per.get(t.key)!;
     const monthsOut = p.months.map((m, i) => {
       const point: MonthPoint = { ...m, activeDays: p.activeDates[i]!.size };
@@ -154,7 +154,8 @@ export const NEUTRAL_ACCENT = "#8b93ff";
  * 60 days) and lifetime XP adds a small steady base, so the colours change gradually
  * instead of jumping with every completion.
  */
-export function computeAppearance(days: DayTraitXp[], lifetimeXp: TraitXp, today: string): Appearance {
+export function computeAppearance(days: DayTraitXp[], lifetimeXp: TraitXp, today: string, definitions: readonly TraitDef[] = TRAITS): Appearance {
+  const findTrait = (key: string) => definitions.find((t) => t.key === key) ?? getTrait(key);
   const weight = new Map<TraitKey, number>();
   let recent = 0;
   let previous = 0;
@@ -163,19 +164,19 @@ export function computeAppearance(days: DayTraitXp[], lifetimeXp: TraitXp, today
     if (age < 0 || age >= 60) continue;
     const decay = 1 - age / 60;
     for (const [key, xp] of Object.entries(day.traitXp) as [TraitKey, number][]) {
-      if (!getTrait(key) || !xp) continue;
+      if (!findTrait(key) || !xp) continue;
       weight.set(key, (weight.get(key) ?? 0) + xp * decay);
       if (age < 30) recent += xp;
       else previous += xp;
     }
   }
-  const lifetimeTotal = Object.values(lifetimeXp).reduce((s, v) => s + (v ?? 0), 0);
+  const lifetimeTotal = Object.values(lifetimeXp).reduce<number>((s, v) => s + (v ?? 0), 0);
   const recentTotal = [...weight.values()].reduce((s, v) => s + v, 0);
   if (lifetimeTotal > 0) {
     // Lifetime identity is ~20% of the mix (more when there's little recent activity).
     const base = Math.max(recentTotal * 0.25, 1);
     for (const [key, xp] of Object.entries(lifetimeXp) as [TraitKey, number][]) {
-      if (!getTrait(key) || !xp) continue;
+      if (!findTrait(key) || !xp) continue;
       weight.set(key, (weight.get(key) ?? 0) + (xp / lifetimeTotal) * base);
     }
   }
@@ -185,11 +186,11 @@ export function computeAppearance(days: DayTraitXp[], lifetimeXp: TraitXp, today
   if (ranked.length === 0 || sum <= 0) {
     return { stops: [], accent: NEUTRAL_ACCENT, intensity: 0.35, mood: "quiet", caption: "Complete habits to colour your space" };
   }
-  const stops = ranked.map(([trait, w]) => ({ trait, color: getTrait(trait)!.color, weight: w / sum }));
+  const stops = ranked.map(([trait, w]) => ({ trait, color: findTrait(trait)!.color, weight: w / sum }));
   const trend = classifyTrend(recent, previous);
   const mood = trend.direction === "up" || trend.direction === "new" ? "rising" : trend.direction === "down" ? "easing" : recent > 0 ? "steady" : "quiet";
   const intensity = mood === "rising" ? 0.9 : mood === "steady" ? 0.7 : mood === "easing" ? 0.5 : 0.4;
-  const names = stops.slice(0, 2).map((s) => getTrait(s.trait)!.short);
+  const names = stops.slice(0, 2).map((s) => findTrait(s.trait)!.short);
   return {
     stops,
     accent: stops[0]!.color,

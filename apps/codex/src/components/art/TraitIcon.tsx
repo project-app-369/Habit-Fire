@@ -2,6 +2,18 @@
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { getTrait, glyphPaths, type TraitKey } from "@habit-fire/core";
 import type { CSSProperties } from "react";
+import { useTraitCatalog } from "../traits/TraitCatalog";
+import { ItemIcon } from "../ui/IconPicker";
+import {
+  Dumbbell,
+  Flower2,
+  Network,
+  PenTool,
+  MessageSquare,
+  Mountain,
+  HeartPulse,
+  Briefcase,
+} from "lucide-react";
 /** Line icon for a trait (or a badge glyph), drawn from the shared art in packages/core/src/art.ts. */
 export function TraitIcon({
   trait,
@@ -20,7 +32,42 @@ export function TraitIcon({
   title?: string;
 }) {
   const { t: tx, localeTag } = useLocale();
-  const stroke = color ?? getTrait(trait)?.color ?? "currentColor";
+  const { getTrait: lookup } = useTraitCatalog();
+  const def = lookup(trait);
+  const stroke = color ?? def?.color ?? "currentColor";
+  const icons: Record<string, typeof Dumbbell> = {
+    fitness: Dumbbell,
+    energy: Flower2,
+    intellect: Network,
+    creativity: PenTool,
+    charisma: MessageSquare,
+    resilience: Mountain,
+    knowledge: HeartPulse,
+    focus: Briefcase,
+  };
+  const Icon = icons[trait];
+  if (Icon)
+    return (
+      <Icon
+        size={size}
+        color={stroke}
+        strokeWidth={strokeWidth}
+        className={className}
+        aria-hidden={!title}
+        aria-label={title ? tx(title) : undefined}
+      />
+    );
+  if (def?.icon)
+    return (
+      <span
+        style={{ color: stroke, fontSize: size }}
+        className={className}
+        aria-hidden={!title}
+        aria-label={title ? tx(title) : undefined}
+      >
+        <ItemIcon icon={def.icon} />
+      </span>
+    );
   return (
     <svg
       width={size}
@@ -78,7 +125,13 @@ export function Emblem({
       aria-label={title ? tx(title) : undefined}
       aria-hidden={title ? undefined : true}
     >
-      <circle cx={32} cy={32} r={30} fill={tone} fillOpacity={locked ? 0.12 : 0.16} />
+      <circle
+        cx={32}
+        cy={32}
+        r={30}
+        fill={tone}
+        fillOpacity={locked ? 0.12 : 0.16}
+      />
       <g
         transform="translate(20 20)"
         fill="none"
@@ -108,17 +161,25 @@ export function TraitEmblem({
   className?: string;
 }) {
   const { t: tx, localeTag } = useLocale();
+  const { getTrait } = useTraitCatalog();
   const def = getTrait(trait);
   return (
-    <Emblem
-      glyph={trait}
-      tier={tier}
-      color={def?.color ?? "#8b93ff"}
-      size={size}
-      locked={locked}
-      className={className}
-      title={def?.name}
-    />
+    <span
+      role="img"
+      aria-label={def ? tx(def.name) : undefined}
+      className={`inline-flex shrink-0 items-center justify-center rounded-xl ${className ?? ""}`}
+      style={{
+        width: size,
+        height: size,
+        background: `color-mix(in srgb, ${def?.color ?? "#8b93ff"} 14%, transparent)`,
+      }}
+    >
+      <TraitIcon
+        trait={trait}
+        size={Math.round(size * 0.5)}
+        color={locked ? "var(--p-muted)" : def?.color}
+      />
+    </span>
   );
 }
 /** Neutral colours for non-trait badges, by rank. */

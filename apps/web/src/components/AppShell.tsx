@@ -320,7 +320,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
         {mobile.box && (
           <span
             className={`mobile-indicator ${glide(mobile.animate)}`}
-            style={{ left: mobile.box.left + mobile.box.width / 2 - 26, top: mobile.box.top + 6, width: 52 }}
+            style={{ left: mobile.box.left + mobile.box.width / 2 - 26, top: mobile.box.top + 4, width: 52 }}
             aria-hidden
           />
         )}

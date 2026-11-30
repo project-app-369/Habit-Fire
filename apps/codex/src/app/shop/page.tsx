@@ -3,7 +3,7 @@ import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import { MAX_STREAK_SHIELDS, patternSvg } from "@habit-fire/core";
 import { AudioWaveform, Check, CloudRain, Shield } from "lucide-react";
-import { AppShell, ShellStat } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
 import { CoinIcon } from "@/components/art/Coin";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
@@ -41,7 +41,7 @@ export default function ShopPage() {
     try {
       setShop(await api<ShopData>(path, { body: { itemKey: item.key } }));
       toast("info", success);
-      if (item.category === "pattern") refreshAppearance();
+      refreshAppearance();
     } catch (err) {
       toast("error", (err as Error).message);
     } finally {
@@ -49,15 +49,7 @@ export default function ShopPage() {
     }
   }
   return (
-    <AppShell
-      actions={
-        shop && (
-          <ShellStat label="Coins">
-            <CoinIcon size={16} /> {shop.coins}
-          </ShellStat>
-        )
-      }
-    >
+    <AppShell>
       <p className="text-sm text-zinc-400">
         <LocaleText
           text={

@@ -123,14 +123,17 @@ export function DotHeatmap({
           setSelected(date);
           onSelect?.(date);
         }}
-      />
+      >
+        {view !== "year" && <span aria-hidden>{view === "week"
+          ? new Date(`${date}T12:00:00Z`).toLocaleDateString(localeTag,{weekday:"narrow"})
+          : Number(date.slice(-2))}</span>}
+      </button>
     );
     return view === "year" ? (
       dot
     ) : (
       <div key={date} className="dot-calendar-cell">
         {dot}
-        <span aria-hidden>{Number(date.slice(-2))}</span>
       </div>
     );
   }
@@ -160,7 +163,7 @@ export function DotHeatmap({
               className="dot-calendar"
               aria-label={t(view === "week" ? "Week" : "Month")}
             >
-              {Array.from({ length: 7 }, (_, i) => (
+              {view === "month" && Array.from({ length: 7 }, (_, i) => (
                 <span
                   key={`weekday-${i}`}
                   className="dot-calendar-weekday"

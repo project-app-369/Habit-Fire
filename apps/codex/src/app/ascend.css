@@ -1710,3 +1710,11 @@ body[data-focus-dock] .habit-layout-picker {
 .traits-streaks-link:hover {
   border-color: var(--accent);
 }
+
+/* Compact calendars: the day label lives inside the cell. */
+.dot-view-week .dot-calendar { grid-template-rows: auto; }
+.dot-calendar-cell { padding-block: 1px; }
+.dot-calendar .history-dot { display: grid; place-items: center; }
+.dot-calendar .history-dot > span { font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+.dot-view-month .dot-calendar .history-dot { width: 100%; height: clamp(22px,7cqw,30px); aspect-ratio: auto; border-radius: 6px; }
+.dot-view-week .dot-calendar .history-dot { width: 100%; height: clamp(28px,10cqw,40px); aspect-ratio: auto; border-radius: 7px; }

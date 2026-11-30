@@ -1,0 +1,326 @@
+/* Shared controls and colour modes; trait accents remain independent of theme. */
+.header-theme,
+.header-rewards {
+  white-space: nowrap;
+  display: grid;
+  grid-template-columns: 15px auto;
+  align-content: center;
+  row-gap: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--text);
+  background: var(--surface);
+}
+.header-theme {
+  width: 44px;
+}
+.header-rewards {
+  min-width: 48px;
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.header-rewards svg {
+  color: var(--ink-accent, var(--accent));
+}
+.header-xp {
+  display: block;
+  grid-column: 1 / -1;
+  font-size: 10px;
+  line-height: 1;
+  text-align: center;
+  color: var(--text);
+}
+.header-theme:focus-visible,
+.header-rewards:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.header-theme:active,
+.header-rewards:active {
+  opacity: 0.75;
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f8fa;
+  --surface: #fff;
+  --line: #e0e6e9;
+  --text: #202c35;
+  --heat-0: #e9eef0;
+  --ink-accent: color-mix(in srgb, var(--accent) 50%, #18352b);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10171e;
+  --surface: #19232d;
+  --line: #34424d;
+  --text: #eaf0f5;
+  --heat-0: #283640;
+  --ink-accent: color-mix(in srgb, var(--accent) 72%, white);
+  --p-muted: #b1bec8;
+  --p-quiet: #a3b3bf;
+}
+html[data-theme="light"] body {
+  background: var(--bg);
+  color: var(--text);
+}
+html[data-theme="light"]
+  :is(
+    .text-zinc-50,
+    .text-zinc-100,
+    .text-zinc-200,
+    .text-zinc-300,
+    .stat-value,
+    .empty-title,
+    .ascend-character h2
+  ) {
+  color: var(--text);
+}
+html[data-theme="light"]
+  :is(
+    .text-zinc-400,
+    .text-zinc-500,
+    .text-zinc-600,
+    .meta,
+    .journey-field,
+    .eyebrow
+  ) {
+  color: #5e6d77;
+}
+html[data-theme="light"]
+  :is(input, textarea, select, .journey-field input, .journey-field textarea) {
+  color: var(--text);
+  background: var(--surface);
+}
+html[data-theme="light"]
+  :is(.sidebar, .shell-bar, .bottom-nav, .habit-layout-picker) {
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: none;
+}
+html[data-theme="light"] .side-link {
+  color: #5e6d77;
+}
+html[data-theme="light"] .side-link-active {
+  color: var(--ink-accent);
+}
+html[data-theme="light"]
+  :is(
+    .btn,
+    .icon-btn,
+    .shell-action,
+    .seg-btn,
+    .subnav-chip,
+    .wheel-item,
+    .empty,
+    .ascend-sidebar-motto,
+    .ascend-profile-link
+  ) {
+  color: #5e6d77;
+}
+html[data-theme="light"] :is(.btn-primary, .shell-action-primary) {
+  color: #fff;
+  background: var(--ink-accent);
+}
+html[data-theme="light"]
+  :is(.seg-on, .subnav-chip-active, .wheel-item[data-center]) {
+  color: var(--ink-accent);
+}
+html[data-theme="light"] .ascend-level-tag {
+  color: var(--ink-accent);
+  background: color-mix(in srgb, var(--accent) 12%, white);
+}
+html[data-theme="light"] .side-link-active {
+  color: var(--ink-accent);
+}
+html[data-theme="light"] :is(.side-indicator, .bottom-nav .mobile-indicator) {
+  background: color-mix(in srgb, var(--accent) 15%, white);
+  filter: none;
+  box-shadow: none;
+}
+html[data-theme="light"] .bottom-nav a[data-active="true"] {
+  color: var(--ink-accent);
+  text-shadow: none;
+}
+html[data-theme="dark"] ::placeholder {
+  color: var(--p-muted);
+  opacity: 1;
+}
+html[data-theme="dark"]
+  :is(
+    body,
+    .card,
+    .sidebar,
+    .sheet-up,
+    .drawer,
+    .input,
+    .p-queue-row,
+    .p-quick-add,
+    .p-mood-open,
+    .p-back-link,
+    .header-theme,
+    .header-rewards
+  ) {
+  color: var(--text);
+}
+html[data-theme="dark"]
+  :is(
+    .card,
+    .sidebar,
+    .sheet-up,
+    .drawer,
+    .input,
+    .p-queue-row,
+    .p-quick-add,
+    .p-mood-open,
+    .p-back-link,
+    .header-theme,
+    .header-rewards,
+    .habit-layout-picker
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html.codex2[data-theme="dark"] body {
+  background: var(--bg);
+}
+html[data-theme="dark"] :is(.shell-bar, .bottom-nav) {
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  border-color: var(--line);
+}
+html[data-theme="dark"]
+  :is(
+    .text-zinc-50,
+    .text-zinc-100,
+    .text-zinc-200,
+    .text-zinc-300,
+    .stat-value,
+    .empty-title,
+    .shell-bar h1,
+    .ascend-character h2
+  ) {
+  color: var(--text);
+}
+html[data-theme="dark"]
+  :is(
+    .text-zinc-400,
+    .text-zinc-500,
+    .text-zinc-600,
+    .meta,
+    .eyebrow,
+    .journey-field,
+    .dot-calendar-weekday,
+    .dot-period-caption,
+    .dot-month,
+    .p-day-heading p,
+    .p-empty,
+    .p-day-progress
+  ) {
+  color: var(--p-muted);
+}
+html[data-theme="dark"]
+  :is(
+    input,
+    textarea,
+    select,
+    .journey-field input,
+    .journey-field textarea,
+    .journey-field select
+  ) {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme="dark"] :is(.seg-btn, .subnav-chip, .wheel, .p-focus-icon) {
+  background: var(--surface);
+  color: var(--p-muted);
+}
+html[data-theme="dark"]
+  :is(
+    .seg-on,
+    .subnav-chip-active,
+    .side-indicator,
+    .bottom-nav .mobile-indicator,
+    .habit-layout-picker button[aria-pressed="true"]
+  ) {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  color: var(--ink-accent);
+}
+html[data-theme="dark"]
+  :is(.journey-step, .journey-badge, .ascend-trait-profile, .journey-hero) {
+  background: var(--surface);
+  color: var(--text);
+}
+html[data-theme="dark"] .p-focus-card {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+html[data-theme="dark"]
+  :is(
+    .p-focus-card p,
+    .p-focus-card small,
+    .p-row-focus,
+    .p-row-check,
+    .btn-ghost,
+    .icon-btn,
+    .shell-action
+  ) {
+  color: var(--p-muted);
+}
+html[data-theme="dark"]
+  :is(.btn-primary, .shell-action-primary, .p-focus-start) {
+  background: color-mix(in srgb, var(--accent) 45%, #16312c);
+  color: #fff;
+}
+html[data-theme="dark"] .dot-calendar .history-dot > span {
+  color: var(--text);
+}
+html[data-theme="dark"] .dot-calendar .dot-level-4 > span {
+  color: #142d25;
+}
+html[data-theme="dark"] .meter {
+  background: var(--heat-0);
+}
+html[data-theme="dark"] :is(.bg-zinc-800, .bg-zinc-900, .bg-zinc-950) {
+  background: var(--surface);
+}
+@media (max-width: 639px) {
+  .shell-bar header > div:first-child > .brand-mark {
+    display: none;
+  }
+  .shell-bar header {
+    gap: 6px;
+  }
+  .shell-bar header > div {
+    gap: 4px;
+  }
+  .shell-bar h1 {
+    font-size: 18px;
+  }
+  .shell-bar .ascend-header-avatar {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (min-width: 640px) {
+  .header-rewards {
+    display: inline-flex;
+  }
+  .header-xp {
+    display: inline;
+    font-size: 11px;
+    padding-left: 7px;
+    border-left: 1px solid var(--line);
+  }
+}
+@media (max-width: 359px) {
+  .shell-bar h1 {
+    font-size: 16px;
+  }
+}

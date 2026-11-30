@@ -22,7 +22,7 @@ import { localDay } from "@/components/tasks/taskUi";
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { habits, history, today, doneOf, doneToday, streakOf, toggle, busy, load } = useHabits(800);
+  const { habits, history, today, doneOf, doneToday, streakOf, toggle, busy, load } = useHabits(1500);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<string | null>(null);
   const focus = useFocus();
@@ -101,7 +101,7 @@ export default function HabitDetailPage() {
             )}
           </div>
           <p className="meta -mt-1 flex flex-wrap items-center gap-x-1.5">
-            <TraitChips traits={h.traits} size={12} />
+            <TraitChips traits={h.traits} customTraits={h.customTraits} size={12} />
             {frequencyLabel(m, h.frequencyRule)} · {m.buckets[h.timeBucket as keyof typeof m.buckets] ?? h.timeBucket} · {effortLabel(m, h.effort)}
             {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? ` ${m.common.min}` : "×"}`}
           </p>

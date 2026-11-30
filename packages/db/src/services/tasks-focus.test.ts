@@ -22,7 +22,7 @@ async function newUser() {
   return (await registerUser(db, { email, password: "correct-horse", displayName: "Tasker", timezone: "Asia/Saigon" }, T0)).user.id;
 }
 
-const base = { effort: "medium" as const, traits: ["creativity"] as ("fitness" | "focus" | "creativity" | "knowledge")[], isMit: false };
+const base = { effort: "medium" as const, traits: ["creativity"] as ("body" | "discipline" | "creativity" | "intellect")[], isMit: false };
 
 beforeAll(async () => {
   db = createDbClient(url, { max: 5 });
@@ -136,7 +136,7 @@ describe("focus sessions", () => {
       targetValue: 25,
       minimumValue: null,
       effort: "medium",
-      traits: ["knowledge"],
+      traits: ["intellect"],
       timeBucket: "anytime",
     });
     const res = await logFocusSession(db, userId, { entityType: "habit", entityId: h.id, plannedSec: 1500, durationSec: 1500, completed: true }, T0);

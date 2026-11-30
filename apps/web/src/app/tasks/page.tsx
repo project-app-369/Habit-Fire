@@ -553,6 +553,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const [icon, setIcon] = useState<string | null>(null);
   const [estimate, setEstimate] = useState(0);
   const [traits, setTraits] = useState<TraitKey[]>([]);
+  const [customTraits, setCustomTraits] = useState<string[]>([]);
   const [priority, setPriority] = useState(0);
   /** undefined = follow the list's default date; "" = explicitly no date. */
   const [day, setDay] = useState<string | undefined>(undefined);
@@ -579,6 +580,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
           title: parsed.title,
           icon,
           traits,
+          customTraits,
           status: "inbox",
           priority: parsed.priority ?? shownPriority,
           estimatedPomodoros: parsed.pomodoros ?? estimate,
@@ -591,6 +593,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
       setTitle("");
       setIcon(null);
       setTraits([]);
+      setCustomTraits([]);
       setEstimate(0);
       setPriority(0);
       setDay(undefined);
@@ -672,7 +675,15 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
           </div>
           {estimate > 0 && <p className="w-full text-[11px] text-zinc-500">{m.tasks.estimateLine(estimate, formatMinutes(estimate * 25))}</p>}
           <div className="w-full">
-            <TraitPicker value={traits} onChange={setTraits} hint={false} />
+            <TraitPicker
+              value={traits}
+              customValue={customTraits}
+              onChange={(t, c) => {
+                setTraits(t);
+                setCustomTraits(c);
+              }}
+              hint={false}
+            />
           </div>
         </div>
       )}

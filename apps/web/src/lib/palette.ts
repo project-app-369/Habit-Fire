@@ -41,3 +41,12 @@ export const RHYTHM_COLOR: Record<string, string> = {
 export function traitColor(key: string | null | undefined): string {
   return key && getTrait(key) ? `var(--t-${key})` : "var(--t-neutral)";
 }
+
+/**
+ * A user-picked colour (flat icons, custom trait types) made readable on both themes: as picked on
+ * dark, deepened to 55% on light (≥4.7:1 on white for every chromatic ICON_COLORS entry).
+ * Uses CSS light-dark(), which follows the color-scheme the theme switch sets on <html>.
+ */
+export function themedColor(hex: string): string {
+  return `light-dark(color-mix(in srgb, ${hex} 55%, #000), ${hex})`;
+}

@@ -521,7 +521,7 @@ function QueueRow({
             {item.title}
           </span>
           <span className="meta flex flex-wrap items-center gap-x-1.5">
-            <TraitChips traits={item.traits} size={12} />
+            <TraitChips traits={item.traits} customTraits={item.customTraits} size={12} />
             {item.kind === "habit" && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
             {item.minimumDone && <span>· {m.today.minimumTag}</span>}
             {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}

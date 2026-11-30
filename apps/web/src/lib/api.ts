@@ -14,6 +14,7 @@ import type {
   recordCompletion,
   recordHabitProgress,
   tasks,
+  customTraits,
 } from "@habit-fire/db";
 
 /** Shape of a value after a JSON round-trip (Dates become strings). */
@@ -25,6 +26,7 @@ type Jsonify<T> = T extends Date
       ? { [K in keyof T]: Jsonify<T[K]> }
       : T;
 
+export type CustomTrait = Jsonify<typeof customTraits.$inferSelect>;
 export type TodayState = Jsonify<Awaited<ReturnType<typeof getTodayState>>>;
 export type QueueItem = TodayState["queue"][number];
 export type ProfileData = Jsonify<Awaited<ReturnType<typeof getProfile>>>;

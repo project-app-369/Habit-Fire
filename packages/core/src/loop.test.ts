@@ -48,8 +48,8 @@ describe("accelerationSuggestion", () => {
 describe("nextSmallStep", () => {
   const item = (id: string, over: object = {}) => ({ id, kind: "habit" as const, title: id, traits: [], done: false, effort: "medium" as const, ...over });
   it("prefers focus traits, then the minimum version, then lower effort", () => {
-    const q = [item("a", { effort: "easy" }), item("b", { traits: ["focus"], effort: "hard" }), item("c", { traits: ["focus"], minimumValue: 5, effort: "hard" })];
-    expect(nextSmallStep(q, ["focus"])?.id).toBe("c");
+    const q = [item("a", { effort: "easy" }), item("b", { traits: ["discipline"], effort: "hard" }), item("c", { traits: ["discipline"], minimumValue: 5, effort: "hard" })];
+    expect(nextSmallStep(q, ["discipline"])?.id).toBe("c");
     expect(nextSmallStep(q, [])?.id).toBe("c");
     expect(nextSmallStep([item("x", { done: true })], [])).toBeNull();
   });

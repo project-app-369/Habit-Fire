@@ -13,4 +13,5 @@ export * from "./services/activity.js";
 export * from "./services/focus.js";
 export * from "./services/traits.js";
 export * from "./services/journey.js";
+export * from "./services/customTraits.js";
 export * from "./migrate.js";

@@ -36,6 +36,7 @@ export interface FormState {
   minimumValue: number;
   effort: Effort;
   traits: TraitKey[];
+  customTraits: string[];
   timeBucket: (typeof BUCKETS)[number];
   pomodoroMinutes: number;
   estimatedPomodoros: number;
@@ -50,6 +51,7 @@ export const EMPTY: FormState = {
   minimumValue: 0,
   effort: "medium",
   traits: [],
+  customTraits: [],
   timeBucket: "anytime",
   pomodoroMinutes: 25,
   estimatedPomodoros: 0,
@@ -65,6 +67,7 @@ export function toForm(h: Habit): FormState {
     minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
+    customTraits: h.customTraits,
     timeBucket: h.timeBucket as FormState["timeBucket"],
     pomodoroMinutes: h.pomodoroMinutes,
     estimatedPomodoros: h.estimatedPomodoros,
@@ -94,6 +97,7 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
       minimumValue: form.minimumValue > 0 ? form.minimumValue : null,
       effort: form.effort,
       traits: form.traits,
+      customTraits: form.customTraits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
       estimatedPomodoros: Number(form.estimatedPomodoros),
@@ -155,7 +159,7 @@ export function HabitForm({ habitId, initial, onSaved, onCancel }: { habitId: st
         </div>
       </div>
 
-      <TraitPicker value={form.traits} onChange={(traits) => setForm({ ...form, traits })} />
+      <TraitPicker value={form.traits} customValue={form.customTraits} onChange={(traits, customTraits) => setForm({ ...form, traits, customTraits })} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Segmented

@@ -11,14 +11,14 @@
   --info: #7dd3fc;
   --accent: #8b93ff; /* dominant trait colour */
   /* Trait colours per theme (packages/core traits.ts: color / light). All reach 4.5:1 on the surface. */
-  --t-fitness: #4ade80;
-  --t-energy: #facc15;
+  --t-body: #4ade80;
+  --t-mind: #60a5fa;
   --t-intellect: #a78bfa;
-  --t-resilience: #fb923c;
-  --t-focus: #60a5fa;
-  --t-knowledge: #2dd4bf;
-  --t-charisma: #fb7185;
   --t-creativity: #e879f9;
+  --t-connection: #fb7185;
+  --t-discipline: #fb923c;
+  --t-healthy: #2dd4bf;
+  --t-career: #facc15;
   --t-neutral: #8b93ff;
   --on-accent: #0e1116; /* text and icons drawn on a filled accent */
   --rank-0: #94a3b8; /* non-trait badge ranks */
@@ -1522,14 +1522,14 @@ body[data-focus-dock] .layout-fab {
 
 /* ================= Light theme (toggle in the top bar): invert the zinc scale so every utility reads dark-on-light ================= */
 html[data-theme="light"] {
-  --t-fitness: #166534;
-  --t-energy: #854d0e;
+  --t-body: #166534;
+  --t-mind: #1d4ed8;
   --t-intellect: #6d28d9;
-  --t-resilience: #9a3412;
-  --t-focus: #1d4ed8;
-  --t-knowledge: #115e59;
-  --t-charisma: #be123c;
   --t-creativity: #a21caf;
+  --t-connection: #be123c;
+  --t-discipline: #9a3412;
+  --t-healthy: #115e59;
+  --t-career: #854d0e;
   --t-neutral: #4f46e5;
   --accent: var(--t-neutral);
   --on-accent: #ffffff;

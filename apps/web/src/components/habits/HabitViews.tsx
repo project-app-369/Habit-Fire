@@ -22,7 +22,22 @@ export function WeekStrip({ rule, done, today }: { rule: string; done: Set<strin
 }
 
 /** Month grid: the current calendar month, Monday-first, one square per day. */
-export function MonthGrid({ rule, done, today, month, compact = false }: { rule: string; done: Set<string>; today: string; month?: string; compact?: boolean }) {
+export function MonthGrid({
+  rule,
+  done,
+  today,
+  month,
+  compact = false,
+  before,
+}: {
+  rule: string;
+  done: Set<string>;
+  today: string;
+  month?: string;
+  compact?: boolean;
+  /** Days to draw faint (outside a chosen range, or before the habit existed). */
+  before?: (date: string) => boolean;
+}) {
   const { m, fmt } = useI18n();
   const first = `${(month ?? today).slice(0, 7)}-01`;
   const start = weekStartOf(first);
@@ -38,6 +53,7 @@ export function MonthGrid({ rule, done, today, month, compact = false }: { rule:
             rule={rule}
             done={done}
             today={today}
+            before={before?.(d)}
             square
             label={compact ? undefined : String(Number(d.slice(8)))}
             title={`${fmt.weekdayDate(d)}${done.has(d) ? ` · ${m.habits.doneMark}` : ""}`}

@@ -21,10 +21,10 @@ function every(step: number, count: number): string[] {
 
 describe("trait XP", () => {
   it("splits XP over linked traits with diminishing shares", () => {
-    expect(splitTraitXp(50, ["fitness"])).toEqual({ fitness: 50 });
-    expect(splitTraitXp(50, ["fitness", "energy"])).toEqual({ fitness: 35, energy: 35 });
-    expect(splitTraitXp(50, ["fitness", "energy", "focus"])).toEqual({ fitness: 28, energy: 28, focus: 28 });
-    expect(splitTraitXp(50, ["fitness", "fitness", "nope"])).toEqual({ fitness: 50 });
+    expect(splitTraitXp(50, ["body"])).toEqual({ body: 50 });
+    expect(splitTraitXp(50, ["body", "mind"])).toEqual({ body: 35, mind: 35 });
+    expect(splitTraitXp(50, ["body", "mind", "discipline"])).toEqual({ body: 28, mind: 28, discipline: 28 });
+    expect(splitTraitXp(50, ["body", "body", "nope"])).toEqual({ body: 50 });
     expect(splitTraitXp(50, [])).toEqual({});
   });
 
@@ -84,21 +84,21 @@ describe("insights", () => {
 
   it("builds month-over-month series and ranking", () => {
     const days = [
-      { date: TODAY, traitXp: { focus: 50, knowledge: 20 } },
-      { date: addDays(TODAY, -10), traitXp: { focus: 30 } },
-      { date: addDays(TODAY, -40), traitXp: { focus: 20, fitness: 90 } },
-      { date: "2026-08-15", traitXp: { fitness: 25 } },
+      { date: TODAY, traitXp: { discipline: 50, intellect: 20 } },
+      { date: addDays(TODAY, -10), traitXp: { discipline: 30 } },
+      { date: addDays(TODAY, -40), traitXp: { discipline: 20, body: 90 } },
+      { date: "2026-08-15", traitXp: { body: 25 } },
     ];
     const s = buildInsights(days, TODAY, 6);
     expect(s.months).toEqual(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
-    const focus = s.traits.find((t) => t.trait === "focus")!;
+    const focus = s.traits.find((t) => t.trait === "discipline")!;
     expect(focus.months.at(-1)!.xp).toBe(80);
     expect(focus.months.at(-2)!.xp).toBe(20);
     expect(focus.trend.direction).toBe("up");
-    const fitness = s.traits.find((t) => t.trait === "fitness")!;
+    const fitness = s.traits.find((t) => t.trait === "body")!;
     expect(fitness.trend.direction).toBe("down");
     expect(fitness.months[2]!.xp).toBe(25);
-    expect(s.ranking[0]).toBe("focus");
+    expect(s.ranking[0]).toBe("discipline");
   });
 });
 
@@ -110,10 +110,10 @@ describe("appearance", () => {
   });
 
   it("leans toward recent traits and keeps a lifetime base", () => {
-    const days = [{ date: TODAY, traitXp: { focus: 100 } }, { date: addDays(TODAY, -3), traitXp: { charisma: 40 } }];
-    const a = computeAppearance(days, { fitness: 1000 }, TODAY);
-    expect(a.stops[0]!.trait).toBe("focus");
-    expect(a.stops.map((s) => s.trait)).toContain("fitness");
+    const days = [{ date: TODAY, traitXp: { discipline: 100 } }, { date: addDays(TODAY, -3), traitXp: { connection: 40 } }];
+    const a = computeAppearance(days, { body: 1000 }, TODAY);
+    expect(a.stops[0]!.trait).toBe("discipline");
+    expect(a.stops.map((s) => s.trait)).toContain("body");
     expect(a.stops.reduce((s, x) => s + x.weight, 0)).toBeCloseTo(1);
     expect(a.mood).toBe("rising");
   });
@@ -122,7 +122,7 @@ describe("appearance", () => {
 describe("art", () => {
   it("has an icon for every trait and valid SVG output", () => {
     expect(Object.keys(TRAIT_ICONS)).toHaveLength(8);
-    expect(emblemSvg({ color: "#38bdf8", tier: 3, glyph: "focus" })).toMatch(/^<svg[\s\S]*<\/svg>$/);
+    expect(emblemSvg({ color: "#38bdf8", tier: 3, glyph: "discipline" })).toMatch(/^<svg[\s\S]*<\/svg>$/);
     expect(patternSvg("plain")).toBeNull();
     expect(patternSvg("dots")).toContain("<circle");
     const pts = radarPoints([1, 0.5, 0, 1], 100, 0);

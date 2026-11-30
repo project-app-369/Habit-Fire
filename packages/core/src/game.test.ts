@@ -88,7 +88,7 @@ describe("catalog & badges", () => {
 
 describe("quests", () => {
   it("generates deterministic daily quests", () => {
-    const params = { seed: "u1:2026-11-27", dueToday: 5, traitsInPlay: ["focus", "knowledge"], hasTasks: true };
+    const params = { seed: "u1:2026-11-27", dueToday: 5, traitsInPlay: ["discipline", "intellect"], hasTasks: true };
     const a = generateDailyQuests(params);
     const b = generateDailyQuests(params);
     expect(a).toEqual(b);
@@ -98,19 +98,19 @@ describe("quests", () => {
   });
 
   it("aims the weekly challenge at the trait with the least recent XP", () => {
-    const q = generateWeeklyChallenge({ weeklyPlanned: 20, plannedByTrait: { focus: 10, fitness: 6, charisma: 1 }, recentXpByTrait: { focus: 300, fitness: 40 } });
-    expect(q.metric).toEqual({ kind: "complete_trait", trait: "fitness" });
+    const q = generateWeeklyChallenge({ weeklyPlanned: 20, plannedByTrait: { discipline: 10, body: 6, connection: 1 }, recentXpByTrait: { discipline: 300, body: 40 } });
+    expect(q.metric).toEqual({ kind: "complete_trait", trait: "body" });
     expect(q.targetCount).toBe(4);
     expect(generateWeeklyChallenge({ weeklyPlanned: 20, plannedByTrait: {}, recentXpByTrait: {} }).targetCount).toBe(14);
     expect(generateWeeklyChallenge({ weeklyPlanned: 0, plannedByTrait: {}, recentXpByTrait: {} }).targetCount).toBe(5);
   });
 
   it("matches completions to quest metrics", () => {
-    const fact = { entityType: "task" as const, traits: ["creativity", "focus"], isMit: true };
+    const fact = { entityType: "task" as const, traits: ["creativity", "discipline"], isMit: true };
     expect(questMatches({ kind: "complete_mit" }, fact)).toBe(true);
     expect(questMatches({ kind: "complete_habits" }, fact)).toBe(false);
-    expect(questMatches({ kind: "complete_trait", trait: "focus" }, fact)).toBe(true);
-    expect(questMatches({ kind: "complete_trait", trait: "charisma" }, fact)).toBe(false);
+    expect(questMatches({ kind: "complete_trait", trait: "discipline" }, fact)).toBe(true);
+    expect(questMatches({ kind: "complete_trait", trait: "connection" }, fact)).toBe(false);
   });
 });
 
@@ -125,8 +125,8 @@ describe("schemas", () => {
     expect(
       createHabitSchema.safeParse({ title: "Run", trackingType: "duration", targetValue: 30, minimumValue: 40 }).success,
     ).toBe(false);
-    expect(createHabitSchema.parse({ title: "Run", traits: ["fitness", "fitness", "energy"] }).traits).toEqual(["fitness", "energy"]);
-    expect(createHabitSchema.safeParse({ title: "Run", traits: ["fitness", "energy", "focus", "charisma"] }).success).toBe(false);
+    expect(createHabitSchema.parse({ title: "Run", traits: ["body", "body", "mind"] }).traits).toEqual(["body", "mind"]);
+    expect(createHabitSchema.safeParse({ title: "Run", traits: ["body", "mind", "discipline", "connection"] }).success).toBe(false);
     expect(createHabitSchema.safeParse({ title: "Run", traits: ["vitality"] }).success).toBe(false);
   });
 });

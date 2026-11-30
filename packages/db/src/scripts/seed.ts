@@ -24,19 +24,19 @@ if (existing) {
   });
   userId = user.id;
   const base = { trackingType: "binary" as const, targetValue: 1 };
-  await createHabit(db, user.id, { ...base, title: "Morning mobility (10m)", icon: "🤸", frequencyRule: "daily", effort: "easy", traits: ["fitness", "energy"], timeBucket: "morning" });
-  await createHabit(db, user.id, { title: "Deep work sprint", icon: "🎯", frequencyRule: "days:mon,tue,wed,thu,fri", trackingType: "duration", targetValue: 50, minimumValue: 15, effort: "hard", traits: ["focus", "intellect"], timeBucket: "morning" });
-  await createHabit(db, user.id, { title: "Drink water (glasses)", icon: "💧", frequencyRule: "daily", trackingType: "counter", targetValue: 8, minimumValue: 4, effort: "easy", traits: ["energy"], timeBucket: "anytime" });
-  await createHabit(db, user.id, { ...base, title: "Journal 5 minutes", icon: "📓", frequencyRule: "daily", effort: "easy", traits: ["resilience"], timeBucket: "evening" });
-  await createHabit(db, user.id, { ...base, title: "Read 15 pages", icon: "📚", frequencyRule: "daily", effort: "medium", traits: ["knowledge"], timeBucket: "evening" });
-  await createHabit(db, user.id, { ...base, title: "Call a friend", icon: "📞", frequencyRule: "days:tue,sat", effort: "medium", traits: ["charisma"], timeBucket: "afternoon" });
+  await createHabit(db, user.id, { ...base, title: "Morning mobility (10m)", icon: "🤸", frequencyRule: "daily", effort: "easy", traits: ["body", "mind"], timeBucket: "morning" });
+  await createHabit(db, user.id, { title: "Deep work sprint", icon: "🎯", frequencyRule: "days:mon,tue,wed,thu,fri", trackingType: "duration", targetValue: 50, minimumValue: 15, effort: "hard", traits: ["discipline", "intellect"], timeBucket: "morning" });
+  await createHabit(db, user.id, { title: "Drink water (glasses)", icon: "💧", frequencyRule: "daily", trackingType: "counter", targetValue: 8, minimumValue: 4, effort: "easy", traits: ["healthy"], timeBucket: "anytime" });
+  await createHabit(db, user.id, { ...base, title: "Journal 5 minutes", icon: "📓", frequencyRule: "daily", effort: "easy", traits: ["mind"], timeBucket: "evening" });
+  await createHabit(db, user.id, { ...base, title: "Read 15 pages", icon: "📚", frequencyRule: "daily", effort: "medium", traits: ["intellect"], timeBucket: "evening" });
+  await createHabit(db, user.id, { ...base, title: "Call a friend", icon: "📞", frequencyRule: "days:tue,sat", effort: "medium", traits: ["connection"], timeBucket: "afternoon" });
   await createHabit(db, user.id, { ...base, title: "Sketch for 20 minutes", icon: "✏️", frequencyRule: "days:wed,sun", effort: "medium", traits: ["creativity"], timeBucket: "evening" });
   const project = await createProject(db, user.id, { name: "Habit Fire", colorHex: "#8B93FF" });
   await createTask(db, user.id, {
     title: "Ship the traits update",
     status: "today",
     effort: "intense",
-    traits: ["focus", "creativity"],
+    traits: ["discipline", "creativity"],
     isMit: true,
     projectId: project.id,
     priority: 3,
@@ -47,13 +47,13 @@ if (existing) {
       { id: "s2", title: "Write release notes", done: false },
     ],
   });
-  await createTask(db, user.id, { title: "Reply to emails", status: "today", effort: "easy", traits: [], isMit: false, priority: 1, estimatedPomodoros: 1 });
-  await createTask(db, user.id, { title: "Plan next week", status: "inbox", effort: "medium", traits: ["focus"], isMit: false, estimatedPomodoros: 2 });
+  await createTask(db, user.id, { title: "Reply to emails", status: "today", effort: "easy", traits: ["career"], isMit: false, priority: 1, estimatedPomodoros: 1 });
+  await createTask(db, user.id, { title: "Plan next week", status: "inbox", effort: "medium", traits: ["discipline"], isMit: false, estimatedPomodoros: 2 });
   // A few dated tasks so the smart lists (Overdue, Tomorrow, Next 7 Days) have something to show.
   const day = 86_400_000;
-  await createTask(db, user.id, { title: "Renew gym membership", status: "inbox", dueAt: new Date(Date.now() - 2 * day).toISOString(), effort: "easy", traits: ["fitness"], isMit: false, priority: 2 });
-  await createTask(db, user.id, { title: "Study Spanish chapter 4", status: "inbox", dueAt: new Date(Date.now() + day).toISOString(), effort: "medium", traits: ["knowledge", "intellect"], isMit: false, estimatedPomodoros: 3, repeatRule: "weekly", tags: ["learning"] });
-  await createTask(db, user.id, { title: "Practice a 3-minute talk", status: "inbox", dueAt: new Date(Date.now() + 3 * day).toISOString(), effort: "medium", traits: ["charisma", "resilience"], isMit: false, estimatedPomodoros: 1, repeatRule: "weekly" });
+  await createTask(db, user.id, { title: "Renew gym membership", status: "inbox", dueAt: new Date(Date.now() - 2 * day).toISOString(), effort: "easy", traits: ["body"], isMit: false, priority: 2 });
+  await createTask(db, user.id, { title: "Study Spanish chapter 4", status: "inbox", dueAt: new Date(Date.now() + day).toISOString(), effort: "medium", traits: ["intellect", "career"], isMit: false, estimatedPomodoros: 3, repeatRule: "weekly", tags: ["learning"] });
+  await createTask(db, user.id, { title: "Practice a 3-minute talk", status: "inbox", dueAt: new Date(Date.now() + 3 * day).toISOString(), effort: "medium", traits: ["connection", "discipline"], isMit: false, estimatedPomodoros: 1, repeatRule: "weekly" });
   console.log(`Seeded demo user ${email} / habitfire`);
 }
 if (userId && process.env.SEED_HISTORY !== "0") {
@@ -62,8 +62,8 @@ if (userId && process.env.SEED_HISTORY !== "0") {
 }
 if (userId && !(await db.query.chapters.findFirst({ where: eq(chapters.userId, userId) }))) {
   const quotes = [
-    { kind: "quote" as const, text: "We are what we repeatedly do.", author: "Will Durant", imageUrl: null, traits: ["focus" as const] },
-    { kind: "person" as const, text: "Writes every morning before checking messages, and has done for twenty years.", author: "A writer I admire", imageUrl: null, traits: ["creativity" as const, "focus" as const] },
+    { kind: "quote" as const, text: "We are what we repeatedly do.", author: "Will Durant", imageUrl: null, traits: ["discipline" as const] },
+    { kind: "person" as const, text: "Writes every morning before checking messages, and has done for twenty years.", author: "A writer I admire", imageUrl: null, traits: ["creativity" as const, "discipline" as const] },
     { kind: "quote" as const, text: "You do not rise to the level of your goals. You fall to the level of your systems.", author: "James Clear", imageUrl: null, traits: [] },
   ];
   for (const q of quotes) await createInspiration(db, userId, q);
@@ -71,7 +71,7 @@ if (userId && !(await db.query.chapters.findFirst({ where: eq(chapters.userId, u
     title: "Steady deep worker",
     identity: "someone who protects two focused hours every weekday",
     why: "Finish the side project and stop ending days feeling scattered.",
-    focusTraits: ["focus", "knowledge"],
+    focusTraits: ["discipline", "intellect"],
     goalKind: "completions",
     goalTrait: null,
     goalTarget: 60,

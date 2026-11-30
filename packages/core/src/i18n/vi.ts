@@ -202,42 +202,46 @@ export const vi: Messages = {
 
   loop: {
     stages: {
-      inspiration: {
-        name: "Cảm hứng",
-        description: "Lưu câu nói, hình ảnh và hình mẫu khơi gợi điều gì đó trong bạn.",
-      },
       aspiration: {
         name: "Khát vọng",
-        description: "Chọn con người bạn muốn trở thành, phẩm chất quan trọng và mục tiêu.",
+        description: "Chọn con người bạn muốn trở thành: một chương với phẩm chất và một mục tiêu.",
+      },
+      inspiration: {
+        name: "Cảm hứng",
+        description: "Lưu một câu nói, hình ảnh hay hình mẫu giữ cho chương này luôn có lửa.",
       },
       motivation: {
         name: "Động lực",
-        description: "Nhớ lại lý do bắt đầu và làm một bước nhỏ tiếp theo.",
+        description: "Chương đã bắt đầu: mỗi ngày làm một bước nhỏ.",
       },
       discipline: {
         name: "Kỷ luật",
-        description: "Làm các việc, thói quen và phiên tập trung đã lên kế hoạch hôm nay.",
-      },
-      resilience: {
-        name: "Phục hồi",
-        description: "Lỡ nhịp? Làm phiên bản tối thiểu hoặc lên kế hoạch quay lại.",
+        description: "Một tuần ngày hoạt động trong chương này.",
       },
       persistence: {
         name: "Bền bỉ",
-        description: "Xem những gì đã tích luỹ: chuỗi ngày, lịch sử và mỗi lần quay lại.",
+        description: "Ba tuần ngày hoạt động: nhịp đã là của bạn.",
       },
-      acceleration: {
-        name: "Tăng tốc",
-        description: "Nhịp đã đều, hãy nâng thử thách lên một chút.",
+      resilience: {
+        name: "Phục hồi",
+        description: "Đã quay lại sau một lần lỡ nhịp, hoặc giữ nhịp đủ sáu tuần.",
       },
       achievement: {
-        name: "Đạt mục tiêu",
-        description: "Ăn mừng, nhìn lại chương này và mở chương tiếp theo.",
+        name: "Thành tựu",
+        description: "Đạt mục tiêu chương: ăn mừng, nhìn lại và mở chương tiếp theo.",
       },
     },
     now: "Hiện tại",
     ringLabel: (stage) => `Vòng phát triển, giai đoạn hiện tại: ${stage}`,
     stripLabel: (stage) => `Vòng phát triển: ${stage}. Mở Hành trình`,
+    missedBeat: "Đang lỡ nhịp",
+    milestone: {
+      chapter: (next) => `Mở một chương để sang ${next}.`,
+      inspiration: (next) => `Lưu một cảm hứng để sang ${next}.`,
+      active_days: (left, next) => `Còn ${left} ngày hoạt động trong chương để tới ${next}.`,
+      comeback_or_days: (left, next) => `${next} mở khi bạn quay lại sau một lần lỡ nhịp, hoặc thêm ${left} ngày hoạt động.`,
+      goal: (value, target, next) => `Mục tiêu chương ${value}/${target}. Hoàn thành để tới ${next}.`,
+    },
     goal: {
       trait_level: (trait, n) => `${trait} cấp ${n}`,
       trait_tier: (trait, n) => `${trait} bậc ${n}`,
@@ -607,18 +611,17 @@ export const vi: Messages = {
 
   journey: {
     stageHelp: {
-      inspiration: "Gom những điều truyền cảm hứng lên bức tường bên dưới. Mỗi ngày một mục sẽ hiện ở Hôm nay.",
       aspiration: "Mỗi chương gọi tên con người bạn đang trở thành, tối đa ba phẩm chất và một mục tiêu đo được.",
-      motivation: "Hôm nay nhắc lại lý do bạn bắt đầu và gợi ý một bước nhỏ tiếp theo, chọn từ các phẩm chất trọng tâm.",
-      discipline: "Làm các thói quen, việc và phiên tập trung hôm nay. Bình tĩnh, từng việc một.",
-      resilience: "Sau khi lỡ nhịp, Hôm nay gợi ý phiên bản tối thiểu hoặc hẹn ngày quay lại. Quay lại cũng được tính.",
-      persistence: "Chuỗi ngày, số ngày hoạt động và mỗi lần quay lại được cộng dồn bên dưới.",
-      acceleration: "Khi một thói quen đã đều đặn ba tuần, Hôm nay gợi ý một thử thách lớn hơn một chút.",
-      achievement: "Đạt mục tiêu, viết vài dòng nhìn lại, và chương tiếp theo bắt đầu lại từ Cảm hứng.",
+      inspiration: "Gom những điều truyền cảm hứng lên bức tường bên dưới. Mỗi ngày một mục sẽ hiện ở Hôm nay.",
+      motivation: "Hôm nay nhắc lại lý do bạn bắt đầu và gợi ý một bước nhỏ. Đủ 7 ngày hoạt động là tới Kỷ luật.",
+      discipline: "Làm các thói quen, việc và phiên tập trung hôm nay, từng việc một. Đủ 21 ngày hoạt động là tới Bền bỉ.",
+      persistence: "Chuỗi ngày, số ngày hoạt động và mỗi lần quay lại được cộng dồn bên dưới. Lỡ một ngày cũng không mất gì.",
+      resilience: "Bạn đã quay lại sau khi lỡ nhịp, hoặc giữ nhịp đủ sáu tuần. Giờ chỉ còn hoàn thành mục tiêu chương.",
+      achievement: "Đạt mục tiêu, viết vài dòng nhìn lại, và chương tiếp theo bắt đầu lại từ Khát vọng.",
     },
     growthLoop: "Vòng phát triển",
     youAreHere: "Bạn đang ở đây",
-    loopNote: "Vòng này đi hết một lượt cho mỗi chương. Lỡ nhịp ở đâu cũng chỉ quay về Phục hồi, không bao giờ về vạch xuất phát.",
+    loopNote: "Chấm vàng chỉ đi tới, mỗi chương một vòng. Lỡ một ngày không bao giờ làm nó lùi lại: Hôm nay sẽ gợi ý cách quay lại.",
     nextChapter: "Chương tiếp theo",
     firstChapter: "Chương đầu tiên của bạn",
     whoNext: "Tiếp theo bạn muốn trở thành ai?",

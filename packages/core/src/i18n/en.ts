@@ -209,42 +209,47 @@ export const en = {
 
   loop: {
     stages: {
-      inspiration: {
-        name: "Inspiration",
-        description: "Save quotes, images and role models that spark something.",
-      },
       aspiration: {
         name: "Aspiration",
-        description: "Decide who you are becoming, which traits matter and the goal.",
+        description: "Decide who you are becoming: a chapter with traits and one goal.",
+      },
+      inspiration: {
+        name: "Inspiration",
+        description: "Save a quote, image or role model that keeps the chapter alive.",
       },
       motivation: {
         name: "Motivation",
-        description: "Remember why you started and take one small next step.",
+        description: "The chapter is under way: take one small step a day.",
       },
       discipline: {
         name: "Discipline",
-        description: "Do the tasks, habits and focus sessions planned for today.",
-      },
-      resilience: {
-        name: "Resilience",
-        description: "Missed a beat? Do the minimum version or plan your return.",
+        description: "A week of active days in this chapter.",
       },
       persistence: {
         name: "Persistence",
-        description: "See what has added up: streaks, history and every comeback.",
+        description: "Three weeks of active days: the rhythm is yours.",
       },
-      acceleration: {
-        name: "Acceleration",
-        description: "The rhythm is steady, so raise the challenge a little.",
+      resilience: {
+        name: "Resilience",
+        description: "Came back after a missed beat, or held the rhythm for six weeks.",
       },
       achievement: {
-        name: "Goal achieved",
-        description: "Celebrate, review the chapter and open the next one.",
+        name: "Achievement",
+        description: "The chapter goal is reached: celebrate, review, open the next.",
       },
     },
     now: "Now",
     ringLabel: (stage: string) => `Growth loop, current stage ${stage}`,
     stripLabel: (stage: string) => `Growth loop: ${stage}. Open Journey`,
+    missedBeat: "Missed a beat",
+    milestone: {
+      chapter: (next: string) => `Start a chapter to move on to ${next}.`,
+      inspiration: (next: string) => `Save one inspiration to move on to ${next}.`,
+      active_days: (left: number, next: string) => `${left} more active ${left === 1 ? "day" : "days"} in this chapter to reach ${next}.`,
+      comeback_or_days: (left: number, next: string) =>
+        `${next} comes after a comeback from a missed beat, or ${left} more active ${left === 1 ? "day" : "days"}.`,
+      goal: (value: number, target: number, next: string) => `${value}/${target} of the chapter goal. Reach it for ${next}.`,
+    },
     goal: {
       trait_level: (trait: string, n: number) => `${trait} level ${n}`,
       trait_tier: (trait: string, n: number) => `${trait} tier ${n}`,
@@ -618,18 +623,17 @@ export const en = {
 
   journey: {
     stageHelp: {
-      inspiration: "Collect what moves you on the wall below. One item shows on Today each day.",
       aspiration: "A chapter names who you are becoming, up to three traits and one goal you can measure.",
-      motivation: "Today shows why you started and one small next step, chosen from your focus traits.",
-      discipline: "Do today's habits, tasks and focus sessions. Calm, one at a time.",
-      resilience: "After a missed beat, Today offers the minimum version or a planned return. Coming back counts.",
-      persistence: "Streaks, active days and every comeback add up below.",
-      acceleration: "When a habit has been steady for three weeks, Today suggests a slightly bigger challenge.",
-      achievement: "Reach the goal, write a short review, and the next chapter starts from Inspiration.",
+      inspiration: "Collect what moves you on the wall below. One item shows on Today each day.",
+      motivation: "Today shows why you started and one small next step. Seven active days reach Discipline.",
+      discipline: "Do today's habits, tasks and focus sessions, one at a time. Twenty-one active days reach Persistence.",
+      persistence: "Streaks, active days and every comeback add up below. Nothing here is lost when you miss a day.",
+      resilience: "You came back after a missed beat, or held the rhythm for six weeks. Now finish the chapter goal.",
+      achievement: "Reach the goal, write a short review, and the next chapter starts again from Aspiration.",
     },
     growthLoop: "Growth loop",
     youAreHere: "You are here",
-    loopNote: "The loop goes round once per chapter. A missed beat anywhere returns to Resilience, never to the start.",
+    loopNote: "The marker only moves forward, once around per chapter. Missing a day never sends it back: Today offers a comeback instead.",
     nextChapter: "Next chapter",
     firstChapter: "Your first chapter",
     whoNext: "Who are you becoming next?",

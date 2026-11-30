@@ -8,12 +8,14 @@ import {
   accelerationSuggestion,
   addDays,
   chapterProgress,
+  chapterRhythm,
   currentStage,
   describeGoal,
   diffDays,
   getTrait,
   isComeback,
   isTraitKey,
+  nextMilestone,
   slipState,
   weekStartOf,
   type ChapterGoalKind,
@@ -77,6 +79,16 @@ export async function detectComeback(tx: Tx, profile: ProfileRow, today: string,
     .where(eq(playerProfiles.userId, profile.userId))
     .returning();
   return { profile: updated!, comeback: { daysAway: diffDays(before, today), count: updated!.comebacks } };
+}
+
+/** Distinct logical dates with a completion from `from` to `to` (inclusive), ascending. */
+async function activeDatesSince(db: Executor, userId: string, from: string, to: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ d: completionLogs.logicalDate })
+    .from(completionLogs)
+    .where(and(eq(completionLogs.userId, userId), gte(completionLogs.logicalDate, from), lte(completionLogs.logicalDate, to)))
+    .orderBy(asc(completionLogs.logicalDate));
+  return rows.map((r) => r.d);
 }
 
 // ---------------------------------------------------------------- chapters
@@ -361,16 +373,16 @@ export async function loopSummary(db: Executor, user: UserRow, profile: ProfileR
   const slip = slipState({ today, lastActive, streakJustLost: broken });
   const chapterOut = chapter ? chapterView(chapter, await chapterCurrent(db, chapter, statuses), today) : null;
   const levelUps = await accelerations(db, user, habitList, today);
-  const stage = currentStage({
+  const rhythm = chapter ? chapterRhythm(await activeDatesSince(db, user.id, chapter.startedOn, today)) : { activeDays: 0, returns: 0 };
+  const stageInput = {
     hasChapter: Boolean(chapter),
     inspirationCount: inspirationList.length,
-    slipped: slip.slipped,
+    chapterActiveDays: rhythm.activeDays,
+    chapterReturns: rhythm.returns,
     goalMet: chapterOut?.progress.met ?? false,
-    hasAcceleration: levelUps.length > 0,
-    currentStreak: profile.currentStreak + (counts.completedCount > 0 ? 1 : 0),
-    completedToday: counts.completedCount,
-    remainingToday: Math.max(0, counts.dueCount - counts.completedCount),
-  });
+  };
+  const stage = currentStage(stageInput);
+  const milestone = nextMilestone(stageInput, chapterOut ? { value: chapterOut.progress.value, target: chapterOut.progress.target } : undefined);
   // Slipped habits: due recently but untouched for a while, lightest first, for the comeback card.
   const slipped = slip.slipped
     ? habitList
@@ -381,6 +393,9 @@ export async function loopSummary(db: Executor, user: UserRow, profile: ProfileR
     : [];
   return {
     stage,
+    milestone,
+    /** A missed beat and nothing done yet today: Today offers the comeback. The stage itself never drops. */
+    comebackNow: slip.slipped && counts.completedCount === 0,
     slip: { ...slip, habits: slipped },
     chapter: chapterOut,
     inspiration: dailyPick(inspirationList, today),

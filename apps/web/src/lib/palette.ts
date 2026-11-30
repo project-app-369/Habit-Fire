@@ -58,3 +58,11 @@ export const MOOD_COLORS = ["#ff5d5d", "#ff8a3d", "#f5b014", "#a3b1c2", "#8bd36b
 
 /** Missed or empty day in a calendar grid: quiet grey, never red. */
 export const EMPTY_DAY = "var(--day-empty)";
+/**
+ * A user-picked colour (flat icons, custom trait types) made readable on both themes: as picked on
+ * dark, deepened to 55% on light (≥4.7:1 on white for every chromatic ICON_COLORS entry).
+ * Uses CSS light-dark(), which follows the color-scheme the theme switch sets on <html>.
+ */
+export function themedColor(hex: string): string {
+  return `light-dark(color-mix(in srgb, ${hex} 55%, #000), ${hex})`;
+}

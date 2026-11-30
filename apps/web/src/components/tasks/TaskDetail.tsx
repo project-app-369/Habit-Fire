@@ -407,7 +407,7 @@ export function TaskDetail({
             />
           </Stack>
           <div className="px-1 py-2">
-            <TraitPicker value={t.traits} onChange={(traits) => patch({ traits })} />
+            <TraitPicker value={t.traits} customValue={t.customTraits} onChange={(traits, customTraits) => patch({ traits, customTraits })} />
           </div>
         </section>
 

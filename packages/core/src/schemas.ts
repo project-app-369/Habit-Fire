@@ -11,6 +11,20 @@ export const traitListSchema = z
   .array(traitKeySchema)
   .max(MAX_TRAITS_PER_ITEM)
   .transform((list) => Array.from(new Set(list)));
+/** User-made trait types on a habit or task (custom_traits ids); their base traits go in `traits`. */
+export const customTraitListSchema = z
+  .array(z.string().uuid())
+  .max(MAX_TRAITS_PER_ITEM)
+  .transform((list) => Array.from(new Set(list)));
+const HEX = /^#[0-9a-fA-F]{6}$/;
+/** A trait type the user makes from the "+" in the trait picker. */
+export const createCustomTraitSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  icon: z.string().trim().min(1).max(40),
+  color: z.string().regex(HEX),
+  baseTrait: z.enum(TRAIT_KEYS),
+});
+export const updateCustomTraitSchema = createCustomTraitSchema.partial();
 export const habitTrackingTypeSchema = z.enum(["binary", "counter", "duration"]);
 export const timeBucketSchema = z.enum(["morning", "afternoon", "evening", "anytime"]);
 export const taskStatusSchema = z.enum(["inbox", "today", "scheduled", "completed", "extinguished"]);
@@ -48,6 +62,7 @@ const habitFields = {
   minimumValue: z.number().int().positive().max(100_000).nullable(),
   effort: effortSchema,
   traits: traitListSchema,
+  customTraits: customTraitListSchema,
   timeBucket: timeBucketSchema,
   pomodoroMinutes: z.number().int().min(5).max(120),
   estimatedPomodoros: z.number().int().min(0).max(20),
@@ -64,6 +79,7 @@ export const createHabitSchema = z
     minimumValue: habitFields.minimumValue.optional(),
     effort: habitFields.effort.default("medium"),
     traits: habitFields.traits.default([]),
+    customTraits: habitFields.customTraits.default([]),
     timeBucket: habitFields.timeBucket.default("anytime"),
     pomodoroMinutes: habitFields.pomodoroMinutes.default(25),
     estimatedPomodoros: habitFields.estimatedPomodoros.default(0),
@@ -107,6 +123,7 @@ export const createTaskSchema = z.object({
   status: z.enum(["inbox", "today", "scheduled"]).default("inbox"),
   effort: effortSchema.default("medium"),
   traits: traitListSchema.default([]),
+  customTraits: customTraitListSchema.default([]),
   isMit: z.boolean().default(false),
   dueAt: z.string().datetime().optional(),
   projectId: z.string().uuid().optional(),
@@ -127,6 +144,7 @@ export const updateTaskSchema = z
     status: z.enum(["inbox", "today", "scheduled"]),
     effort: effortSchema,
     traits: traitListSchema,
+    customTraits: customTraitListSchema,
     isMit: z.boolean(),
     dueAt: z.string().datetime().nullable(),
     projectId: z.string().uuid().nullable(),
@@ -195,6 +213,8 @@ export const updateSettingsSchema = z
 export const purchaseSchema = z.object({ itemKey: z.string().min(1).max(64) });
 export const equipPatternSchema = z.object({ itemKey: z.string().min(1).max(64) });
 
+export type CreateCustomTraitInput = z.infer<typeof createCustomTraitSchema>;
+export type UpdateCustomTraitInput = z.infer<typeof updateCustomTraitSchema>;
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

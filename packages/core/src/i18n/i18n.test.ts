@@ -64,10 +64,10 @@ describe("translateServerMessage", () => {
 
 describe("helpers", () => {
   it("names traits, tiers, badges and quests per language", () => {
-    expect(traitName(messagesFor("en"), "fitness")).toBe("Physical fitness");
-    expect(traitName(messagesFor("vi"), "fitness")).not.toBe("Physical fitness");
+    expect(traitName(messagesFor("en"), "body")).toBe("Body");
+    expect(traitName(messagesFor("vi"), "body")).not.toBe("Body");
     expect(tierName(messagesFor("vi"), 0)).toBe("Tập sự");
-    expect(badgeText(messagesFor("en"), { key: "tier:focus:2" }).name).toContain("Focus");
+    expect(badgeText(messagesFor("en"), { key: "tier:discipline:2" }).name).toContain("Discipline");
     expect(questTitle(messagesFor("en"), { questType: "daily", metric: { kind: "complete_any" }, targetCount: 3 })).toBe("Get going: complete 3 items");
   });
 

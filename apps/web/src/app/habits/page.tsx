@@ -517,6 +517,7 @@ interface FormState {
   minimumValue: number;
   effort: Effort;
   traits: TraitKey[];
+  customTraits: string[];
   timeBucket: string;
   pomodoroMinutes: number;
   estimatedPomodoros: number;
@@ -532,6 +533,7 @@ const EMPTY: FormState = {
   minimumValue: 0,
   effort: "medium",
   traits: [],
+  customTraits: [],
   timeBucket: "anytime",
   pomodoroMinutes: 25,
   estimatedPomodoros: 0,
@@ -548,6 +550,7 @@ function toForm(h: Habit): FormState {
     minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
+    customTraits: h.customTraits,
     timeBucket: h.timeBucket,
     pomodoroMinutes: h.pomodoroMinutes,
     estimatedPomodoros: h.estimatedPomodoros,
@@ -579,6 +582,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
       minimumValue: form.minimumValue > 0 && form.minimumValue < form.targetValue ? form.minimumValue : null,
       effort: form.effort,
       traits: form.traits,
+      customTraits: form.customTraits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
       estimatedPomodoros: Number(form.estimatedPomodoros),
@@ -684,7 +688,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
           ))}
         </div>
 
-        <TraitPicker value={form.traits} onChange={(traits) => setForm({ ...form, traits })} hint={false} />
+        <TraitPicker value={form.traits} customValue={form.customTraits} onChange={(traits, customTraits) => setForm({ ...form, traits, customTraits })} hint={false} />
 
         <div className="seg" style={{ "--seg-cols": 7, "--seg-cols-wide": 7 } as CSSProperties} role="group" aria-label={m.habits.days} data-no-swipe>
           {WEEKDAYS.map((d) => {

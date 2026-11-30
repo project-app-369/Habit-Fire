@@ -62,7 +62,7 @@ export async function seedDemoHistory(db: Db, userId: string, days = 240, now = 
   const traitTotals = new Map<TraitKey, number>();
   const traitDates = new Map<TraitKey, Set<string>>();
   // How each trait's habits drift from the start of the history (-1 fading .. +1 rising).
-  const drift: Partial<Record<TraitKey, number>> = { fitness: 0.9, focus: 0.7, resilience: -0.4, knowledge: -0.9, charisma: 0.8, creativity: -0.6, energy: 0.2, intellect: 0.4 };
+  const drift: Partial<Record<TraitKey, number>> = { body: 0.9, discipline: 0.6, intellect: -0.5, connection: 0.8, creativity: -0.6, mind: 0.2, healthy: 0.5, career: -0.3 };
 
   for (let d = start; d < today; d = addDays(d, 1)) {
     // The mood walk settles over the last two months so the per-trait lean shows through.

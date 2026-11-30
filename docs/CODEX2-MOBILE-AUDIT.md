@@ -7,7 +7,7 @@ The clean interface now covers Today, Tasks, Habits, Traits, Journey, Profile, S
 | Version | Local URL | Source |
 | --- | --- | --- |
 | Codex 2 | <http://localhost:3002> | Active `codex/v2-productivity` branch, `apps/codex` |
-| Original Codex | <http://localhost:3003> | Detached checkout `.build/codex-original`, pre-v2 commit `6db5f6a` |
+| Original Codex | <http://localhost:3003> | Checkout `.build/codex-original`, updated branch `codex/original-journey` (based on pre-v2 `6db5f6a`) |
 
 From the repository root, run `powershell -NoProfile -File scripts/dev-codex-pair.ps1`. The launcher prepares the original checkout, shares installed dependencies, copies the ignored local environment file if needed, checks each port with a socket probe, and starts missing servers hidden. Existing listeners are left running. Logs from launcher-started processes live in `.build/*-pair.stdout.log` and `.build/*-pair.stderr.log`.
 

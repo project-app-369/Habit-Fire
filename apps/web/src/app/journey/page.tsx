@@ -27,7 +27,7 @@ type Data = Awaited<ReturnType<typeof getJourney>>;
 export default function JourneyPage() {
   const [data, setData] = useState<Data | null>(null);
   const [plan, setPlan] = useState<JourneyPlan | null>(null);
-  const [view, setView] = useState<JourneyStage>("inspiration");
+  const [view, setView] = useState<JourneyStage>("aspiration");
   const [review, setReview] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -362,7 +362,7 @@ export default function JourneyPage() {
               </p>
             </>
           )}
-          {view === "resilience" && (
+          {view === "recovery" && (
             <>
               {text(
                 "minimum",
@@ -390,7 +390,7 @@ export default function JourneyPage() {
                 This is a saved return plan, not a scheduled notification. Use a
                 habit's minimum version on Today to record the action.
               </p>
-              {chapter.stage === "resilience" && (
+              {chapter.stage === "recovery" && (
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -424,24 +424,6 @@ export default function JourneyPage() {
               ))}
             </>
           )}
-          {view === "acceleration" && (
-            <>
-              {text(
-                "challenge",
-                "One small increase",
-                "Add five minutes to two reading sessions this week",
-                300,
-              )}
-              <p className="text-sm text-zinc-400">
-                {data.evidence.steadyDays} active days in the last fourteen.
-                Acceleration opens at seven. Stay at your current pace whenever
-                that serves you better.
-              </p>
-              <Link href="/habits" className="btn">
-                Adjust a habit deliberately
-              </Link>
-            </>
-          )}
           {view === "achievement" && (
             <>
               {locked ? (
@@ -459,7 +441,7 @@ export default function JourneyPage() {
                     className="btn btn-primary"
                     onClick={() => command("next")}
                   >
-                    Find inspiration for the next chapter{" "}
+                    Begin the next chapter{" "}
                     <ArrowRight size={14} />
                   </button>
                 </>
@@ -525,7 +507,7 @@ export default function JourneyPage() {
                   <ArrowRight size={14} />
                 </button>
               )}
-              {chapter.stage !== "resilience" && (
+              {chapter.stage !== "recovery" && (
                 <button
                   type="button"
                   className="btn"

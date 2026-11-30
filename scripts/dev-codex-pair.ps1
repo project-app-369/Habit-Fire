@@ -9,7 +9,7 @@ $originalRoot = Join-Path $projectRoot '.build/codex-original'
 Push-Location $projectRoot
 try {
   if (!(Test-Path -LiteralPath $originalRoot)) {
-    & git worktree add --detach $originalRoot 6db5f6a
+    & git worktree add --detach $originalRoot origin/codex/original-journey
     if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the original checkout.' }
   }
   foreach ($relative in @('node_modules','apps/codex/node_modules')) {

@@ -9,6 +9,7 @@ import "./fonts.css";
 import "./globals.css";
 import "./ascend.css";
 import "./productivity.css";
+import "./scrollbars.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex 2",

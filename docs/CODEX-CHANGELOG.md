@@ -1,5 +1,9 @@
 # Codex change record
 
+## Seven-stage Journey and hidden scrollbar chrome
+
+Changed the Journey to Aspiration → Inspiration → Motivation → Discipline → Perseverance → Recovery → Achievement. New chapters begin at Aspiration; Recovery leads back to Discipline, and achievement keeps the linked-action/review requirements. Both Codex interfaces hide scrollbar chrome while preserving native scrolling. Existing stages are normalized without discarding plans or history. See [logic, compatibility and verification](JOURNEY-SEVEN-STAGES.md).
+
 ## Codex 2 full mobile audit and parallel runtimes
 
 Unified clean styling across secondary pages, added Back/skip navigation and retry states, reduced Journey's initial density, and linked Today items directly to their details. Fixed Journey return-date persistence and atomic completion/reward rollback when measured habit progress drops below its goal. Added two regression tests and a launcher for Codex 2 (3002) plus the original (3003). See [audit scope, verification and running instructions](CODEX2-MOBILE-AUDIT.md).

@@ -35,7 +35,7 @@ export default function JourneyPage() {
   const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<Data | null>(null);
   const [plan, setPlan] = useState<JourneyPlan | null>(null);
-  const [view, setView] = useState<JourneyStage>("inspiration");
+  const [view, setView] = useState<JourneyStage>("aspiration");
   const [review, setReview] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -417,7 +417,7 @@ export default function JourneyPage() {
               </p>
             </>
           )}
-          {view === "resilience" && (
+          {view === "recovery" && (
             <>
               {text(
                 "minimum",
@@ -448,7 +448,7 @@ export default function JourneyPage() {
                   }
                 />
               </p>
-              {chapter.stage === "resilience" && (
+              {chapter.stage === "recovery" && (
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -491,27 +491,6 @@ export default function JourneyPage() {
               ))}
             </>
           )}
-          {view === "acceleration" && (
-            <>
-              {text(
-                "challenge",
-                "One small increase",
-                "Add five minutes to two reading sessions this week",
-                300,
-              )}
-              <p className="text-sm text-zinc-400">
-                {data.evidence.steadyDays}
-                <LocaleText
-                  text={
-                    " active days in the last fourteen. Acceleration opens at seven. Stay at your current pace whenever that serves you better."
-                  }
-                />
-              </p>
-              <Link href="/habits" className="btn">
-                <LocaleText text={"Adjust a habit deliberately"} />
-              </Link>
-            </>
-          )}
           {view === "achievement" && (
             <>
               {locked ? (
@@ -533,9 +512,7 @@ export default function JourneyPage() {
                     className="btn btn-primary"
                     onClick={() => command("next")}
                   >
-                    <LocaleText
-                      text={"Find inspiration for the next chapter"}
-                    />{" "}
+                    <LocaleText text={"Begin the next chapter"} />{" "}
                     <ArrowRight size={14} />
                   </button>
                 </>
@@ -611,7 +588,7 @@ export default function JourneyPage() {
                   <ArrowRight size={14} />
                 </button>
               )}
-              {chapter.stage !== "resilience" && (
+              {chapter.stage !== "recovery" && (
                 <button
                   type="button"
                   className="btn"

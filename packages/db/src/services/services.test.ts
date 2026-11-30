@@ -13,7 +13,7 @@ import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
 import { getJourney, updateJourney } from "./journey.js";
 import { ServiceError } from "./errors.js";
-import { completionLogs, habits, playerProfiles, traitProgress } from "../schema.js";
+import { completionLogs, growthJourneys, habits, playerProfiles, traitProgress } from "../schema.js";
 import { addDays, traitLevelThreshold } from "@habit-fire/core";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
@@ -468,12 +468,26 @@ describe("Codex journey", () => {
 
   it("allows only one concurrent update for the same version", async () => {
     const { user } = await newUser();
-    await getJourney(db, user.id, T0);
+    const first = await getJourney(db, user.id, T0);
+    await updateJourney(db, user.id, {action:"save",version:0,plan:{...first.document.chapter.plan,identity:"A learner",traits:["knowledge"]}}, T0);
     const results = await Promise.allSettled([
-      updateJourney(db, user.id, { action: "advance", version: 0 }, T0),
-      updateJourney(db, user.id, { action: "recover", version: 0 }, T0),
+      updateJourney(db, user.id, { action: "advance", version: 1 }, T0),
+      updateJourney(db, user.id, { action: "recover", version: 1 }, T0),
     ]);
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
-    expect((await getJourney(db, user.id, T0)).version).toBe(1);
+    expect((await getJourney(db, user.id, T0)).version).toBe(2);
+  });
+
+  it("reads legacy stages compatibly and persists the new stage on the next command", async () => {
+    const { user } = await newUser();
+    const first = await getJourney(db, user.id, T0);
+    const legacy = {...first.document,chapter:{...first.document.chapter,stage:"resilience"}} as unknown as typeof first.document;
+    await db.update(growthJourneys).set({document:legacy}).where(eq(growthJourneys.userId,user.id));
+    const loaded = await getJourney(db, user.id, T0);
+    expect(loaded.document.chapter.stage).toBe("recovery");
+    expect(loaded.version).toBe(0);
+    const saved = await updateJourney(db,user.id,{action:"save",version:loaded.version,plan:loaded.document.chapter.plan},T0);
+    expect(saved.document.chapter.stage).toBe("recovery");
+    expect(saved.version).toBe(1);
   });
 });

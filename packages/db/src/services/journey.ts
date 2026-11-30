@@ -2,6 +2,7 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import {
   addDays,
   newJourney,
+  normalizeJourneyDocument,
   transitionJourney,
   type JourneyCommand,
 } from "@habit-fire/core";
@@ -21,6 +22,7 @@ async function snapshot(db: Executor, userId: string, now: Date) {
       .from(growthJourneys)
       .where(eq(growthJourneys.userId, userId))
   )[0]!;
+  const document = normalizeJourneyDocument(row.document);
   const user = await loadUser(db, userId);
   const today = logicalToday(user, now);
   const logs = await db
@@ -53,11 +55,11 @@ async function snapshot(db: Executor, userId: string, now: Date) {
     .where(
       and(
         eq(completionLogs.userId, userId),
-        gte(completionLogs.createdAt, new Date(row.document.chapter.startedAt)),
+        gte(completionLogs.createdAt, new Date(document.chapter.startedAt)),
         lte(
           completionLogs.createdAt,
-          row.document.chapter.achievedAt
-            ? new Date(row.document.chapter.achievedAt)
+          document.chapter.achievedAt
+            ? new Date(document.chapter.achievedAt)
             : now,
         ),
       ),
@@ -65,7 +67,7 @@ async function snapshot(db: Executor, userId: string, now: Date) {
     .orderBy(desc(completionLogs.createdAt));
   const linked = logs.filter((l) =>
     l.traits.some((t) =>
-      row.document.chapter.plan.traits.some((selected) => selected === t),
+      document.chapter.plan.traits.some((selected) => selected === t),
     ),
   );
   const steadyDays = new Set(
@@ -73,7 +75,7 @@ async function snapshot(db: Executor, userId: string, now: Date) {
       .filter((l) => l.date >= addDays(today, -13) && l.date <= today)
       .map((l) => l.date),
   ).size;
-  const returns = row.document.chapter.returns.map((at, index, all) => ({
+  const returns = document.chapter.returns.map((at, index, all) => ({
     plannedAt: at,
     completed: linked.some(
       (l) =>
@@ -84,19 +86,18 @@ async function snapshot(db: Executor, userId: string, now: Date) {
   }));
   return {
     ...row,
+    document,
     evidence: {
       completions: linked.length,
       steadyDays,
       returns,
-      recent: linked
-        .slice(0, 30)
-        .map((l) => ({
-          id: l.id,
-          date: l.date,
-          title: l.taskTitle ?? l.habitTitle ?? "Completed action",
-          traits: l.traits,
-          xp: l.xp,
-        })),
+      recent: linked.slice(0, 30).map((l) => ({
+        id: l.id,
+        date: l.date,
+        title: l.taskTitle ?? l.habitTitle ?? "Completed action",
+        traits: l.traits,
+        xp: l.xp,
+      })),
     },
   };
 }

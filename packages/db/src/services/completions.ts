@@ -278,7 +278,11 @@ export async function recordCompletion(db: Db, userId: string, input: RecordComp
 /** Reverts today's completion of a habit or task, taking back its XP (overall and per trait) and coins. */
 export async function undoCompletion(db: Db, userId: string, entityType: "habit" | "task", entityId: string, now = new Date()) {
   await ensureDayReady(db, userId, now);
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => undoCompletionInTransaction(tx, userId, entityType, entityId, now));
+}
+
+/** Also used while holding the progress transaction lock, so amount and rewards stay consistent. */
+async function undoCompletionInTransaction(tx: Tx, userId: string, entityType: "habit" | "task", entityId: string, now: Date) {
     const user = await loadUser(tx, userId);
     const today = logicalToday(user, now);
     let profile = await lockProfile(tx, userId);
@@ -323,7 +327,6 @@ export async function undoCompletion(db: Db, userId: string, entityType: "habit"
     );
     await refreshTodayRecord(tx, user, today);
     return { xpRemoved: log.xpAwarded, coinsRemoved: log.coinsAwarded, level: profile.level };
-  });
 }
 
 /**
@@ -351,6 +354,8 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
     const done = await tx.query.completionLogs.findFirst({
       where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
     });
+    if (done && row!.value < habit.targetValue)
+      await undoCompletionInTransaction(tx, userId, "habit", habitId, now);
     return { value: row!.value, target: habit.targetValue, shouldComplete: !done && row!.value >= habit.targetValue, today };
   });
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   journeyCommandSchema,
+  JOURNEY_STAGES,
+  normalizeJourneyDocument,
   newJourney,
   transitionJourney,
   type JourneyDocument,
@@ -12,15 +14,15 @@ function document(): JourneyDocument {
 }
 const evidence = { completions: 20, steadyDays: 7 };
 describe("development cycle", () => {
-  it("starts with inspiration and an honest empty plan", () => {
+  it("starts with aspiration and an honest empty plan", () => {
     expect(document().chapter).toMatchObject({
       number: 1,
-      stage: "inspiration",
+      stage: "aspiration",
       achievedAt: null,
       returns: [],
     });
   });
-  it("requires an identity and traits before motivation", () => {
+  it("requires an identity and traits before inspiration", () => {
     const doc = document();
     doc.chapter.stage = "aspiration";
     expect(() =>
@@ -31,7 +33,7 @@ describe("development cycle", () => {
     expect(
       transitionJourney(doc, { action: "advance", version: 0 }, evidence, now)
         .chapter.stage,
-    ).toBe("motivation");
+    ).toBe("inspiration");
   });
   it("requires a reason and a small step before discipline", () => {
     const doc = document();
@@ -59,7 +61,7 @@ describe("development cycle", () => {
       evidence,
       now,
     );
-    expect(doc.chapter.stage).toBe("resilience");
+    expect(doc.chapter.stage).toBe("recovery");
     expect(() =>
       transitionJourney(doc, { action: "resume", version: 1 }, evidence, now),
     ).toThrow("recovery action");
@@ -75,26 +77,25 @@ describe("development cycle", () => {
     expect(resumed.chapter.returns).toHaveLength(1);
     expect(doc.chapter.returns).toHaveLength(0);
   });
-  it("gates acceleration on seven steady days and a chosen challenge", () => {
+  it("opens achievement review after the action goal, without a removed acceleration gate", () => {
     const doc = document();
     doc.chapter.stage = "persistence";
-    doc.chapter.plan.challenge = "Five more minutes";
     expect(() =>
       transitionJourney(
         doc,
         { action: "advance", version: 0 },
-        { completions: 20, steadyDays: 6 },
+        { completions: 19, steadyDays: 6 },
         now,
       ),
-    ).toThrow("seven");
+    ).toThrow("target");
     expect(
       transitionJourney(doc, { action: "advance", version: 0 }, evidence, now)
         .chapter.stage,
-    ).toBe("acceleration");
+    ).toBe("achievement");
   });
   it("requires actual completions for achievement, including from recovery", () => {
     const doc = document();
-    doc.chapter.stage = "resilience";
+    doc.chapter.stage = "recovery";
     doc.chapter.plan.identity = "Learner";
     doc.chapter.plan.traits = ["knowledge"];
     expect(() =>
@@ -130,7 +131,7 @@ describe("development cycle", () => {
       evidence,
       now,
     );
-    expect(next.chapter).toMatchObject({ number: 2, stage: "inspiration" });
+    expect(next.chapter).toMatchObject({ number: 2, stage: "aspiration" });
     expect(next.history[0]?.review).toContain("reading");
   });
   it("rejects unsafe images, duplicate traits and empty reviews", () => {
@@ -161,5 +162,51 @@ describe("development cycle", () => {
         review: "",
       }).success,
     ).toBe(false);
+  });
+
+  it("exposes exactly seven ordered stages and requires an inspiration before motivation", () => {
+    expect(JOURNEY_STAGES.map((s) => s.key)).toEqual([
+      "aspiration",
+      "inspiration",
+      "motivation",
+      "discipline",
+      "persistence",
+      "recovery",
+      "achievement",
+    ]);
+    const doc = document();
+    doc.chapter.stage = "inspiration";
+    expect(() =>
+      transitionJourney(doc, { action: "advance", version: 0 }, evidence, now),
+    ).toThrow("inspiration");
+    doc.chapter.plan.inspirations = [
+      { quote: "Start small", roleModel: "", imageUrl: "" },
+    ];
+    expect(
+      transitionJourney(doc, { action: "advance", version: 0 }, evidence, now)
+        .chapter.stage,
+    ).toBe("motivation");
+  });
+
+  it("normalizes legacy active and archived stages without mutating their plans or reviews", () => {
+    const doc = document();
+    doc.chapter.plan.challenge = "An existing challenge";
+    const legacy = {
+      chapter: { ...doc.chapter, stage: "resilience" },
+      history: [
+        {
+          ...doc.chapter,
+          number: 0,
+          stage: "acceleration",
+          review: "Saved review",
+        },
+      ],
+    } as unknown as JourneyDocument;
+    const migrated = normalizeJourneyDocument(legacy);
+    expect(migrated.chapter.stage).toBe("recovery");
+    expect(migrated.history[0]?.stage).toBe("persistence");
+    expect(migrated.history[0]?.review).toBe("Saved review");
+    expect(migrated.chapter.plan.challenge).toBe("An existing challenge");
+    expect(legacy.chapter.stage as string).toBe("resilience");
   });
 });

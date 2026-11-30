@@ -3,14 +3,14 @@ import { TRAIT_KEYS } from "./traits.js";
 
 export const JOURNEY_STAGES = [
   {
-    key: "inspiration",
-    title: "Inspiration",
-    hint: "Collect the images, words and people that move you.",
-  },
-  {
     key: "aspiration",
     title: "Aspiration",
     hint: "Name the person you want to become and the traits you will practise.",
+  },
+  {
+    key: "inspiration",
+    title: "Inspiration",
+    hint: "Collect the images, words and people that move you.",
   },
   {
     key: "motivation",
@@ -23,23 +23,18 @@ export const JOURNEY_STAGES = [
     hint: "Keep a quiet appointment with your tasks, habits and focus.",
   },
   {
-    key: "resilience",
-    title: "Resilience",
-    hint: "A missed day is an invitation to return, not a verdict.",
-  },
-  {
     key: "persistence",
-    title: "Persistence",
+    title: "Perseverance",
     hint: "Notice the work that accumulates, including every return.",
   },
   {
-    key: "acceleration",
-    title: "Acceleration",
-    hint: "Build on a steady rhythm. Increase one challenge at a time.",
+    key: "recovery",
+    title: "Recovery",
+    hint: "A missed day is an invitation to return, not a verdict.",
   },
   {
     key: "achievement",
-    title: "Goal Achievement",
+    title: "Achievement",
     hint: "Celebrate the evidence, reflect, and begin another chapter.",
   },
 ] as const;
@@ -85,6 +80,27 @@ export type JourneyDocument = {
   chapter: JourneyChapter;
   history: JourneyChapter[];
 };
+/** Read existing chapters without losing plans, reviews or action evidence. */
+export function normalizeJourneyDocument(
+  doc: JourneyDocument,
+): JourneyDocument {
+  const normalize = (chapter: JourneyChapter): JourneyChapter => {
+    const legacyStage = chapter.stage as string;
+    const stage =
+      legacyStage === "resilience"
+        ? "recovery"
+        : legacyStage === "acceleration"
+          ? "persistence"
+          : JOURNEY_STAGES.some((s) => s.key === legacyStage)
+            ? chapter.stage
+            : "aspiration";
+    return { ...chapter, stage };
+  };
+  return {
+    chapter: normalize(doc.chapter),
+    history: doc.history.map(normalize),
+  };
+}
 export const journeyCommandSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
@@ -105,7 +121,7 @@ export type JourneyCommand = z.infer<typeof journeyCommandSchema>;
 export function newJourney(now = new Date(), number = 1): JourneyChapter {
   return {
     number,
-    stage: "inspiration",
+    stage: "aspiration",
     startedAt: now.toISOString(),
     achievedAt: null,
     review: "",
@@ -130,6 +146,7 @@ export function transitionJourney(
   evidence: { completions: number; steadyDays: number },
   now = new Date(),
 ): JourneyDocument {
+  doc = normalizeJourneyDocument(doc);
   const chapter: JourneyChapter = {
     ...doc.chapter,
     plan: { ...doc.chapter.plan },
@@ -148,9 +165,9 @@ export function transitionJourney(
   if (chapter.achievedAt)
     fail("This chapter is complete. Begin a new chapter to make changes.");
   if (command.action === "save") chapter.plan = command.plan;
-  else if (command.action === "recover") chapter.stage = "resilience";
+  else if (command.action === "recover") chapter.stage = "recovery";
   else if (command.action === "resume") {
-    if (chapter.stage !== "resilience") fail("Recovery is not active.");
+    if (chapter.stage !== "recovery") fail("Recovery is not active.");
     if (
       !chapter.plan.minimum ||
       !chapter.plan.returnAt ||
@@ -173,14 +190,21 @@ export function transitionJourney(
     chapter.review = command.review;
   } else {
     const next: Partial<Record<JourneyStage, JourneyStage>> = {
-      inspiration: "aspiration",
-      aspiration: "motivation",
+      aspiration: "inspiration",
+      inspiration: "motivation",
       motivation: "discipline",
       discipline: "persistence",
-      persistence: "acceleration",
+      persistence: "achievement",
     };
     const stage = next[chapter.stage];
     if (!stage) fail("Use the recovery plan or goal review to continue.");
+    if (
+      chapter.stage === "inspiration" &&
+      !chapter.plan.inspirations.some(
+        (item) => item.quote || item.roleModel || item.imageUrl,
+      )
+    )
+      fail("Save an inspiration before continuing.");
     if (
       chapter.stage === "aspiration" &&
       (!chapter.plan.identity || !chapter.plan.traits.length)
@@ -193,12 +217,9 @@ export function transitionJourney(
       fail("Add your reason and one small next step.");
     if (chapter.stage === "discipline" && !evidence.completions)
       fail("Complete a linked task or habit to build your first evidence.");
-    if (
-      stage === "acceleration" &&
-      (evidence.steadyDays < 7 || !chapter.plan.challenge)
-    )
+    if (stage === "achievement" && evidence.completions < chapter.plan.target)
       fail(
-        "Build seven active days in the last fourteen and choose a small challenge.",
+        "Reach your action target with linked traits before reviewing your goal.",
       );
     chapter.stage = stage!;
   }

@@ -27,7 +27,7 @@ export function JourneyPrompt() {
             : "Your development cycle"}
         </p>
         <p className="mt-1 text-sm text-zinc-300">
-          {chapter?.stage === "resilience"
+          {chapter?.stage === "recovery"
             ? chapter.plan.minimum || "Make returning small enough to begin."
             : chapter?.plan.nextStep ||
               "Find your reason. Choose one small action."}

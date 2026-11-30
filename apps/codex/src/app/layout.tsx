@@ -8,6 +8,7 @@ import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import "./fonts.css";
 import "./globals.css";
 import "./ascend.css";
+import "./scrollbars.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex Edition",

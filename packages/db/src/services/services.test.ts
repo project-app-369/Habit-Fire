@@ -13,7 +13,7 @@ import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
 import { getJourney, updateJourney } from "./journey.js";
 import { ServiceError } from "./errors.js";
-import { completionLogs, habits, playerProfiles, traitProgress } from "../schema.js";
+import { completionLogs, growthJourneys, habits, playerProfiles, traitProgress } from "../schema.js";
 import { addDays, traitLevelThreshold } from "@habit-fire/core";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
@@ -203,6 +203,26 @@ describe("completion loop", () => {
     const res = await complete(userId, "habit", h.id, T0, { isMinimum: true });
     // only item → complete day x1.5, minimum x0.5 → 100 * 1.5 * 0.5 = 75
     expect(res.xpAwarded).toBe(75);
+  });
+
+  it.each(["counter", "duration"] as const)("reverts a %s completion and its rewards when progress falls below target", async (trackingType) => {
+    const h = await habitAtT0(userId, { title: "Measured practice", frequencyRule: "daily", trackingType, targetValue: 8, effort: "easy", traits: ["knowledge"], timeBucket: "anytime" });
+    const first = await recordHabitProgress(db, userId, h.id, 8, T0);
+    expect(first.completion).not.toBeNull();
+    const completed = await getTodayState(db, userId, T0);
+    const removed = await recordHabitProgress(db, userId, h.id, -3, hoursLater(1));
+    expect(removed.value).toBe(5);
+    const reduced = await getTodayState(db, userId, T0);
+    const item = reduced.queue.find(q => q.id === h.id)!;
+    expect(item.done).toBe(false);
+    expect(item.progressValue).toBe(5);
+    expect(reduced.profile.totalXp).toBe(completed.profile.totalXp - first.completion!.xpAwarded);
+    expect(reduced.profile.coins).toBe(completed.profile.coins - first.completion!.coinsAwarded);
+    const restored = await recordHabitProgress(db, userId, h.id, 3, hoursLater(2));
+    expect(restored.completion).not.toBeNull();
+    const extra = await recordHabitProgress(db, userId, h.id, 1, hoursLater(3));
+    expect(extra.completion).toBeNull();
+    expect((await getTodayState(db, userId, hoursLater(3))).queue.find(q => q.id === h.id)?.done).toBe(true);
   });
 });
 
@@ -448,12 +468,26 @@ describe("Codex journey", () => {
 
   it("allows only one concurrent update for the same version", async () => {
     const { user } = await newUser();
-    await getJourney(db, user.id, T0);
+    const first = await getJourney(db, user.id, T0);
+    await updateJourney(db, user.id, {action:"save",version:0,plan:{...first.document.chapter.plan,identity:"A learner",traits:["knowledge"]}}, T0);
     const results = await Promise.allSettled([
-      updateJourney(db, user.id, { action: "advance", version: 0 }, T0),
-      updateJourney(db, user.id, { action: "recover", version: 0 }, T0),
+      updateJourney(db, user.id, { action: "advance", version: 1 }, T0),
+      updateJourney(db, user.id, { action: "recover", version: 1 }, T0),
     ]);
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
-    expect((await getJourney(db, user.id, T0)).version).toBe(1);
+    expect((await getJourney(db, user.id, T0)).version).toBe(2);
+  });
+
+  it("reads legacy stages compatibly and persists the new stage on the next command", async () => {
+    const { user } = await newUser();
+    const first = await getJourney(db, user.id, T0);
+    const legacy = {...first.document,chapter:{...first.document.chapter,stage:"resilience"}} as unknown as typeof first.document;
+    await db.update(growthJourneys).set({document:legacy}).where(eq(growthJourneys.userId,user.id));
+    const loaded = await getJourney(db, user.id, T0);
+    expect(loaded.document.chapter.stage).toBe("recovery");
+    expect(loaded.version).toBe(0);
+    const saved = await updateJourney(db,user.id,{action:"save",version:loaded.version,plan:loaded.document.chapter.plan},T0);
+    expect(saved.document.chapter.stage).toBe("recovery");
+    expect(saved.version).toBe(1);
   });
 });

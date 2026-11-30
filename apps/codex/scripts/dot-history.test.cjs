@@ -54,7 +54,19 @@ test("malformed, impossible, reversed and oversized periods do not render mislea
     ["bad", "2026-11-29"],
     ["2026-02-30", "2026-03-03"],
     ["2026-12-01", "2026-11-01"],
-    ["2024-01-01", "2026-12-31"],
+    ["2010-01-01", "2026-12-31"],
   ])
     assert.equal(dotWeeks(from, to).length, 0);
+});
+
+test("multi-year custom dots preserve leap days, boundaries and weekly columns", () => {
+  const weeks = dotWeeks("2024-01-01", "2026-12-31");
+  const dates = weeks.flat().filter(Boolean);
+  assert.equal(dotView("2024-01-01", "2026-12-31"), "year");
+  assert.equal(dates.length, 1096);
+  assert.equal(new Set(dates).size, 1096);
+  assert.equal(dates[0], "2024-01-01");
+  assert.equal(dates.at(-1), "2026-12-31");
+  assert.ok(dates.includes("2024-02-29"));
+  assert.ok(weeks.every((week) => week.length === 7));
 });

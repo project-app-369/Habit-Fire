@@ -93,8 +93,8 @@ export const messages: readonly (readonly [string, string])[] = [
   ["Grid", "Lưới"],
   ["Archived habits", "Thói quen đã lưu trữ"],
   [
-    "Choose a valid period of up to 366 days",
-    "Chọn khoảng ngày hợp lệ, tối đa 366 ngày",
+    "Choose a valid period of up to 3660 days",
+    "Chọn khoảng ngày hợp lệ, tối đa 3660 ngày",
   ],
   ["No habits in this period", "Không có thói quen trong khoảng này"],
   [

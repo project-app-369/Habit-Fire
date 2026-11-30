@@ -115,9 +115,17 @@ describe("habit library history and notes", () => {
   it("rejects invalid, reversed and unbounded history ranges", async () => {
     const { user } = await newUser();
     await expect(getHabitHistory(db, user.id, undefined, "bad", T0)).rejects.toMatchObject({ code: "bad_request" });
-    for (const [from, to] of [["2026-02-30", "2026-03-02"], ["2026-11-29", "2026-11-28"], ["2025-01-01", "2026-11-29"], ["bad", "2026-11-29"]]) {
+    for (const [from, to] of [["2026-02-30", "2026-03-02"], ["2026-11-29", "2026-11-28"], ["2010-01-01", "2026-11-29"], ["bad", "2026-11-29"]]) {
       await expect(getHabitHistory(db, user.id, from, to, T0)).rejects.toMatchObject({ code: "bad_request" });
     }
+  });
+
+  it("returns account-scoped habit history across multiple years", async () => {
+    const { user } = await newUser();
+    const history = await getHabitHistory(db, user.id, "2024-01-01", "2026-12-31", T0);
+    expect(history.from).toBe("2024-01-01");
+    expect(history.to).toBe("2026-12-31");
+    expect(history.completions).toEqual([]);
   });
 
   it("persists Vietnamese notes and compact flat icon colors through create and update", async () => {

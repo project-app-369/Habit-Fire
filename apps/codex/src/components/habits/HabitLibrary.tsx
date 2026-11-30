@@ -188,7 +188,7 @@ export function HabitLibrary({
     /^\d{4}-\d{2}-\d{2}$/.test(range.from) &&
     /^\d{4}-\d{2}-\d{2}$/.test(range.to) &&
     range.from <= range.to &&
-    diffDays(range.from, range.to) <= 365;
+    diffDays(range.from, range.to) < 3660;
   const rangeFrom = valid ? range.from : "";
   const rangeTo = valid ? range.to : "";
   const activeRange = useRef({ from: rangeFrom, to: rangeTo });
@@ -705,7 +705,7 @@ export function HabitLibrary({
       </div>
       {!valid && anchor && (
         <p className="meta" role="alert">
-          {t("Choose a valid period of up to 366 days")}
+          {t("Choose a valid period of up to 3660 days")}
         </p>
       )}
       {error && (

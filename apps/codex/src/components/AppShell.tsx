@@ -396,6 +396,7 @@ export function AppShell({
               href={href}
               data-active={active}
               aria-current={active ? "page" : undefined}
+              aria-label={tx(label)}
               onClick={active ? undefined : tapFeedback}
               className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${active ? "text-accent" : "text-zinc-500"}`}
             >
@@ -403,7 +404,9 @@ export function AppShell({
                 className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`}
                 strokeWidth={active ? 2.4 : 2}
               />
-              {<LocaleText text={label} />}
+              <span className="bottom-nav-label">
+                <LocaleText text={label} />
+              </span>
             </Link>
           );
         })}

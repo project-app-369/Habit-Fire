@@ -30,7 +30,11 @@ try {
       $appRoot = Join-Path $version.Root 'apps/codex'
       $out = Join-Path $projectRoot ".build/$($version.Name)-pair.stdout.log"
       $err = Join-Path $projectRoot ".build/$($version.Name)-pair.stderr.log"
-      $process = Start-Process -FilePath (Get-Command node).Source -ArgumentList @(('"{0}"' -f $nextCli),'dev','--port',$version.Port) -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+      $previousBuildDir = $env:NEXT_BUILD_DIR
+      try {
+        $env:NEXT_BUILD_DIR = '.next-local'
+        $process = Start-Process -FilePath (Get-Command node).Source -ArgumentList @(('"{0}"' -f $nextCli),'dev','--port',$version.Port) -WorkingDirectory $appRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+      } finally { $env:NEXT_BUILD_DIR = $previousBuildDir }
       Write-Output "$($version.Name): started PID $($process.Id)"
     }
     Write-Output "$($version.Name): http://localhost:$($version.Port)"

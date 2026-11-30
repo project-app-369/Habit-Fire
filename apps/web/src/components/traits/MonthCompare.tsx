@@ -6,6 +6,7 @@ import { TraitIcon } from "../art/TraitIcon";
 import { COMPARE_STYLES } from "./TraitRadar";
 import { TrendBadge } from "./TrendBadge";
 import { useI18n } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 /** How many months can be on the radar at once: the one in focus plus up to three to compare. */
 export const MAX_COMPARE_MONTHS = 4;
@@ -135,8 +136,8 @@ export function TraitDeltas({ title, values }: { title: string; values: Record<s
       <h3 className="meta">{title}</h3>
       <ul className="grid grid-cols-1 gap-x-4 gap-y-1 @md:grid-cols-2">
         {rows.map(({ t, a, b, trend }) => (
-          <li key={t.key} className="flex min-w-0 items-center gap-1.5 text-xs" style={{ "--trait": t.color } as CSSProperties}>
-            <TraitIcon trait={t.key} size={14} color={t.color} />
+          <li key={t.key} className="flex min-w-0 items-center gap-1.5 text-xs" style={{ "--trait": traitColor(t.key) } as CSSProperties}>
+            <TraitIcon trait={t.key} size={14} />
             <span className="min-w-0 flex-1 truncate text-zinc-300">{traitShort(m, t.key)}</span>
             <span className="shrink-0 tabular-nums text-zinc-500">
               {b}

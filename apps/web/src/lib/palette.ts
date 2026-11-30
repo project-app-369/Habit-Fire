@@ -36,8 +36,12 @@ export const RHYTHM_COLOR: Record<string, string> = {
   complete: HEAT[4],
 };
 
-export function traitColor(key: string): string {
-  return getTrait(key)?.color ?? C.muted;
+/**
+ * A trait's colour for the current theme, as a CSS variable (globals.css --t-<key>), so it flips
+ * with light / dark without a re-render. Use it in style props, not SVG presentation attributes.
+ */
+export function traitColor(key: string | null | undefined): string {
+  return key && getTrait(key) ? `var(--t-${key})` : "var(--t-neutral)";
 }
 
 

@@ -7,6 +7,7 @@ import { AppShell, ShellAction } from "@/components/AppShell";
 import { HabitDot } from "@/components/TodayHub";
 import { MoodFace } from "@/components/lite/Mood";
 import { Sheet } from "@/components/Sheet";
+import { TraitPicker } from "@/components/traits/TraitPicker";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
@@ -325,7 +326,7 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
               {compact && h.icon && <span className="mr-1 sm:hidden">{h.icon}</span>}
               {h.title}
             </span>
-            <span className="flex items-center gap-1 text-xs font-semibold tabular-nums" style={{ color: h.currentHabitStreak > 0 ? color : "var(--color-zinc-500)" }}>
+            <span className="flex items-center gap-1 text-xs font-semibold tabular-nums" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }}>
               <Flame className="h-3 w-3" strokeWidth={2.6} />
               {h.currentHabitStreak}
             </span>
@@ -334,20 +335,20 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
         <CheckButton item={item} busy={busy} onCheck={onCheck} color={color} />
       </div>
 
-      <DotMap period={period} range={range} today={today} color={color} kindOf={kindOf} picked={picked} onPick={setPicked} />
+      <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
       <div className="flex min-h-5 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
         {picked ? (
           <span className="truncate font-medium text-zinc-400">
             <span className="capitalize">{fmt.weekdayDate(picked)}</span> ·{" "}
-            <span style={pickedKind === "done" ? { color } : undefined}>
+            <span style={pickedKind === "done" ? { color: "var(--hc-ink)" } : undefined}>
               {pickedKind === "done" ? m.lite.dayDone : pickedKind === "missed" ? m.lite.dayMissed : m.lite.dayOff}
             </span>
           </span>
         ) : (
           <span className="text-zinc-500">{pct}%</span>
         )}
-        <span className="flex shrink-0 items-center gap-1" style={{ color }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
+        <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
           <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
           {n}
         </span>
@@ -367,10 +368,10 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
         <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-zinc-100 sm:text-sm">{h.title}</span>
       </button>
       <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500">
-        <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: h.currentHabitStreak > 0 ? color : undefined }} />
+        <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : undefined }} />
         {h.currentHabitStreak}
       </span>
-      <span className="w-9 text-right font-display text-sm font-bold tabular-nums" style={{ color }} title={m.lite.daysDone(n)}>
+      <span className="w-9 text-right font-display text-sm font-bold tabular-nums" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)}>
         {n}
       </span>
       <span className="flex w-9 justify-end">
@@ -682,6 +683,8 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
             </button>
           ))}
         </div>
+
+        <TraitPicker value={form.traits} onChange={(traits) => setForm({ ...form, traits })} hint={false} />
 
         <div className="seg" style={{ "--seg-cols": 7, "--seg-cols-wide": 7 } as CSSProperties} role="group" aria-label={m.habits.days} data-no-swipe>
           {WEEKDAYS.map((d) => {

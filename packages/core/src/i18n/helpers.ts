@@ -96,6 +96,7 @@ export function goalLabel(m: Messages, g: { goalKind: string; goalTrait: string 
   const trait = g.goalTrait ? traitShort(m, g.goalTrait) : m.loop.goal.trait;
   if (g.goalKind === "trait_level") return m.loop.goal.trait_level(trait, g.goalTarget);
   if (g.goalKind === "trait_tier") return m.loop.goal.trait_tier(trait, g.goalTarget);
+  if (g.goalKind === "criteria") return m.chapterPlan.goalCriteria(g.goalTarget);
   return m.loop.goal.completions(g.goalTarget);
 }
 
@@ -120,4 +121,16 @@ export function taskGroupLabel(m: Messages, fmt: Formatters, key: string, today:
   if (key === "0-overdue") return m.relativeDay.overdue;
   if (key === "9-none") return m.relativeDay.noDate;
   return relativeDay(m, fmt, key.slice(2), today);
+}
+
+/** A chapter criterion in words, with its target ("Check in on 5 days"); a free one shows the user's own text. */
+export function criterionText(m: Messages, c: { kind: string; target: number; label?: string }): string {
+  if (c.kind === "free") return c.label || m.chapterPlan.criteria.free();
+  const fn = (m.chapterPlan.criteria as Record<string, (n: number) => string>)[c.kind];
+  return fn ? fn(c.target) : c.kind;
+}
+
+/** Name of a prefilled chapter, or null for one the user wrote. */
+export function templateTitle(m: Messages, key: string | null | undefined): string | null {
+  return key ? ((m.chapterPlan.templates as Record<string, { title: string }>)[key]?.title ?? null) : null;
 }

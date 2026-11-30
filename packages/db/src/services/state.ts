@@ -16,7 +16,7 @@ import { ensureDayReady, habitsDueOn, type ProfileRow } from "./day.js";
 import { activeQuests } from "./quests.js";
 import { loadTraitActivity, loadTraitRows, playerStats, traitStatuses } from "./progression.js";
 import { toPublicUser } from "./auth.js";
-import { loopSummary } from "./journey.js";
+import { loopSummary, recordOpen } from "./journey.js";
 import { nextSmallStep, isTraitKey } from "@habit-fire/core";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
@@ -54,7 +54,9 @@ async function traitSnapshot(db: Db, userId: string, today: string) {
 
 /** Everything the Today screen needs in one call. */
 export async function getTodayState(db: Db, userId: string, now = new Date()) {
-  const { user, profile, today, counts } = await ensureDayReady(db, userId, now);
+  const ready = await ensureDayReady(db, userId, now);
+  const { user, today, counts } = ready;
+  const profile = await recordOpen(db, ready.profile, today);
 
   const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits, loop] = await Promise.all([
     db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt)] }),

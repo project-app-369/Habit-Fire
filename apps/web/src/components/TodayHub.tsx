@@ -6,6 +6,7 @@ import { Check, Flame, Play, Plus, Smile, Timer } from "lucide-react";
 import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
 import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
+import { ReasonCard } from "./chapters/ReasonCard";
 import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
@@ -165,6 +166,7 @@ export function TodayHub() {
         </div>
       </section>
 
+      {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
       <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
 
       <section className="card flex flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>

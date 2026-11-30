@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { effortLabel, getTrait, goalLabel, type LoopStage } from "@habit-fire/core";
+import { effortLabel, getTrait, goalLabel, templateTitle, type LoopStage } from "@habit-fire/core";
 import { ArrowUpRight, CalendarClock, ChevronsUp, Quote } from "lucide-react";
 import { ItemIcon } from "../ui/IconPicker";
 import { TraitChips } from "../traits/TraitPicker";
@@ -68,7 +68,7 @@ export function LoopCard({
         {comeback && <Comeback loop={loop} queue={queue} busy={busy} onComplete={onComplete} onChanged={onChanged} />}
         {stage === "achievement" && loop.chapter && (
           <Prompt
-            title={m.loopCard.goalReached(loop.chapter.title)}
+            title={m.loopCard.goalReached((templateTitle(m, loop.chapter.templateKey) ?? loop.chapter.title))}
             action={
               <Link href="/journey" className="btn btn-primary px-3 py-1.5 text-xs">
                 {m.loopCard.reviewCelebrate}
@@ -83,7 +83,7 @@ export function LoopCard({
             {loop.chapter && (
               <Link href="/journey" className="group flex flex-col gap-1.5">
                 <span className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="truncate font-medium text-zinc-200 group-hover:text-accent">{loop.chapter.title}</span>
+                  <span className="truncate font-medium text-zinc-200 group-hover:text-accent">{(templateTitle(m, loop.chapter.templateKey) ?? loop.chapter.title)}</span>
                   <span className="shrink-0 tabular-nums text-zinc-500">
                     {loop.chapter.progress.value}/{loop.chapter.progress.target}
                   </span>

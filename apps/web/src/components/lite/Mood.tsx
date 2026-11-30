@@ -49,8 +49,11 @@ export function MoodCheckIn({
   current,
   onPick,
   onClose,
+  quote,
 }: {
   open: boolean;
+  /** Today's line from the motivation pool; falls back to the original motto. */
+  quote?: string;
   current: number | null;
   onPick: (mood: number) => void;
   onClose: () => void;
@@ -99,7 +102,7 @@ export function MoodCheckIn({
           <p className="font-display text-xl font-bold leading-snug text-zinc-50 sm:text-2xl">{m.lite.moodTitle}</p>
         </div>
       </div>
-      <p className="motto px-8 text-center">{m.lite.motto}</p>
+      <p className="motto px-8 text-center">{quote ?? m.lite.motto}</p>
       <button type="button" className="mood-close" onClick={onClose} aria-label={m.common.close}>
         <X className="h-6 w-6" strokeWidth={2.4} />
       </button>

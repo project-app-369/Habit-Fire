@@ -231,7 +231,12 @@ const chapterFields = {
   title: z.string().trim().min(1).max(120),
   identity: z.string().trim().max(240).default(""),
   why: z.string().trim().max(400).default(""),
-  focusTraits: z.array(traitKeySchema).min(1).max(3).transform((list) => Array.from(new Set(list))),
+  /** Empty = every check-in counts toward a completions goal (the focus edition never asks for traits). */
+  focusTraits: z
+    .array(traitKeySchema)
+    .max(3)
+    .default([])
+    .transform((list) => Array.from(new Set(list))),
   goalKind: chapterGoalKindSchema,
   goalTrait: traitKeySchema.nullable().default(null),
   goalTarget: z.number().int().min(1).max(1000),

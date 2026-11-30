@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, CheckCircle2, Flame, LogOut, Repeat, Settings, Trophy } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Flame, Repeat, Settings, Trophy } from "lucide-react";
 import { AppShell, initials } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
@@ -22,11 +22,6 @@ export default function ProfilePage() {
       .then(setData)
       .catch((e) => toast("error", e.message));
   }, [toast]);
-
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.href = "/login";
-  }
 
   const settings = (
     <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
@@ -66,10 +61,6 @@ export default function ProfilePage() {
         <Metric icon={<CheckCircle2 className="h-5 w-5" />} color="#3d9bff" label={m.profile.metrics.tasksCompleted} value={stats.totalTasksCompleted} />
         <Metric icon={<CalendarCheck className="h-5 w-5" />} color="#a86bff" label={m.profile.metrics.completeDays} value={stats.completeDays} />
       </section>
-
-      <button type="button" className="btn btn-ghost self-start" onClick={logout}>
-        <LogOut className="h-4 w-4" /> {m.profile.signOut}
-      </button>
     </AppShell>
   );
 }

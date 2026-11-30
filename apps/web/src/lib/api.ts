@@ -70,8 +70,9 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   });
   const data = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string } };
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-      window.location.href = "/login";
+    if (res.status === 401 && typeof window !== "undefined") {
+      // Expired or unknown session: pick up a fresh demo session and come back here.
+      window.location.href = `/api/auth/demo?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     }
     throw new ApiError(res.status, data.error?.code ?? "error", data.error?.message ?? res.statusText);
   }

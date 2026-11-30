@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { createDbClient, type Db } from "../client.js";
 import { runMigrations } from "../migrate.js";
-import { getUserForToken, loginUser, registerUser } from "./auth.js";
+import { getUserForToken, loginUser, registerUser, startDemoSession } from "./auth.js";
 import { createHabit, createTask, updateHabit } from "./crud.js";
 import { recordCompletion, recordHabitProgress, undoCompletion } from "./completions.js";
 import { getProfile, getTodayState } from "./state.js";
@@ -71,6 +71,15 @@ describe("auth", () => {
     await expect(
       registerUser(db, { email, password: "another-pass", displayName: "Dup" }),
     ).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("hands every visitor a session on the one demo account, creating it once", async () => {
+    const a = await startDemoSession(db);
+    const b = await startDemoSession(db);
+    expect(a.user.email).toBe("demo@habitfire.dev");
+    expect(b.user.id).toBe(a.user.id);
+    expect(b.token).not.toBe(a.token);
+    expect((await getUserForToken(db, b.token))?.id).toBe(a.user.id);
   });
 });
 

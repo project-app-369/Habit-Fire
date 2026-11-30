@@ -106,6 +106,19 @@ export async function loginUser(db: Db, input: LoginInput, now = new Date()) {
   return { user: toPublicUser(user), ...session };
 }
 
+export const DEMO_EMAIL = "demo@habitfire.dev";
+
+/**
+ * Focus edition has no sign-in screen: every visitor gets a session on the shared demo account,
+ * which is created (empty) the first time if `pnpm db:seed` has not run.
+ */
+export async function startDemoSession(db: Db, now = new Date()) {
+  const user = await db.query.users.findFirst({ where: eq(users.email, DEMO_EMAIL) });
+  if (!user) return registerUser(db, { email: DEMO_EMAIL, password: "habitfire", displayName: "Demo", timezone: "Asia/Saigon" }, now);
+  const session = await createSession(db, user.id, now);
+  return { user: toPublicUser(user), ...session };
+}
+
 export async function getUserForToken(db: Db, token: string | undefined | null, now = new Date()) {
   if (!token) return null;
   const rows = await db

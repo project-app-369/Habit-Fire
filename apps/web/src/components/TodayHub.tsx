@@ -16,6 +16,7 @@ import { useToast } from "./Toasts";
 import { useCelebrate } from "./celebrate/CelebrationProvider";
 import { celebrationsFromResult, celebrationsFromStateChange, quietNotes } from "./celebrate/fromResult";
 import { LevelUpCards, LoopCard } from "./loop/LoopCard";
+import { ReasonCard } from "./chapters/ReasonCard";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
@@ -231,6 +232,7 @@ export function TodayHub() {
                 </div>
               </div>
             </section>
+          {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
           <LoopCard loop={state.loop} queue={state.queue} busy={busyId !== null} onComplete={toggle} onChanged={load} />
           <LevelUpCards items={state.loop.accelerations} onChanged={load} />
         </div>

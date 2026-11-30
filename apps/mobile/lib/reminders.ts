@@ -50,3 +50,26 @@ export async function syncTaskReminder(task: { id: string; title: string; remind
     },
   });
 }
+
+const REASON_PREFIX = "habitfire-reason-";
+
+/**
+ * "Your reason": reschedules local alerts 2, 4 and 7 days from now with the
+ * user's own "why". Each app open pushes them out again, so they only fire
+ * after days away. Never asks for permission: uses it only if already granted.
+ */
+export async function syncReasonReminders(why: string | null | undefined) {
+  for (const d of [2, 4, 7]) await Notifications.cancelScheduledNotificationAsync(`${REASON_PREFIX}${d}`).catch(() => {});
+  const { status } = await Notifications.getPermissionsAsync();
+  if (status !== "granted") return;
+  const t = activeMessages().chapterPlan.reason;
+  for (const d of [2, 4, 7]) {
+    const at = new Date(Date.now() + d * 86_400_000);
+    at.setHours(19, 0, 0, 0);
+    await Notifications.scheduleNotificationAsync({
+      identifier: `${REASON_PREFIX}${d}`,
+      content: { title: t.notifyTitle, body: t.notifyBody((why ?? "").trim()) },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+    });
+  }
+}

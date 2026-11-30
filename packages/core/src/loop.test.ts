@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accelerationSuggestion, chapterProgress, currentStage, isComeback, nextSmallStep, slipState, type StageInput } from "./loop.js";
+import { accelerationSuggestion, chapterProgress, chapterRhythm, currentStage, nextMilestone, isComeback, nextSmallStep, slipState, type StageInput } from "./loop.js";
 
 describe("chapterProgress", () => {
   it("counts completions from the baseline", () => {
@@ -56,15 +56,35 @@ describe("nextSmallStep", () => {
 });
 
 describe("currentStage", () => {
-  const s: StageInput = { hasChapter: true, inspirationCount: 2, slipped: false, goalMet: false, hasAcceleration: false, currentStreak: 3, completedToday: 0, remainingToday: 4 };
-  it("follows the loop order", () => {
-    expect(currentStage({ ...s, hasChapter: false, inspirationCount: 0 })).toBe("inspiration");
-    expect(currentStage({ ...s, hasChapter: false })).toBe("aspiration");
-    expect(currentStage({ ...s, goalMet: true })).toBe("achievement");
-    expect(currentStage({ ...s, slipped: true })).toBe("resilience");
+  const s: StageInput = { hasChapter: true, inspirationCount: 2, chapterActiveDays: 0, chapterReturns: 0, goalMet: false };
+  it("follows the seven-stage order", () => {
+    expect(currentStage({ ...s, hasChapter: false, inspirationCount: 0 })).toBe("aspiration");
+    expect(currentStage({ ...s, hasChapter: false, goalMet: true })).toBe("aspiration");
+    expect(currentStage({ ...s, inspirationCount: 0 })).toBe("inspiration");
     expect(currentStage(s)).toBe("motivation");
-    expect(currentStage({ ...s, completedToday: 1 })).toBe("discipline");
-    expect(currentStage({ ...s, completedToday: 4, remainingToday: 0, hasAcceleration: true })).toBe("acceleration");
-    expect(currentStage({ ...s, completedToday: 4, remainingToday: 0, currentStreak: 9 })).toBe("persistence");
+    expect(currentStage({ ...s, chapterActiveDays: 6 })).toBe("motivation");
+    expect(currentStage({ ...s, chapterActiveDays: 7 })).toBe("discipline");
+    expect(currentStage({ ...s, chapterActiveDays: 21 })).toBe("persistence");
+    expect(currentStage({ ...s, chapterActiveDays: 21, chapterReturns: 1 })).toBe("resilience");
+    expect(currentStage({ ...s, chapterActiveDays: 42 })).toBe("resilience");
+    expect(currentStage({ ...s, chapterActiveDays: 3, goalMet: true })).toBe("achievement");
+  });
+  it("never moves back because of a slip: only counts that grow decide it", () => {
+    // A comeback before Persistence does not skip ahead; it waits for the days.
+    expect(currentStage({ ...s, chapterActiveDays: 10, chapterReturns: 2 })).toBe("discipline");
+  });
+  it("names the next milestone", () => {
+    expect(nextMilestone({ ...s, hasChapter: false })).toMatchObject({ stage: "inspiration", kind: "chapter" });
+    expect(nextMilestone({ ...s, chapterActiveDays: 4 })).toMatchObject({ stage: "discipline", value: 4, target: 7 });
+    expect(nextMilestone({ ...s, chapterActiveDays: 25 })).toMatchObject({ stage: "resilience", kind: "comeback_or_days", target: 42 });
+    expect(nextMilestone({ ...s, chapterActiveDays: 25, chapterReturns: 1 }, { value: 30, target: 60 })).toMatchObject({ stage: "achievement", value: 30, target: 60 });
+    expect(nextMilestone({ ...s, goalMet: true })).toBeNull();
+  });
+});
+
+describe("chapterRhythm", () => {
+  it("counts active days and returns after a gap", () => {
+    expect(chapterRhythm([])).toEqual({ activeDays: 0, returns: 0 });
+    expect(chapterRhythm(["2026-01-01", "2026-01-02", "2026-01-04", "2026-01-08"])).toEqual({ activeDays: 4, returns: 1 });
   });
 });

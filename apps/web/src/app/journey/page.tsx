@@ -1,18 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { stageName, type LoopStage } from "@habit-fire/core";
+import { Check, Plus, Quote, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { TimerRing } from "@/components/focus/FocusDock";
+import { LoopRing } from "@/components/loop/LoopRing";
+import { KeepSpark, liteMilestone } from "@/components/lite/JourneyLoop";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { api, type ChapterData, type JourneyData } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { useDailyQuote } from "@/lib/quote";
 
 /**
- * Journey, focus edition: only the core of the growth loop. One chapter at a time (a name, a
- * number of check-ins, an optional deadline) shown as one ring, what has added up so far, and the
- * chapters behind you. No stages, traits, rewards or reviews.
+ * Journey, focus edition: the growth loop's seven stages (forward only, one lap per chapter), the
+ * one chapter you are in (a name, a number of check-ins, an optional deadline), what has added up
+ * so far, and the chapters behind you. No traits, rewards or reviews.
  */
 export default function JourneyPage() {
   const [data, setData] = useState<JourneyData | null>(null);
@@ -29,6 +33,8 @@ export default function JourneyPage() {
 
   useEffect(() => {
     void load();
+    // Today's "New chapter" button lands here with ?new=1.
+    if (new URLSearchParams(window.location.search).has("new")) setCreating(true);
   }, [load]);
 
   if (!data) {
@@ -43,19 +49,22 @@ export default function JourneyPage() {
   return (
     <AppShell>
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        {data.chapter ? (
-          <Chapter chapter={data.chapter} onChanged={load} />
-        ) : creating ? (
-          <NewChapter
-            onCancel={() => setCreating(false)}
-            onCreated={() => {
-              setCreating(false);
-              void load();
-            }}
-          />
-        ) : (
-          <Empty onStart={() => setCreating(true)} />
-        )}
+        <div className="flex min-w-0 flex-col gap-4">
+          <Loop data={data} onChanged={load} />
+          {data.chapter ? (
+            <Chapter chapter={data.chapter} onChanged={load} />
+          ) : creating ? (
+            <NewChapter
+              onCancel={() => setCreating(false)}
+              onCreated={() => {
+                setCreating(false);
+                void load();
+              }}
+            />
+          ) : (
+            <Empty onStart={() => setCreating(true)} />
+          )}
+        </div>
         <div className="flex min-w-0 flex-col gap-4">
           <AddedUp data={data} />
           {data.pastChapters.length > 0 && <Past chapters={data.pastChapters} />}
@@ -103,26 +112,65 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
   }
 
   return (
-    <section className="card flex flex-col items-center gap-4 px-4 py-6 text-center">
-      <span className="text-xs font-semibold uppercase tracking-wider text-accent">
-        {j.day(ch.daysIn)}
-        {ch.daysLeft != null && <span className="text-zinc-500"> · {ch.daysLeft >= 0 ? j.left(ch.daysLeft) : j.over(-ch.daysLeft)}</span>}
-      </span>
-      <h2 className="font-display text-2xl font-bold leading-snug text-zinc-50">{ch.title}</h2>
-      <TimerRing size={200} stroke={12} progress={ch.progress.ratio} phase="focus">
-        <span className="font-display text-5xl font-bold tabular-nums text-zinc-50">{pct}%</span>
-        <span className="mt-1 text-sm font-medium tabular-nums text-zinc-500">
+    <section className="card flex items-center gap-4 p-4">
+      <TimerRing size={96} stroke={8} progress={ch.progress.ratio} phase="focus">
+        <span className="font-display text-xl font-bold tabular-nums text-zinc-50">{pct}%</span>
+      </TimerRing>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+          {j.chapter} · {j.day(ch.daysIn)}
+          {ch.daysLeft != null && <span className="text-zinc-500"> · {ch.daysLeft >= 0 ? j.left(ch.daysLeft) : j.over(-ch.daysLeft)}</span>}
+        </span>
+        <h2 className="truncate font-display text-lg font-bold leading-snug text-zinc-50">{ch.title}</h2>
+        <span className="text-sm font-medium tabular-nums text-zinc-500">
           {ch.progress.value}/{ch.progress.target}
         </span>
-      </TimerRing>
-      {ch.progress.met ? (
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={finish}>
-          <Check className="h-4 w-4" /> {j.finish}
-        </button>
-      ) : (
-        <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={close} onBlur={() => setConfirmClose(false)}>
-          {confirmClose ? j.confirmClose : j.closeEarly}
-        </button>
+        {ch.progress.met ? (
+          <button type="button" className="btn btn-primary mt-1 self-start px-3 py-1.5 text-xs" disabled={busy} onClick={finish}>
+            <Check className="h-4 w-4" /> {j.finish}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ghost mt-1 self-start px-2.5 py-1 text-xs" disabled={busy} onClick={close} onBlur={() => setConfirmClose(false)}>
+            {confirmClose ? j.confirmClose : j.closeEarly}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The loop: seven stages round a ring, the current one named in the middle. Tap a stage to read
+ * what it means. Below it, what unlocks the next stage, and the chapter's spark.
+ */
+function Loop({ data, onChanged }: { data: JourneyData; onChanged: () => void }) {
+  const { m } = useI18n();
+  const j = m.lite.journey;
+  const quote = useDailyQuote(data.today);
+  const stage = data.stage as LoopStage;
+  const [selected, setSelected] = useState<LoopStage | null>(null);
+  const shown = selected ?? stage;
+  const next = data.comebackNow ? j.missed : liteMilestone(m, data.milestone);
+  const spark = data.inspirations[0];
+  return (
+    <section className="card flex flex-col gap-3 px-4 pb-4 pt-2">
+      <LoopRing stage={stage} missed={data.comebackNow} size={260} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
+      <div className="-mt-2 text-center">
+        {shown !== stage && <p className="text-sm font-semibold text-zinc-100">{stageName(m, shown)}</p>}
+        <p className="mt-0.5 text-sm text-zinc-500">{j.stageHint[shown]}</p>
+        {shown === stage && next && <p className={`mt-2 text-xs font-medium ${data.comebackNow ? "text-accent" : "text-zinc-300"}`}>{next}</p>}
+      </div>
+      {stage === "inspiration" && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <p className="motto">{quote}</p>
+          <KeepSpark quote={quote} onSaved={onChanged} own />
+        </div>
+      )}
+      {spark && stage !== "inspiration" && (
+        <p className="flex gap-2 border-t border-line pt-3 text-xs text-zinc-400" title={j.spark}>
+          <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+          <span>{spark.text}</span>
+        </p>
       )}
     </section>
   );
@@ -131,10 +179,7 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
 function Empty({ onStart }: { onStart: () => void }) {
   const { m } = useI18n();
   return (
-    <section className="card flex flex-col items-center gap-3 px-4 py-8 text-center">
-      <TimerRing size={120} stroke={8} progress={0} phase="focus">
-        <Plus className="h-8 w-8 text-accent" />
-      </TimerRing>
+    <section className="card flex flex-col items-center gap-3 px-4 py-5 text-center">
       <p className="text-sm text-zinc-500">{m.lite.journey.empty}</p>
       <button type="button" className="btn btn-primary" onClick={onStart}>
         <Plus className="h-4 w-4" /> {m.lite.journey.newChapter}

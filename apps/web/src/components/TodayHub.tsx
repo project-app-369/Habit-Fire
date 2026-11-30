@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import { Check, Flame, Play, Plus, Smile, Timer } from "lucide-react";
+import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
+import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
 import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
@@ -15,7 +17,8 @@ import { useDailyQuote } from "@/lib/quote";
 
 /**
  * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
- * tasks, and a one-tap mood check-in. Few words; icons, numbers and colour do the talking.
+ * tasks, where you are on the Journey, and a one-tap mood check-in. Few words; icons, numbers
+ * and colour do the talking.
  */
 export function TodayHub() {
   const [state, setState] = useState<TodayState | null>(null);
@@ -26,14 +29,20 @@ export function TodayHub() {
   const toast = useToast();
   const { m, fmt } = useI18n();
   const quote = useDailyQuote(state?.today);
+  const lastStage = useRef<LoopStage | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setState(await api<TodayState>("/api/state"));
+      const next = await api<TodayState>("/api/state");
+      // A check-in that moves the Journey to its next stage gets a short note.
+      const stage = next.loop.stage as LoopStage;
+      if (lastStage.current && stageIndex(stage) > stageIndex(lastStage.current)) toast("achievement", m.lite.journey.reached(stageName(m, stage)));
+      lastStage.current = stage;
+      setState(next);
     } catch (err) {
       toast("error", (err as Error).message);
     }
-  }, [toast]);
+  }, [toast, m]);
 
   useEffect(() => {
     void load();
@@ -155,6 +164,8 @@ export function TodayHub() {
           </Link>
         </div>
       </section>
+
+      <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
 
       <section className="card flex flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
         {tasks.map((item) => (

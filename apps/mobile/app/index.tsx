@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { useFocus } from "../lib/focus";
 import { LOOP_STAGES, badgeText, effortLabel, getTrait, questTitle, rhythmLabel, stageName, tierName, traitShort, type QuestMetric } from "@habit-fire/core";
 import { useT } from "../lib/i18n";
+import { syncReasonReminders } from "../lib/reminders";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 
@@ -20,7 +21,9 @@ export default function TodayScreen() {
 
   const load = useCallback(async () => {
     try {
-      setState(await api<TodayState>("/api/state"));
+      const next = await api<TodayState>("/api/state");
+      setState(next);
+      void syncReasonReminders(next.loop.chapter?.why || next.loop.reason?.why).catch(() => {});
     } catch (err) {
       Alert.alert(m.mobile.couldNotLoad, (err as Error).message);
     }
@@ -160,6 +163,7 @@ export default function TodayScreen() {
           </View>
         </View>
 
+        {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
         <LoopCard state={state} busy={busy !== null} onComplete={toggle} onChanged={load} />
 
         {training.length > 0 && (
@@ -319,6 +323,35 @@ function Row({
 }
 
 /** The growth loop: current stage, and the one thing it asks for (comeback, next small step, or a prompt). */
+/** After days away: the user's own answers, shown gently until tapped away. */
+function ReasonCard({ reason }: { reason: NonNullable<TodayState["loop"]["reason"]> }) {
+  const m = useT();
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+  const intro = m.chapterPlan.reason.intro[reason.level] ?? m.chapterPlan.reason.intro[1]!;
+  const lines = (["why", "identity", "want"] as const).filter((q) => reason[q].trim());
+  return (
+    <View style={[styles.card, { gap: 8 }]}>
+      <Text style={styles.bold}>{m.chapterPlan.reason.title}</Text>
+      <Text style={styles.muted}>{intro(reason.daysAway)}</Text>
+      {lines.map((q) => (
+        <View key={q}>
+          <Text style={styles.muted}>{m.chapterPlan.questions[q]}</Text>
+          <Text style={styles.bold}>“{reason[q]}”</Text>
+        </View>
+      ))}
+      <Pressable
+        onPress={() => {
+          setHidden(true);
+          void api("/api/journey/reason", { method: "POST", body: {} }).catch(() => {});
+        }}
+      >
+        <Text style={[styles.bold, { color: colors.accent }]}>{m.chapterPlan.reason.ok}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function LoopCard({
   state,
   busy,

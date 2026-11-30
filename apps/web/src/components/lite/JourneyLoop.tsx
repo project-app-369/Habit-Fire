@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { LOOP_STAGES, stageName, type LoopStage, type Messages, type StageMilestone } from "@habit-fire/core";
+import { LOOP_STAGES, stageName, templateTitle, type LoopStage, type Messages, type StageMilestone } from "@habit-fire/core";
 import { Bookmark, ChevronRight, Plus } from "lucide-react";
 import { useToast } from "../Toasts";
 import { api, type LoopData } from "@/lib/api";
@@ -140,7 +140,7 @@ export function TodayJourney({ loop, quote, onChanged }: { loop: LoopData; quote
       {ch && stage !== "aspiration" && stage !== "achievement" && (
         <Link href="/journey" className="group flex flex-col gap-1.5">
           <span className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="truncate font-medium text-zinc-300 group-hover:text-accent">{ch.title}</span>
+            <span className="truncate font-medium text-zinc-300 group-hover:text-accent">{templateTitle(m, ch.templateKey) ?? ch.title}</span>
             <span className="shrink-0 font-semibold tabular-nums text-zinc-400">
               {ch.progress.value}/{ch.progress.target}
             </span>

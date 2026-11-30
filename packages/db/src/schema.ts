@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
+import type { ChapterCriterion, QuestMetric, Subtask, TraitXp } from "@habit-fire/core";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -60,6 +60,10 @@ export const playerProfiles = pgTable("player_profiles", {
   comebacks: integer("comebacks").notNull().default(0),
   /** Logical date of the latest comeback, so the celebration shows once. */
   lastComebackOn: date("last_comeback_on"),
+  /** Last logical day the app was opened (Today loaded). */
+  lastOpenOn: date("last_open_on"),
+  /** Days away before the latest open, while the "your reason" card waits to be read (0 = none). */
+  reasonAwayDays: integer("reason_away_days").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -356,6 +360,18 @@ export const chapters = pgTable(
     identity: text("identity").notNull().default(""),
     /** Why this matters, shown again on hard days. */
     why: text("why").notNull().default(""),
+    /** Setup answers: who I am now, what I want (identity and why above complete the four). */
+    selfNow: text("self_now").notNull().default(""),
+    want: text("want").notNull().default(""),
+    /** Chapter number in the user's journey (1, 2, …); templates cover 1-5. */
+    number: integer("number").notNull().default(1),
+    /** Prefilled chapter this one started from; null = written by the user. */
+    templateKey: text("template_key"),
+    lengthDays: integer("length_days"),
+    /** Measurable criteria for goalKind "criteria" (ChapterCriterion[]). */
+    criteria: jsonb("criteria").$type<ChapterCriterion[]>().notNull().default([]),
+    /** A look back written during the chapter (a "reflection" criterion). */
+    reflection: text("reflection").notNull().default(""),
     focusTraits: text("focus_traits").array().notNull().default(sql`'{}'::text[]`),
     goalKind: text("goal_kind").notNull(), // ChapterGoalKind
     goalTrait: text("goal_trait"),

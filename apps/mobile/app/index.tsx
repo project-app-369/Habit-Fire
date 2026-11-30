@@ -367,7 +367,7 @@ function LoopCard({
         <Text style={styles.bold}>{stageName(m, loop.stage)}</Text>
       </View>
 
-      {loop.stage === "resilience" ? (
+      {loop.comebackNow && loop.stage !== "aspiration" && loop.stage !== "inspiration" && loop.stage !== "achievement" ? (
         <View style={{ marginTop: 12, gap: 8 }}>
           <Text style={styles.bold}>{loop.slip.reason === "streak_lost" ? m.loopCard.streakPaused : m.loopCard.daysAway(loop.slip.daysAway)}</Text>
           <Text style={styles.muted}>{m.mobile.resilienceBody}</Text>

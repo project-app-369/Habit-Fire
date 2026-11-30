@@ -3,6 +3,8 @@
  * (see `Messages`). Values are plain strings, or functions when a value needs numbers or names.
  */
 
+import { chapterPlanEn } from "./chapterPlan.en.js";
+
 const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const en = {
@@ -1093,6 +1095,8 @@ export const en = {
   },
 
   /** Errors the server writes in English, keyed by that English text. Missing keys show as written. */
+  chapterPlan: chapterPlanEn,
+
   serverErrors: {} as Record<string, string>,
   /** Server errors that carry numbers: a pattern on the English text and the replacement. */
   serverErrorPatterns: [] as [RegExp, (...groups: string[]) => string][],

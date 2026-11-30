@@ -1,4 +1,5 @@
 import type { Messages } from "./en.js";
+import { chapterPlanVi } from "./chapterPlan.vi.js";
 
 /** Giao diện tiếng Việt. Cấu trúc phải khớp en.ts (trình biên dịch sẽ báo chỗ thiếu). */
 export const vi: Messages = {
@@ -1081,7 +1082,14 @@ export const vi: Messages = {
     server: (url: string) => `Máy chủ: ${url}`,
   },
 
+  chapterPlan: chapterPlanVi,
+
   serverErrors: {
+    "From chapter 6 on, write your own chapter": "Từ Chương 6, hãy tự viết chương của bạn",
+    "Add at least one criterion": "Thêm ít nhất một tiêu chí",
+    "Write the criterion": "Hãy viết tiêu chí",
+    "Duplicate criterion": "Tiêu chí bị trùng",
+    "This chapter has no criteria": "Chương này không có tiêu chí",
     "Habit not found": "Không tìm thấy thói quen",
     "Task not found": "Không tìm thấy việc",
     "Nothing to update": "Không có gì để cập nhật",

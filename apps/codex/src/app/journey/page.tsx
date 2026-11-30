@@ -1,12 +1,6 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -24,6 +18,7 @@ import {
   type JourneyStage,
 } from "@habit-fire/core";
 import type { getJourney } from "@habit-fire/db";
+import { ChapterCycle } from "@/components/journey/ChapterCycle";
 import { AppShell } from "@/components/AppShell";
 import { JourneyMilestones } from "@/components/ascend/JourneyMilestones";
 import { api } from "@/lib/api";
@@ -31,7 +26,6 @@ import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 type Data = Awaited<ReturnType<typeof getJourney>>;
 export default function JourneyPage() {
-  const cycle = useRef<HTMLElement>(null);
   const { t: tx, localeTag } = useLocale();
   const [data, setData] = useState<Data | null>(null);
   const [plan, setPlan] = useState<JourneyPlan | null>(null);
@@ -51,13 +45,6 @@ export default function JourneyPage() {
       .then(accept)
       .catch((e) => setError(e.message));
   }, [accept]);
-  useEffect(() => {
-    const nav = cycle.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="step"]');
-    if (nav && active && nav.scrollWidth > nav.clientWidth)
-      nav.scrollLeft =
-        active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
-  }, [view, data?.document.chapter.stage]);
   async function send(command: JourneyCommand) {
     setBusy(true);
     setError("");
@@ -170,32 +157,13 @@ export default function JourneyPage() {
           completions={data.evidence.completions}
         />
       </details>
-      <nav
-        ref={cycle}
-        data-no-swipe
-        aria-label={tx("Development cycle")}
-        className="journey-cycle"
-      >
-        {JOURNEY_STAGES.map((s, i) => (
-          <button
-            key={s.key}
-            type="button"
-            aria-current={s.key === view ? "step" : undefined}
-            onClick={() => setView(s.key)}
-            className={
-              view === s.key ? "journey-step selected" : "journey-step"
-            }
-          >
-            <span>{String(i + 1).padStart(2, "0")}</span>
-            {tx(s.title)}
-            {s.key === chapter.stage && (
-              <span className="sr-only">
-                <LocaleText text={"Current chapter stage"} />
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
+      <ChapterCycle
+        number={chapter.number}
+        stage={chapter.stage}
+        achieved={locked}
+        selected={view}
+        onSelect={setView}
+      />
       {error && (
         <p role="alert" className="card border-red-400/40 p-4 text-sm">
           {tx(error)}
@@ -657,6 +625,11 @@ export default function JourneyPage() {
                     {c.number}. {c.plan.title}
                     <LocaleText text={" \u00B7 Achieved"} />
                   </summary>
+                  <ChapterCycle
+                    number={c.number}
+                    stage={c.stage}
+                    achieved={!!c.achievedAt}
+                  />
                   <p className="mt-2 whitespace-pre-wrap text-xs text-zinc-400">
                     {c.review}
                   </p>

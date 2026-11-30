@@ -9,6 +9,7 @@ import { recordCompletion, recordHabitProgress, undoCompletion } from "./complet
 import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
 import { getHabitHistory } from "./habit-history.js";
+import { getDailyReflections, saveDailyReflection } from "./reflections.js";
 import { equipPattern, getShop, purchaseItem } from "./shop.js";
 import { getAppearance, getTraitOverview } from "./traits.js";
 import { getJourney, updateJourney } from "./journey.js";
@@ -74,6 +75,32 @@ describe("auth", () => {
     await expect(
       registerUser(db, { email, password: "another-pass", displayName: "Dup" }),
     ).rejects.toMatchObject({ code: "conflict" });
+  });
+});
+
+describe("daily reflections", () => {
+  it("updates today's reflection without duplicates and retains prior days", async () => {
+    const { user } = await newUser();
+    await saveDailyReflection(db, user.id, { mood: 3, satisfied: false, note: "Một ngày khó" }, T0);
+    const updated = await saveDailyReflection(db, user.id, { mood: 6, satisfied: true, note: "Đã quay lại" }, T0);
+    expect(updated.recent).toHaveLength(1);
+    expect(updated.entry).toMatchObject({ mood: 6, satisfied: true, note: "Đã quay lại", day: "2026-11-27" });
+    const tomorrow = await saveDailyReflection(db, user.id, { mood: 5, satisfied: true, note: "" }, daysLater(1));
+    expect(tomorrow.recent).toHaveLength(2);
+    expect(tomorrow.entry?.day).toBe("2026-11-28");
+    const { user: other } = await newUser();
+    expect((await getDailyReflections(db, other.id, T0)).recent).toEqual([]);
+  });
+  it("records server-derived task/habit outcomes and preserves them after undo", async () => {
+    const { user } = await newUser();
+    const habit = await habitAtT0(user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: [], timeBucket: "anytime" });
+    await complete(user.id, "habit", habit.id);
+    const saved = await saveDailyReflection(db, user.id, { mood: 6, satisfied: true, note: "" }, T0);
+    expect(saved.entry?.outcome.habitsDone).toBe(1);
+    await undoCompletion(db, user.id, "habit", habit.id, T0);
+    const next = await getDailyReflections(db, user.id, T0);
+    expect(next.entry?.outcome.habitsDone).toBe(1);
+    expect(next.currentOutcome.habitsDone).toBe(0);
   });
 });
 

@@ -394,8 +394,8 @@ html.codex2[data-theme] .bottom-nav a {
   display: none;
 }
 html.codex2[data-theme] .bottom-nav a[data-active="true"] {
-  border-color: var(--ink-accent, var(--accent));
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: transparent;
+  background: transparent;
   color: var(--ink-accent, var(--accent));
 }
 .codex2 .bottom-nav a svg {

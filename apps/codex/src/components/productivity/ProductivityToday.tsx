@@ -8,20 +8,9 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Check,
-  Circle,
-  Flame,
-  Frown,
-  Meh,
-  Plus,
-  Smile,
-  Timer,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, Check, Circle, Flame, Plus, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Sheet } from "@/components/Sheet";
+import { DailyReflection } from "@/components/DailyReflection";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { ItemIcon } from "@/components/ui/IconPicker";
@@ -142,7 +131,7 @@ export function ProductivityToday() {
             </p>
             <h2>{vi ? "Một việc, trọn tâm." : "One thing at a time."}</h2>
           </div>
-          {state && <MoodCheck user={state.user.id} day={state.today} />}
+          {state && <DailyReflection compact />}
         </section>
         <section className="p-focus-card">
           <span className="p-focus-icon">
@@ -324,65 +313,3 @@ const ProductivityRow = memo(function ProductivityRow({
     </div>
   );
 });
-
-const MOODS = [
-  { key: "low", vi: "Mệt", en: "Low", Icon: Frown, color: "#a99bd7" },
-  { key: "neutral", vi: "Ổn", en: "Okay", Icon: Meh, color: "#93bdcf" },
-  { key: "good", vi: "Tốt", en: "Good", Icon: Smile, color: "#7ec6a9" },
-  { key: "great", vi: "Hứng khởi", en: "Great", Icon: Zap, color: "#efbf6d" },
-];
-function MoodCheck({ user, day }: { user: string; day: string }) {
-  const { localeTag } = useLocale();
-  const vi = localeTag.startsWith("vi");
-  const [open, setOpen] = useState(false);
-  const [mood, setMood] = useState("");
-  const key = `codex2.mood.${user}.${day}`;
-  useEffect(() => {
-    try {
-      setMood(localStorage.getItem(key) ?? "");
-    } catch {}
-  }, [key]);
-  const selected = MOODS.find((m) => m.key === mood);
-  const Icon = selected?.Icon ?? Smile;
-  return (
-    <>
-      <button
-        className="p-mood-open"
-        onClick={() => setOpen(true)}
-        aria-label={vi ? "Cảm xúc hôm nay" : "Today's mood"}
-        title={selected ? (vi ? selected.vi : selected.en) : undefined}
-      >
-        <Icon size={23} />
-      </button>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={vi ? "Bạn đang cảm thấy thế nào?" : "How are you feeling?"}
-      >
-        <div className="p-mood-options">
-          {MOODS.map((m) => (
-            <button
-              key={m.key}
-              aria-pressed={mood === m.key}
-              onClick={() => {
-                try {
-                  localStorage.setItem(key, m.key);
-                } catch {}
-                setMood(m.key);
-                setOpen(false);
-              }}
-            >
-              <span style={{ background: m.color }}>
-                <m.Icon size={30} />
-              </span>
-              {vi ? m.vi : m.en}
-            </button>
-          ))}
-        </div>
-        <p className="p-empty">
-          {vi ? "Lưu trên thiết bị này." : "Saved on this device."}
-        </p>
-      </Sheet>
-    </>
-  );
-}

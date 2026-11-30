@@ -9,6 +9,7 @@
   --text: #1c1f26;
   --ink: 0 0 0; /* rgb triplet for subtle overlays */
   --on-accent: #ffffff;
+  --paper: #ffffff; /* what soft tints are mixed into: white on light, the card colour on dark */
   --day-empty: #eceef2; /* missed or empty day: quiet grey, never red */
   --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
   --coin: #d99a00;
@@ -521,6 +522,12 @@ button.shell-action:active {
 button.shell-action-primary:hover {
   border-color: color-mix(in srgb, var(--accent) 85%, white);
   background: color-mix(in srgb, var(--accent) 85%, white);
+}
+/* Icon-only header button (theme switch): a square, like the avatar. */
+.shell-icon,
+.shell-icon:has(svg) {
+  width: 2.5rem;
+  padding-inline: 0;
 }
 .shell-stat {
   color: var(--coin);
@@ -1509,7 +1516,7 @@ body {
   padding: 0.375rem;
   transform: translateX(-50%);
   border-radius: 9999px;
-  background: rgb(255 255 255 / 0.92);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px);
   box-shadow: 0 2px 6px rgb(16 24 40 / 0.06), 0 12px 32px rgb(16 24 40 / 0.12);
 }
@@ -1550,14 +1557,14 @@ body {
   top: 0.375rem;
   height: 3rem;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--accent) 12%, white);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
 }
 .shell-bar {
   border-bottom: 0;
 }
 .profile-avatar {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, white);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
   border-color: transparent;
 }
 /* The focus mini player floats just above the pill. */
@@ -1591,7 +1598,7 @@ body[data-focus-dock] main {
   transform: scale(0.96);
 }
 .habit-tile[data-done="true"] {
-  background: color-mix(in srgb, var(--hc) 12%, white);
+  background: color-mix(in srgb, var(--hc) 12%, var(--paper));
 }
 .habit-dot {
   display: inline-flex;
@@ -1599,7 +1606,7 @@ body[data-focus-dock] main {
   justify-content: center;
   flex-shrink: 0;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--hc) 16%, white);
+  background: color-mix(in srgb, var(--hc) 16%, var(--paper));
   color: var(--hc);
   font-family: var(--font-display);
   font-weight: 700;
@@ -1704,7 +1711,7 @@ body[data-focus-dock] main {
   box-shadow: 0 6px 18px rgb(16 24 40 / 0.2);
 }
 .mood-btn[data-on="true"] {
-  box-shadow: 0 0 0 3px white, 0 0 0 6px var(--accent);
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
 }
 .mood-question {
   position: absolute;
@@ -1730,7 +1737,7 @@ body[data-focus-dock] main {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 9999px;
-  background: color-mix(in srgb, #f5b014 14%, white);
+  background: color-mix(in srgb, #f5b014 14%, var(--paper));
   color: #e29a00;
   touch-action: manipulation;
   transition: transform 0.15s var(--ease-spring);
@@ -1808,7 +1815,7 @@ body[data-focus-dock] main {
   transition: transform 0.15s var(--ease-spring), box-shadow 0.15s;
 }
 .color-swatch[data-on="true"] {
-  box-shadow: 0 0 0 2px white, 0 0 0 4px var(--color-zinc-400);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--color-zinc-400);
 }
 .color-swatch:active {
   transform: scale(0.9);
@@ -1835,7 +1842,7 @@ body[data-focus-dock] main {
   touch-action: manipulation;
 }
 .layout-btn[data-on="true"] {
-  background: color-mix(in srgb, var(--accent) 12%, white);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
   color: var(--accent);
 }
 .corner-check {
@@ -1846,7 +1853,7 @@ body[data-focus-dock] main {
   height: 2.25rem;
   flex-shrink: 0;
   border-radius: 0.75rem;
-  border: 1.5px solid color-mix(in srgb, var(--hc) 45%, white);
+  border: 1.5px solid color-mix(in srgb, var(--hc) 45%, var(--paper));
   color: var(--hc);
   touch-action: manipulation;
   transition: transform 0.15s var(--ease-spring), background-color 0.2s;
@@ -1870,7 +1877,7 @@ body[data-focus-dock] main {
   box-shadow: inset 0 0 0 1.25px var(--day-empty);
 }
 .dot[data-picked] {
-  box-shadow: 0 0 0 2px white, 0 0 0 3.5px var(--color-zinc-300);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--color-zinc-300);
 }
 .dot[data-today]:not([data-picked]) {
   box-shadow: inset 0 0 0 1.5px var(--color-zinc-400);
@@ -1899,4 +1906,44 @@ body[data-focus-dock] main {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ================= Dark theme (toggle in the top bar): the original dark scale and surfaces ================= */
+html[data-theme="dark"] {
+  --bg: #0e1116;
+  --surface: #161b23;
+  --paper: #161b23;
+  --line: #262c38;
+  --border-line: #262c38;
+  --text: #eef0f4;
+  --ink: 255 255 255;
+  --day-empty: #222833;
+  --heat-0: #1e242e;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --coin: #f2c75c;
+  --accent: #5b92ff;
+  --color-zinc-50: #fafafa;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-500: #8b8f99;
+  --color-zinc-600: #52525b;
+  --color-zinc-700: #3a3f4b;
+  --color-zinc-800: #272b33;
+  --color-zinc-900: #1b1f26;
+  --color-zinc-950: #0f1217;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .pill-nav {
+  box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(0 0 0 / 0.45);
+}
+/* Small phones: the theme switch joins the top bar, so the date title steps down a size to stay whole. */
+@media (max-width: 419px) {
+  .shell-bar header h1 {
+    font-size: 1.125rem;
+  }
+  .shell-bar header > div:last-child {
+    gap: 0.375rem;
+  }
 }

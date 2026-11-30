@@ -130,7 +130,7 @@ export function TodayHub() {
         </div>
         <div className="h-10 w-px bg-line" aria-hidden />
         <div className="flex items-center gap-2" title={m.lite.doneToday(doneCount, state.queue.length)}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,white)] text-accent">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-accent">
             <Check className="h-6 w-6" strokeWidth={2.6} />
           </span>
           <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">

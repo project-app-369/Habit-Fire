@@ -17,7 +17,7 @@ export function Root() {
     <>
       <Folder name="Celebrations">
         <Composition id="LevelUp" component={LevelUp} {...square} defaultProps={{ level: 12, backdrop: true }} />
-        <Composition id="TraitLevelUp" component={TraitLevelUp} {...square} defaultProps={{ trait: "fitness", level: 7, tier: 2, backdrop: true }} />
+        <Composition id="TraitLevelUp" component={TraitLevelUp} {...square} defaultProps={{ trait: "body", level: 7, tier: 2, backdrop: true }} />
         <Composition id="Evolution" component={Evolution} {...square} defaultProps={{ trait: "focus", tier: 3, backdrop: true }} />
         <Composition id="PerfectDay" component={PerfectDay} {...square} defaultProps={{ done: 6, colors: ["#38bdf8", "#4ade80", "#2dd4bf"], backdrop: true }} />
         <Composition id="StreakMilestone" component={StreakMilestone} {...square} defaultProps={{ days: 14, backdrop: true }} />

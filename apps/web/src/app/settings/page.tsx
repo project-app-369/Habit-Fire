@@ -7,6 +7,8 @@ import { ChevronLeft } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { LanguagePicker } from "@/components/LanguagePicker";
+import { BREAK_OPTIONS } from "@/components/focus/FocusDock";
+import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { setAccountUser, useI18n } from "@/lib/i18n";
@@ -53,6 +55,7 @@ function SettingsForm({ user, onSaved }: { user: User; onSaved: (u: User) => voi
   const [dayResetHour, setDayResetHour] = useState(user.dayResetHour);
   const toast = useToast();
   const { m } = useI18n();
+  const focus = useFocus();
 
   async function saveLocale(locale: Locale) {
     try {
@@ -97,6 +100,22 @@ function SettingsForm({ user, onSaved }: { user: User; onSaved: (u: User) => voi
         {m.profile.dayStarts}
         <WheelPicker rows={3} ariaLabel={m.profile.dayStarts} value={dayResetHour} options={DAY_HOURS} onChange={setDayResetHour} />
       </label>
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-zinc-400 sm:col-span-3">
+        {m.profile.breakMinutes}
+        <WheelPicker
+          orientation="horizontal"
+          ariaLabel={m.profile.breakMinutes}
+          unit={m.common.min}
+          className="w-full sm:max-w-sm"
+          value={focus.breakMinutes}
+          options={BREAK_OPTIONS}
+          onChange={(v) => {
+            focus.setBreakMinutes(v);
+            toast("info", m.focus.breakSaved(v));
+          }}
+        />
+        <span className="text-[11px] text-zinc-500">{m.profile.breakHint}</span>
+      </div>
       <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">{m.profile.saveSettings}</button>
     </form>
   );

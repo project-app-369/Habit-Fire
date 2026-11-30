@@ -11,6 +11,7 @@ import { prefersReducedMotion } from "./motion";
 import { habitColor } from "@/lib/palette";
 import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { useDailyQuote } from "@/lib/quote";
 
 /**
  * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
@@ -24,6 +25,7 @@ export function TodayHub() {
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
   const { m, fmt } = useI18n();
+  const quote = useDailyQuote(state?.today);
 
   const load = useCallback(async () => {
     try {
@@ -136,9 +138,9 @@ export function TodayHub() {
             <span className="text-lg font-semibold text-zinc-500">/{state.queue.length}</span>
           </span>
         </div>
-        <p className="motto ml-auto hidden max-w-[16rem] text-right sm:block">{m.lite.motto}</p>
+        <p className="motto ml-auto hidden max-w-[16rem] text-right sm:block">{quote}</p>
       </section>
-      <p className="motto -mt-1 px-1 sm:hidden">{m.lite.motto}</p>
+      <p className="motto -mt-1 px-1 sm:hidden">{quote}</p>
 
       <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
@@ -178,7 +180,7 @@ export function TodayHub() {
         )}
       </section>
 
-      <MoodCheckIn open={moodOpen} current={mood} onPick={pickMood} onClose={() => setMoodOpen(false)} />
+      <MoodCheckIn open={moodOpen} current={mood} quote={quote} onPick={pickMood} onClose={() => setMoodOpen(false)} />
     </AppShell>
   );
 }

@@ -8,12 +8,14 @@ import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { useDailyQuote } from "@/lib/quote";
 
 /** Profile, focus edition: who you are and a handful of lifetime numbers. No levels, coins or badges. */
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
   const { m } = useI18n();
+  const quote = useDailyQuote();
 
   useEffect(() => {
     api<ProfileData>("/api/profile")
@@ -55,7 +57,7 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <p className="motto px-1">{m.lite.motto}</p>
+      <p className="motto px-1">{quote}</p>
 
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <Metric icon={<Flame className="h-5 w-5" />} color="#ff8a3d" label={m.common.streakLabel} value={streak} />

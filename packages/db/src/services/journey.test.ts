@@ -38,7 +38,7 @@ async function habitAt(userId: string, input: Partial<Parameters<typeof createHa
     targetValue: 1,
     minimumValue: null,
     effort: "medium",
-    traits: ["knowledge"],
+    traits: ["intellect"],
     timeBucket: "anytime",
     ...input,
   });
@@ -67,13 +67,13 @@ describe("growth loop", () => {
     expect((await getTodayState(db, userId, T0)).loop.stage).toBe("inspiration");
     await createInspiration(db, userId, { kind: "quote", text: "Small steps, every day.", author: null, imageUrl: null, traits: [] });
     expect((await getTodayState(db, userId, T0)).loop.stage).toBe("aspiration");
-    await createChapter(db, userId, { title: "Reader", identity: "someone who reads daily", why: "", focusTraits: ["knowledge"], goalKind: "completions", goalTrait: null, goalTarget: 2, dueOn: null }, T0);
+    await createChapter(db, userId, { title: "Reader", identity: "someone who reads daily", why: "", focusTraits: ["intellect"], goalKind: "completions", goalTrait: null, goalTarget: 2, dueOn: null }, T0);
     const today = await getTodayState(db, userId, T0);
     expect(today.loop.stage).toBe("motivation");
     expect(today.loop.nextStep).not.toBeNull();
     expect(today.loop.inspiration?.text).toBe("Small steps, every day.");
     await expect(
-      createChapter(db, userId, { title: "Again", identity: "", why: "", focusTraits: ["focus"], goalKind: "completions", goalTrait: null, goalTarget: 2, dueOn: null }, T0),
+      createChapter(db, userId, { title: "Again", identity: "", why: "", focusTraits: ["discipline"], goalKind: "completions", goalTrait: null, goalTarget: 2, dueOn: null }, T0),
     ).rejects.toMatchObject({ code: "conflict" });
   });
 
@@ -81,7 +81,7 @@ describe("growth loop", () => {
     const userId = await newUser();
     const h1 = await habitAt(userId);
     const h2 = await habitAt(userId, { title: "Course" });
-    const ch = await createChapter(db, userId, { title: "Learner", identity: "", why: "Grow", focusTraits: ["knowledge"], goalKind: "completions", goalTrait: null, goalTarget: 2, dueOn: null }, T0);
+    const ch = await createChapter(db, userId, { title: "Learner", identity: "", why: "Grow", focusTraits: ["intellect"], goalKind: "completions", goalTrait: null, goalTarget: 2, dueOn: null }, T0);
     await expect(completeChapter(db, userId, ch.id, { wentWell: "", hard: "", carryOver: "" }, T0)).rejects.toMatchObject({ code: "bad_request" });
     expect((await complete(userId, h1.id, T0)).chapterGoalReached).toBeNull();
     expect((await complete(userId, h2.id, T0)).chapterGoalReached).toMatchObject({ title: "Learner" });
@@ -116,7 +116,7 @@ describe("growth loop", () => {
 
   it("suggests a level-up after a steady three weeks and applies it once", async () => {
     const userId = await newUser();
-    const h = await habitAt(userId, { trackingType: "counter", targetValue: 20, traits: ["fitness"] });
+    const h = await habitAt(userId, { trackingType: "counter", targetValue: 20, traits: ["body"] });
     for (let d = -21; d < 0; d++) await complete(userId, h.id, daysLater(d));
     const state = await getTodayState(db, userId, T0);
     const s = state.loop.accelerations.find((a) => a.habitId === h.id);
@@ -129,12 +129,12 @@ describe("growth loop", () => {
 
   it("shows evidence of action per trait", async () => {
     const userId = await newUser();
-    const h = await habitAt(userId, { title: "Run", traits: ["fitness"] });
+    const h = await habitAt(userId, { title: "Run", traits: ["body"] });
     await complete(userId, h.id, daysLater(-20));
     await complete(userId, h.id, daysLater(-2));
     await complete(userId, h.id, T0);
     const overview = await getTraitOverview(db, userId, T0);
-    const fitness = overview.traits.find((t) => t.key === "fitness")!;
+    const fitness = overview.traits.find((t) => t.key === "body")!;
     expect(fitness.evidence.activeDays).toBe(3);
     expect(fitness.evidence.returns).toBe(1);
     expect(fitness.evidence.recent[0]?.title).toBe("Run");

@@ -33,6 +33,7 @@ export function WheelPicker<T extends string | number>({
   label,
   ariaLabel,
   unit,
+  unitLabel,
   rows = 5,
   itemSize,
   orientation = "vertical",
@@ -43,8 +44,10 @@ export function WheelPicker<T extends string | number>({
   onChange: (v: T) => void;
   label?: string;
   ariaLabel?: string;
-  /** Unit shown beside the centred value, e.g. "min". */
-  unit?: string;
+  /** Unit shown beside the centred value, e.g. "min" or an icon. */
+  unit?: React.ReactNode;
+  /** Spoken unit when `unit` is not plain text. */
+  unitLabel?: string;
   /** Visible rows (vertical) — odd numbers keep the selection centred. */
   rows?: 3 | 5;
   /** Row height (vertical) or column width (horizontal) in px. */
@@ -52,6 +55,7 @@ export function WheelPicker<T extends string | number>({
   orientation?: "vertical" | "horizontal";
   className?: string;
 }) {
+  const unitText = unitLabel ?? (typeof unit === "string" ? unit : undefined);
   const vertical = orientation === "vertical";
   const size = itemSize ?? (vertical ? 36 : 56);
   const labelId = useId();
@@ -220,7 +224,7 @@ export function WheelPicker<T extends string | number>({
             aria-valuenow={typeof current?.value === "number" ? current.value : index}
             aria-valuemin={typeof options[0]?.value === "number" ? (options[0].value as number) : 0}
             aria-valuemax={typeof options.at(-1)?.value === "number" ? (options.at(-1)!.value as number) : options.length - 1}
-            aria-valuetext={current ? `${current.label}${unit ? ` ${unit}` : ""}` : undefined}
+            aria-valuetext={current ? `${current.label}${unitText ? ` ${unitText}` : ""}` : undefined}
             onKeyDown={onKey}
             style={{ "--wheel-item": `${size}px` } as React.CSSProperties}
             data-no-swipe

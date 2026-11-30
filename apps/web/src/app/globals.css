@@ -12,10 +12,24 @@
   --paper: #ffffff; /* what soft tints are mixed into: white on light, the card colour on dark */
   --day-empty: #eceef2; /* missed or empty day: quiet grey, never red */
   --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
-  --coin: #d99a00;
-  --info: #1fb8b0;
+  --coin: #a16207; /* 4.9:1 on white */
+  --info: #0e7490; /* 5.4:1 on white */
   --border-line: #eceef2;
-  --accent: #3d7bff;
+  --accent: #2f6bf0; /* 4.7:1 on white */
+  /* Trait colours per theme (packages/core traits.ts: light / color). All reach 4.5:1 on the surface. */
+  --t-body: #166534;
+  --t-career: #854d0e;
+  --t-intellect: #6d28d9;
+  --t-discipline: #9a3412;
+  --t-mind: #1d4ed8;
+  --t-healthy: #115e59;
+  --t-connection: #be123c;
+  --t-creativity: #a21caf;
+  --t-neutral: #4f46e5;
+  --rank-0: #475569;
+  --rank-1: #0369a1;
+  --rank-2: #6d28d9;
+  --rank-3: #a16207;
   --trait-a: #8b93ff;
   --trait-b: #5eead4;
   --trait-c: #f0abfc;
@@ -39,7 +53,7 @@
 }
 
 /* Registered so the background and accent can glide between trait colours instead of jumping. */
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #3d7bff; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #2f6bf0; }
 @property --trait-a { syntax: "<color>"; inherits: true; initial-value: #8b93ff; }
 @property --trait-b { syntax: "<color>"; inherits: true; initial-value: #5eead4; }
 @property --trait-c { syntax: "<color>"; inherits: true; initial-value: #f0abfc; }
@@ -1470,9 +1484,9 @@ body[data-focus-dock] main {
   --color-zinc-50: #15171c;
   --color-zinc-100: #1f232b;
   --color-zinc-200: #333844;
-  --color-zinc-300: #4a505d;
-  --color-zinc-400: #646b78;
-  --color-zinc-500: #8a909c;
+  --color-zinc-300: #3f4450;
+  --color-zinc-400: #555c69;
+  --color-zinc-500: #6b7280; /* hint text: 4.8:1 on white */
   --color-zinc-600: #b3b8c2;
   --color-zinc-700: #d3d7de;
   --color-zinc-800: #e6e8ed;
@@ -1600,6 +1614,16 @@ body[data-focus-dock] main {
 .habit-tile[data-done="true"] {
   background: color-mix(in srgb, var(--hc) 12%, var(--paper));
 }
+/* Habit colours are picked for vividness; text and filled marks use a theme-tuned shade of them
+   so they keep 4.5:1 (text) and 3:1 (marks). Set wherever an element carries --hc inline. */
+[style*="--hc"] {
+  --hc-ink: color-mix(in srgb, var(--hc) 62%, #000);
+  --hc-fill: color-mix(in srgb, var(--hc) 72%, #000);
+}
+html[data-theme="dark"] [style*="--hc"] {
+  --hc-ink: color-mix(in srgb, var(--hc) 85%, #fff);
+  --hc-fill: var(--hc);
+}
 .habit-dot {
   display: inline-flex;
   align-items: center;
@@ -1607,14 +1631,14 @@ body[data-focus-dock] main {
   flex-shrink: 0;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--hc) 16%, var(--paper));
-  color: var(--hc);
+  color: var(--hc-ink);
   font-family: var(--font-display);
   font-weight: 700;
   transition: background-color 0.25s, color 0.25s;
 }
 .habit-dot[data-on="true"] {
-  background: var(--hc);
-  color: white;
+  background: var(--hc-fill);
+  color: var(--paper);
 }
 .check-round {
   display: inline-flex;
@@ -1652,7 +1676,7 @@ body[data-focus-dock] main {
 }
 .chip-soft[data-on="true"] {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 .stepper-btn {
   display: inline-flex;
@@ -1780,7 +1804,7 @@ body[data-focus-dock] main {
   height: 4.5rem;
   border-radius: 9999px;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
   touch-action: manipulation;
   transition: transform 0.15s var(--ease-spring);
@@ -1854,14 +1878,14 @@ body[data-focus-dock] main {
   flex-shrink: 0;
   border-radius: 0.75rem;
   border: 1.5px solid color-mix(in srgb, var(--hc) 45%, var(--paper));
-  color: var(--hc);
+  color: var(--hc-ink);
   touch-action: manipulation;
   transition: transform 0.15s var(--ease-spring), background-color 0.2s;
 }
 .corner-check[data-on="true"] {
-  border-color: var(--hc);
-  background: var(--hc);
-  color: white;
+  border-color: var(--hc-fill);
+  background: var(--hc-fill);
+  color: var(--paper);
 }
 .corner-check:active {
   transform: scale(0.88);
@@ -1922,6 +1946,21 @@ html[data-theme="dark"] {
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
   --coin: #f2c75c;
   --accent: #5b92ff;
+  --on-accent: #0e1116; /* 6.3:1 on the accent */
+  --info: #7dd3fc;
+  --t-body: #4ade80;
+  --t-career: #facc15;
+  --t-intellect: #a78bfa;
+  --t-discipline: #fb923c;
+  --t-mind: #60a5fa;
+  --t-healthy: #2dd4bf;
+  --t-connection: #fb7185;
+  --t-creativity: #e879f9;
+  --t-neutral: #8b93ff;
+  --rank-0: #94a3b8;
+  --rank-1: #7dd3fc;
+  --rank-2: #c4b5fd;
+  --rank-3: #f2c75c;
   --color-zinc-50: #fafafa;
   --color-zinc-100: #f4f4f5;
   --color-zinc-200: #e4e4e7;

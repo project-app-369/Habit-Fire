@@ -90,15 +90,15 @@ describe("completion loop", () => {
   });
 
   it("awards XP, refuses double completion and is idempotent", async () => {
-    const h1 = await habitAtT0(userId, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "medium", traits: ["knowledge"], timeBucket: "evening" });
-    await habitAtT0(userId, { title: "Run", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "hard", traits: ["fitness"], timeBucket: "morning" });
+    const h1 = await habitAtT0(userId, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "medium", traits: ["intellect"], timeBucket: "evening" });
+    await habitAtT0(userId, { title: "Run", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "hard", traits: ["body"], timeBucket: "morning" });
 
     const key = randomUUID();
     const first = await complete(userId, "habit", h1.id, T0, { idempotencyKey: key });
     // 1 of 2 done → ratio 0.5 → steady rhythm x1.1; no momentum. 25 * 1.1 = 27.5 → 28
     expect(first.xpAwarded).toBe(28);
     expect(first.badgesUnlocked.map((a) => a.key)).toContain("first_step");
-    expect(first.traitGains).toMatchObject([{ trait: "knowledge", xp: 28, level: 1 }]);
+    expect(first.traitGains).toMatchObject([{ trait: "intellect", xp: 28, level: 1 }]);
 
     const replay = await complete(userId, "habit", h1.id, T0, { idempotencyKey: key });
     expect(replay.duplicate).toBe(true);
@@ -107,7 +107,7 @@ describe("completion loop", () => {
     const state = await getTodayState(db, userId, T0);
     expect(state.queue).toHaveLength(2);
     expect(state.day.rhythm).toBe("steady");
-    expect(state.traits.find((t) => t.key === "knowledge")?.xp).toBe(28);
+    expect(state.traits.find((t) => t.key === "intellect")?.xp).toBe(28);
     expect(state.queue.find((q) => q.id === h1.id)?.done).toBe(true);
   });
 
@@ -138,7 +138,7 @@ describe("completion loop", () => {
   });
 
   it("auto-completes counter habits at the target", async () => {
-    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, minimumValue: 4, effort: "easy", traits: ["fitness"], timeBucket: "anytime" });
+    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, minimumValue: 4, effort: "easy", traits: ["body"], timeBucket: "anytime" });
     const a = await recordHabitProgress(db, userId, h.id, 5, T0);
     expect(a.completion).toBeNull();
     const b = await recordHabitProgress(db, userId, h.id, 3, hoursLater(1));
@@ -149,7 +149,7 @@ describe("completion loop", () => {
   });
 
   it("gives half reward for the minimum version", async () => {
-    const h = await habitAtT0(userId, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, minimumValue: 10, effort: "intense", traits: ["focus"], timeBucket: "morning" });
+    const h = await habitAtT0(userId, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, minimumValue: 10, effort: "intense", traits: ["discipline"], timeBucket: "morning" });
     const res = await complete(userId, "habit", h.id, T0, { isMinimum: true });
     // only item → complete day x1.5, minimum x0.5 → 100 * 1.5 * 0.5 = 75
     expect(res.xpAwarded).toBe(75);
@@ -159,7 +159,7 @@ describe("completion loop", () => {
 describe("day rollover", () => {
   it("extends streaks, burns shields and breaks streaks", async () => {
     const { user } = await newUser();
-    const h = await habitAtT0(user.id, { title: "Meditate", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["knowledge"], timeBucket: "morning" });
+    const h = await habitAtT0(user.id, { title: "Meditate", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["intellect"], timeBucket: "morning" });
 
     await complete(user.id, "habit", h.id, T0); // day 0 done
     await complete(user.id, "habit", h.id, daysLater(1)); // day 1 done
@@ -182,7 +182,7 @@ describe("day rollover", () => {
 
   it("respects the 4 AM reset in the user's timezone", async () => {
     const { user } = await newUser();
-    const h = await habitAtT0(user.id, { title: "Journal", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["knowledge"], timeBucket: "evening" });
+    const h = await habitAtT0(user.id, { title: "Journal", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["intellect"], timeBucket: "evening" });
     // 02:00 Saigon on Nov 28 still counts as Nov 27.
     const lateNight = new Date("2026-11-27T19:00:00.000Z");
     await complete(user.id, "habit", h.id, T0);
@@ -193,7 +193,7 @@ describe("day rollover", () => {
 
   it("moves scheduled tasks into today and extinguishes stale ones", async () => {
     const { user } = await newUser();
-    const scheduled = await createTask(db, user.id, { title: "Dentist", status: "scheduled", dueAt: daysLater(1).toISOString(), effort: "easy", traits: ["fitness"], isMit: false });
+    const scheduled = await createTask(db, user.id, { title: "Dentist", status: "scheduled", dueAt: daysLater(1).toISOString(), effort: "easy", traits: ["body"], isMit: false });
     const stale = await createTask(db, user.id, { title: "Someday", status: "inbox", effort: "easy", traits: ["creativity"], isMit: false });
     let state = await getTodayState(db, user.id, T0);
     expect(state.queue.some((q) => q.id === scheduled.id)).toBe(false);
@@ -209,11 +209,11 @@ describe("day rollover", () => {
 describe("quests", () => {
   it("generates daily quests and a weekly challenge, and pays out on completion", async () => {
     const { user } = await newUser();
-    const h = await habitAtT0(user.id, { title: "Stretch", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["fitness"], timeBucket: "morning" });
+    const h = await habitAtT0(user.id, { title: "Stretch", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["body"], timeBucket: "morning" });
     const state = await getTodayState(db, user.id, T0);
     expect(state.quests.filter((q) => q.questType === "daily")).toHaveLength(3);
     expect(state.quests.filter((q) => q.questType === "weekly")).toHaveLength(1);
-    expect(state.quests.some((q) => q.trait === "fitness")).toBe(true);
+    expect(state.quests.some((q) => q.trait === "body")).toBe(true);
     const res = await complete(user.id, "habit", h.id, T0);
     // "complete 1 item" quest is finished by the only item
     expect(res.questsCompleted.length).toBeGreaterThanOrEqual(1);
@@ -242,7 +242,7 @@ describe("shop", () => {
 
   it("keeps archived habits out of the queue", async () => {
     const { user } = await newUser();
-    const h = await habitAtT0(user.id, { title: "Old", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["knowledge"], timeBucket: "anytime" });
+    const h = await habitAtT0(user.id, { title: "Old", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["intellect"], timeBucket: "anytime" });
     await updateHabit(db, user.id, h.id, { isArchived: true });
     const state = await getTodayState(db, user.id, T0);
     expect(state.queue).toHaveLength(0);
@@ -250,9 +250,9 @@ describe("shop", () => {
 
   it("keeps the icon the user picked and never sets one on its own", async () => {
     const { user } = await newUser();
-    const plain = await habitAtT0(user.id, { title: "Walk", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["fitness"], timeBucket: "anytime" });
+    const plain = await habitAtT0(user.id, { title: "Walk", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["body"], timeBucket: "anytime" });
     expect(plain.icon).toBeNull();
-    const h = await habitAtT0(user.id, { title: "Read", icon: "📚", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["knowledge"], timeBucket: "anytime" });
+    const h = await habitAtT0(user.id, { title: "Read", icon: "📚", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["intellect"], timeBucket: "anytime" });
     const t = await createTask(db, user.id, { title: "Plan", icon: "🗓️", status: "today", effort: "easy", traits: ["creativity"], isMit: false });
     const state = await getTodayState(db, user.id, T0);
     expect(state.queue.find((q) => q.id === h.id)?.icon).toBe("📚");
@@ -265,8 +265,8 @@ describe("shop", () => {
 describe("activity", () => {
   it("sums focus minutes per day and computes period streaks", async () => {
     const { user } = await newUser();
-    const deep = await habitAtT0(user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, minimumValue: 10, effort: "hard", traits: ["focus"], timeBucket: "morning" });
-    const read = await habitAtT0(user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["knowledge"], timeBucket: "evening" });
+    const deep = await habitAtT0(user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, minimumValue: 10, effort: "hard", traits: ["discipline"], timeBucket: "morning" });
+    const read = await habitAtT0(user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["intellect"], timeBucket: "evening" });
 
     // Fri 11-27: 20 min; Sat 11-28: 55 min (auto-completes); Sun 11-29: read only.
     await recordHabitProgress(db, user.id, deep.id, 20, T0);
@@ -291,11 +291,11 @@ describe("activity", () => {
 describe("personal traits", () => {
   it("splits XP over linked traits and pays a coin reward on trait level-ups only once", async () => {
     const { user } = await newUser();
-    const h = await habitAtT0(user.id, { title: "Run with a friend", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "intense", traits: ["fitness", "charisma"], timeBucket: "morning" });
+    const h = await habitAtT0(user.id, { title: "Run with a friend", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "intense", traits: ["body", "connection"], timeBucket: "morning" });
     const res = await complete(user.id, "habit", h.id, T0);
     // only item → x1.5 → 150 XP; two traits get 70% each = 105
     expect(res.xpAwarded).toBe(150);
-    expect(res.traitGains.map((g) => [g.trait, g.xp])).toEqual([["fitness", 105], ["charisma", 105]]);
+    expect(res.traitGains.map((g) => [g.trait, g.xp])).toEqual([["body", 105], ["connection", 105]]);
     expect(res.traitGains.every((g) => g.level === 3 && g.leveledUp)).toBe(true);
     expect(res.traitCoins).toBeGreaterThan(0);
 
@@ -308,11 +308,11 @@ describe("personal traits", () => {
 
   it("holds a trait at the gate until consistency is shown, then evolves it with a badge", async () => {
     const { user } = await newUser();
-    const h = await habitAtT0(user.id, { title: "Meditate", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["resilience"], timeBucket: "morning" }, daysLater(-30));
+    const h = await habitAtT0(user.id, { title: "Meditate", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["discipline"], timeBucket: "morning" }, daysLater(-30));
     // Lots of XP but no history: level is held at the Developing gate (level 3), tier stays Novice.
-    await db.insert(traitProgress).values({ userId: user.id, trait: "resilience", xp: traitLevelThreshold(5) });
+    await db.insert(traitProgress).values({ userId: user.id, trait: "discipline", xp: traitLevelThreshold(5) });
     let overview = await getTraitOverview(db, user.id, T0);
-    let r = overview.traits.find((t) => t.key === "resilience")!;
+    let r = overview.traits.find((t) => t.key === "discipline")!;
     expect(r.tier).toBe(0);
     expect(r.gated).toBe(true);
     expect(r.level.level).toBe(3);
@@ -322,16 +322,16 @@ describe("personal traits", () => {
     const days = [-13, -11, -9, -6, -4, -2];
     await db.insert(completionLogs).values(
       days.map((d) => ({
-        userId: user.id, entityType: "habit", entityId: randomUUID(), traits: ["resilience"], traitXp: { resilience: 10 },
+        userId: user.id, entityType: "habit", entityId: randomUUID(), traits: ["discipline"], traitXp: { discipline: 10 },
         logicalDate: addDays("2026-11-27", d), idempotencyKey: randomUUID(), xpAwarded: 10, coinsAwarded: 2,
       })),
     );
     const res = await complete(user.id, "habit", h.id, T0);
-    const gain = res.traitGains.find((g) => g.trait === "resilience")!;
+    const gain = res.traitGains.find((g) => g.trait === "discipline")!;
     expect(gain.evolvedTo).toMatchObject({ tier: 1, name: "Developing" });
-    expect(res.badgesUnlocked.map((b) => b.key)).toContain("tier:resilience:1");
+    expect(res.badgesUnlocked.map((b) => b.key)).toContain("tier:discipline:1");
     overview = await getTraitOverview(db, user.id, T0);
-    r = overview.traits.find((t) => t.key === "resilience")!;
+    r = overview.traits.find((t) => t.key === "discipline")!;
     expect(r.tier).toBe(1);
     expect(r.badgesEarned).toBe(1);
     expect(r.level.level).toBeGreaterThanOrEqual(5);
@@ -340,19 +340,19 @@ describe("personal traits", () => {
   it("reports month-over-month XP, trends and a background drawn from the traits", async () => {
     const { user } = await newUser();
     await db.insert(completionLogs).values([
-      { d: "2026-11-20", t: { focus: 60 } },
-      { d: "2026-11-10", t: { focus: 40, knowledge: 20 } },
-      { d: "2026-10-05", t: { knowledge: 120 } },
+      { d: "2026-11-20", t: { discipline: 60 } },
+      { d: "2026-11-10", t: { discipline: 40, intellect: 20 } },
+      { d: "2026-10-05", t: { intellect: 120 } },
     ].map(({ d, t }) => ({ userId: user.id, entityType: "task", entityId: randomUUID(), traits: Object.keys(t), traitXp: t, logicalDate: d, idempotencyKey: randomUUID(), xpAwarded: 50, coinsAwarded: 5 })));
     const o = await getTraitOverview(db, user.id, T0);
     expect(o.months.at(-1)).toBe("2026-11");
-    const focus = o.traits.find((t) => t.key === "focus")!;
+    const focus = o.traits.find((t) => t.key === "discipline")!;
     expect(focus.months.at(-1)?.xp).toBe(100);
     expect(focus.trend.direction).toBe("new");
-    const knowledge = o.traits.find((t) => t.key === "knowledge")!;
+    const knowledge = o.traits.find((t) => t.key === "intellect")!;
     expect(knowledge.months.at(-2)?.xp).toBe(120);
     expect(knowledge.trend.direction).toBe("down");
-    expect(o.appearance.stops[0]?.trait).toBe("focus");
-    expect(o.ranking[0]).toBe("focus");
+    expect(o.appearance.stops[0]?.trait).toBe("discipline");
+    expect(o.ranking[0]).toBe("discipline");
   });
 });

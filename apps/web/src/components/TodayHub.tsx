@@ -242,7 +242,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
     >
       <HabitDot icon={item.icon} title={item.title} on={item.done} progress={measured ? item.progressValue / item.targetValue : undefined} />
       <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-zinc-100">{item.title}</span>
-      <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color }}>
+      <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color: "var(--hc-ink)" }}>
         {measured && !item.done ? (
           `${item.progressValue}/${item.targetValue}${item.trackingType === "duration" ? m.common.min : ""}`
         ) : item.habitStreak > 0 ? (

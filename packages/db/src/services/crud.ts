@@ -24,8 +24,8 @@ export async function listHabits(db: Db, userId: string, opts: { includeArchived
   return rows;
 }
 
-export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros"> &
-  Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros">>;
+export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros" | "customTraits"> &
+  Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros" | "customTraits">>;
 
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   // No colour picked: take the next palette colour so neighbouring habits never look alike.
@@ -86,7 +86,7 @@ async function assertProject(db: Db, userId: string, projectId: string | null | 
   if (!p) throw new ServiceError("bad_request", "Unknown project");
 }
 
-type PlanKey = "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "reminderAt" | "repeatRule" | "tags" | "subtasks";
+type PlanKey = "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "reminderAt" | "repeatRule" | "tags" | "subtasks" | "customTraits";
 /** Planning fields are optional for internal callers; the API schema fills their defaults. */
 export type NewTaskInput = Omit<CreateTaskInput, PlanKey> & Partial<Pick<CreateTaskInput, PlanKey>>;
 
@@ -114,6 +114,7 @@ export async function createTask(db: Db, userId: string, input: NewTaskInput, no
       status,
       effort: input.effort,
       traits: input.traits,
+      customTraits: input.customTraits ?? [],
       isMit: input.isMit,
       dueAt,
       projectId: input.projectId ?? null,

@@ -108,6 +108,7 @@ async function spawnNextOccurrence(tx: Tx, user: UserRow, task: typeof tasks.$in
     status: "scheduled",
     effort: task.effort,
     traits: task.traits,
+    customTraits: task.customTraits,
     isMit: task.isMit,
     dueAt: new Date(base.getTime() + shift),
     priority: task.priority,

@@ -13,21 +13,21 @@ function circle(cx: number, cy: number, r: number): string {
 
 export const TRAIT_ICONS: Record<TraitKey, string[]> = {
   // Dumbbell
-  fitness: ["M6.5 7v10", "M17.5 7v10", "M3.5 9.5v5", "M20.5 9.5v5", "M6.5 12h11"],
-  // Battery with a charge bolt
-  energy: ["M4 7.5h13.5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z", "M21 10.5v3", "M11.5 9 9 12.2h3.5L10 15"],
-  // Connected nodes: reasoning
+  body: ["M6.5 7v10", "M17.5 7v10", "M3.5 9.5v5", "M20.5 9.5v5", "M6.5 12h11"],
+  // Lotus: a calm mind
+  mind: ["M12 19.5c-4.2 0-7.6-2.6-8.5-6.3 3.1 0 5.6 1.2 8.5 4.1 2.9-2.9 5.4-4.1 8.5-4.1-.9 3.7-4.3 6.3-8.5 6.3z", "M12 17.3c-2.3-2.7-2.7-6.4 0-11 2.7 4.6 2.3 8.3 0 11z"],
+  // Connected nodes: reasoning and learning
   intellect: [circle(6, 6, 2), circle(18, 6, 2), circle(12, 12, 2), circle(6, 18, 2), circle(18, 18, 2), "M8 6h8", "M7.4 7.4l3.2 3.2", "M16.6 7.4l-3.2 3.2", "M10.6 13.4l-3.2 3.2", "M13.4 13.4l3.2 3.2"],
-  // Mountain with a summit line: steady under load
-  resilience: ["M2.5 19.5 9.5 7l3.6 6.3 2.3-3.4 6.1 9.6z", "M7.6 10.4l1.9 1.6 1.8-1.3"],
-  // Target
-  focus: [circle(12, 12, 8.5), circle(12, 12, 5), circle(12, 12, 1.4)],
-  // Open book
-  knowledge: ["M12 7c-1.8-1.5-4.6-2.1-8.5-2v13c3.9-.1 6.7.5 8.5 2 1.8-1.5 4.6-2.1 8.5-2V5c-3.9-.1-6.7.5-8.5 2z", "M12 7v13"],
-  // Speech bubble
-  charisma: ["M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 16h-7.5L7 19.5V16H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5z", "M8.5 10.3h.01", "M12 10.3h.01", "M15.5 10.3h.01"],
   // Pen nib
   creativity: ["M12 3.5 18 10l-2.5 7.5h-7L6 10z", "M12 3.5v7", circle(12, 12, 1.5), "M8.5 17.5h7", "M9.5 20.5h5"],
+  // Speech bubble
+  connection: ["M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 16h-7.5L7 19.5V16H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5z", "M8.5 10.3h.01", "M12 10.3h.01", "M15.5 10.3h.01"],
+  // Mountain with a summit line: steady under load
+  discipline: ["M2.5 19.5 9.5 7l3.6 6.3 2.3-3.4 6.1 9.6z", "M7.6 10.4l1.9 1.6 1.8-1.3"],
+  // Heart with a pulse line
+  healthy: ["M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z", "M7 12.5h2.5l1.5-2.5 2 4 1.5-1.5H17"],
+  // Briefcase
+  career: ["M4.5 8h15a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z", "M9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2", "M3.5 13h17", "M12 12v2"],
 };
 
 export const BADGE_GLYPHS: Record<string, string[]> = {

@@ -10,6 +10,7 @@ import { useToast } from "../Toasts";
 import { api, type LoopData, type QueueItem } from "@/lib/api";
 import { LoopStrip } from "./LoopRing";
 import { useT } from "@/lib/i18n";
+import { traitColor } from "@/lib/palette";
 
 /**
  * The growth loop on Today: where the user is, and the one thing that stage asks for.
@@ -31,7 +32,7 @@ export function LoopCard({
   const m = useT();
   const stage = loop.stage as LoopStage;
   const step = loop.nextStep ? queue.find((q) => q.kind === loop.nextStep!.kind && q.id === loop.nextStep!.id) : undefined;
-  const focusColor = loop.chapter?.focusTraits[0] ? getTrait(loop.chapter.focusTraits[0])?.color : undefined;
+  const focusColor = loop.chapter?.focusTraits[0] ? traitColor(loop.chapter.focusTraits[0]) : undefined;
 
   return (
     <section className="card flex flex-col gap-3 p-4" style={focusColor ? ({ "--meter-color": focusColor } as CSSProperties) : undefined}>

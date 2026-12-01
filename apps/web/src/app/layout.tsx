@@ -8,7 +8,9 @@ import { messagesFor } from "@habit-fire/core";
 import { I18nProvider } from "@/lib/i18n";
 import { requestLocale } from "@/server/locale";
 import { requestTheme } from "@/server/theme";
-import { THEME_COLOR } from "@/lib/theme";
+import { DEFAULT_THEME, THEME_COLOR, THEME_COOKIE } from "@/lib/theme";
+import { LocalApi } from "@/components/LocalApi";
+import { DEFAULT_LOCALE_STATIC, LOCAL_DB } from "@/local/flags";
 import "./globals.css";
 
 // Both faces ship the full Vietnamese set (ă â ê ô ơ ư đ and every stacked tone mark), so
@@ -27,8 +29,18 @@ const body = Be_Vietnam_Pro({
   display: "swap",
 });
 
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+// The GitHub Pages build is static: no request, so no cookies. The saved theme and language are
+// applied in the browser instead (script below and I18nProvider).
+const pageLocale = () => (LOCAL_DB ? Promise.resolve(DEFAULT_LOCALE_STATIC) : requestLocale());
+const pageTheme = () => (LOCAL_DB ? Promise.resolve(DEFAULT_THEME) : requestTheme());
+
+/** Sets the saved theme before first paint on the static build. */
+const THEME_SCRIPT = `try{var t=document.cookie.match(/(?:^|; *)${THEME_COOKIE}=(dark|light)/);if(t){var r=document.documentElement;r.dataset.theme=t[1];r.style.colorScheme=t[1];}}catch(e){}`;
+
 export async function generateMetadata(): Promise<Metadata> {
-  const m = messagesFor(await requestLocale());
+  const m = messagesFor(await pageLocale());
   return {
     title: "Habit Fire",
     description: m.common.tagline,
@@ -38,13 +50,15 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "Habit Fire",
       statusBarStyle: "default",
     },
-    icons: { icon: "/icon.svg", apple: "/icon.svg" },
+    icons: { icon: `${BASE}/icon.svg`, apple: `${BASE}/icon.svg` },
+    // The static build writes its own manifest (scripts/build-pages.mjs) in place of app/manifest.ts.
+    ...(LOCAL_DB && { manifest: `${BASE}/manifest.webmanifest` }),
   };
 }
 
 export async function generateViewport(): Promise<Viewport> {
   return {
-    themeColor: THEME_COLOR[await requestTheme()],
+    themeColor: THEME_COLOR[await pageTheme()],
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
@@ -56,10 +70,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [locale, theme] = await Promise.all([requestLocale(), requestTheme()]);
+  const [locale, theme] = await Promise.all([pageLocale(), pageTheme()]);
   return (
     <html lang={locale} data-theme={theme} style={{ colorScheme: theme }} className={`${display.variable} ${body.variable}`}>
+      {LOCAL_DB && (
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        </head>
+      )}
       <body className="min-h-screen antialiased">
+        <LocalApi />
         <I18nProvider initialLocale={locale}>
           <ToastProvider>
             <CelebrationProvider>

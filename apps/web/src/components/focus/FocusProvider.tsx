@@ -120,7 +120,7 @@ function notify(title: string, body: string) {
   navigator.vibrate?.([120, 60, 120]);
   if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
     try {
-      new Notification(title, { body, icon: "/icon.svg", tag: "habitfire-focus" });
+      new Notification(title, { body, icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`, tag: "habitfire-focus" });
     } catch {
       /* some mobile browsers only allow notifications from a service worker */
     }

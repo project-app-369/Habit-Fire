@@ -1111,6 +1111,14 @@ export const vi: Messages = {
     language: "Ngôn ngữ",
     languageHint: "Đổi ngay trên mọi màn hình và được lưu vào tài khoản của bạn.",
     languageSaved: "Đã đổi ngôn ngữ",
+    localData: "Dữ liệu trên máy này",
+    localDataHint: "Bản này không có máy chủ: mọi thứ được lưu thành một tệp JSON trong trình duyệt. Tải về để sao lưu hoặc chuyển sang máy khác.",
+    localDownload: "Tải JSON",
+    localLoad: "Nạp JSON",
+    localErase: "Xoá dữ liệu",
+    localEraseConfirm: "Chạm lần nữa để xoá hết",
+    localLoaded: "Đã nạp dữ liệu",
+    localBadFile: "Tệp này không phải dữ liệu Habit Fire",
   },
 
   focus: {

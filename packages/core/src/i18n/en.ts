@@ -1123,6 +1123,14 @@ export const en = {
     language: "Language",
     languageHint: "Changes every screen right away and is saved to your account.",
     languageSaved: "Language updated",
+    localData: "Data on this device",
+    localDataHint: "This edition has no server: everything is kept as one JSON file in your browser. Download it to back up or move to another device.",
+    localDownload: "Download JSON",
+    localLoad: "Load JSON",
+    localErase: "Erase data",
+    localEraseConfirm: "Tap again to erase everything",
+    localLoaded: "Data loaded",
+    localBadFile: "This file is not Habit Fire data",
   },
 
   focus: {

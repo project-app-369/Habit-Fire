@@ -26,6 +26,8 @@ export const users = pgTable("users", {
   locale: text("locale"),
   /** Break after each pomodoro, in minutes. */
   breakMinutes: integer("break_minutes").notNull().default(5),
+  /** Long break after every 4th pomodoro, in minutes. */
+  longBreakMinutes: integer("long_break_minutes").notNull().default(20),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

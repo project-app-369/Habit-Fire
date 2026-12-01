@@ -59,7 +59,7 @@ export async function updateHabit(db: Db, userId: string, id: string, input: Upd
 
 /**
  * Days each habit was completed in the last `days` logical days (today included), for the
- * week and month views on the Habits screen. Dates are "YYYY-MM-DD", oldest first.
+ * week and month views on the Habits screen, plus each day's counter value. Dates are "YYYY-MM-DD", oldest first.
  */
 export async function habitHistory(db: Db, userId: string, days: number, now = new Date()) {
   const user = await loadUser(db, userId);
@@ -72,7 +72,15 @@ export async function habitHistory(db: Db, userId: string, days: number, now = n
     .orderBy(asc(completionLogs.logicalDate));
   const done: Record<string, string[]> = {};
   for (const r of rows) (done[r.id] ??= []).push(r.date);
-  return { today, from, done };
+  // Counter values / pomodoros done per day, so past days can be shown and edited.
+  const progress = await db
+    .select({ id: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: habitDayProgress.value })
+    .from(habitDayProgress)
+    .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
+    .where(and(eq(habits.userId, userId), gte(habitDayProgress.logicalDate, from)));
+  const values: Record<string, Record<string, number>> = {};
+  for (const p of progress) if (p.value > 0) (values[p.id] ??= {})[p.date] = p.value;
+  return { today, from, done, values };
 }
 
 export async function deleteHabit(db: Db, userId: string, id: string) {

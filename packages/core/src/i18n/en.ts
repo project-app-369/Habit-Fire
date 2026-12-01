@@ -724,6 +724,14 @@ export const en = {
     from: "From",
     to: "To",
     yearDots: (year: number) => `Every day of ${year}, one dot per day`,
+    dayFuture: "Not yet",
+    markDone: "Mark done",
+    markNotDone: "Unmark",
+    valueOnDay: "Value for this day",
+    dayChanged: (date: string) => `Updated ${date}`,
+    editHint: "Tap a day to see it; past days can be changed too",
+    rangeDots: (from: string, to: string) => `Every day from ${from} to ${to}, one dot per day`,
+    presets: { m3: "3 months", y1: "1 year", y2: "2 years", all: "All" },
   },
 
   tasks: {

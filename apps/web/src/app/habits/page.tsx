@@ -17,7 +17,8 @@ import { useHabits } from "@/components/habits/useHabits";
 import { localDay } from "@/components/tasks/taskUi";
 import { DotMap } from "@/components/habits/DotMap";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type Period } from "@/lib/history";
-import { isMeasured } from "@/lib/habitActions";
+import { isMeasured, type DayChange } from "@/lib/habitActions";
+import { DayEditor } from "@/components/habits/DayEditor";
 import type { Habit } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -47,11 +48,12 @@ function readView(): { layout: Layout; period: Period } {
 /**
  * Habits page: Week / Month / Year chips and a
  * cards / grid / list switch on top, a period stepper, and each habit with its days as dots.
- * Tapping a habit opens its detail page; only the tick (or the value pill) records anything.
+ * Tapping a habit opens its detail page; only the tick (or the value pill) records today. Tapping
+ * a dot shows that day, and today or an earlier day can be changed right there.
  * The round button at the bottom right adds a habit.
  */
 export default function HabitsPage() {
-  const { habits, today, doneOf, doneToday, streakOf, toggle, change, valueOf, busy, load } = useHabits(HISTORY_DAYS);
+  const { habits, today, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, load } = useHabits(HISTORY_DAYS);
   const { m, fmt } = useI18n();
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -93,7 +95,7 @@ export default function HabitsPage() {
                 type="button"
                 role="tab"
                 aria-selected={period === p}
-                className="chip-soft px-3.5"
+                className="chip-soft chip-tight"
                 data-on={period === p}
                 onClick={() => {
                   setPeriod(p);
@@ -104,7 +106,7 @@ export default function HabitsPage() {
               </button>
             ))}
           </div>
-          <div className="layout-group" role="radiogroup" aria-label={m.habits.layout}>
+          <div className="layout-group layout-tight" role="radiogroup" aria-label={m.habits.layout}>
             {LAYOUTS.map(({ key, icon: Icon }) => (
               <button
                 key={key}
@@ -170,6 +172,8 @@ export default function HabitsPage() {
               onCheck: () => toggle(h),
               onDelta: (delta) => change(h, { delta }),
               onSet: (value) => change(h, { value }),
+              valueOn: (date) => valueOn(h, date),
+              onDay: (date, c) => setDay(h, date, c),
             };
             return layout === "list" ? <HabitRow key={h.id} {...props} /> : <HabitCard key={h.id} {...props} compact={layout === "grid"} />;
           })}
@@ -224,6 +228,8 @@ interface ItemProps {
   onCheck: () => void;
   onDelta: (delta: number) => void;
   onSet: (value: number) => void;
+  valueOn: (date: string) => number;
+  onDay: (date: string, change: DayChange) => void;
 }
 
 const createdOnOf = (h: Habit) => localDay(h.createdAt);
@@ -284,13 +290,12 @@ function IconDisc({ habit, size }: { habit: Habit; size: number }) {
   );
 }
 
-function HabitCard({ habit: h, color, done, checked, value, streak, busy, range, period, today, onCheck, onDelta, onSet, compact }: ItemProps & { compact?: boolean }) {
-  const { m, fmt } = useI18n();
+function HabitCard({ habit: h, color, done, checked, value, streak, busy, range, period, today, onCheck, onDelta, onSet, valueOn, onDay, compact }: ItemProps & { compact?: boolean }) {
+  const { m } = useI18n();
   const [picked, setPicked] = useState<string | null>(null);
   const { n, due, best, pct } = rangeStats(h, done, range, today);
   const createdOn = createdOnOf(h);
   const kindOf = (d: string) => dayKind({ createdOn, frequencyRule: h.frequencyRule }, done, d, today);
-  const pickedKind = picked ? kindOf(picked) : null;
   const measured = isMeasured(h) && !h.isArchived;
 
   return (
@@ -344,14 +349,19 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
 
         <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
-        <div className="mt-auto flex min-h-5 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+        <div className="mt-auto flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           {picked ? (
-            <span className="truncate font-medium text-zinc-400">
-              <span className="capitalize">{fmt.weekdayDate(picked)}</span> ·{" "}
-              <span style={pickedKind === "done" ? { color: "var(--hc-ink)" } : undefined}>
-                {pickedKind === "done" ? m.habits.dayDone : pickedKind === "missed" ? m.habits.dayMissed : m.habits.dayOff}
-              </span>
-            </span>
+            <DayEditor
+              habit={h}
+              date={picked}
+              kind={kindOf(picked)}
+              value={valueOn(picked)}
+              today={today}
+              createdOn={createdOn}
+              archived={h.isArchived}
+              busy={busy}
+              onChange={(c) => onDay(picked, c)}
+            />
           ) : (
             <span className="flex min-w-0 items-center gap-2 text-zinc-500">
               <span title={m.habits.statRate}>{pct}%</span>
@@ -359,10 +369,12 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
               {!compact && best > 1 && <span className="truncate font-medium">· {m.habits.statBest} {best}</span>}
             </span>
           )}
-          <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
-            <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-            {n}
-          </span>
+          {!picked && (
+            <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
+              <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+              {n}
+            </span>
+          )}
         </div>
       </section>
     </li>

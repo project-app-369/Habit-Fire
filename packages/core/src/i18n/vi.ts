@@ -712,6 +712,14 @@ export const vi: Messages = {
     from: "Từ",
     to: "Đến",
     yearDots: (year) => `Mọi ngày trong năm ${year}, mỗi chấm một ngày`,
+    dayFuture: "Chưa tới",
+    markDone: "Đánh dấu xong",
+    markNotDone: "Bỏ đánh dấu",
+    valueOnDay: "Giá trị ngày này",
+    dayChanged: (date) => `Đã cập nhật ngày ${date}`,
+    editHint: "Chạm một ngày để xem, sửa được cả ngày đã qua",
+    rangeDots: (from, to) => `Mọi ngày từ ${from} đến ${to}, mỗi chấm một ngày`,
+    presets: { m3: "3 tháng", y1: "1 năm", y2: "2 năm", all: "Tất cả" },
   },
 
   tasks: {

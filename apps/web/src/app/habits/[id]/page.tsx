@@ -24,7 +24,7 @@ import { localDay } from "@/components/tasks/taskUi";
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { habits, history, today, doneOf, doneToday, streakOf, toggle, change, valueOf, busy, load } = useHabits(1500);
+  const { habits, history, today, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, load } = useHabits(1500);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<string | null>(null);
   const focus = useFocus();
@@ -158,6 +158,14 @@ export default function HabitDetailPage() {
         start={[localDay(h.createdAt), ...done].sort()[0]!}
         earliest={history?.from ?? today}
         color={habitHue(h)}
+        day={{
+          habit: h,
+          createdOn: localDay(h.createdAt),
+          archived: h.isArchived,
+          busy: busy === h.id,
+          valueOn: (date) => valueOn(h, date),
+          onChange: (date, c) => void setDay(h, date, c),
+        }}
       />
 
       <section className="card flex flex-col gap-2 p-4">

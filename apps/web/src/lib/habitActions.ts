@@ -45,3 +45,20 @@ export async function tickHabit(h: HabitLike, done: boolean, value: number): Pro
 export function changeProgress(h: HabitLike, change: { delta: number } | { value: number }) {
   return api<ProgressResult>(`/api/habits/${h.id}/progress`, { body: change });
 }
+
+/** A change to one day: done (binary habits) or the day's value (counter / pomodoro). */
+export type DayChange = { done: boolean } | { value: number };
+
+export interface DayResult {
+  date: string;
+  value: number;
+  done: boolean;
+  xp: number;
+  coins: number;
+  streak: number;
+}
+
+/** Sets one day of a habit, today or a past day (the server refuses future days). */
+export function setHabitDay(h: Pick<HabitLike, "id">, date: string, change: DayChange) {
+  return api<DayResult>(`/api/habits/${h.id}/day`, { body: { date, ...change } });
+}

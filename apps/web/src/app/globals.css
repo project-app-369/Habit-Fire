@@ -1694,6 +1694,10 @@ html[data-theme="dark"] [style*="--hc"] {
 .stepper-btn:disabled {
   opacity: 0.3;
 }
+.stepper-btn[data-on="true"] {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
 .mood-screen {
   position: fixed;
   inset: 0;
@@ -1925,6 +1929,39 @@ html[data-theme="dark"] [style*="--hc"] {
   aspect-ratio: 1;
   justify-self: center;
 }
+/* Month calendar cells: short (not square), the day's number inside. */
+.month-cal {
+  container-type: inline-size;
+}
+.dot-num {
+  width: 100%;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  /* Shrinks with the card (see .month-cal) so two digits fit a narrow grid card. */
+  font-size: clamp(0.5625rem, 4.4cqi, 0.75rem);
+}
+@media (min-width: 640px) {
+  .dot-num {
+    height: 1.625rem;
+  }
+}
+.dot-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-zinc-400);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.dot-num[data-kind="off"] {
+  color: var(--color-zinc-600);
+}
+.dot-num[data-kind="done"],
+.dot-num[data-kind="custom"] {
+  color: var(--paper);
+}
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -2006,6 +2043,32 @@ html[data-theme="dark"] .pill-nav {
   background: var(--hc-fill);
   color: var(--paper);
 }
+/* Done / not done toggle for a picked day (binary habits). */
+.day-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 9999px;
+  border: 1.5px solid color-mix(in srgb, var(--hc) 45%, transparent);
+  color: var(--hc-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.1s;
+}
+.day-toggle:active {
+  transform: scale(0.95);
+}
+.day-toggle[data-on="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hc) 14%, var(--paper));
+}
+.day-toggle:disabled {
+  opacity: 0.6;
+}
 /* Round "new habit" button: above the phone tab bar, bottom-right on wider screens. */
 .habit-fab {
   position: fixed;
@@ -2041,4 +2104,15 @@ body[data-focus-dock] .habit-fab {
 li:has(.progress-pill[aria-expanded="true"]) {
   position: relative;
   z-index: 20;
+}
+
+/* Habits page on narrow phones: tighter period chips and layout buttons so the row fits 340px. */
+@media (max-width: 399px) {
+  .chip-soft.chip-tight {
+    padding: 0 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .layout-tight .layout-btn {
+    width: 2rem;
+  }
 }

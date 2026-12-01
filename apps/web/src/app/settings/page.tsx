@@ -7,7 +7,7 @@ import { ChevronLeft } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { LanguagePicker } from "@/components/LanguagePicker";
-import { BREAK_OPTIONS } from "@/components/focus/FocusDock";
+import { BREAK_OPTIONS, LONG_BREAK_OPTIONS } from "@/components/focus/FocusDock";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
@@ -115,6 +115,22 @@ function SettingsForm({ user, onSaved }: { user: User; onSaved: (u: User) => voi
           }}
         />
         <span className="text-[11px] text-zinc-500">{m.profile.breakHint}</span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-zinc-400 sm:col-span-3">
+        {m.profile.longBreakMinutes}
+        <WheelPicker
+          orientation="horizontal"
+          ariaLabel={m.profile.longBreakMinutes}
+          unit={m.common.min}
+          className="w-full sm:max-w-sm"
+          value={focus.longBreakMinutes}
+          options={LONG_BREAK_OPTIONS}
+          onChange={(v) => {
+            focus.setLongBreakMinutes(v);
+            toast("info", m.focus.longBreakSaved(v));
+          }}
+        />
+        <span className="text-[11px] text-zinc-500">{m.profile.longBreakHint}</span>
       </div>
       <button className="btn btn-primary self-start sm:col-span-3 sm:justify-self-start">{m.profile.saveSettings}</button>
     </form>

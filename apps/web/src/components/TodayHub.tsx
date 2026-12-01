@@ -289,7 +289,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
         {item.icon && <ItemIcon icon={item.icon} className="mr-1.5" />}
         {item.title}
       </span>
-      {!item.done && (
+      {!item.done && (item.kind === "task" || item.trackingType === "pomodoro") && (
         <button
           type="button"
           className={`stepper-btn ${running ? "text-accent" : ""}`}

@@ -115,6 +115,8 @@ describe("focus sessions", () => {
     const user = await updateSettings(db, userId, { breakMinutes: 10 });
     expect(user.breakMinutes).toBe(10);
     expect((await getFocusSummary(db, userId, T0)).breakMinutes).toBe(10);
+    expect((await getFocusSummary(db, userId, T0)).longBreakMinutes).toBe(20);
+    expect((await updateSettings(db, userId, { longBreakMinutes: 30 })).longBreakMinutes).toBe(30);
   });
 
   it("counts full pomodoros on the task and sums focus time", async () => {

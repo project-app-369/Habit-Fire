@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { DEFAULT_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
+import { DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
 import { api, type FocusLogResult, type FocusSummary, type Task } from "@/lib/api";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
@@ -37,6 +37,13 @@ interface FocusApi {
   sheetOpen: boolean;
   setSheetOpen: (open: boolean) => void;
   start: (target: FocusTarget, minutes?: number) => void;
+  /** Opens the timer ready to start (not running), so the user can pick what to focus on first. */
+  prepare: (target?: FocusTarget, minutes?: number) => void;
+  /** Changes what a timer that has not started yet is for (and its length, when given). */
+  setTarget: (target: FocusTarget, minutes?: number) => void;
+  /** Full-screen focus view (the screen is kept awake while it is on). */
+  fullscreen: boolean;
+  setFullscreen: (on: boolean) => void;
   pause: () => void;
   resume: () => void;
   /** Ends the block; a focus block that ran at least a minute is logged as partial focus time. */
@@ -48,6 +55,9 @@ interface FocusApi {
   breakMinutes: number;
   /** Saves a new break length; a short break that is on now stretches or shrinks to match. */
   setBreakMinutes: (minutes: number) => void;
+  /** Long break after every 4th pomodoro, in minutes (default 20). */
+  longBreakMinutes: number;
+  setLongBreakMinutes: (minutes: number) => void;
 }
 
 const FocusContext = createContext<FocusApi | null>(null);
@@ -136,6 +146,11 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const breakMinutes = chosenBreak ?? summary?.breakMinutes ?? DEFAULT_BREAK_MINUTES;
   const breakRef = useRef(breakMinutes);
   breakRef.current = breakMinutes;
+  const [chosenLong, setChosenLong] = useState<number | null>(null);
+  const longBreakMinutes = chosenLong ?? summary?.longBreakMinutes ?? DEFAULT_LONG_BREAK_MINUTES;
+  const longRef = useRef(longBreakMinutes);
+  longRef.current = longBreakMinutes;
+  const [fullscreen, setFullscreen] = useState(false);
 
   // Restore a timer that was running before a reload or in another visit.
   useEffect(() => {
@@ -198,7 +213,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       if (t.phase === "focus") {
         await logFocus(t, t.plannedSec, true);
         const cycle = t.cycle + 1;
-        const { long, minutes } = breakMinutesAfter(cycle, breakRef.current);
+        const { long, minutes } = breakMinutesAfter(cycle, breakRef.current, longRef.current);
         const breakSec = minutes * 60;
         const mm = mRef.current;
         notify(mm.focus.pomodoroDone, long ? mm.focus.longBreak : mm.focus.shortBreak);
@@ -240,6 +255,24 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setSheetOpen(true);
   }, []);
 
+  const prepare = useCallback((target: FocusTarget = null, minutes = 25) => {
+    setTimer((t) => {
+      if (t) return t; // a timer is already on: just show it
+      const sec = Math.round(minutes * 60);
+      return { target, phase: "focus", plannedSec: sec, focusSec: sec, endsAt: null, remainingSec: sec, startedAt: 0, cycle: 0 };
+    });
+    setSheetOpen(true);
+  }, []);
+
+  const setTarget = useCallback((target: FocusTarget, minutes?: number) => {
+    setTimer((t) => {
+      if (!t || t.phase !== "focus" || t.startedAt) return t;
+      if (!minutes) return { ...t, target };
+      const sec = Math.round(minutes * 60);
+      return { ...t, target, plannedSec: sec, focusSec: sec, remainingSec: sec };
+    });
+  }, []);
+
   const pause = useCallback(() => {
     setTimer((t) => (t && t.endsAt ? { ...t, endsAt: null, remainingSec: remainingOf(t, Date.now()) } : t));
   }, []);
@@ -247,6 +280,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const resume = useCallback(() => {
     const at = Date.now();
     setNow(at);
+    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
     setTimer((t) => (t && !t.endsAt ? { ...t, endsAt: at + t.remainingSec * 1000, startedAt: t.startedAt || at } : t));
   }, []);
 
@@ -259,6 +293,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       return null;
     });
     setSheetOpen(false);
+    setFullscreen(false);
   }, [logFocus]);
 
   const skip = useCallback(() => {
@@ -298,6 +333,24 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
+  const setLongBreakMinutes = useCallback(
+    (minutes: number) => {
+      const sec = minutes * 60;
+      setChosenLong(minutes);
+      setTimer((t) => {
+        if (!t || t.phase !== "long") return t;
+        const at = Date.now();
+        const elapsed = t.plannedSec - remainingOf(t, at);
+        const left = Math.max(0, sec - elapsed);
+        return { ...t, plannedSec: sec, remainingSec: left, endsAt: t.endsAt ? at + left * 1000 : null };
+      });
+      api("/api/settings", { method: "PATCH", body: { longBreakMinutes: minutes } }).catch((err: Error) =>
+        toast("error", mRef.current.focus.couldNotSave(err.message)),
+      );
+    },
+    [toast],
+  );
+
   useTaskReminders(signedOut, toast, mRef);
 
   const value = useMemo<FocusApi>(
@@ -309,6 +362,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       sheetOpen,
       setSheetOpen,
       start,
+      prepare,
+      setTarget,
+      fullscreen,
+      setFullscreen,
       pause,
       resume,
       stop,
@@ -316,8 +373,29 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setMinutes,
       breakMinutes,
       setBreakMinutes,
+      longBreakMinutes,
+      setLongBreakMinutes,
     }),
-    [timer, now, running, summary, sheetOpen, start, pause, resume, stop, skip, setMinutes, breakMinutes, setBreakMinutes],
+    [
+      timer,
+      now,
+      running,
+      summary,
+      sheetOpen,
+      start,
+      prepare,
+      setTarget,
+      fullscreen,
+      pause,
+      resume,
+      stop,
+      skip,
+      setMinutes,
+      breakMinutes,
+      setBreakMinutes,
+      longBreakMinutes,
+      setLongBreakMinutes,
+    ],
   );
 
   return (

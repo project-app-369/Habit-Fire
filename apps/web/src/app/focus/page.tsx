@@ -1,35 +1,26 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
-import { Pause, Play, SkipForward, Square, Target } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Coffee, Maximize2, Pause, Play, SkipForward, Square } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { HabitDot } from "@/components/TodayHub";
-import { TimerRing, clock } from "@/components/focus/FocusDock";
+import { BREAK_OPTIONS, LONG_BREAK_OPTIONS, TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
 import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
-import { habitColor } from "@/lib/palette";
-import { api, type TodayState } from "@/lib/api";
+import { WheelPicker } from "@/components/ui/WheelPicker";
 import { useI18n } from "@/lib/i18n";
 
 const LENGTHS = [15, 25, 45, 60];
 
-/** Focus tab: one big timer. Pick a length and (optionally) what you are working on, then go. */
+/** Focus tab: one big timer. Pick what you are working on and a length, then go. Full screen keeps the screen awake. */
 export default function FocusPage() {
   const f = useFocus();
   const { m } = useI18n();
   const [minutes, setMinutes] = useState(25);
   const [target, setTarget] = useState<FocusTarget>(null);
-  const [items, setItems] = useState<TodayState["queue"]>([]);
 
   // The timer lives on this page, so the pop-up player stays closed here.
   useEffect(() => {
     if (f.sheetOpen) f.setSheetOpen(false);
   }, [f]);
-
-  useEffect(() => {
-    api<TodayState>("/api/state")
-      .then((s) => setItems(s.queue.filter((q) => !q.done)))
-      .catch(() => {});
-  }, []);
 
   const t = f.timer;
   const isBreak = t ? t.phase !== "focus" : false;
@@ -40,17 +31,48 @@ export default function FocusPage() {
 
   return (
     <AppShell>
-      <section className="card flex flex-col items-center gap-5 px-4 py-6 sm:py-8">
+      <section className="card relative flex flex-col items-center gap-5 px-4 py-6 sm:py-8">
+        <button
+          type="button"
+          className="icon-btn absolute right-2 top-2"
+          onClick={() => {
+            if (!t) f.prepare(target, minutes);
+            f.setFullscreen(true);
+          }}
+          aria-label={m.focus.fullscreen}
+          title={m.focus.fullscreen}
+        >
+          <Maximize2 className="h-5 w-5" />
+        </button>
         <span className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{phaseLabel}</span>
         <TimerRing size={224} stroke={12} progress={t ? remaining / plannedSec : 1} phase={t?.phase ?? "focus"}>
           <span className={`font-display text-6xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
           {t?.target && <span className="mt-2 max-w-[11rem] truncate text-sm font-medium text-zinc-400">{t.target.title}</span>}
         </TimerRing>
 
-        {!t && (
+        {ready && (
+          <TargetPicker
+            value={t ? t.target : target}
+            onPick={(next, len) => {
+              if (t) return f.setTarget(next, len);
+              setTarget(next);
+              if (len) setMinutes(len);
+            }}
+          />
+        )}
+
+        {ready && (
           <div className="flex flex-wrap justify-center gap-1.5" role="radiogroup" aria-label={m.focus.length}>
-            {LENGTHS.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={minutes === n} className="chip-soft px-3 tabular-nums" data-on={minutes === n} onClick={() => setMinutes(n)}>
+            {[...new Set([...LENGTHS, Math.round(plannedSec / 60)])].sort((a, b) => a - b).map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={Math.round(plannedSec / 60) === n}
+                className="chip-soft px-3 tabular-nums"
+                data-on={Math.round(plannedSec / 60) === n}
+                onClick={() => (t ? f.setMinutes(n) : setMinutes(n))}
+              >
                 {n}
                 <span className="text-xs font-medium opacity-70">{m.common.min}</span>
               </button>
@@ -80,6 +102,13 @@ export default function FocusPage() {
           )}
         </div>
 
+        {(ready || t?.phase === "short") && (
+          <BreakWheel label={m.focus.breakLength} value={f.breakMinutes} options={BREAK_OPTIONS} onChange={f.setBreakMinutes} />
+        )}
+        {(ready || t?.phase === "long") && (
+          <BreakWheel label={m.focus.longBreakLength} value={f.longBreakMinutes} options={LONG_BREAK_OPTIONS} onChange={f.setLongBreakMinutes} />
+        )}
+
         {f.summary && (
           <p className="text-sm text-zinc-500" title={m.lite.focusedToday}>
             <span className="font-display text-base font-bold text-zinc-200">{m.common.duration(Math.round(f.summary.seconds / 60))}</span>
@@ -89,33 +118,18 @@ export default function FocusPage() {
         )}
       </section>
 
-      {!t && items.length > 0 && (
-        <section className="flex flex-wrap gap-2" aria-label={m.focus.length}>
-          <button type="button" className="chip-soft" data-on={target === null} onClick={() => setTarget(null)}>
-            <Target className="h-4 w-4" />
-            {m.lite.justFocus}
-          </button>
-          {items.map((q) => {
-            const on = target?.id === q.id;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                className="chip-soft max-w-full pl-1.5"
-                data-on={on}
-                style={{ "--hc": q.kind === "habit" ? habitColor(q) : "var(--accent)" } as CSSProperties}
-                onClick={() => {
-                  setTarget(on ? null : { kind: q.kind, id: q.id, title: q.title });
-                  if (!on) setMinutes(q.pomodoroMinutes);
-                }}
-              >
-                <HabitDot icon={q.icon} title={q.title} on={on} size={26} />
-                <span className="truncate">{q.title}</span>
-              </button>
-            );
-          })}
-        </section>
-      )}
     </AppShell>
+  );
+}
+
+function BreakWheel({ label, value, options, onChange }: { label: string; value: number; options: typeof BREAK_OPTIONS; onChange: (v: number) => void }) {
+  const { m } = useI18n();
+  return (
+    <div className="flex w-full max-w-xs flex-col items-center gap-1">
+      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+        <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {label}
+      </span>
+      <WheelPicker orientation="horizontal" ariaLabel={label} unit={m.common.min} className="w-full" value={value} options={options} onChange={onChange} />
+    </div>
   );
 }

@@ -79,8 +79,9 @@ describe("breakMinutesAfter", () => {
     expect(breakMinutesAfter(1)).toEqual({ long: false, minutes: 5 });
     expect(breakMinutesAfter(2, 8)).toEqual({ long: false, minutes: 8 });
   });
-  it("makes every 4th break long, never shorter than the chosen break", () => {
-    expect(breakMinutesAfter(4)).toEqual({ long: true, minutes: 15 });
-    expect(breakMinutesAfter(8, 20)).toEqual({ long: true, minutes: 20 });
+  it("makes every 4th break the long break, default 20", () => {
+    expect(breakMinutesAfter(4)).toEqual({ long: true, minutes: 20 });
+    expect(breakMinutesAfter(8, 5, 30)).toEqual({ long: true, minutes: 30 });
+    expect(breakMinutesAfter(5, 5, 30)).toEqual({ long: false, minutes: 5 });
   });
 });

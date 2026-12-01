@@ -209,7 +209,8 @@ export function TaskDetail({
               {m.tasks.pomodoroLine(t.completedPomodoros, t.estimatedPomodoros, formatMinutes(remainingMinutes(t)))}
             </span>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          {/* Length per pomodoro only matters once the task is planned in pomodoros. */}
+          <div className={`mt-3 grid gap-3 ${t.estimatedPomodoros > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
             <WheelPicker
               label={m.tasks.estimate}
               rows={3}
@@ -219,6 +220,7 @@ export function TaskDetail({
               options={numberOptions(numberRange(0, 50, 1, [t.estimatedPomodoros]))}
               onChange={(v) => patch({ estimatedPomodoros: v })}
             />
+            {t.estimatedPomodoros > 0 && (
             <WheelPicker
               label={m.tasks.lengthEach}
               rows={3}
@@ -227,6 +229,7 @@ export function TaskDetail({
               options={numberOptions(numberRange(5, 120, 5, [t.pomodoroMinutes]))}
               onChange={(v) => patch({ pomodoroMinutes: v })}
             />
+            )}
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} max={12} size="md" />

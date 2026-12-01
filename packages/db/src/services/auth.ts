@@ -49,6 +49,7 @@ export type PublicUser = {
   minimalistMode: boolean;
   locale: string | null;
   breakMinutes: number;
+  longBreakMinutes: number;
 };
 
 export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
@@ -61,6 +62,7 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     minimalistMode: u.minimalistMode,
     locale: u.locale,
     breakMinutes: u.breakMinutes,
+    longBreakMinutes: u.longBreakMinutes,
   };
 }
 

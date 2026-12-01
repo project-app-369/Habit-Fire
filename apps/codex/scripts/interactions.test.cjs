@@ -20,6 +20,30 @@ function load(name, context = {}) {
 }
 const { reconcileRows } = load("collections.ts");
 const { remainingSeconds } = load("focus-clock.ts");
+test("restored timers reject obsolete or malformed storage without losing valid sessions", () => {
+  const { isTimerSnapshot } = load("focus-storage.ts");
+  const timer = { target: {kind:'habit',id:'saved-id',title:'Reading'}, phase:'focus', plannedSec:1500, focusSec:1500, endsAt:null, remainingSec:1200, startedAt:1234, cycle:0 };
+  assert.equal(isTimerSnapshot(timer),true);
+  for (const value of [null, {}, [], {...timer,phase:'old-phase'}, {...timer,remainingSec:NaN}, {...timer,endsAt:undefined}, {...timer,target:{title:{}}}]) assert.equal(isTimerSnapshot(value),false);
+});
+
+test("local recovery unregisters only this app worker and keeps unrelated caches", async () => {
+  const { localCacheRecovery } = load("local-cache-recovery.ts");
+  const removed=[], unregistered=[];
+  const registrations=['/sw.js','/other-worker.js'].map(path=>({active:{scriptURL:'http://localhost:3003'+path},unregister:async()=>unregistered.push(path)}));
+  let reloaded=0;
+  const storage=new Map();
+  vm.runInNewContext(localCacheRecovery,{
+    location:{hostname:'localhost',reload:()=>reloaded++}, URL,
+    navigator:{serviceWorker:{controller:{scriptURL:'http://localhost:3003/sw.js'},getRegistrations:async()=>registrations}},
+    window:{caches:{}}, caches:{keys:async()=>['ascend-codex-v2','unrelated-cache'],delete:async key=>removed.push(key)},
+    sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(unregistered,['/sw.js']);
+  assert.deepEqual(removed,['ascend-codex-v2']);
+  assert.equal(reloaded,1);
+});
 
 test("reward balances reject malformed or non-finite amounts", () => {
   const { isRewardBalance } = load("reward-events.ts");

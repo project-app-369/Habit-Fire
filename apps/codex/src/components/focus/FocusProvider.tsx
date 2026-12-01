@@ -25,6 +25,7 @@ import {
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
 import { remainingSeconds as remainingOf } from "@/lib/focus-clock";
+import { isTimerSnapshot } from "@/lib/focus-storage";
 export type FocusTarget = {
   kind: "task" | "habit";
   id: string;
@@ -166,8 +167,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setRestored(true);
       return;
     }
-    const saved = readStorage<TimerState>(STORAGE_KEY);
-    if (saved) commitTimer(saved);
+    const saved = readStorage<unknown>(STORAGE_KEY);
+    if (isTimerSnapshot(saved)) commitTimer(saved);
+    else if (saved !== null) writeStorage(STORAGE_KEY, null);
     setRestored(true);
   }, [signedOut, commitTimer]);
   useEffect(() => {
@@ -426,7 +428,8 @@ function useTaskReminders(
         tasks: Task[];
       }>("/api/tasks?status=inbox,today,scheduled").catch(() => null);
       if (!res) return;
-      const fired = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
+      const savedFired = readStorage<unknown>(FIRED_KEY);
+      const fired = new Set(Array.isArray(savedFired) ? savedFired.filter((v): v is string => typeof v === "string") : []);
       const nowMs = Date.now();
       for (const t of res.tasks) {
         if (!t.reminderAt) continue;
@@ -437,7 +440,8 @@ function useTaskReminders(
         timers.push(
           setTimeout(
             () => {
-              const seen = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
+              const savedSeen = readStorage<unknown>(FIRED_KEY);
+              const seen = new Set(Array.isArray(savedSeen) ? savedSeen.filter((v): v is string => typeof v === "string") : []);
               if (seen.has(key)) return;
               seen.add(key);
               writeStorage(FIRED_KEY, [...seen].slice(-200));

@@ -1116,7 +1116,7 @@ const TaskRow = memo(function TaskRow({
           />
           {dueDay && (
             <span className={overdue ? "font-semibold text-red-400" : ""}>
-              {relativeDayLabel(dueDay, today)}
+              {tx(relativeDayLabel(dueDay, today))}
             </span>
           )}
           {t.repeatRule && (

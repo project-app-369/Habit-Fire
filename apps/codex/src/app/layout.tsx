@@ -1,4 +1,5 @@
 import { TraitCatalogProvider } from "@/components/traits/TraitCatalog";
+import { localCacheRecovery } from "@/lib/local-cache-recovery";
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -45,6 +46,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} className="dark" suppressHydrationWarning>
       <head>
+        {process.env.NODE_ENV === "development" && <script dangerouslySetInnerHTML={{ __html: localCacheRecovery }} />}
         {/* Paint the dominant-trait colours from the last visit before React loads, so the
             app never flashes the default purple and then glides to the real accent. */}
         <script

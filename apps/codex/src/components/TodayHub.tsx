@@ -10,7 +10,8 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { getTrait } from "@habit-fire/core";
+import { useTraitCatalog } from "./traits/TraitCatalog";
+import { PageLoadState } from "./ui/PageLoadState";
 import {
   Check,
   Flag,
@@ -66,6 +67,8 @@ const EFFORT_SHORT: Record<string, string> = {
 };
 export function TodayHub() {
   const router=useRouter();
+  const { getTrait } = useTraitCatalog();
+  const [loadError, setLoadError] = useState("");
   const { t: tx, localeTag } = useLocale();
   const [state, setState] = useState<TodayState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -93,7 +96,9 @@ export function TodayHub() {
       }
       stateRef.current = next;
       setState(next);
+      setLoadError("");
     } catch (err) {
+      setLoadError((err as Error).message);
       toast("error", (err as Error).message);
     }
   }, [toast, playCelebration]);
@@ -207,8 +212,7 @@ export function TodayHub() {
   if (!state) {
     return (
       <AppShell>
-        <div className="skeleton h-40" />
-        <div className="skeleton h-64" />
+        <PageLoadState error={loadError} />
       </AppShell>
     );
   }
@@ -547,7 +551,7 @@ function QueueRow({
   const focus = useFocus();
   const running = focus.timer?.target?.id === item.id;
   const measured = item.kind === "habit" && item.trackingType !== "binary";
-  const unit = item.trackingType === "duration" ? "min" : item.trackingType === "pomodoro" ? "Pomodoro" : item.unit ?? "";
+  const unit = item.trackingType === "duration" ? tx("min") : item.trackingType === "pomodoro" ? "Pomodoro" : item.unit ?? "";
   const step = item.trackingType === "duration" ? 5 : 1;
   return (
     <div
@@ -563,7 +567,7 @@ function QueueRow({
         onClick={() => onToggle(item)}
         disabled={busy}
         className="flex min-w-0 flex-1 basis-0 items-center gap-3 text-left"
-        aria-label={item.done ? `Undo ${item.title}` : `Complete ${item.title}`}
+        aria-label={`${tx(item.done ? "Undo completion" : measured ? "Log progress" : item.kind === "task" ? "Complete task" : "Check in today")}: ${item.title}`}
       >
         <span
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
@@ -627,9 +631,9 @@ function QueueRow({
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className="w-16 text-center text-xs text-zinc-400">
+            <span className="max-w-32 text-center text-xs text-zinc-400 break-words">
               {item.progressValue}/{item.targetValue}
-              {unit}
+              {unit && ` ${unit}`}
             </span>
             <button
               type="button"
@@ -657,10 +661,10 @@ function QueueRow({
             }
             aria-label={
               running
-                ? "Open timer"
+                ? tx("Open timer")
                 : tx("Start focus on {name}", { name: item.title })
             }
-            title={running ? "Open timer" : `Focus ${item.pomodoroMinutes} min`}
+            title={running ? tx("Open timer") : tx("Focus {minutes} min", { minutes: item.pomodoroMinutes })}
           >
             {running ? (
               <Timer className="h-4 w-4" />
@@ -671,7 +675,7 @@ function QueueRow({
         )}
         {
           <span className="tier">
-            {EFFORT_SHORT[item.effort] ?? item.effort}
+            {tx(EFFORT_SHORT[item.effort] ?? item.effort)}
           </span>
         }
       </div>

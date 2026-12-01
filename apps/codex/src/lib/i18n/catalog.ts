@@ -1,6 +1,8 @@
 export type Locale = "vi" | "en";
 /** English source and Vietnamese translation. User-authored text never passes through this catalog. */
 export const messages: readonly (readonly [string, string])[] = [
+  ["Yesterday", "Hôm qua"],
+  ["Focus {minutes} min", "Tập trung {minutes} phút"],
   ["Perseverance", "Bền bỉ"],
   ["Recovery", "Phục hồi"],
   ["Achievement", "Thành tựu"],

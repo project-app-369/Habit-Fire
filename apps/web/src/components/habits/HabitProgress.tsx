@@ -28,6 +28,8 @@ export function ProgressPill({
   onDelta,
   onSet,
   align = "start",
+  label,
+  focus: canFocus = true,
 }: {
   habit: HabitLike;
   value: number;
@@ -37,6 +39,10 @@ export function ProgressPill({
   onDelta: (delta: number) => void;
   onSet: (value: number) => void;
   align?: "start" | "end";
+  /** Panel title; "today's value" unless another day is being edited. */
+  label?: string;
+  /** Offer "start focus" on a pomodoro habit (only for today). */
+  focus?: boolean;
 }) {
   const m = useT();
   const focus = useFocus();
@@ -85,7 +91,7 @@ export function ProgressPill({
         <div
           className={`animate-fade absolute top-full z-30 mt-1.5 flex w-60 flex-col gap-2 rounded-2xl border border-line bg-surface p-2.5 shadow-xl ${align === "end" ? "right-0" : "left-0"}`}
           role="dialog"
-          aria-label={m.habits.enterValue}
+          aria-label={label ?? m.habits.enterValue}
           data-no-swipe
         >
           <div className="meter h-1.5">
@@ -99,7 +105,7 @@ export function ProgressPill({
               className="input min-w-0 flex-1 py-1 text-center font-semibold tabular-nums"
               inputMode="numeric"
               pattern="[0-9]*"
-              aria-label={m.habits.enterValue}
+              aria-label={label ?? m.habits.enterValue}
               value={draft}
               onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
               onKeyDown={(e) => {
@@ -119,7 +125,7 @@ export function ProgressPill({
             <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">
               {habit.trackingType === "pomodoro" ? `/${habit.targetValue} × ${habit.pomodoroMinutes}′` : `/${habit.targetValue}${habit.unit ? ` ${habit.unit}` : ""}`}
             </span>
-            {habit.trackingType === "pomodoro" && (
+            {habit.trackingType === "pomodoro" && canFocus && (
               <button
                 type="button"
                 className="icon-btn"

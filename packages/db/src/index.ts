@@ -15,3 +15,4 @@ export * from "./services/traits.js";
 export * from "./services/journey.js";
 export * from "./services/customTraits.js";
 export * from "./migrate.js";
+export * from "./services/habitDay.js";

@@ -1370,16 +1370,6 @@ body[data-focus-dock] main {
 
 /* ---------- Personal traits ---------- */
 /* Habit year view: 31 equal dot columns per month row (components/habits/HabitStats.tsx). */
-.year-dots {
-  display: grid;
-  grid-template-columns: repeat(31, minmax(0, 1fr));
-  gap: 2px;
-}
-@media (min-width: 640px) {
-  .year-dots {
-    gap: 3px;
-  }
-}
 .trait-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

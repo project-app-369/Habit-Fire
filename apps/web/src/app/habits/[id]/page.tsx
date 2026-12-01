@@ -157,6 +157,7 @@ export default function HabitDetailPage() {
         today={today}
         start={[localDay(h.createdAt), ...done].sort()[0]!}
         earliest={history?.from ?? today}
+        color={habitHue(h)}
       />
 
       <section className="card flex flex-col gap-2 p-4">

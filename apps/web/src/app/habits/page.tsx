@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Archive, ArchiveRestore, CalendarCheck, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarCheck, CalendarRange, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
 import { WEEKDAYS, addDays, parseFrequencyRule, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { HabitDot } from "@/components/TodayHub";
@@ -15,17 +15,35 @@ import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { ProgressPill } from "@/components/habits/HabitProgress";
+import { DayEditor } from "@/components/habits/DayEditor";
+import { setHabitDay, type DayChange } from "@/lib/habitActions";
 import { HABIT_COLORS, MOOD_COLORS, habitColor } from "@/lib/palette";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
 import { api, newKey, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Layout = "cards" | "grid" | "list";
+/** Week / month / year step through the calendar; custom is any range, several years included. */
+type View = Period | "custom";
+const PRESETS = [
+  { key: "m3", days: 91 },
+  { key: "y1", days: 365 },
+  { key: "y2", days: 730 },
+  { key: "all", days: 0 },
+] as const;
 const LAYOUT_KEY = "hf.habits.layout";
 const TRACKING = ["binary", "counter", "pomodoro"] as const;
 /** Counter targets on the dial: 1-100, then bigger round numbers. */
 const COUNTER_TARGETS = (current: number) =>
   [...new Set([...numberRange(1, 100, 1, [current]), 150, 200, 250, 300, 500, 1000, 2000, 5000, 10000])].sort((a, b) => a - b);
+
+/** A timestamp's calendar day on this device ("YYYY-MM-DD"). */
+function logicalDay(iso: string | Date): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const maxDay = (a: string, b: string) => (a > b ? a : b);
+const MONDAY_FIRST = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 /* ------------------------------------------------------------------ page */
 
@@ -41,7 +59,8 @@ export default function HabitsPage() {
   const [history, setHistory] = useState<Record<number, HistoryData>>({});
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [today, setToday] = useState<string | null>(null);
-  const [period, setPeriod] = useState<Period>("year");
+  const [period, setPeriod] = useState<View>("year");
+  const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [layout, setLayout] = useState<Layout>("grid");
   const [showArchived, setShowArchived] = useState(false);
@@ -102,8 +121,14 @@ export default function HabitsPage() {
     return () => window.removeEventListener(FOCUS_LOGGED_EVENT, onLogged);
   }, [refresh]);
 
-  const range = anchor ? periodRange(period, anchor) : null;
-  const years = range ? [...new Set([Number(range.from.slice(0, 4)), Number(range.to.slice(0, 4))])] : [];
+  /** First day anything can be shown for: the oldest habit's first day. */
+  const floor = useMemo(() => {
+    const days = (habits ?? []).map((h) => logicalDay(h.createdAt));
+    return days.length ? days.sort()[0]! : (today ?? "");
+  }, [habits, today]);
+  const range = !anchor || !today ? null : period === "custom" ? (custom ?? { from: maxDay(floor, addDays(today, -90)), to: today }) : periodRange(period, anchor);
+  const years: number[] = [];
+  if (range) for (let y = Number(range.from.slice(0, 4)); y <= Number(range.to.slice(0, 4)); y++) years.push(y);
   useEffect(() => {
     for (const y of years) if (!history[y]) loadYear(y).catch((e) => toast("error", (e as Error).message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,11 +136,12 @@ export default function HabitsPage() {
 
   /** Per habit: created-on date and all done dates in the loaded years. */
   const info = useMemo(() => {
-    const map = new Map<string, { createdOn: string; done: Set<string> }>();
+    const map = new Map<string, { createdOn: string; done: Set<string>; values: Map<string, number> }>();
     for (const y of Object.values(history)) {
       for (const h of y.habits) {
-        const e = map.get(h.id) ?? { createdOn: h.createdOn, done: new Set<string>() };
+        const e = map.get(h.id) ?? { createdOn: h.createdOn, done: new Set<string>(), values: new Map<string, number>() };
         h.done.forEach((d) => e.done.add(d));
+        for (const [d, v] of Object.entries(h.values ?? {})) e.values.set(d, v);
         map.set(h.id, e);
       }
     }
@@ -126,6 +152,21 @@ export default function HabitsPage() {
     for (const y of Object.values(history)) y.moods.forEach((x) => map.set(x.date, x.mood));
     return map;
   }, [history]);
+
+  /** Tapping a day on a card: changes today or a past day, then reloads that day's year. */
+  async function setDay(h: Habit, date: string, change: DayChange) {
+    if (busy) return;
+    setBusy(h.id);
+    try {
+      const res = await setHabitDay(h, date, change);
+      toast("info", res.xp > 0 ? m.habits.checkedXp(h.title, res.xp) : m.habits.dayChanged(fmt.dayMonth(date)));
+      await Promise.all([refresh(), loadYear(Number(date.slice(0, 4)))]);
+    } catch (err) {
+      toast("error", (err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function check(item: QueueItem) {
     if (busy) return;
@@ -160,8 +201,28 @@ export default function HabitsPage() {
 
   const ready = habits && today && anchor && range && years.every((y) => history[y]);
   const visible = (habits ?? []).filter((h) => h.isArchived === showArchived);
-  const label = !anchor || !range ? "" : period === "year" ? anchor.slice(0, 4) : period === "month" ? fmt.monthYear(anchor.slice(0, 7)) : `${fmt.dayMonth(range.from)} – ${fmt.dayMonth(range.to)}`;
+  const label = !anchor || !range || period === "custom" ? "" : period === "year" ? anchor.slice(0, 4) : period === "month" ? fmt.monthYear(anchor.slice(0, 7)) : `${fmt.dayMonth(range.from)} – ${fmt.dayMonth(range.to)}`;
   const atEnd = !today || !range || range.to >= today;
+  /** Custom range on / off: a round icon button at the end of the stepper row. */
+  const customToggle = (
+    <button
+      type="button"
+      className="stepper-btn shrink-0"
+      data-on={period === "custom"}
+      aria-pressed={period === "custom"}
+      aria-label={m.habits.custom}
+      title={m.habits.custom}
+      onClick={() => {
+        if (period !== "custom") return setPeriod("custom");
+        setPeriod("year");
+        if (today) setAnchor(today);
+      }}
+    >
+      <CalendarRange className="h-[1.125rem] w-[1.125rem]" />
+    </button>
+  );
+  /** The map kind: a custom range is drawn like a year, as week columns. */
+  const mapPeriod: Period = period === "custom" ? "year" : period;
   const moodDates = range ? datesBetween(range.from, range.to).filter((d) => moods.has(d)) : [];
 
   return (
@@ -183,7 +244,7 @@ export default function HabitsPage() {
                 type="button"
                 role="tab"
                 aria-selected={period === p}
-                className="chip-soft px-3.5"
+                className="chip-soft chip-tight"
                 data-on={period === p}
                 onClick={() => {
                   setPeriod(p);
@@ -194,7 +255,7 @@ export default function HabitsPage() {
               </button>
             ))}
           </div>
-          <div className="flex rounded-full bg-surface p-0.5 shadow-[var(--shadow-soft)]" role="radiogroup">
+          <div className="layout-tight flex rounded-full bg-surface p-0.5 shadow-[var(--shadow-soft)]" role="radiogroup">
             {(
               [
                 ["cards", Rows3, m.lite.layoutCards],
@@ -218,15 +279,62 @@ export default function HabitsPage() {
             ))}
           </div>
         </div>
-        <div className="flex items-center justify-center gap-1">
-          <button type="button" className="stepper-btn" onClick={() => anchor && setAnchor(shiftAnchor(period, anchor, -1))} aria-label={m.lite.previous}>
+        {period === "custom" && range && today ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-1">
+            <div className="flex flex-1 flex-wrap justify-center gap-1" role="group" aria-label={m.habits.custom}>
+              {PRESETS.filter((p) => !p.days || addDays(today, -(p.days - 1)) > floor).map((p) => {
+                // Presets reaching past the oldest habit's first day are left out: "All" covers them.
+                const f = p.days ? addDays(today, -(p.days - 1)) : floor;
+                return (
+                  <button key={p.key} type="button" className="chip-soft chip-tight" data-on={range.from === f && range.to === today} onClick={() => setCustom({ from: f, to: today })}>
+                    {m.habits.presets[p.key]}
+                  </button>
+                );
+              })}
+            </div>
+            {customToggle}
+            </div>
+            <div className="mx-auto grid w-full max-w-sm grid-cols-2 gap-2">
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="meta">{m.habits.from}</span>
+                <input
+                  type="date"
+                  className="input min-w-0"
+                  value={range.from}
+                  min={floor}
+                  max={range.to}
+                  onChange={(e) => e.target.value && setCustom({ from: maxDay(floor, e.target.value), to: range.to })}
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="meta">{m.habits.to}</span>
+                <input
+                  type="date"
+                  className="input min-w-0"
+                  value={range.to}
+                  min={range.from}
+                  max={today}
+                  onChange={(e) => e.target.value && setCustom({ from: range.from, to: e.target.value > today ? today : e.target.value })}
+                />
+              </label>
+            </div>
+          </div>
+        ) : (
+        <div className="flex items-center gap-1">
+          <span className="w-9 shrink-0" aria-hidden />
+          <div className="flex flex-1 items-center justify-center gap-1">
+          <button type="button" className="stepper-btn" onClick={() => anchor && setAnchor(shiftAnchor(mapPeriod, anchor, -1))} aria-label={m.lite.previous}>
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <span className="font-display min-w-[9rem] text-center text-[15px] font-semibold capitalize text-zinc-100">{label}</span>
-          <button type="button" className="stepper-btn" disabled={atEnd} onClick={() => anchor && setAnchor(shiftAnchor(period, anchor, 1))} aria-label={m.lite.next}>
+          <span className="font-display min-w-[8rem] whitespace-nowrap text-center text-[15px] font-semibold capitalize text-zinc-100">{label}</span>
+          <button type="button" className="stepper-btn" disabled={atEnd} onClick={() => anchor && setAnchor(shiftAnchor(mapPeriod, anchor, 1))} aria-label={m.lite.next}>
             <ChevronRight className="h-5 w-5" />
           </button>
+          </div>
+          {customToggle}
         </div>
+        )}
       </div>
 
       {!ready ? (
@@ -244,7 +352,7 @@ export default function HabitsPage() {
       ) : (
         <div className={layout === "list" ? "card flex flex-col p-1.5" : layout === "grid" ? "grid grid-cols-2 gap-2.5 sm:gap-3" : "grid gap-3 lg:grid-cols-2"}>
           {visible.map((h) => {
-            const hi = info.get(h.id) ?? { createdOn: today!, done: new Set<string>() };
+            const hi = info.get(h.id) ?? { createdOn: today!, done: new Set<string>(), values: new Map<string, number>() };
             const props = {
               habit: h,
               createdOn: hi.createdOn,
@@ -252,7 +360,9 @@ export default function HabitsPage() {
               item: queue.find((q) => q.id === h.id),
               busy: busy === h.id,
               range: range!,
-              period,
+              period: mapPeriod,
+              values: hi.values ?? new Map<string, number>(),
+              onDay: (date: string, c: DayChange) => setDay(h, date, c),
               today: today!,
               onCheck: check,
               onEdit: () => setEditing(h),
@@ -261,7 +371,7 @@ export default function HabitsPage() {
             return layout === "list" ? <HabitRow key={h.id} {...props} /> : <HabitCard key={h.id} {...props} compact={layout === "grid"} />;
           })}
           {!showArchived && moodDates.length > 0 && layout !== "list" && (
-            <MoodCard dates={moodDates} moods={moods} range={range!} period={period} today={today!} />
+            <MoodCard dates={moodDates} moods={moods} range={range!} period={mapPeriod} today={today!} />
           )}
         </div>
       )}
@@ -300,6 +410,9 @@ interface CardProps {
   onCheck: (item: QueueItem) => void;
   onEdit: () => void;
   onChange: (change: { delta: number } | { value: number }) => void;
+  /** Counter value / pomodoros done per day. */
+  values: Map<string, number>;
+  onDay: (date: string, change: DayChange) => void;
 }
 
 function countRange(habit: Habit, createdOn: string, done: Set<string>, range: { from: string; to: string }, today: string) {
@@ -349,13 +462,12 @@ function ValuePill({ habit: h, item, busy, onChange, align }: Pick<CardProps, "h
   );
 }
 
-function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today, onCheck, onEdit, onChange, compact }: CardProps & { compact?: boolean }) {
+function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today, onCheck, onEdit, onChange, values, onDay, compact }: CardProps & { compact?: boolean }) {
   const { m, fmt } = useI18n();
   const color = habitColor(h);
   const [picked, setPicked] = useState<string | null>(null);
   const { n, pct } = countRange(h, createdOn, done, range, today);
   const kindOf = (d: string) => dayKind({ createdOn, frequencyRule: h.frequencyRule }, done, d, today);
-  const pickedKind = picked ? kindOf(picked) : null;
 
   return (
     <section className={`card flex min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
@@ -390,21 +502,28 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
 
       <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
-      <div className="flex min-h-5 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+      <div className="flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
         {picked ? (
-          <span className="truncate font-medium text-zinc-400">
-            <span className="capitalize">{fmt.weekdayDate(picked)}</span> ·{" "}
-            <span style={pickedKind === "done" ? { color: "var(--hc-ink)" } : undefined}>
-              {pickedKind === "done" ? m.lite.dayDone : pickedKind === "missed" ? m.lite.dayMissed : m.lite.dayOff}
-            </span>
-          </span>
+          <DayEditor
+            habit={h}
+            date={picked}
+            kind={kindOf(picked)}
+            value={picked === today && item ? item.progressValue : (values.get(picked) ?? 0)}
+            today={today}
+            createdOn={createdOn}
+            archived={h.isArchived}
+            busy={busy}
+            onChange={(c) => onDay(picked, c)}
+          />
         ) : (
           <span className="text-zinc-500">{pct}%</span>
         )}
-        <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
-          <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-          {n}
-        </span>
+        {!picked && (
+          <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
+            <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+            {n}
+          </span>
+        )}
       </div>
     </section>
   );
@@ -493,7 +612,7 @@ function DotMap({
   picked: string | null;
   onPick: (d: string | null) => void;
 }) {
-  const { fmt } = useI18n();
+  const { m, fmt } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -515,9 +634,9 @@ function DotMap({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [period, range.from]);
+  }, [period, range.from, range.to]);
 
-  const dot = (d: string, extra = "") => {
+  const dot = (d: string, extra = "", label?: string) => {
     const k = kindOf(d);
     const custom = k !== "done" && k !== "missed" && k !== "off";
     return (
@@ -531,7 +650,10 @@ function DotMap({
         style={k === "done" ? { background: color } : custom ? { background: k } : undefined}
         onClick={() => onPick(picked === d ? null : d)}
         aria-label={fmt.weekdayDate(d)}
-      />
+        aria-pressed={picked === d}
+      >
+        {label}
+      </button>
     );
   };
 
@@ -541,12 +663,18 @@ function DotMap({
 
   if (period === "month") {
     const lead = (new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7;
+    // Monday-first calendar: weekday letters on top, short cells with the day's number.
     return (
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="month-cal grid grid-cols-7 gap-[3px] min-[400px]:gap-1 sm:gap-1.5">
+        {MONDAY_FIRST.map((w) => (
+          <span key={w} className="text-center text-[10px] leading-tight text-zinc-500">
+            {m.weekdays.tiny[w]}
+          </span>
+        ))}
         {Array.from({ length: lead }, (_, i) => (
           <span key={`l${i}`} />
         ))}
-        {datesBetween(range.from, range.to).map((d) => dot(d, "dot-md"))}
+        {datesBetween(range.from, range.to).map((d) => dot(d, "dot-num", String(Number(d.slice(8)))))}
       </div>
     );
   }
@@ -555,13 +683,20 @@ function DotMap({
   const first = addDays(range.from, -((new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7));
   const cols: string[][] = [];
   for (let c = first; c <= range.to; c = addDays(c, 7)) cols.push(Array.from({ length: 7 }, (_, r) => addDays(c, r)));
+  // Longer than a calendar year (a custom range): a row of year labels.
+  const multiYear = range.from.slice(0, 4) !== range.to.slice(0, 4);
   return (
     <div ref={scroller} className="no-scrollbar -mx-1 overflow-x-auto px-1" data-no-swipe>
       <div className="flex w-max gap-[3px]">
         {cols.map((week, i) => {
           const monthStart = week.find((d) => d.endsWith("-01") && d >= range.from && d <= range.to);
+          // The year over the first column, each January and each July, so a scrolled window always shows one.
+          const yearStart = multiYear && (i === 0 ? range.from.slice(0, 4) : monthStart && /-0[17]-01$/.test(monthStart) ? monthStart.slice(0, 4) : null);
           return (
             <div key={week[0]} className="flex flex-col gap-[3px]">
+              {multiYear && (
+                <span className="h-3 w-0 overflow-visible whitespace-nowrap font-display text-[10px] font-bold leading-none text-zinc-300">{yearStart || ""}</span>
+              )}
               <span className="h-3.5 whitespace-nowrap text-[9px] font-semibold leading-none text-zinc-500">{monthStart ? fmt.monthTiny(monthStart) : i === 0 ? "" : ""}</span>
               {week.map((d) => (d < range.from || d > range.to ? <span key={d} className="dot-sm" /> : dot(d, "dot-sm")))}
             </div>

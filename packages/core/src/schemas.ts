@@ -209,6 +209,16 @@ export const habitProgressSchema = z
   })
   .refine((p) => (p.delta === undefined) !== (p.value === undefined), { message: "Send either delta or value" });
 
+/** One day of a habit, today or earlier: done (binary) and/or the day's value (counter / pomodoro). */
+export const habitDaySchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    done: z.boolean().optional(),
+    value: z.number().int().min(0).max(100_000).optional(),
+  })
+  .refine((p) => p.done !== undefined || p.value !== undefined, { message: "Send done or value" });
+export type HabitDayInput = z.infer<typeof habitDaySchema>;
+
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(8).max(200),

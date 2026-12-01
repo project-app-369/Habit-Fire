@@ -38,7 +38,6 @@ interface Entity {
   effort: Effort;
   traits: string[];
   isMit: boolean;
-  minimumValue: number | null;
 }
 
 async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", id: string) {
@@ -53,7 +52,6 @@ async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", 
         effort: h.effort as Effort,
         traits: h.traits,
         isMit: false,
-        minimumValue: h.minimumValue,
       } satisfies Entity,
       habit: h,
     };
@@ -67,7 +65,6 @@ async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", 
       effort: t.effort as Effort,
       traits: t.traits,
       isMit: t.isMit,
-      minimumValue: null,
     } satisfies Entity,
     task: t,
   };
@@ -218,7 +215,6 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     effort: entity.effort,
     dailyCompletionRatio: ratioAfter,
     recentCompletionsInWindow: Number(recent?.n ?? 0),
-    isMinimum: input.isMinimum,
   });
   const traitXp = splitTraitXp(reward.xpAwarded, entity.traits);
   const traits = Object.keys(traitXp);
@@ -234,8 +230,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     idempotencyKey: input.idempotencyKey,
     xpAwarded: reward.xpAwarded,
     coinsAwarded: reward.coinsAwarded,
-    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier * reward.minimumMultiplier,
-    isMinimum: input.isMinimum,
+    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier,
     createdAt: now,
   });
 
@@ -390,12 +385,11 @@ export async function recordHabitProgress(
       where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
     });
     const v = row!.value;
-    const floor = done?.isMinimum ? (habit.minimumValue ?? habit.targetValue) : habit.targetValue;
     return {
       value: v,
       target: habit.targetValue,
       shouldComplete: !done && v >= habit.targetValue,
-      shouldUndo: !!done && v < floor,
+      shouldUndo: !!done && v < habit.targetValue,
       today,
     };
   });
@@ -405,7 +399,7 @@ export async function recordHabitProgress(
     completion = await recordCompletion(
       db,
       userId,
-      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today), isMinimum: false },
+      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today) },
       now,
     );
   } else if (shouldUndo) {

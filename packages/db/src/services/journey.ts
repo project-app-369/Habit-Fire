@@ -423,12 +423,11 @@ type HabitRow = typeof habits.$inferSelect;
 export async function accelerations(db: Executor, user: UserRow, habitList: HabitRow[], today: string) {
   const from = addDays(today, -ACCELERATION_WINDOW_DAYS);
   const logs = await db
-    .select({ entityId: completionLogs.entityId, date: completionLogs.logicalDate, isMinimum: completionLogs.isMinimum })
+    .select({ entityId: completionLogs.entityId, date: completionLogs.logicalDate })
     .from(completionLogs)
     .where(and(eq(completionLogs.userId, user.id), eq(completionLogs.entityType, "habit"), gte(completionLogs.logicalDate, from), lt(completionLogs.logicalDate, today)));
   const full = new Map<string, Set<string>>();
   for (const l of logs) {
-    if (l.isMinimum) continue;
     if (!full.has(l.entityId)) full.set(l.entityId, new Set());
     full.get(l.entityId)!.add(l.date);
   }
@@ -490,12 +489,11 @@ export async function dismissLevelUp(db: Db, userId: string, habitId: string, no
 export async function scheduleComeback(db: Db, userId: string, habitId: string, inDays: number, now = new Date()) {
   const habit = await db.query.habits.findFirst({ where: and(eq(habits.id, habitId), eq(habits.userId, userId)) });
   if (!habit) throw new ServiceError("not_found", "Habit not found");
-  const minimum = habit.minimumValue ? ` (minimum: ${habit.minimumValue})` : "";
   const [row] = await db
     .insert(tasks)
     .values({
       userId,
-      title: `Return to ${habit.title}${minimum}`,
+      title: `Return to ${habit.title}`,
       icon: habit.icon,
       status: "scheduled",
       effort: "easy",
@@ -536,13 +534,12 @@ export async function loopSummary(db: Executor, user: UserRow, profile: ProfileR
   };
   const stage = currentStage(stageInput);
   const milestone = nextMilestone(stageInput, chapterOut ? { value: chapterOut.progress.value, target: chapterOut.progress.target } : undefined);
-  // Slipped habits: due recently but untouched for a while, lightest first, for the comeback card.
+  // Slipped habits: due recently but untouched for a while, for the comeback card.
   const slipped = slip.slipped
     ? habitList
         .filter((h) => habitsDueOn([h], user, today).length > 0)
-        .sort((a, b) => Number(Boolean(b.minimumValue)) - Number(Boolean(a.minimumValue)))
         .slice(0, 3)
-        .map((h) => ({ id: h.id, title: h.title, icon: h.icon, minimumValue: h.minimumValue, trackingType: h.trackingType, targetValue: h.targetValue }))
+        .map((h) => ({ id: h.id, title: h.title, icon: h.icon, trackingType: h.trackingType, targetValue: h.targetValue }))
     : [];
   return {
     stage,
@@ -618,7 +615,7 @@ export async function getJourney(db: Db, userId: string, now = new Date()) {
       .where(eq(completionLogs.userId, userId))
       .orderBy(asc(completionLogs.logicalDate)),
     db
-      .select({ n: count(), minimum: sql<number>`count(*) filter (where ${completionLogs.isMinimum})` })
+      .select({ n: count() })
       .from(completionLogs)
       .where(eq(completionLogs.userId, userId)),
     loadStatuses(db, userId, today),
@@ -659,7 +656,6 @@ export async function getJourney(db: Db, userId: string, now = new Date()) {
       activeDays: activeDates.length,
       firstActiveOn: activeDates[0] ?? null,
       totalCompletions: Number(totals[0]?.n ?? 0),
-      minimumCompletions: Number(totals[0]?.minimum ?? 0),
       comebacks: Math.max(profile.comebacks, returns.length),
       recentReturns: returns.slice(-5).reverse(),
       chaptersCompleted: past.length,
@@ -681,7 +677,6 @@ export async function traitEvidence(db: Executor, userId: string) {
       traits: completionLogs.traits,
       entityType: completionLogs.entityType,
       entityId: completionLogs.entityId,
-      isMinimum: completionLogs.isMinimum,
       xp: completionLogs.traitXp,
     })
     .from(completionLogs)
@@ -695,22 +690,21 @@ export async function traitEvidence(db: Executor, userId: string) {
 
   const out = {} as Record<
     TraitKey,
-    { activeDays: number; completions: number; minimumCompletions: number; returns: number; recent: { title: string; icon: string | null; date: string; xp: number; isMinimum: boolean }[] }
+    { activeDays: number; completions: number; returns: number; recent: { title: string; icon: string | null; date: string; xp: number }[] }
   >;
   const daysByTrait = new Map<TraitKey, string[]>();
-  for (const k of TRAIT_KEYS) out[k] = { activeDays: 0, completions: 0, minimumCompletions: 0, returns: 0, recent: [] };
+  for (const k of TRAIT_KEYS) out[k] = { activeDays: 0, completions: 0, returns: 0, recent: [] };
   for (const l of logs) {
     for (const t of l.traits) {
       if (!isTraitKey(t)) continue;
       const e = out[t];
       e.completions++;
-      if (l.isMinimum) e.minimumCompletions++;
       const list = daysByTrait.get(t) ?? [];
       if (list.at(-1) !== l.date) list.push(l.date);
       daysByTrait.set(t, list);
       if (e.recent.length < 5) {
         const n = names.get(l.entityId);
-        e.recent.push({ title: n?.title ?? (l.entityType === "habit" ? "Habit" : "Task"), icon: n?.icon ?? null, date: l.date, xp: l.xp[t] ?? 0, isMinimum: l.isMinimum });
+        e.recent.push({ title: n?.title ?? (l.entityType === "habit" ? "Habit" : "Task"), icon: n?.icon ?? null, date: l.date, xp: l.xp[t] ?? 0 });
       }
     }
   }

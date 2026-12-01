@@ -85,7 +85,7 @@ describe("repeating tasks", () => {
       },
       T0,
     );
-    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
+    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID() }, T0);
 
     const next = await db.query.tasks.findFirst({ where: eq(tasks.repeatFromId, t.id) });
     expect(next).toBeDefined();
@@ -102,7 +102,7 @@ describe("repeating tasks", () => {
     const userId = await newUser();
     // T0 is a Friday, so the next weekday is Monday.
     const t = await createTask(db, userId, { ...base, title: "Standup", status: "today", dueAt: T0.toISOString(), repeatRule: "weekdays" }, T0);
-    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
+    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID() }, T0);
     const next = await db.query.tasks.findFirst({ where: and(eq(tasks.repeatFromId, t.id), eq(tasks.userId, userId)) });
     expect(next!.dueAt!.toISOString()).toBe(daysLater(3).toISOString());
   });
@@ -142,8 +142,7 @@ describe("focus sessions", () => {
       frequencyRule: "daily",
       trackingType: "pomodoro",
       targetValue: 1,
-      minimumValue: null,
-      effort: "medium",
+        effort: "medium",
       traits: ["intellect"],
       timeBucket: "anytime",
     });

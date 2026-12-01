@@ -62,8 +62,6 @@ const habitFields = {
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
   unit: habitUnitSchema,
-  /** Smaller fallback target ("minimum version") that still keeps the streak. */
-  minimumValue: z.number().int().positive().max(100_000).nullable(),
   effort: effortSchema,
   traits: traitListSchema,
   customTraits: customTraitListSchema,
@@ -86,7 +84,6 @@ export const createHabitSchema = z
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
     unit: habitFields.unit.optional(),
-    minimumValue: habitFields.minimumValue.optional(),
     effort: habitFields.effort.default("medium"),
     traits: habitFields.traits.default([]),
     customTraits: habitFields.customTraits.default([]),
@@ -94,10 +91,6 @@ export const createHabitSchema = z
     pomodoroMinutes: habitFields.pomodoroMinutes.default(25),
     estimatedPomodoros: habitFields.estimatedPomodoros.default(0),
     notes: habitFields.notes.optional(),
-  })
-  .refine((h) => h.minimumValue == null || h.minimumValue < h.targetValue || h.trackingType === "binary", {
-    message: "The minimum must be smaller than the target",
-    path: ["minimumValue"],
   })
   .refine((h) => h.trackingType !== "pomodoro" || h.targetValue <= 24, {
     message: "At most 24 pomodoros a day",
@@ -194,7 +187,6 @@ export const recordCompletionSchema = z.object({
   entityType: z.enum(["habit", "task"]),
   entityId: z.string().uuid(),
   idempotencyKey: z.string().uuid(),
-  isMinimum: z.boolean().default(false),
   occurredAt: z.string().datetime().optional(),
 });
 

@@ -91,7 +91,7 @@ export function TodayHub() {
     refreshAppearance();
   }
 
-  async function toggle(item: QueueItem, minimum = false) {
+  async function toggle(item: QueueItem) {
     if (busyId) return;
     setBusyId(item.id);
     try {
@@ -107,7 +107,6 @@ export function TodayHub() {
             entityType: item.kind,
             entityId: item.id,
             idempotencyKey: newKey(),
-            isMinimum: minimum,
           },
         });
         celebrate(item.id, res);
@@ -474,7 +473,7 @@ function QueueRow({
   item: QueueItem;
   busy: boolean;
   floater?: string;
-  onToggle: (item: QueueItem, minimum?: boolean) => void;
+  onToggle: (item: QueueItem) => void;
   onProgress: (item: QueueItem, delta: number) => void;
 }) {
   const focus = useFocus();
@@ -525,7 +524,6 @@ function QueueRow({
           <span className="meta flex flex-wrap items-center gap-x-1.5">
             <TraitChips traits={item.traits} customTraits={item.customTraits} size={12} />
             {item.kind === "habit" && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
-            {item.minimumDone && <span>· {m.today.minimumTag}</span>}
             {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}
           </span>
           {measured && (
@@ -563,18 +561,7 @@ function QueueRow({
             </button>
           </>
         )}
-        {item.kind === "habit" && item.minimumValue != null && !item.done && (
-          <button
-            type="button"
-            className="btn btn-ghost px-2 py-1 text-[11px]"
-            disabled={busy}
-            onClick={() => onToggle(item, true)}
-            title={m.today.minimumHint(`${item.minimumValue}${unit ? ` ${unit}` : ""}`)}
-          >
-            {m.today.minimum}
-          </button>
-        )}
-        {!item.done && (
+        {!item.done && (item.kind === "task" || item.trackingType === "pomodoro") && (
           <button
             type="button"
             className={`icon-btn rounded-full ${running ? "animate-pulse-soft text-accent" : ""}`}

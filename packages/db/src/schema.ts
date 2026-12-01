@@ -94,8 +94,6 @@ export const habits = pgTable(
     targetValue: integer("target_value").notNull().default(1),
     /** Unit after a counter value ("glasses", "km"); null = plain count. */
     unit: text("unit"),
-    /** Smaller fallback target ("minimum version") that still keeps the streak for half reward. */
-    minimumValue: integer("minimum_value"),
     effort: text("effort").notNull().default("medium"),
     /** Personal traits this habit trains (0-3 TraitKeys). */
     traits: text("traits").array().notNull().default(sql`'{}'::text[]`),
@@ -214,7 +212,6 @@ export const completionLogs = pgTable(
     xpAwarded: integer("xp_awarded").notNull(),
     coinsAwarded: integer("coins_awarded").notNull(),
     multiplierApplied: real("multiplier_applied").notNull().default(1.0),
-    isMinimum: boolean("is_minimum").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

@@ -123,8 +123,8 @@ export default function HabitDetailPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {!h.isArchived && (
+          <div className={`grid gap-2 ${!h.isArchived && h.trackingType === "pomodoro" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+            {!h.isArchived && h.trackingType === "pomodoro" && (
               <button
                 type="button"
                 className="btn btn-ghost justify-center"

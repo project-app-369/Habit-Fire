@@ -22,7 +22,6 @@ export interface CompletionReward {
   baseXp: number;
   rhythmMultiplier: number;
   momentumMultiplier: number;
-  minimumMultiplier: number;
   xpAwarded: number;
   coinsAwarded: number;
 }

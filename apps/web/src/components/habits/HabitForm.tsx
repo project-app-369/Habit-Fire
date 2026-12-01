@@ -37,8 +37,6 @@ export interface FormState {
   targetValue: number;
   /** Counter only: "glasses", "km"… (empty = plain count). */
   unit: string;
-  /** 0 = no minimum version. */
-  minimumValue: number;
   effort: Effort;
   traits: TraitKey[];
   customTraits: string[];
@@ -54,7 +52,6 @@ export const EMPTY: FormState = {
   trackingType: "binary",
   targetValue: 1,
   unit: "",
-  minimumValue: 0,
   effort: "medium",
   traits: [],
   customTraits: [],
@@ -71,7 +68,6 @@ export function toForm(h: Habit): FormState {
     trackingType: (TRACKING as readonly string[]).includes(h.trackingType) ? (h.trackingType as FormState["trackingType"]) : "counter",
     targetValue: h.targetValue,
     unit: h.unit ?? "",
-    minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
     customTraits: h.customTraits,
@@ -115,7 +111,6 @@ export function HabitForm({
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
       unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
-      minimumValue: form.minimumValue > 0 ? form.minimumValue : null,
       effort: form.effort,
       traits: form.traits,
       customTraits: form.customTraits,
@@ -194,7 +189,6 @@ export function HabitForm({
             setForm({
               ...form,
               trackingType: v,
-              minimumValue: 0,
               // A sensible starting target for each mode.
               targetValue: v === "binary" ? 1 : v === "pomodoro" ? Math.min(Math.max(form.targetValue, 2), 24) : Math.max(form.targetValue, 1),
             })
@@ -218,6 +212,7 @@ export function HabitForm({
         />
       </div>
 
+      {form.trackingType !== "binary" && (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {form.trackingType === "counter" && (
           <>
@@ -226,7 +221,7 @@ export function HabitForm({
               unit={form.unit.trim() || "×"}
               value={form.targetValue}
               options={numberOptions(COUNTER_TARGETS(form.targetValue))}
-              onChange={(v) => setForm({ ...form, targetValue: v, minimumValue: form.minimumValue >= v ? 0 : form.minimumValue })}
+              onChange={(v) => setForm({ ...form, targetValue: v })}
             />
             <label className="flex flex-col gap-1">
               <span className="text-xs text-zinc-400">{m.habits.unit}</span>
@@ -248,7 +243,7 @@ export function HabitForm({
               unitLabel={m.tasks.pomodoro}
               value={form.targetValue}
               options={numberOptions(numberRange(1, 24, 1, [form.targetValue]))}
-              onChange={(v) => setForm({ ...form, targetValue: v, minimumValue: form.minimumValue >= v ? 0 : form.minimumValue })}
+              onChange={(v) => setForm({ ...form, targetValue: v })}
             />
             <WheelPicker
               label={m.habits.pomodoroLength}
@@ -259,37 +254,16 @@ export function HabitForm({
             />
           </>
         )}
-        <WheelPicker
-          label={m.habits.minimumVersion}
-          unit={form.minimumValue > 0 && form.trackingType !== "binary" ? (form.trackingType === "pomodoro" ? "×" : form.unit.trim() || "×") : undefined}
-          value={form.minimumValue}
-          options={numberOptions(
-            [
-              0,
-              ...numberRange(1, form.trackingType === "binary" ? 10 : Math.max(1, form.targetValue - 1), 1, form.minimumValue ? [form.minimumValue] : []),
-            ].filter((v) => form.trackingType === "binary" || v < form.targetValue),
-            (n) => (n === 0 ? m.common.off : String(n)),
-          )}
-          onChange={(v) => setForm({ ...form, minimumValue: v })}
-        />
-        {form.trackingType !== "pomodoro" && (
-          <WheelPicker
-            label={m.habits.pomodoroLength}
-            unit={m.common.min}
-            value={form.pomodoroMinutes}
-            options={numberOptions(numberRange(5, 120, 5, [form.pomodoroMinutes]))}
-            onChange={(v) => setForm({ ...form, pomodoroMinutes: v })}
-          />
-        )}
       </div>
+      )}
       <p className="text-xs text-zinc-500">
         {m.habits.baseReward(
           effortBaseXp(form.effort),
           Object.entries(splitTraitXp(effortBaseXp(form.effort), form.traits))
             .map(([k, v]) => `${v} ${traitShort(m, k)}`)
             .join(", "),
-        )}{" "}
-        {m.habits.rewardNote}
+        )}
+        {form.trackingType === "pomodoro" && ` ${m.habits.rewardNote}`}
       </p>
       <button className="btn btn-primary self-start">{m.habits.saveHabit}</button>
     </form>

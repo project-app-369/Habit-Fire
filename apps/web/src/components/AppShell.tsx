@@ -9,6 +9,7 @@ import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
 import { HeaderCoins, ThemeToggle } from "./HeaderExtras";
+import { FocusHeaderButton } from "./focus/FocusDock";
 import { TraitIcon } from "./art/TraitIcon";
 
 type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey" | "settings";
@@ -292,9 +293,10 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 </h1>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="shell-actions flex shrink-0 items-center gap-1 sm:gap-2">
               {actions}
               <HeaderCoins />
+              <FocusHeaderButton />
               <ThemeToggle />
               <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop" || pathname === "/settings"} label={m.nav.openProfile} />
             </div>

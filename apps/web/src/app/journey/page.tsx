@@ -305,11 +305,8 @@ function Persistence({ data }: { data: JourneyData }) {
       label: m.journey.stats.bestStreak,
       value: m.common.daysShort(p.longestStreak),
     },
+    { label: m.journey.stats.currentStreak, value: m.common.daysShort(p.currentStreak) },
     { label: m.journey.stats.comebacks, value: fmt.number(p.comebacks) },
-    {
-      label: m.journey.stats.minimumDays,
-      value: fmt.number(p.minimumCompletions),
-    },
     { label: m.journey.stats.chapters, value: fmt.number(p.chaptersCompleted) },
   ];
   return (

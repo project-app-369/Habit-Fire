@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
-import { DEFAULT_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
+import { DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
 import { api, type FocusLogResult, type FocusSummary } from "./api";
 import { useAuth } from "./auth";
 import { activeMessages } from "./locale";
@@ -152,7 +152,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       if (t.phase === "focus") {
         await logFocus(t, t.plannedSec, true);
         const cycle = t.cycle + 1;
-        const { long, minutes } = breakMinutesAfter(cycle, summary?.breakMinutes ?? DEFAULT_BREAK_MINUTES);
+        const { long, minutes } = breakMinutesAfter(cycle, summary?.breakMinutes ?? DEFAULT_BREAK_MINUTES, summary?.longBreakMinutes ?? DEFAULT_LONG_BREAK_MINUTES);
         const breakSec = minutes * 60;
         const at = Date.now();
         setTimer({ ...t, phase: long ? "long" : "short", plannedSec: breakSec, endsAt: at + breakSec * 1000, remainingSec: breakSec, startedAt: at, cycle });
@@ -160,7 +160,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         setTimer({ ...t, phase: "focus", plannedSec: t.focusSec, endsAt: null, remainingSec: t.focusSec, startedAt: 0 });
       }
     },
-    [logFocus, summary?.breakMinutes],
+    [logFocus, summary?.breakMinutes, summary?.longBreakMinutes],
   );
 
   useEffect(() => {

@@ -81,5 +81,5 @@ export async function getFocusSummary(db: Db, userId: string, now = new Date()) 
     pomodoros += Number(r.pomodoros);
     if (r.entityType && r.entityId) byEntity[`${r.entityType}:${r.entityId}`] = { seconds: Number(r.seconds), pomodoros: Number(r.pomodoros) };
   }
-  return { date: today, seconds, pomodoros, byEntity, breakMinutes: user.breakMinutes };
+  return { date: today, seconds, pomodoros, byEntity, breakMinutes: user.breakMinutes, longBreakMinutes: user.longBreakMinutes };
 }

@@ -37,27 +37,23 @@ export function momentumLabel(recentCompletionsInWindow: number): string | null 
 }
 
 /**
- * XP and coins for one completion. `isMinimum` = the user did the small fallback version
- * of a habit (e.g. 10 minutes instead of 50): half reward, streak kept.
+ * XP and coins for one completion.
  */
 export function calculateCompletionReward(params: {
   effort: Effort;
   dailyCompletionRatio: number;
   recentCompletionsInWindow: number;
-  isMinimum?: boolean;
 }): CompletionReward {
   const baseXp = effortBaseXp(params.effort);
   const baseCoins = EFFORT_BASE_COINS[params.effort] ?? EFFORT_BASE_COINS.medium;
   const rhythm = calculateDayRhythm(params.dailyCompletionRatio);
   const momentumMultiplier = calculateMomentum(params.recentCompletionsInWindow);
-  const minimumMultiplier = params.isMinimum ? 0.5 : 1;
   return {
     baseXp,
     rhythmMultiplier: rhythm.xpMultiplier,
     momentumMultiplier,
-    minimumMultiplier,
-    xpAwarded: Math.round(baseXp * rhythm.xpMultiplier * momentumMultiplier * minimumMultiplier),
-    coinsAwarded: Math.max(1, Math.round(baseCoins * (1 + rhythm.coinBonusRate) * minimumMultiplier)),
+    xpAwarded: Math.round(baseXp * rhythm.xpMultiplier * momentumMultiplier),
+    coinsAwarded: Math.max(1, Math.round(baseCoins * (1 + rhythm.coinBonusRate))),
   };
 }
 

@@ -27,7 +27,7 @@ if (existing) {
   const base = { trackingType: "binary" as const, targetValue: 1 };
   await createHabit(db, user.id, { ...base, title: "Morning mobility (10m)", icon: "🤸", frequencyRule: "daily", effort: "easy", traits: ["body", "mind"], timeBucket: "morning" });
   await createHabit(db, user.id, { title: "Deep work sprint", icon: "🎯", frequencyRule: "days:mon,tue,wed,thu,fri", trackingType: "pomodoro", targetValue: 2, pomodoroMinutes: 25, effort: "hard", traits: ["discipline", "intellect"], timeBucket: "morning" });
-  await createHabit(db, user.id, { title: "Drink water", icon: "💧", frequencyRule: "daily", trackingType: "counter", targetValue: 8, unit: "glasses", minimumValue: 4, effort: "easy", traits: ["healthy"], timeBucket: "anytime" });
+  await createHabit(db, user.id, { title: "Drink water", icon: "💧", frequencyRule: "daily", trackingType: "counter", targetValue: 8, unit: "glasses", effort: "easy", traits: ["healthy"], timeBucket: "anytime" });
   await createHabit(db, user.id, { ...base, title: "Journal 5 minutes", icon: "📓", frequencyRule: "daily", effort: "easy", traits: ["mind"], timeBucket: "evening" });
   await createHabit(db, user.id, { ...base, title: "Read 15 pages", icon: "📚", frequencyRule: "daily", effort: "medium", traits: ["intellect"], timeBucket: "evening" });
   await createHabit(db, user.id, { ...base, title: "Call a friend", icon: "📞", frequencyRule: "days:tue,sat", effort: "medium", traits: ["connection"], timeBucket: "afternoon" });

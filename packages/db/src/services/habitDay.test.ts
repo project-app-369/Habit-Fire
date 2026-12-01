@@ -78,7 +78,7 @@ describe("editing past habit days", () => {
   it("recomputes the habit streak and the daily streak", async () => {
     const userId = await newUser();
     const h = await habit(userId);
-    await recordCompletion(db, userId, { entityType: "habit", entityId: h.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
+    await recordCompletion(db, userId, { entityType: "habit", entityId: h.id, idempotencyKey: randomUUID() }, T0);
     expect((await db.query.habits.findFirst({ where: eq(habits.id, h.id) }))!.currentHabitStreak).toBe(1);
 
     await setHabitDay(db, userId, h.id, "2026-11-26", { done: true }, T0);

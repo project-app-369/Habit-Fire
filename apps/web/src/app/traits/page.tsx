@@ -339,9 +339,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                   <span className="stat-value">{t.evidence.completions}</span> {m.traitsPage.actionsOn}{" "}
                   <span className="stat-value">{t.evidence.activeDays}</span> {m.traitsPage.daysWord}
                   {t.evidence.returns > 0 && <span className="text-xs text-zinc-500">{m.traitsPage.cameBack(t.evidence.returns)}</span>}
-                  {t.evidence.minimumCompletions > 0 && (
-                    <span className="text-xs text-zinc-500">{m.traitsPage.minimumKept(t.evidence.minimumCompletions)}</span>
-                  )}
                 </p>
                 <ul className="mt-1.5 grid gap-1">
                   {t.evidence.recent.map((r, i) => (
@@ -349,7 +346,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                       <span className="w-16 shrink-0 tabular-nums text-zinc-500">{fmt.dayMonth(r.date)}</span>
                       {r.icon && <ItemIcon icon={r.icon} className="text-sm" />}
                       <span className="min-w-0 flex-1 truncate text-zinc-300">{r.title}</span>
-                      {r.isMinimum && <span className="text-zinc-500">{m.traitsPage.minimum}</span>}
                       <span className="shrink-0 tabular-nums text-[color:var(--trait)]">+{r.xp}</span>
                     </li>
                   ))}

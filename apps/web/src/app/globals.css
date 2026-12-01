@@ -444,10 +444,22 @@ body::before {
  */
 @media (max-width: 419px) {
   .shell-action:has(svg) {
-    width: 2.5rem;
+    width: 2.125rem;
+    height: 2.125rem;
     gap: 0;
     padding-inline: 0;
     font-size: 0;
+  }
+  /* Smaller avatar too, so coins, timer, theme and the avatar leave room for the title. */
+  .profile-avatar {
+    width: 2.125rem;
+    height: 2.125rem;
+  }
+}
+/* Very narrow phones: on pages with their own header action, the Pomodoro button steps aside (the timer still opens from items and Tasks). */
+@media (max-width: 379px) {
+  .shell-actions:has(> .shell-action:not(.shell-icon)) > .focus-entry {
+    display: none;
   }
 }
 

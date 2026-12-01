@@ -104,7 +104,6 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         trackingType: h.trackingType,
         targetValue: h.targetValue,
         unit: h.unit,
-        minimumValue: h.minimumValue,
         progressValue: progressByHabit.get(h.id) ?? 0,
         habitStreak: h.currentHabitStreak,
         pomodoroMinutes: h.pomodoroMinutes,
@@ -112,7 +111,6 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         completedPomodoros: 0,
         isMit: false,
         done: Boolean(log),
-        minimumDone: log?.isMinimum ?? false,
         xpAwarded: log?.xpAwarded ?? null,
       };
     }),
@@ -130,7 +128,6 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         trackingType: "binary",
         targetValue: 1,
         unit: null as string | null,
-        minimumValue: null,
         progressValue: 0,
         habitStreak: 0,
         pomodoroMinutes: t.pomodoroMinutes,
@@ -139,7 +136,6 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         isMit: t.isMit,
         dueAt: t.dueAt,
         done: t.status === "completed",
-        minimumDone: false,
         xpAwarded: log?.xpAwarded ?? null,
       };
     }),

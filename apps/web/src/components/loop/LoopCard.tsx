@@ -26,7 +26,7 @@ export function LoopCard({
   loop: LoopData;
   queue: QueueItem[];
   busy: boolean;
-  onComplete: (item: QueueItem, minimum?: boolean) => void;
+  onComplete: (item: QueueItem) => void;
   onChanged: () => void;
 }) {
   const m = useT();
@@ -105,11 +105,6 @@ export function LoopCard({
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-1.5">
-                  {step.kind === "habit" && step.minimumValue != null && (
-                    <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(step, true)}>
-                      {m.today.minimum}
-                    </button>
-                  )}
                   {(step.kind === "task" || step.trackingType === "binary") && (
                     <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(step)}>
                       {m.common.done}
@@ -151,7 +146,7 @@ function Prompt({ title, children, action }: { title: string; children: React.Re
   );
 }
 
-/** Missed a beat (at any stage). Offer the minimum version now, or plan the return for tomorrow. */
+/** Missed a beat (at any stage). Offer to do it now, or plan the return for tomorrow. */
 function Comeback({
   loop,
   queue,
@@ -162,7 +157,7 @@ function Comeback({
   loop: LoopData;
   queue: QueueItem[];
   busy: boolean;
-  onComplete: (item: QueueItem, minimum?: boolean) => void;
+  onComplete: (item: QueueItem) => void;
   onChanged: () => void;
 }) {
   const toast = useToast();
@@ -188,7 +183,6 @@ function Comeback({
       <ul className="flex flex-col gap-2">
         {loop.slip.habits.map((h) => {
           const item = queue.find((q) => q.kind === "habit" && q.id === h.id);
-          const unit = h.trackingType === "pomodoro" ? " ×" : "";
           return (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 text-sm text-zinc-200">
@@ -210,9 +204,9 @@ function Comeback({
                     type="button"
                     className="btn btn-primary px-3 py-1.5 text-xs"
                     disabled={busy}
-                    onClick={() => onComplete(item, h.minimumValue != null)}
+                    onClick={() => onComplete(item)}
                   >
-                    {h.minimumValue != null ? m.loopCard.minimumValue(`${h.minimumValue}${unit}`) : m.loopCard.doItNow}
+                    {m.loopCard.doItNow}
                   </button>
                 )}
               </span>

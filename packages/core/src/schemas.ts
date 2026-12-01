@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidFrequencyRule } from "./calendar.js";
-import { MAX_BREAK_MINUTES, MIN_BREAK_MINUTES, REPEAT_RULES } from "./tasks.js";
+import { MAX_BREAK_MINUTES, MAX_LONG_BREAK_MINUTES, MIN_BREAK_MINUTES, MIN_LONG_BREAK_MINUTES, REPEAT_RULES } from "./tasks.js";
 import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
 import { LOCALES } from "./i18n/index.js";
 import { CRITERION_KINDS, MAX_CRITERIA, clampTarget, type CriterionKind } from "./chapters.js";
@@ -62,8 +62,6 @@ const habitFields = {
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
   unit: habitUnitSchema,
-  /** Smaller fallback target ("minimum version") that still keeps the streak. */
-  minimumValue: z.number().int().positive().max(100_000).nullable(),
   effort: effortSchema,
   traits: traitListSchema,
   customTraits: customTraitListSchema,
@@ -86,7 +84,6 @@ export const createHabitSchema = z
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
     unit: habitFields.unit.optional(),
-    minimumValue: habitFields.minimumValue.optional(),
     effort: habitFields.effort.default("medium"),
     traits: habitFields.traits.default([]),
     customTraits: habitFields.customTraits.default([]),
@@ -94,10 +91,6 @@ export const createHabitSchema = z
     pomodoroMinutes: habitFields.pomodoroMinutes.default(25),
     estimatedPomodoros: habitFields.estimatedPomodoros.default(0),
     notes: habitFields.notes.optional(),
-  })
-  .refine((h) => h.minimumValue == null || h.minimumValue < h.targetValue || h.trackingType === "binary", {
-    message: "The minimum must be smaller than the target",
-    path: ["minimumValue"],
   })
   .refine((h) => h.trackingType !== "pomodoro" || h.targetValue <= 24, {
     message: "At most 24 pomodoros a day",
@@ -194,7 +187,6 @@ export const recordCompletionSchema = z.object({
   entityType: z.enum(["habit", "task"]),
   entityId: z.string().uuid(),
   idempotencyKey: z.string().uuid(),
-  isMinimum: z.boolean().default(false),
   occurredAt: z.string().datetime().optional(),
 });
 
@@ -237,6 +229,8 @@ export const updateSettingsSchema = z
     locale: z.enum(LOCALES).nullable(),
     /** Pomodoro break length in minutes (default 5). */
     breakMinutes: z.number().int().min(MIN_BREAK_MINUTES).max(MAX_BREAK_MINUTES),
+    /** Long break after every 4th pomodoro, in minutes (default 20). */
+    longBreakMinutes: z.number().int().min(MIN_LONG_BREAK_MINUTES).max(MAX_LONG_BREAK_MINUTES),
   })
   .partial();
 

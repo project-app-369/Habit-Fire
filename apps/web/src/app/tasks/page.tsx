@@ -353,7 +353,7 @@ export default function TasksPage() {
             <button
               type="button"
               className="text-left transition-colors hover:bg-base/60"
-              onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25))}
+              onClick={() => (focus.timer ? focus.setSheetOpen(true) : focus.prepare(null))}
             >
               <SummaryStat
                 label={m.tasks.focusToday}

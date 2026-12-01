@@ -95,7 +95,7 @@ export default function HabitsPage() {
                 type="button"
                 role="tab"
                 aria-selected={period === p}
-                className="chip-soft px-3.5"
+                className="chip-soft chip-tight"
                 data-on={period === p}
                 onClick={() => {
                   setPeriod(p);
@@ -106,7 +106,7 @@ export default function HabitsPage() {
               </button>
             ))}
           </div>
-          <div className="layout-group" role="radiogroup" aria-label={m.habits.layout}>
+          <div className="layout-group layout-tight" role="radiogroup" aria-label={m.habits.layout}>
             {LAYOUTS.map(({ key, icon: Icon }) => (
               <button
                 key={key}

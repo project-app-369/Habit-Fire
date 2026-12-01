@@ -1797,3 +1797,14 @@ li:has(.progress-pill[aria-expanded="true"]) {
   position: relative;
   z-index: 20;
 }
+
+/* Habits page on narrow phones: tighter period chips and layout buttons so the row fits 340px. */
+@media (max-width: 399px) {
+  .chip-soft.chip-tight {
+    padding: 0 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .layout-tight .layout-btn {
+    width: 2rem;
+  }
+}

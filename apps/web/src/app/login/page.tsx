@@ -36,11 +36,11 @@ export default function LoginPage() {
         <div className="pixel-badge flex h-14 w-14 items-center justify-center rounded bg-forge text-ember">
           <Flame className="h-8 w-8" />
         </div>
-        <h1 className="text-2xl font-bold">Habit Fire</h1>
+        <h1 className="font-display text-3xl font-bold">Habit Fire</h1>
         <p className="text-sm text-zinc-400">Every completion feeds the flame.</p>
       </div>
 
-      <form onSubmit={submit} className="card flex flex-col gap-3 p-5">
+      <form onSubmit={submit} className="card animate-rise flex flex-col gap-3 p-5">
         {mode === "register" && (
           <label className="flex flex-col gap-1 text-xs text-zinc-400">
             Name

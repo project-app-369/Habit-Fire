@@ -5,6 +5,7 @@ import { Award, Flame as FlameIcon, Lock, LogOut, Shield, Sparkles, Zap } from "
 import type { FlameStage } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
 import { Flame } from "@/components/Flame";
+import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 
@@ -32,7 +33,7 @@ export default function ProfilePage() {
   if (!data) {
     return (
       <AppShell title="Profile">
-        <div className="card h-48 animate-pulse" />
+        <div className="skeleton h-48" />
       </AppShell>
     );
   }
@@ -54,11 +55,11 @@ export default function ProfilePage() {
       <section className="card grid grid-cols-[auto_1fr] items-center gap-5 p-5">
         <Flame stage={lastStage} colors={profile.flameSkin.colors} size={88} />
         <div className="flex flex-col gap-2">
-          <p className="flex items-center gap-1.5 text-lg font-bold">
+          <p className="font-display flex items-center gap-1.5 text-xl font-bold">
             <Zap className="h-5 w-5 text-gold" /> Level {profile.level.level}
           </p>
           <div className="h-2 overflow-hidden rounded-full bg-obsidian">
-            <div className="h-full bg-gradient-to-r from-ember to-gold" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
+            <div className="bar-fill h-full bg-gradient-to-r from-ember to-gold" style={{ width: `${Math.round(profile.level.progress * 100)}%` }} />
           </div>
           <p className="text-xs text-zinc-400">
             {profile.totalXp} XP total · {profile.level.nextLevelXp - profile.level.currentLevelXp} XP to next level
@@ -92,7 +93,10 @@ export default function ProfilePage() {
       </section>
 
       <section className="card flex flex-col gap-3 p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Flame history · last 12 weeks</h2>
+        <h2 className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          Flame history · last 12 weeks
+          <a href="/streaks" className="normal-case tracking-normal text-ember hover:underline">Explore streaks →</a>
+        </h2>
         <Heatmap days={data.heatmap} />
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
           {Object.entries(STAGE_COLOR).map(([stage, color]) => (
@@ -110,9 +114,9 @@ export default function ProfilePage() {
         <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
           <Award className="h-3.5 w-3.5" /> Achievements · {data.achievements.filter((a) => a.unlockedAt).length}/{data.achievements.length}
         </h2>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {data.achievements.map((a) => (
-            <li key={a.key} className={`flex items-center gap-3 rounded-lg border border-slag p-3 ${a.unlockedAt ? "" : "opacity-45"}`}>
+            <li key={a.key} className={`lift flex items-center gap-3 rounded-lg border border-slag p-3 ${a.unlockedAt ? "" : "opacity-45"}`}>
               <span className={`pixel-badge flex h-9 w-9 shrink-0 items-center justify-center rounded ${a.unlockedAt ? "bg-gold/15 text-gold" : "bg-obsidian text-zinc-600"}`}>
                 {a.unlockedAt ? <Award className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
               </span>
@@ -135,7 +139,7 @@ export default function ProfilePage() {
 function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <p className="text-xl font-bold">{value}</p>
+      <p className="font-display text-2xl font-bold"><CountUp value={value} /></p>
       <p className="text-xs text-zinc-500">{label}</p>
     </div>
   );
@@ -156,7 +160,7 @@ function Radar({ values }: { values: Record<"vitality" | "focus" | "craft" | "mi
       {[0.33, 0.66, 1].map((s) => (
         <polygon key={s} points={keys.map((_, i) => point(i, s).join(",")).join(" ")} fill="none" stroke="#262936" />
       ))}
-      <polygon points={poly} fill="#ff6b2c33" stroke="#ff6b2c" strokeWidth={2} />
+      <polygon points={poly} fill="#ff6b2c33" stroke="#ff6b2c" strokeWidth={2} className="animate-dot-in" style={{ transformOrigin: "80px 80px" }} />
       {keys.map((k, i) => {
         const [x, y] = point(i, 1.28);
         return (
@@ -177,19 +181,19 @@ function Heatmap({ days }: { days: ProfileData["heatmap"] }) {
   const weeks: (typeof cells)[] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return (
-    <div className="flex gap-1 overflow-x-auto pb-1">
+    <div className="grid w-full max-w-md gap-1" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
       {weeks.map((week, wi) => (
-        <div key={wi} className="flex flex-col gap-1">
+        <div key={wi} className="grid gap-1">
           {week.map((d, di) =>
             d ? (
               <span
                 key={d.date}
+                style={{ background: d.stage ? STAGE_COLOR[d.stage] : "#16171d", animationDelay: `${wi * 25 + di * 6}ms` }}
                 title={`${d.date}: ${d.stage ? d.stage.replace("_", " ") : "no data"}${d.outcome === "shielded" ? " (shield used)" : ""}`}
-                className={`h-3.5 w-3.5 rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
-                style={{ background: d.stage ? STAGE_COLOR[d.stage] : "#16171d" }}
+                className={`animate-dot-in aspect-square w-full rounded-sm ${d.outcome === "shielded" ? "border border-inferno" : ""}`}
               />
             ) : (
-              <span key={`pad-${di}`} className="h-3.5 w-3.5" />
+              <span key={`pad-${di}`} className="aspect-square w-full" />
             ),
           )}
         </div>

@@ -129,24 +129,24 @@ export default function TasksPage() {
         <p className="text-xs text-zinc-500">Pick a date to schedule it; it moves into Today on that day. Tasks untouched for 14 days burn out.</p>
       </form>
 
-      <div className="flex gap-1 overflow-x-auto text-xs">
+      <div className="grid grid-cols-3 gap-1 text-xs sm:flex sm:flex-wrap">
         {TABS.map((t) => (
-          <button key={t.key} className={`shrink-0 rounded-md px-2.5 py-1 ${tab === t.key ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setTab(t.key)}>
+          <button key={t.key} className={`tap-chip rounded-md px-2.5 py-1 text-center ${tab === t.key ? "bg-forge text-ember" : "text-zinc-500"}`} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}
       </div>
 
       {tasks === null ? (
-        <div className="card h-32 animate-pulse" />
+        <div className="skeleton h-32" />
       ) : tasks.length === 0 ? (
         <p className="card p-6 text-center text-sm text-zinc-400">Nothing here.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="stagger grid gap-2 lg:grid-cols-2">
           {tasks.map((t) => {
             const project = projectName(t.projectId);
             return (
-              <li key={t.id} className="card flex items-center justify-between gap-3 px-4 py-3">
+              <li key={t.id} className="card lift flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className={`truncate text-sm font-medium ${t.status === "completed" ? "text-zinc-500 line-through" : ""}`}>
                     {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}
@@ -207,7 +207,7 @@ export default function TasksPage() {
 
 function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className="rounded-md p-1.5 text-zinc-400 hover:bg-obsidian hover:text-zinc-100">
+    <button type="button" onClick={onClick} title={label} aria-label={label} className="tap rounded-md p-1.5 text-zinc-400 hover:bg-obsidian hover:text-zinc-100">
       {children}
     </button>
   );

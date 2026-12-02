@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`animate-pop rounded-lg border bg-forge/95 px-4 py-2 text-sm font-semibold shadow-lg ${STYLE[t.kind]}`}>
+          <div key={t.id} className={`animate-toast-in rounded-lg border bg-forge/95 px-4 py-2 text-sm font-semibold shadow-lg ${STYLE[t.kind]}`}>
             {t.text}
           </div>
         ))}

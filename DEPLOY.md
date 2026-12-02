@@ -24,12 +24,12 @@ Any Node host works too (Railway, Fly.io, a VPS): `pnpm install && pnpm build`, 
 
 ## GitHub Pages (no server, data in the browser)
 
-`.github/workflows/pages.yml` publishes this edition as a static site on every push to `main` or `feat/minimal-github-pages`: https://project-app-369.github.io/Habit-Fire/ (the old landing page moves to `/about/`).
+`.github/workflows/pages.yml` builds this edition as a static site on every push to `main` or `feat/minimal-github-pages` and commits it to the `gh-pages` branch, which Pages serves: https://project-app-369.github.io/Habit-Fire/ (the old landing page moves to `/about/`).
 
 - There is no database server. The same services run in the browser on [PGlite](https://pglite.dev) (Postgres in WebAssembly), and all data is one JSON document in `localStorage` (key `habitfire:data`), saved after every change. Settings → "Data on this device" downloads, loads or erases that JSON file.
 - Each browser is its own account, created on the first visit. Clearing site data erases it, so download a backup first.
 - Build it locally: `pnpm turbo run build --filter=@habit-fire/web^...` then `NEXT_PUBLIC_BASE_PATH=/Habit-Fire pnpm --filter @habit-fire/web build:pages` (output in `apps/web/out`). The script bundles the SQL migrations into `src/local/migrations.gen.ts`, so commit that file after adding a migration.
-- One-time setup in the repository: Settings → Pages → Source = **GitHub Actions**, and Settings → Environments → `github-pages` must allow the branch that deploys.
+- One-time setup in the repository: Settings → Pages → Source = **Deploy from a branch**, branch `gh-pages`, folder `/ (root)`.
 
 ## 3. Mobile app
 

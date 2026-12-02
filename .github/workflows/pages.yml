@@ -1,17 +1,16 @@
-name: Deploy Minimalism to GitHub Pages
+name: Build Minimalism static site into gh-pages
 
-# Publishes the Minimalism edition as a static site. There is no server: the API runs in the
-# visitor's browser and the data is a JSON document in localStorage (apps/web/src/local).
-# The old landing page (site/) is kept at /about/.
+# Builds the Minimalism edition as a static site (no server: the API runs in the visitor's browser
+# and the data is a JSON document in localStorage, see apps/web/src/local) and commits the result
+# to the gh-pages branch. GitHub Pages serves that branch (Settings → Pages → Deploy from a branch →
+# gh-pages, / (root)). The old landing page (site/) is kept at /about/.
 on:
   push:
     branches: [main, feat/minimal-github-pages]
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -23,10 +22,10 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
+      # Project site path on github.io: /<repo name>
+      NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
     steps:
       - uses: actions/checkout@v4
-      - id: pages
-        uses: actions/configure-pages@v5
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -37,20 +36,14 @@ jobs:
       - run: pnpm turbo run build --filter=@habit-fire/web^...
       - name: Build static site
         run: pnpm --filter @habit-fire/web build:pages
-        env:
-          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - name: Add landing page at /about/
         run: cp -r site apps/web/out/about
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: apps/web/out
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Commit to gh-pages
+        working-directory: apps/web/out
+        run: |
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Static Minimalism build from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

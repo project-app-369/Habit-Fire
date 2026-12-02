@@ -1,4 +1,7 @@
 import type {
+  getActivity,
+  getFocusSummary,
+  logFocusSession,
   getProfile,
   getShop,
   getTodayState,
@@ -21,12 +24,16 @@ type Jsonify<T> = T extends Date
 export type TodayState = Jsonify<Awaited<ReturnType<typeof getTodayState>>>;
 export type QueueItem = TodayState["queue"][number];
 export type ProfileData = Jsonify<Awaited<ReturnType<typeof getProfile>>>;
+export type ActivityData = Jsonify<Awaited<ReturnType<typeof getActivity>>>;
+export type ActivityDay = ActivityData["days"][number];
 export type ShopData = Jsonify<Awaited<ReturnType<typeof getShop>>>;
 export type CompletionResult = Jsonify<Awaited<ReturnType<typeof recordCompletion>>>;
 export type ProgressResult = Jsonify<Awaited<ReturnType<typeof recordHabitProgress>>>;
 export type Habit = Jsonify<typeof habits.$inferSelect>;
 export type Task = Jsonify<typeof tasks.$inferSelect>;
 export type Project = Jsonify<typeof projects.$inferSelect>;
+export type FocusSummary = Jsonify<Awaited<ReturnType<typeof getFocusSummary>>>;
+export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 export class ApiError extends Error {
   constructor(

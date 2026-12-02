@@ -12,7 +12,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { AttributeXp, QuestMetric } from "@habit-fire/core";
+import { sql } from "drizzle-orm";
+import type { AttributeXp, QuestMetric, Subtask } from "@habit-fire/core";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -86,6 +87,10 @@ export const habits = pgTable(
     timeBucket: text("time_bucket").notNull().default("anytime"),
     currentHabitStreak: integer("current_habit_streak").notNull().default(0),
     isArchived: boolean("is_archived").notNull().default(false),
+    /** Length of one focus block (pomodoro) for this habit. */
+    pomodoroMinutes: integer("pomodoro_minutes").notNull().default(25),
+    /** Daily focus goal in pomodoros (0 = no goal). */
+    estimatedPomodoros: integer("estimated_pomodoros").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("habits_user_idx").on(t.userId)],
@@ -123,10 +128,46 @@ export const tasks = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
     /** Logical date the task was completed on (for daily ratios). */
     completedOn: date("completed_on"),
+    /** 0 none, 1 low, 2 medium, 3 high. */
+    priority: integer("priority").notNull().default(0),
+    estimatedPomodoros: integer("estimated_pomodoros").notNull().default(0),
+    completedPomodoros: integer("completed_pomodoros").notNull().default(0),
+    pomodoroMinutes: integer("pomodoro_minutes").notNull().default(25),
+    reminderAt: timestamp("reminder_at", { withTimezone: true }),
+    /** "daily" | "weekdays" | "weekly" | "monthly"; completing spawns the next occurrence. */
+    repeatRule: text("repeat_rule"),
+    /** The task whose completion created this occurrence (lets an undo remove it again). */
+    repeatFromId: uuid("repeat_from_id"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    subtasks: jsonb("subtasks").$type<Subtask[]>().notNull().default([]),
     lastTouchedAt: timestamp("last_touched_at", { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("tasks_user_status_idx").on(t.userId, t.status)],
+);
+
+/** Finished (or stopped early) focus blocks; feeds pomodoro counts and focus time. */
+export const focusSessions = pgTable(
+  "focus_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    entityType: text("entity_type"), // "habit" | "task" | null (free focus)
+    entityId: uuid("entity_id"),
+    plannedSec: integer("planned_sec").notNull(),
+    durationSec: integer("duration_sec").notNull(),
+    /** True when the full block ran; only these count as pomodoros. */
+    completed: boolean("completed").notNull(),
+    logicalDate: date("logical_date").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("focus_user_date_idx").on(t.userId, t.logicalDate),
+    index("focus_entity_idx").on(t.entityType, t.entityId),
+  ],
 );
 
 export const completionLogs = pgTable(

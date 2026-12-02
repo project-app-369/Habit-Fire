@@ -13,6 +13,7 @@ import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { setAccountUser, useI18n } from "@/lib/i18n";
 import { LocalDataCard } from "@/components/LocalDataCard";
+import { InstallApp } from "@/components/InstallApp";
 import { LOCAL_DB } from "@/local/flags";
 
 type User = ProfileData["user"];
@@ -47,6 +48,7 @@ export default function SettingsPage() {
       ) : (
         <div className="skeleton h-64" />
       )}
+      {LOCAL_DB && <InstallApp />}
       {LOCAL_DB && <LocalDataCard />}
     </AppShell>
   );

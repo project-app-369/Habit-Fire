@@ -1131,6 +1131,10 @@ export const en = {
     localEraseConfirm: "Tap again to erase everything",
     localLoaded: "Data loaded",
     localBadFile: "This file is not Habit Fire data",
+    installApp: "Install on home screen",
+    installHint: "Opens as its own app and works offline too.",
+    installIos: "On iPhone/iPad: tap Share in Safari, then \"Add to Home Screen\".",
+    installed: "Habit Fire installed",
   },
 
   focus: {

@@ -470,7 +470,7 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
   const kindOf = (d: string) => dayKind({ createdOn, frequencyRule: h.frequencyRule }, done, d, today);
 
   return (
-    <section className={`card flex min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
+    <section className={`item-in card flex min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
       <div className="flex items-center gap-2.5">
         <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" aria-label={`${m.common.edit}: ${h.title}`}>
           <span className={compact ? "max-sm:hidden" : ""}>
@@ -534,7 +534,7 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
   const color = habitColor(h);
   const { n } = countRange(h, createdOn, done, range, today);
   return (
-    <div className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
+    <div className={`item-in flex items-center gap-3 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
       <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${m.common.edit}: ${h.title}`}>
         <HabitDot icon={h.icon} title={h.title} on={false} size={36} />
         <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-zinc-100 sm:text-sm">{h.title}</span>

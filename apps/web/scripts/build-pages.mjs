@@ -3,7 +3,8 @@
 // moved aside for the build and put back afterwards.
 // Usage (from apps/web): NEXT_PUBLIC_BASE_PATH=/Habit-Fire node scripts/build-pages.mjs
 import { execSync } from "node:child_process";
-import { existsSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,20 +22,78 @@ try {
   execSync("npx next build", { cwd: web, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_LOCAL_DB: "1" } });
   // GitHub Pages runs Jekyll by default, which drops the _next folder.
   writeFileSync(join(web, "out/.nojekyll"), "");
+  await writeManifest();
+  writeServiceWorker();
+} finally {
+  for (const [from, to] of aside) if (existsSync(to)) renameSync(to, from);
+}
+
+/** Installable PWA manifest scoped to the Pages path. */
+async function writeManifestAsync() {
   const { messagesFor } = await import("@habit-fire/core");
+  const m = messagesFor("vi");
+  const icon = (src, sizes, type, purpose) => ({ src: `${base}/${src}`, sizes, type, purpose });
   const manifest = {
+    id: `${base}/`,
     lang: "vi",
+    dir: "ltr",
     name: "Habit Fire",
     short_name: "Habit Fire",
-    description: messagesFor("vi").common.tagline,
+    description: m.common.tagline,
     start_url: `${base}/`,
     scope: `${base}/`,
     display: "standalone",
+    display_override: ["standalone", "minimal-ui"],
+    orientation: "any",
     background_color: "#f6f7f9",
     theme_color: "#f6f7f9",
-    icons: ["any", "maskable"].map((purpose) => ({ src: `${base}/icon.svg`, sizes: "any", type: "image/svg+xml", purpose })),
+    categories: ["productivity", "lifestyle", "health"],
+    icons: [
+      icon("icons/icon-192.png", "192x192", "image/png", "any"),
+      icon("icons/icon-512.png", "512x512", "image/png", "any"),
+      icon("icons/maskable-512.png", "512x512", "image/png", "maskable"),
+      icon("icon.svg", "any", "image/svg+xml", "any"),
+    ],
+    shortcuts: [
+      ["habits", m.lite.nav.habits],
+      ["focus", m.lite.nav.focus],
+      ["tasks", m.lite.nav.tasks],
+    ].map(([path, name]) => ({ name, url: `${base}/${path}/`, icons: [{ src: `${base}/icons/icon-192.png`, sizes: "192x192" }] })),
   };
   writeFileSync(join(web, "out/manifest.webmanifest"), JSON.stringify(manifest, null, 2));
-} finally {
-  for (const [from, to] of aside) if (existsSync(to)) renameSync(to, from);
+}
+function writeManifest() {
+  return writeManifestAsync();
+}
+
+/** Every file of the export, as URL paths under the site (folders for index.html). */
+function siteFiles(dir = join(web, "out"), prefix = "") {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    const rel = prefix + name;
+    if (statSync(full).isDirectory()) out.push(...siteFiles(full, rel + "/"));
+    else out.push(rel);
+  }
+  return out;
+}
+
+/**
+ * Offline-first service worker for the static build: precaches the whole app (pages, RSC payloads,
+ * scripts, fonts, PGlite) so it opens and works without a network once installed.
+ */
+function writeServiceWorker() {
+  const files = siteFiles()
+    .filter((f) => f !== "sw.js" && f !== ".nojekyll" && !f.startsWith("about/"))
+    // PGlite's own copies emitted by the bundler are never fetched (public/pglite is used instead).
+    .filter((f) => !/^_next\/static\/media\/pglite\./.test(f))
+    .map((f) => (f === "index.html" ? "" : f.endsWith("/index.html") ? f.slice(0, -"index.html".length) : f));
+  const hash = createHash("sha256");
+  for (const f of siteFiles().sort()) if (f !== "sw.js") hash.update(f).update(readFileSync(join(web, "out", f)));
+  const version = hash.digest("hex").slice(0, 12);
+  const sw = readFileSync(join(web, "scripts/sw-pages.js"), "utf8")
+    .replace("__VERSION__", version)
+    .replace("__PRECACHE__", JSON.stringify(files));
+  writeFileSync(join(web, "out/sw.js"), sw);
+  console.log(`build-pages: service worker ${version}, ${files.length} files precached`);
 }

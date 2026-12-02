@@ -1119,6 +1119,10 @@ export const vi: Messages = {
     localEraseConfirm: "Chạm lần nữa để xoá hết",
     localLoaded: "Đã nạp dữ liệu",
     localBadFile: "Tệp này không phải dữ liệu Habit Fire",
+    installApp: "Cài lên màn hình chính",
+    installHint: "Mở như một ứng dụng riêng, chạy được cả khi không có mạng.",
+    installIos: "Trên iPhone/iPad: bấm nút Chia sẻ trong Safari, rồi chọn \"Thêm vào MH chính\".",
+    installed: "Đã cài Habit Fire",
   },
 
   focus: {

@@ -245,7 +245,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
   return (
     <button
       type="button"
-      className="habit-tile"
+      className="item-in habit-tile"
       data-done={item.done}
       disabled={busy}
       onClick={() => onTap(item)}
@@ -274,7 +274,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
   const { m } = useI18n();
   const running = focus.timer?.target?.id === item.id;
   return (
-    <div className={`flex items-center gap-3 rounded-xl px-2 py-1.5 ${item.done ? "opacity-55" : ""}`}>
+    <div className={`item-in flex items-center gap-3 rounded-xl px-2 py-1.5 ${item.done ? "opacity-55" : ""}`}>
       <button
         type="button"
         className="check-round"

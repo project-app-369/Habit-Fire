@@ -677,6 +677,76 @@ button.shell-action-primary:hover {
   }
 }
 
+/* Closing: sheets slide back down on phones, dialogs/drawers fade-shrink on wider screens. */
+@keyframes sheet-down {
+  from { transform: none; }
+  to { transform: translate3d(0, 100%, 0); }
+}
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.96); }
+}
+@keyframes drawer-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate3d(24px, 0, 0); }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.sheet-closing {
+  animation: sheet-down 0.22s cubic-bezier(0.4, 0, 1, 1) both !important;
+}
+@media (min-width: 640px) {
+  .sheet-up.sheet-closing { animation: pop-out 0.18s ease-in both !important; }
+  .drawer.sheet-closing { animation: drawer-out 0.2s ease-in both !important; }
+}
+.sheet-overlay-out {
+  animation: fade-out 0.22s ease-in both;
+  pointer-events: none;
+}
+/* The sheet's top bar is the drag handle on phones. */
+.sheet-grab {
+  touch-action: none;
+  cursor: grab;
+}
+@media (min-width: 640px) {
+  .sheet-grab { touch-action: auto; cursor: auto; }
+}
+
+/* A row that appears (new habit, new task, list switch) eases in. `backwards` so it never
+   overrides a row's own opacity (done items are dimmed) once the animation ends. */
+@keyframes item-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.item-in {
+  animation: item-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+/* Done / undone dims smoothly instead of jumping. */
+.item-in {
+  transition-property: opacity, transform, border-color, box-shadow, background-color;
+  transition-duration: 0.25s;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Theme switch: the new theme spreads in a circle from the toggle (View Transitions). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0%)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 0%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) { animation: none; }
+}
+
 /* The focus mini player floats above the bottom nav; keep page content clear of it. */
 body[data-focus-dock] main {
   padding-bottom: 4.75rem;

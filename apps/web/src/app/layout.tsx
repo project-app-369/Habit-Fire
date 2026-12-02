@@ -50,7 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "Habit Fire",
       statusBarStyle: "default",
     },
-    icons: { icon: `${BASE}/icon.svg`, apple: `${BASE}/icon.svg` },
+    icons: { icon: `${BASE}/icon.svg`, apple: `${BASE}/icons/apple-touch-icon.png` },
     // The static build writes its own manifest (scripts/build-pages.mjs) in place of app/manifest.ts.
     ...(LOCAL_DB && { manifest: `${BASE}/manifest.webmanifest` }),
   };

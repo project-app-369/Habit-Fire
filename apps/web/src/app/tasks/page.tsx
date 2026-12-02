@@ -664,7 +664,7 @@ function TaskRow({
   const style = PRIORITY_STYLE[t.priority] ?? PRIORITY_STYLE[0]!;
 
   return (
-    <li className={`card lift flex items-center gap-1 pl-1 pr-1 ${running ? "card-active" : ""} ${done || burnt ? "opacity-60" : ""}`}>
+    <li className={`item-in card lift flex items-center gap-1 pl-1 pr-1 ${running ? "card-active" : ""} ${done || burnt ? "opacity-60" : ""}`}>
       <button
         type="button"
         onClick={done ? onUndo : burnt ? onOpen : onComplete}

@@ -39,7 +39,7 @@ async function writeManifestAsync() {
     dir: "ltr",
     name: "Habit Fire",
     short_name: "Habit Fire",
-    description: m.common.tagline,
+    description: m.common.shareDescription,
     start_url: `${base}/`,
     scope: `${base}/`,
     display: "standalone",
@@ -53,6 +53,11 @@ async function writeManifestAsync() {
       icon("icons/icon-512.png", "512x512", "image/png", "any"),
       icon("icons/maskable-512.png", "512x512", "image/png", "maskable"),
       icon("icon.svg", "any", "image/svg+xml", "any"),
+    ],
+    // Richer install sheet on Android/desktop Chrome.
+    screenshots: [
+      { src: `${base}/screenshots/today-phone.png`, sizes: "780x1560", type: "image/png", form_factor: "narrow", label: m.lite.nav.today },
+      { src: `${base}/og-image.png`, sizes: "1200x630", type: "image/png", form_factor: "wide", label: "Habit Fire" },
     ],
     shortcuts: [
       ["habits", m.lite.nav.habits],

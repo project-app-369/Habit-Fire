@@ -11,6 +11,7 @@ export const en = {
   common: {
     appName: "Habit Fire",
     tagline: "Build the traits you want, one habit at a time.",
+    shareDescription: "Habits, tasks and Pomodoro in one minimal app. No account, works offline, and your data stays on your device.",
     save: "Save",
     cancel: "Cancel",
     close: "Close",

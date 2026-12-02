@@ -55,6 +55,8 @@ jobs:
           pnpm --filter @habit-fire/web build:pages
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}/${{ env.APP_PATH }}
+          # Absolute address for share cards (Open Graph / Twitter) and canonical links.
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}/${{ env.APP_PATH }}
       - name: Assemble site
         run: |
           mkdir -p _site

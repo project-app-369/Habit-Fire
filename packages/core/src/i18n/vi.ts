@@ -6,6 +6,7 @@ export const vi: Messages = {
   common: {
     appName: "Habit Fire",
     tagline: "Rèn những phẩm chất bạn muốn, từng thói quen một.",
+    shareDescription: "Theo dõi thói quen, việc cần làm và Pomodoro trong một ứng dụng tối giản. Không cần tài khoản, dùng được offline, dữ liệu nằm ngay trên máy bạn.",
     save: "Lưu",
     cancel: "Huỷ",
     close: "Đóng",

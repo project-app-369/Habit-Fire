@@ -39,18 +39,59 @@ const pageTheme = () => (LOCAL_DB ? Promise.resolve(DEFAULT_THEME) : requestThem
 /** Sets the saved theme before first paint on the static build. */
 const THEME_SCRIPT = `try{var t=document.cookie.match(/(?:^|; *)${THEME_COOKIE}=(dark|light)/);if(t){var r=document.documentElement;r.dataset.theme=t[1];r.style.colorScheme=t[1];}}catch(e){}`;
 
+/** Public address of the static build (e.g. https://project-app-369.github.io/Habit-Fire/minimal), for share cards. */
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "";
+
 export async function generateMetadata(): Promise<Metadata> {
-  const m = messagesFor(await pageLocale());
+  const locale = await pageLocale();
+  const m = messagesFor(locale);
+  const title = LOCAL_DB ? "Habit Fire Minimal" : "Habit Fire";
+  const ogImage = { url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: `Habit Fire, ${m.common.tagline}` };
   return {
-    title: "Habit Fire",
-    description: m.common.tagline,
+    ...(SITE_URL && { metadataBase: new URL(`${SITE_URL}/`) }),
+    title: { default: title, template: `%s · ${title}` },
+    description: LOCAL_DB ? m.common.shareDescription : m.common.tagline,
     applicationName: "Habit Fire",
+    keywords: ["habit tracker", "thói quen", "pomodoro", "to-do", "việc cần làm", "PWA", "offline"],
+    category: "productivity",
+    creator: "Habit Fire",
+    formatDetection: { telephone: false, email: false, address: false },
     appleWebApp: {
       capable: true,
       title: "Habit Fire",
       statusBarStyle: "default",
     },
-    icons: { icon: `${BASE}/icon.svg`, apple: `${BASE}/icons/apple-touch-icon.png` },
+    icons: {
+      icon: [
+        { url: `${BASE}/favicon.ico`, sizes: "48x48" },
+        { url: `${BASE}/icons/icon-16.png`, sizes: "16x16", type: "image/png" },
+        { url: `${BASE}/icons/icon-32.png`, sizes: "32x32", type: "image/png" },
+        { url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
+        { url: `${BASE}/icon.svg`, type: "image/svg+xml" },
+      ],
+      apple: { url: `${BASE}/icons/apple-touch-icon.png`, sizes: "180x180" },
+    },
+    // Share cards (Facebook, Zalo, LinkedIn, Discord, Slack... read Open Graph; X reads twitter:*).
+    ...(SITE_URL && {
+      alternates: { canonical: "./" },
+      openGraph: {
+        type: "website",
+        url: "./",
+        siteName: "Habit Fire",
+        title,
+        description: m.common.shareDescription,
+        locale: locale === "vi" ? "vi_VN" : "en_US",
+        alternateLocale: locale === "vi" ? ["en_US"] : ["vi_VN"],
+        images: [ogImage],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description: m.common.shareDescription,
+        images: [ogImage],
+      },
+    }),
+    other: { "msapplication-TileColor": "#0e1116", "msapplication-TileImage": `${BASE}/icons/icon-192.png` },
     // The static build writes its own manifest (scripts/build-pages.mjs) in place of app/manifest.ts.
     ...(LOCAL_DB && { manifest: `${BASE}/manifest.webmanifest` }),
   };

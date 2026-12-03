@@ -478,6 +478,44 @@ body::before {
     box-shadow 150ms ease,
     border-color 150ms ease;
 }
+.profile-avatar img {
+  margin: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+}
+/* Profile page: the picture is the button to change it. */
+.profile-photo {
+  position: relative;
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.profile-photo:active {
+  transform: scale(0.95);
+}
+.profile-photo-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  width: 1.375rem;
+  height: 1.375rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid var(--surface);
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .profile-avatar:hover {
   border-color: var(--accent);
 }
@@ -1342,6 +1380,19 @@ body[data-focus-dock] main {
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
+  /* Icon-only primary action (Save as a tick). */
+  .icon-btn-primary {
+    border-radius: 9999px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .icon-btn-primary:hover:not(:disabled) {
+    color: var(--on-accent, #fff);
+    background: color-mix(in srgb, var(--accent) 88%, #000);
+  }
+  .icon-btn-primary:disabled {
+    opacity: 0.4;
+  }
   .icon-btn-danger:hover:not(:disabled) {
     color: #e5484d;
     background: rgb(248 113 113 / 0.08);
@@ -1974,6 +2025,31 @@ html[data-theme="dark"] [style*="--hc"] {
   background: var(--hc-fill);
   color: var(--paper);
 }
+/* Yes / No habit not done yet: an empty tick box (faint tick). */
+.corner-check[data-tick]:not([data-on="true"]) > svg {
+  opacity: 0.35;
+}
+.corner-check[data-tick]:not([data-on="true"]):hover > svg {
+  opacity: 0.8;
+}
+.save-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  touch-action: manipulation;
+  transition: transform 0.15s var(--ease-spring);
+}
+.save-icon-btn:active {
+  transform: scale(0.9);
+}
+.save-icon-btn:disabled {
+  opacity: 0.5;
+}
 .corner-check:active {
   transform: scale(0.88);
 }
@@ -2125,6 +2201,46 @@ html[data-theme="dark"] .pill-nav {
 .progress-pill[data-on="true"] {
   background: var(--hc-fill);
   color: var(--paper);
+}
+/* Counter value being typed: the pill turns into a small box with a tick to save. */
+.progress-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0 0.125rem 0 0.25rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hc) 14%, var(--paper));
+  box-shadow: inset 0 0 0 1.5px var(--hc-fill);
+  color: var(--hc-ink);
+}
+.progress-edit-input {
+  width: 3.25rem;
+  min-width: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--paper);
+  padding: 0.125rem 0.375rem;
+  color: var(--color-zinc-50);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+.progress-edit-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: var(--hc-fill);
+  color: var(--paper);
+  touch-action: manipulation;
+}
+.progress-edit-save:disabled {
+  opacity: 0.4;
 }
 /* Done / not done toggle for a picked day (binary habits). */
 .day-toggle {
@@ -2307,6 +2423,16 @@ li:has(.progress-pill[aria-expanded="true"]) {
 }
 
 /* Colour picker: the "any colour" swatch is a rainbow until a custom colour is chosen. */
+/* One row of colour swatches that shrinks to fit (never a second row). */
+.swatch-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 4px;
+}
 .trait-swatch[data-rainbow] {
   background: conic-gradient(#f87171, #fbbf24, #a3e635, #2dd4bf, #60a5fa, #c084fc, #f472b6, #f87171);
 }

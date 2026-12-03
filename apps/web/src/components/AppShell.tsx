@@ -246,7 +246,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
               {actions}
               <ThemeToggle />
               <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile"} label={m.nav.openProfile} />
+              <ProfileAvatar name={user?.displayName} url={user?.avatarUrl} active={pathname === "/profile"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -314,7 +314,7 @@ function SettingsLink({ active, label }: { active: boolean; label: string }) {
 }
 
 /** The account's picture in the top bar: the way into Profile. */
-function ProfileAvatar({ name, active, label }: { name?: string; active: boolean; label: string }) {
+function ProfileAvatar({ name, url, active, label }: { name?: string; url?: string | null; active: boolean; label: string }) {
   const text = initials(name);
   return (
     <Link
@@ -325,7 +325,12 @@ function ProfileAvatar({ name, active, label }: { name?: string; active: boolean
       aria-label={name ? `${label}: ${name}` : label}
       title={name ?? label}
     >
-      {text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />}
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data: URL or an account picture, not a site asset
+        <img src={url} alt="" className="h-full w-full rounded-full object-cover" referrerPolicy="no-referrer" />
+      ) : (
+        text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />
+      )}
     </Link>
   );
 }

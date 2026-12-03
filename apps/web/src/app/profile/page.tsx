@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarCheck, CheckCircle2, Flame, Repeat, Trophy } from "lucide-react";
-import { AppShell, initials } from "@/components/AppShell";
+import { CalendarCheck, CheckCircle2, Flame, Repeat, Trophy, UserRoundCheck } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { ProfileIdentity } from "@/components/ProfileIdentity";
+import { LOCAL_DB, loadSync } from "@/local/flags";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
@@ -36,14 +38,9 @@ export default function ProfilePage() {
 
   return (
     <AppShell>
-      <section className="card flex items-center gap-4 p-4 sm:p-5">
-        <span className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-lg font-bold text-accent">
-          {initials(data.user.displayName)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-semibold text-zinc-50">{data.user.displayName}</p>
-        </div>
-      </section>
+      <ProfileIdentity user={data.user} onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, ...u } } : d))}>
+        <UseAccountButton />
+      </ProfileIdentity>
 
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <Metric icon={<Flame className="h-5 w-5" />} color="#ff8a3d" label={m.common.streakLabel} value={streak} />
@@ -69,5 +66,42 @@ function Metric({ icon, color, label, value }: { icon: React.ReactNode; color: s
       </span>
       <span className="-mt-1.5 line-clamp-2 text-xs leading-snug text-zinc-500">{label}</span>
     </div>
+  );
+}
+
+/**
+ * Signed in to cloud sync: copies the account's name and picture into the profile again (they are
+ * copied once on sign-in; edits made here win after that).
+ */
+function UseAccountButton() {
+  const { m } = useI18n();
+  const toast = useToast();
+  const [sync, setSync] = useState<typeof import("@/local/sync") | null>(null);
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!LOCAL_DB) return;
+    let off = () => {};
+    try {
+      if (localStorage.getItem("hf.sync.on") !== "1") return;
+    } catch {
+      return;
+    }
+    void loadSync().then((s) => {
+      setSync(s);
+      off = s.subscribeSync(() => bump((n) => n + 1));
+    });
+    return () => off();
+  }, []);
+  if (!sync?.getSyncState().email) return null;
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={m.profile.useAccount}
+      title={m.profile.useAccount}
+      onClick={() => sync.applyAccountIdentity(true).catch((e: Error) => toast("error", e.message))}
+    >
+      <UserRoundCheck className="h-4 w-4" />
+    </button>
   );
 }

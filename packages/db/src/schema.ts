@@ -31,6 +31,8 @@ export const users = pgTable("users", {
   longBreakMinutes: integer("long_break_minutes").notNull().default(20),
   /** The user's own colour per trait ({ body: "#f87171" }); traits left out keep the built-in colour. */
   traitColors: jsonb("trait_colors").$type<Record<string, string>>().notNull().default({}),
+  /** Profile picture: https link (from the signed-in account) or a small data: image. Null = initials. */
+  avatarUrl: text("avatar_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

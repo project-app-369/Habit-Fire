@@ -6,6 +6,7 @@ import { BREAK_OPTIONS, LONG_BREAK_OPTIONS } from "@/components/focus/FocusDock"
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
 import { useI18n } from "@/lib/i18n";
+import { BackgroundSwitches } from "@/components/focus/BackgroundSwitches";
 
 export default function FocusSettingsPage() {
   const { m } = useI18n();
@@ -39,6 +40,7 @@ export default function FocusSettingsPage() {
           />
         </div>
       </section>
+      <BackgroundSwitches />
     </SettingsSection>
   );
 }

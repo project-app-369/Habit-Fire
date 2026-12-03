@@ -136,7 +136,13 @@ export function SyncCard() {
       {signedIn && (
         <>
           <p className="flex items-center gap-2 text-sm text-zinc-200">
-            {st.phase === "error" ? <CloudOff className="h-4 w-4 text-red-500" /> : <Cloud className="h-4 w-4 text-accent" />}
+            {st.phase === "error" ? (
+              <CloudOff className="h-4 w-4 text-red-500" />
+            ) : st.phase === "syncing" ? (
+              <RefreshCw className="h-4 w-4 animate-spin text-accent" aria-hidden />
+            ) : (
+              <Cloud className="h-4 w-4 text-accent" />
+            )}
             <span className="min-w-0 truncate">{st.email}</span>
           </p>
           <p className="text-xs text-zinc-500">
@@ -166,9 +172,6 @@ export function SyncCard() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => run(sync.syncNow)}>
-              <RefreshCw className="h-4 w-4" /> {t.syncNow}
-            </button>
             <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => run(sync.signOutSync)}>
               <LogOut className="h-4 w-4" /> {t.signOut}
             </button>

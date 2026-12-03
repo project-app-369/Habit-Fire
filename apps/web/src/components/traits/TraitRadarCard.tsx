@@ -108,7 +108,7 @@ export function TraitRadarCard() {
       {!started ? (
         <>
           <TraitRadar series={radar} />
-          <p className="text-center text-xs text-zinc-500">{m.traitsPage.emptyBody}</p>
+          <p className="mx-auto max-w-xl text-center text-xs text-zinc-500">{m.traitsPage.emptyBody}</p>
           <Link href="/habits" className="btn btn-primary">
             {m.traitsPage.addHabit}
           </Link>
@@ -148,7 +148,7 @@ export function TraitRadarCard() {
               onChange={setPeriod}
             />
           )}
-          <p className="text-center text-[11px] text-zinc-500">{mode === "months" ? m.traitsPage.monthsNote : m.traitsPage.periodNote}</p>
+          <p className="mx-auto max-w-xl text-center text-[11px] text-zinc-500">{mode === "months" ? m.traitsPage.monthsNote : m.traitsPage.periodNote}</p>
           {mode === "months" && againstMonth && (
             <TraitDeltas
               title={m.traitsPage.versus(fmt.month(`${focusMonth}-01`), fmt.month(`${againstMonth}-01`))}

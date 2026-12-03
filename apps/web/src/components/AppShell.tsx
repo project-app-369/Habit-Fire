@@ -232,7 +232,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
 
   return (
     <div className="app-frame">
-      <div className="shell-x mx-auto flex min-h-dvh w-full max-w-5xl min-w-0 flex-col pb-nav">
+      <div className="shell-x mx-auto flex min-h-dvh w-full max-w-[var(--frame-max)] min-w-0 flex-col pb-nav">
         <div className={`${firstMount ? "animate-fade" : ""} shell-bar sticky top-0 z-30 mb-3 bg-base/85 backdrop-blur-md sm:mb-5`}>
           <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
             <h1

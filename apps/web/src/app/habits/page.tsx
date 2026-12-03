@@ -689,7 +689,7 @@ function DotMap({
   // Longer than a calendar year (a custom range): a row of year labels.
   const multiYear = range.from.slice(0, 4) !== range.to.slice(0, 4);
   return (
-    <div ref={scroller} className="no-scrollbar -mx-1 overflow-x-auto px-1" data-no-swipe>
+    <div ref={scroller} className="year-scroll no-scrollbar -mx-1 overflow-x-auto px-1" data-no-swipe>
       <div className="flex w-max gap-[3px]">
         {cols.map((week, i) => {
           const monthStart = week.find((d) => d.endsWith("-01") && d >= range.from && d <= range.to);

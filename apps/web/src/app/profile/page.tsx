@@ -73,7 +73,7 @@ function Metric({ icon, color, label, value }: { icon: React.ReactNode; color: s
       <span className="font-display text-2xl font-bold tabular-nums text-zinc-50">
         <CountUp value={value} />
       </span>
-      <span className="-mt-1.5 truncate text-xs text-zinc-500">{label}</span>
+      <span className="-mt-1.5 line-clamp-2 text-xs leading-snug text-zinc-500">{label}</span>
     </div>
   );
 }

@@ -2297,3 +2297,27 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .trait-swatch[data-rainbow] {
   background: conic-gradient(#f87171, #fbbf24, #a3e635, #2dd4bf, #60a5fa, #c084fc, #f472b6, #f87171);
 }
+
+/* ================= Laptop and desktop widths ================= */
+/* The frame holds the content plus its gutters, so the content column never gets narrower as
+   the gutter grows on big screens (it used to shrink from 944px at 1440 to 896px at 1920). */
+:root {
+  --frame-max: 64rem;
+}
+@media (min-width: 1536px) {
+  :root {
+    --frame-max: calc(68rem + 2 * var(--shell-x));
+  }
+}
+/* New-habit button: next to the content column's bottom-right corner instead of the far screen edge. */
+@media (min-width: 1024px) {
+  .habit-fab {
+    right: max(1.5rem, calc((100vw - var(--frame-max)) / 2 + var(--shell-x) - 4.5rem));
+    bottom: calc(env(safe-area-inset-bottom) + 1.0625rem);
+  }
+}
+/* Year map scrolls sideways: fade both edges so a half-cut week reads as "more this way". */
+.year-scroll {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 0.75rem), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 0.75rem), transparent 100%);
+}

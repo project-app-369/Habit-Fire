@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronsUpDown, Coffee, Maximize2, Minimize2, Pause, PictureInPicture2, Play, SkipForward, Square, Sun, Timer } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Coffee, Maximize2, Minimize2, Pause, Play, SkipForward, Square, Sun, Timer } from "lucide-react";
 import { PomodoroIcon, PomodoroRow } from "@/components/ui/PomodoroIcon";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { MAX_BREAK_MINUTES, MAX_LONG_BREAK_MINUTES, MIN_BREAK_MINUTES, MIN_LONG_BREAK_MINUTES } from "@habit-fire/core";
@@ -12,6 +12,7 @@ import { useFocus, type FocusPhase, type FocusTarget } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 import { TimerLengths } from "./PomodoroLengths";
+import { FocusToggles } from "./FocusToggles";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -449,6 +450,19 @@ export function FocusDock() {
     if (running && !wasRunning.current && prefs.onTop && pip.supported && !pip.open) void pip.openWindow().catch(() => {});
     wasRunning.current = running;
   }, [running, prefs.onTop, pip]);
+  // The "on top" toggle on the Pomodoro screen opens or closes the floating timer right away.
+  const pipRef = useRef(pip);
+  pipRef.current = pip;
+  useEffect(() => {
+    const onPip = (e: Event) => {
+      const p = pipRef.current;
+      if ((e as CustomEvent<boolean>).detail) {
+        if (p.supported && !p.open) void p.openWindow().catch(() => {});
+      } else if (p.open) p.close();
+    };
+    window.addEventListener("hf:pip", onPip);
+    return () => window.removeEventListener("hf:pip", onPip);
+  }, []);
   // The Focus tab draws the timer itself (full screen still comes from here).
 
   useEffect(() => {
@@ -495,18 +509,6 @@ export function FocusDock() {
   // Smaller ring while the length and break pickers are on screen.
   const ring = fullscreen ? (ready ? "min(64vw, 30dvh, 20rem)" : isBreak ? "min(72vw, 46dvh, 24rem)" : "min(78vw, 56dvh, 26rem)") : null;
 
-  const pipButton = pip.supported && (
-    <button
-      type="button"
-      className="icon-btn"
-      onClick={() => (pip.open ? pip.close() : void pip.openWindow().catch(() => {}))}
-      aria-label={pip.open ? m.focus.pipClose : m.focus.pip}
-      aria-pressed={pip.open}
-      title={pip.open ? m.focus.pipClose : m.focus.pip}
-    >
-      <PictureInPicture2 className={`h-5 w-5 ${pip.open ? "text-accent" : ""}`} />
-    </button>
-  );
 
   return (
     <>
@@ -584,7 +586,6 @@ export function FocusDock() {
                     <Sun className="h-3.5 w-3.5" aria-hidden /> {m.focus.screenOn}
                   </span>
                 )}
-                {pipButton}
                 <button
                   type="button"
                   className="icon-btn"
@@ -643,6 +644,8 @@ export function FocusDock() {
                 <SkipForward className="h-5 w-5" />
               </button>
             </div>
+
+            <FocusToggles hasTimer />
 
             <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-4 text-xs text-zinc-500">
               <span className="inline-flex items-center gap-1">

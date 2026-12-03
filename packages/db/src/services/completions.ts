@@ -1,3 +1,4 @@
+import { progressColumn } from "./progressValue.js";
 import { and, count, eq, gte, sql } from "drizzle-orm";
 import {
   addDays,
@@ -369,14 +370,16 @@ export async function recordHabitProgress(
     if (!habit) throw new ServiceError("not_found", "Habit not found");
     if (habit.trackingType === "binary") throw new ServiceError("bad_request", "Binary habits are completed directly");
 
+    // Counter count and pomodoros done are separate columns: each mode only touches its own.
+    const col = progressColumn(habit.trackingType);
     const start = absolute ?? Math.max(0, delta ?? 0);
     const [row] = await tx
       .insert(habitDayProgress)
-      .values({ habitId, logicalDate: today, value: start, updatedAt: now })
+      .values({ habitId, logicalDate: today, [col]: start, updatedAt: now })
       .onConflictDoUpdate({
         target: [habitDayProgress.habitId, habitDayProgress.logicalDate],
         set: {
-          value: absolute !== undefined ? absolute : sql`greatest(${habitDayProgress.value} + ${delta ?? 0}, 0)`,
+          [col]: absolute !== undefined ? absolute : sql`greatest(${habitDayProgress[col]} + ${delta ?? 0}, 0)`,
           updatedAt: now,
         },
       })
@@ -384,7 +387,7 @@ export async function recordHabitProgress(
     const done = await tx.query.completionLogs.findFirst({
       where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
     });
-    const v = row!.value;
+    const v = row![col];
     return {
       value: v,
       target: habit.targetValue,

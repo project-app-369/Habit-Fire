@@ -101,6 +101,11 @@ const ROUTES: Partial<Record<string, Handler>> = {
 
   "GET /api/focus": (c) => s.getFocusSummary(c.db, c.uid),
   "POST /api/focus": (c) => s.logFocusSession(c.db, c.uid, parse(logFocusSchema, c.body)),
+  "GET /api/focus/history": (c) => s.getFocusHistory(c.db, c.uid, Number(c.url.searchParams.get("days")) || 30),
+  "GET /api/leaderboard": (c) => {
+    const p = c.url.searchParams.get("period");
+    return s.getLeaderboard(c.db, c.uid, s.isLeaderboardPeriod(p) ? p : "week");
+  },
   "GET /api/mood": (c) => s.getTodayMood(c.db, c.uid),
   "POST /api/mood": (c) => s.setMood(c.db, c.uid, parse(moodSchema, c.body).mood),
 

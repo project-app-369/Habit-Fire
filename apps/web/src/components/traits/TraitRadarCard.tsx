@@ -8,6 +8,7 @@ import { TrendBadge } from "./TrendBadge";
 import { Segmented } from "@/components/ui/Segmented";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitOverview } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 
 type RadarMode = "months" | "period";
@@ -34,6 +35,7 @@ export function TraitRadarCard() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<TraitOverview>("/api/traits", setData);
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)

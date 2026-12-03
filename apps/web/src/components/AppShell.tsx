@@ -30,6 +30,8 @@ const WARM_PATHS = () => [
   "/api/tasks?status=inbox,today,scheduled",
   "/api/projects",
   "/api/journey",
+  // Profile's trait radar.
+  "/api/traits",
 ];
 
 /** Pages outside the tab bar keep no tab lit; their title comes from the general nav labels. */

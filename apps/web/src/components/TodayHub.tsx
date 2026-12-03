@@ -1,6 +1,5 @@
 "use client";
 
-import { HabitControls } from "@/components/habits/HabitControls";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import { badgeText, effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
@@ -114,10 +113,6 @@ export function TodayHub() {
           body: { entityType: item.kind, entityId: item.id },
         });
         refreshAppearance();
-      } else if (item.kind === "habit" && item.trackingType !== "binary") {
-        // The tick on a counter / pomodoro habit fills the day to its target.
-        const res = await api<ProgressResult>(`/api/habits/${item.id}/progress`, { body: { value: Math.max(item.progressValue, item.targetValue) } });
-        if (res.completion) celebrate(item.id, res.completion);
       } else {
         const res = await api<CompletionResult>("/api/completions", {
           body: {
@@ -136,13 +131,12 @@ export function TodayHub() {
     }
   }
 
-  /** − / + (delta) or a typed value on a counter / pomodoro habit. */
-  async function progress(item: QueueItem, change: { delta: number } | { value: number }) {
+  async function progress(item: QueueItem, delta: number) {
     if (busyId) return;
     setBusyId(item.id);
     try {
       const res = await api<ProgressResult>(`/api/habits/${item.id}/progress`, {
-        body: change,
+        body: { delta },
       });
       if (res.completion) celebrate(item.id, res.completion);
       await load();
@@ -492,72 +486,94 @@ function QueueRow({
   busy: boolean;
   floater?: string;
   onToggle: (item: QueueItem) => void;
-  onProgress: (item: QueueItem, change: { delta: number } | { value: number }) => void;
+  onProgress: (item: QueueItem, delta: number) => void;
 }) {
   const focus = useFocus();
   const m = useT();
   const running = focus.timer?.target?.id === item.id;
-  const isHabit = item.kind === "habit";
-  const measured = isHabit && item.trackingType !== "binary";
+  const measured = item.kind === "habit" && item.trackingType !== "binary";
+  const unit = item.trackingType === "pomodoro" ? `× ${item.pomodoroMinutes}′` : (item.unit ?? "");
+  const step = 1;
 
   return (
     <div
-      className={`card lift relative flex flex-col gap-2 px-3 py-2.5 sm:px-4 sm:py-3 ${
+      className={`card lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4 sm:py-3 ${
         item.done ? "text-zinc-500 opacity-70" : "text-zinc-100"
       } ${running ? "card-active" : ""}`}
     >
       {floater && (
         <span className="animate-float-up pointer-events-none absolute right-4 top-0 max-w-[90%] truncate text-xs font-semibold text-coin">{floater}</span>
       )}
-      {/* Tapping the icon or name opens the item. Habits complete from the row below; tasks from the tick. */}
-      <div className="flex min-w-0 items-center gap-1">
-        {!isHabit && (
-          <button
-            type="button"
-            onClick={() => onToggle(item)}
-            disabled={busy}
-            className="-my-1.5 -ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-            aria-pressed={item.done}
-            aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
-            title={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
-          >
-            <span
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-[var(--dur-small)] ${
-                item.done ? "animate-check border-accent bg-accent text-[var(--on-accent)]" : "border-zinc-600 bg-base hover:border-accent"
-              }`}
-            >
-              {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-            </span>
-          </button>
-        )}
-        <Link
-          href={isHabit ? `/habits/${item.id}` : `/tasks?task=${item.id}`}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-0.5 pr-1 text-left"
+      {/* Only the tick completes; tapping the rest of the row opens the item. */}
+      <div className="flex min-w-0 flex-1 basis-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => onToggle(item)}
+        disabled={busy}
+        className="-my-1.5 -ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+        aria-pressed={item.done}
+        aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
+        title={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
+      >
+        <span
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-[var(--dur-small)] ${
+            item.done ? "animate-check border-accent bg-accent text-[var(--on-accent)]" : "border-zinc-600 bg-base hover:border-accent"
+          }`}
         >
-          <ItemIcon icon={item.icon} className="text-xl" />
-          <span className="min-w-0">
-            <span className={`block truncate text-sm font-medium transition-colors duration-[var(--dur-base)] ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
-              {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
-              {item.title}
-            </span>
-            <span className="meta flex flex-wrap items-center gap-x-1.5">
-              <TraitChips traits={item.traits} customTraits={item.customTraits} size={12} />
-              {isHabit && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
-              {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}
-            </span>
-            {measured && (
-              <span className="meter mt-1.5 w-40 max-w-full">
-                <span
-                  className="bar-fill meter-fill"
-                  style={{
-                    width: `${Math.min(100, (item.progressValue / item.targetValue) * 100)}%`,
-                  }}
-                />
-              </span>
-            )}
+          {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+        </span>
+      </button>
+      <Link
+        href={item.kind === "habit" ? `/habits/${item.id}` : `/tasks?task=${item.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-0.5 pr-1 text-left"
+      >
+        <ItemIcon icon={item.icon} className="text-xl" />
+        <span className="min-w-0">
+          <span className={`block truncate text-sm font-medium transition-colors duration-[var(--dur-base)] ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
+            {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
+            {item.title}
           </span>
-        </Link>
-        {!isHabit && !item.done && (
+          <span className="meta flex flex-wrap items-center gap-x-1.5">
+            <TraitChips traits={item.traits} customTraits={item.customTraits} size={12} />
+            {item.kind === "habit" && item.habitStreak > 0 && <span>{m.today.habitStreak(item.habitStreak)}</span>}
+            {item.done && item.xpAwarded != null && <span>· +{item.xpAwarded} XP</span>}
+          </span>
+          {measured && (
+            <span className="meter mt-1.5 w-40 max-w-full">
+              <span
+                className="bar-fill meter-fill"
+                style={{
+                  width: `${Math.min(100, (item.progressValue / item.targetValue) * 100)}%`,
+                }}
+              />
+            </span>
+          )}
+        </span>
+      </Link>
+      </div>
+
+      <div className={`flex shrink-0 items-center gap-1.5 ${measured && !item.done ? "w-full justify-end" : ""}`}>
+        {measured && !item.done && (
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost px-2 py-1"
+              disabled={busy || item.progressValue <= 0}
+              onClick={() => onProgress(item, -step)}
+              aria-label={m.today.decrease}
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className="min-w-16 text-center text-xs text-zinc-400">
+              {item.progressValue}/{item.targetValue}
+              {unit && ` ${unit}`}
+            </span>
+            <button type="button" className="btn btn-ghost px-2 py-1" disabled={busy} onClick={() => onProgress(item, step)} aria-label={m.today.increase}>
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
+        {!item.done && (item.kind === "task" || item.trackingType === "pomodoro") && (
           <button
             type="button"
             className={`icon-btn rounded-full ${running ? "animate-pulse-soft text-accent" : ""}`}
@@ -568,22 +584,8 @@ function QueueRow({
             {running ? <Timer className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
         )}
-        <span className="tier shrink-0">{effortLabel(m, item.effort)}</span>
+        <span className="tier">{effortLabel(m, item.effort)}</span>
       </div>
-
-      {isHabit && (
-        <HabitControls
-          habit={item}
-          value={item.progressValue}
-          done={item.done}
-          busy={busy}
-          color={itemHue(item) ?? "var(--accent)"}
-          align="end"
-          onTick={() => onToggle(item)}
-          onDelta={(delta) => onProgress(item, { delta })}
-          onSet={(value) => onProgress(item, { value })}
-        />
-      )}
     </div>
   );
 }

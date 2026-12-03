@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { ProgressPill } from "@/components/habits/HabitProgress";
 import { isMeasured, type HabitLike } from "@/lib/habitActions";
@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
  * Yes / No: a tick. Counter / Pomodoro: − value + and a tick that fills the day to its target.
  * Tapping the value still opens the number box (counter) or the Pomodoro panel.
  * `compact` (narrow tiles) splits it in two lines: status + tick, then − value +.
+ * `lead` sits at the start of the line (the card's % and days-done), so the whole bottom row is one strip.
  */
 export function HabitControls({
   habit,
@@ -20,6 +21,7 @@ export function HabitControls({
   color,
   compact,
   align = "start",
+  lead,
   onTick,
   onDelta,
   onSet,
@@ -31,6 +33,7 @@ export function HabitControls({
   color: string;
   compact?: boolean;
   align?: "start" | "end";
+  lead?: ReactNode;
   onTick: () => void;
   onDelta: (delta: number) => void;
   onSet: (value: number) => void;
@@ -81,7 +84,8 @@ export function HabitControls({
   return (
     <div className="habit-controls" data-compact={compact || undefined} style={{ "--hc": color } as CSSProperties}>
       <div className="habit-controls-line">
-        <span className="habit-status" data-on={done}>
+        {lead}
+        <span className="habit-status" data-on={done} data-lead={lead ? true : undefined} data-measured={measured || undefined}>
           {status}
         </span>
         {!compact && stepper}

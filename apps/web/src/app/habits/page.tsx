@@ -295,10 +295,33 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
           </Link>
         </div>
 
-        {!h.isArchived && <HabitControls habit={h} value={value} done={checked} busy={busy} color={color} compact={compact} onTick={onCheck} onDelta={onDelta} onSet={onSet} />}
-
         <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
+        {/* Bottom row: % and days done, then the status and the controls. Picking a day swaps in its editor. */}
+        {!h.isArchived && !picked ? (
+          <div className="mt-auto">
+            <HabitControls
+              habit={h}
+              value={value}
+              done={checked}
+              busy={busy}
+              color={color}
+              compact={compact}
+              onTick={onCheck}
+              onDelta={onDelta}
+              onSet={onSet}
+              lead={
+                <span className="habit-lead">
+                  <span className="text-zinc-500" title={`${m.habits.statRate} · ${m.habits.doneOfDue(n, due)}`}>{pct}%</span>
+                  <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
+                    <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+                    {n}
+                  </span>
+                </span>
+              }
+            />
+          </div>
+        ) : (
         <div className="mt-auto flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           {picked ? (
             <DayEditor
@@ -326,6 +349,7 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
             </span>
           )}
         </div>
+        )}
       </section>
     </li>
   );
@@ -348,13 +372,31 @@ function HabitRow({ habit: h, color, done, checked, value, streak, busy, range, 
           <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: streak > 0 ? "var(--hc-ink)" : undefined }} />
           {streak}
         </span>
-        <span className="w-7 text-right font-display text-sm font-bold tabular-nums max-sm:hidden" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)}>
-          {n}
-        </span>
+        {h.isArchived && (
+          <span className="w-7 text-right font-display text-sm font-bold tabular-nums" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)}>
+            {n}
+          </span>
+        )}
       </div>
       {!h.isArchived && (
-        <div className="pl-[3.125rem]">
-          <HabitControls habit={h} value={value} done={checked} busy={busy} color={color} align="end" onTick={onCheck} onDelta={onDelta} onSet={onSet} />
+        <div className="pl-[3.125rem] max-[400px]:pl-10">
+          <HabitControls
+            habit={h}
+            value={value}
+            done={checked}
+            busy={busy}
+            color={color}
+            align="end"
+            onTick={onCheck}
+            onDelta={onDelta}
+            onSet={onSet}
+            lead={
+              <span className="habit-lead" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
+                <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+                {n}
+              </span>
+            }
+          />
         </div>
       )}
     </li>

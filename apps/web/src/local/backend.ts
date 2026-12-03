@@ -138,6 +138,7 @@ export function save(pg: PGlite): Promise<void> {
         throw err;
       }
     }
+    window.dispatchEvent(new Event("hf:saved"));
   });
   return saving;
 }
@@ -190,4 +191,5 @@ export function importData(text: string) {
 
 export function clearData() {
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem("hf.sync.mark");
 }

@@ -1,20 +1,17 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Check, ChevronDown, RotateCcw } from "lucide-react";
+import { ChevronDown, RotateCcw } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { TraitIcon } from "@/components/art/TraitIcon";
-import { ICON_COLORS } from "@/components/ui/flatIcons";
+import { ColorPicker } from "@/components/ui/ColorPicker";
 import { applyTraitColors, refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
-import { builtInTraitColor, themedColor, traitColor } from "@/lib/palette";
+import { builtInTraitColor, traitColor } from "@/lib/palette";
 import { useI18n } from "@/lib/i18n";
 
 type User = ProfileData["user"];
-
-/** The picker offers the chromatic icon colours (white and stone read as "no colour" next to a trait). */
-const CHOICES = ICON_COLORS.filter((c) => c !== "#f5f5f4" && c !== "#a8a29e");
 
 /**
  * One row per trait: its icon and name in the trait's current colour, then the built-in colour and
@@ -95,11 +92,14 @@ export function TraitColorsCard({ colors, onSaved }: { colors: Record<string, st
                 </button>
               </div>
               {isOpen && (
-                <div className="animate-fade grid grid-cols-11 gap-1 pb-1 sm:gap-1.5" role="radiogroup" aria-label={m.settings.colorFor(name)} data-no-swipe>
-                  <Swatch color={builtInTraitColor(t.key)} on={!mine} label={m.settings.builtIn} onClick={() => (mine ? pick(t.key, null) : setOpen(null))} builtIn />
-                  {CHOICES.map((hex) => (
-                    <Swatch key={hex} color={themedColor(hex)} on={mine?.toLowerCase() === hex} label={hex} onClick={() => (mine?.toLowerCase() !== hex ? pick(t.key, hex) : setOpen(null))} />
-                  ))}
+                <div className="animate-fade pb-1">
+                  <ColorPicker
+                    label={m.settings.colorFor(name)}
+                    value={mine ?? null}
+                    builtIn={builtInTraitColor(t.key)}
+                    onBuiltIn={() => (mine ? pick(t.key, null) : setOpen(null))}
+                    onChange={(hex) => pick(t.key, hex)}
+                  />
                 </div>
               )}
             </li>
@@ -107,24 +107,5 @@ export function TraitColorsCard({ colors, onSaved }: { colors: Record<string, st
         })}
       </ul>
     </section>
-  );
-}
-
-function Swatch({ color, on, label, onClick, builtIn = false }: { color: string; on: boolean; label: string; onClick: () => void; builtIn?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="trait-swatch"
-      data-on={on}
-      data-builtin={builtIn || undefined}
-      style={{ "--sw": color } as CSSProperties}
-    >
-      {on && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
-    </button>
   );
 }

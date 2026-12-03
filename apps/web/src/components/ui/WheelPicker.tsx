@@ -264,6 +264,7 @@ function WheelPopover({
   className = "",
   triggerClassName = "",
   onStep,
+  onClose,
   children,
 }: {
   /** What the closed field shows. */
@@ -274,9 +275,25 @@ function WheelPopover({
   triggerClassName?: string;
   /** Arrow keys on the closed field step the value. */
   onStep?: (delta: number) => void;
+  /** Called once each time the dial collapses (tap outside, Escape, scroll, or tapping the field again, or leaving the page while open). */
+  onClose?: () => void;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) closeRef.current?.();
+    wasOpen.current = open;
+  }, [open]);
+  // Leaving the page with the dial open still keeps what was dialled in.
+  useEffect(
+    () => () => {
+      if (wasOpen.current) closeRef.current?.();
+    },
+    [],
+  );
   const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -327,7 +344,7 @@ function WheelPopover({
 
   function onTriggerKey(e: KeyboardEvent) {
     const map: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
-    if (onStep && e.key in map) {
+    if (onStep && !open && e.key in map) {
       e.preventDefault();
       onStep(map[e.key]!);
     }
@@ -365,7 +382,7 @@ function WheelPopover({
             role="dialog"
             aria-label={ariaLabel ?? label}
             className="wheel-pop animate-fade"
-            style={pos ? { left: pos.left, top: pos.top, width: pos.width } : { visibility: "hidden" }}
+            style={pos ? { left: pos.left, top: pos.top, width: pos.width } : { left: 0, top: 0, opacity: 0, pointerEvents: "none" }}
             data-no-swipe
           >
             {children}
@@ -408,19 +425,40 @@ export function WheelPicker<T extends string | number>({
   orientation?: "vertical" | "horizontal";
   className?: string;
 }) {
-  const found = options.findIndex((o) => o.value === value);
+  // The dial works on a draft; the value is committed (and onChange fires, e.g. to save and toast) when it collapses.
+  const [draft, setDraft] = useState<T>(value);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) setDraft(value);
+  }, [value]);
+
+  const found = options.findIndex((o) => o.value === draft);
   const index = found < 0 ? 0 : found;
   const current = options[index];
   const unitText = unitLabel ?? (typeof unit === "string" ? unit : undefined);
   const name = ariaLabel ?? label;
+  const commit = () => {
+    dirty.current = false;
+    if (draftRef.current !== valueRef.current) changeRef.current(draftRef.current);
+  };
   return (
     <WheelPopover
       label={label}
       ariaLabel={name ? `${name}: ${current?.label ?? ""}${unitText ? ` ${unitText}` : ""}` : undefined}
       className={className}
+      onClose={commit}
       onStep={(d) => {
         const next = Math.max(0, Math.min(options.length - 1, index + d));
-        if (next !== index) onChange(options[next]!.value);
+        if (next === index) return;
+        const v = options[next]!.value;
+        setDraft(v);
+        changeRef.current(v);
       }}
       display={
         <span className="flex items-center gap-1.5">
@@ -429,7 +467,19 @@ export function WheelPicker<T extends string | number>({
         </span>
       }
     >
-      <WheelDial value={value} options={options} onChange={onChange} ariaLabel={name} unit={unit} unitLabel={unitLabel} itemSize={itemSize} autoFocus />
+      <WheelDial
+        value={draft}
+        options={options}
+        onChange={(v) => {
+          dirty.current = true;
+          setDraft(v);
+        }}
+        ariaLabel={name}
+        unit={unit}
+        unitLabel={unitLabel}
+        itemSize={itemSize}
+        autoFocus
+      />
     </WheelPopover>
   );
 }
@@ -454,19 +504,39 @@ export function TimeWheel({
 }) {
   const t = useT();
   const title = name ?? label ?? t.common.time;
-  const [h, m] = (value || "09:00").split(":").map(Number) as [number, number];
-  const minutes = numberOptions(numberRange(0, 59, minuteStep, [m]), (n) => String(n).padStart(2, "0"));
   const fmt = (hh: number, mm: number) => `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  // Hour and minute are drafted together; the time is committed when the dial collapses.
+  const [draft, setDraft] = useState(value || "09:00");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const valueRef = useRef(value || "09:00");
+  valueRef.current = value || "09:00";
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) setDraft(value || "09:00");
+  }, [value]);
+  const [h, m] = draft.split(":").map(Number) as [number, number];
+  const minutes = numberOptions(numberRange(0, 59, minuteStep, [m]), (n) => String(n).padStart(2, "0"));
+  const edit = (next: string) => {
+    dirty.current = true;
+    setDraft(next);
+  };
   return (
     <WheelPopover
       label={label}
       ariaLabel={`${title}: ${fmt(h, m)}`}
       triggerClassName="wheel-trigger-auto"
       display={<span className="font-semibold tabular-nums text-zinc-100">{fmt(h, m)}</span>}
+      onClose={() => {
+        dirty.current = false;
+        if (draftRef.current !== valueRef.current) changeRef.current(draftRef.current);
+      }}
     >
       <div className="flex flex-col gap-2">
-        <WheelDial ariaLabel={t.common.hourOf(title)} value={h} options={HOURS} onChange={(v) => onChange(fmt(v, m))} itemSize={48} autoFocus />
-        <WheelDial ariaLabel={t.common.minuteOf(title)} value={m} options={minutes} onChange={(v) => onChange(fmt(h, v))} itemSize={48} />
+        <WheelDial ariaLabel={t.common.hourOf(title)} value={h} options={HOURS} onChange={(v) => edit(fmt(v, m))} itemSize={48} autoFocus />
+        <WheelDial ariaLabel={t.common.minuteOf(title)} value={m} options={minutes} onChange={(v) => edit(fmt(h, v))} itemSize={48} />
       </div>
     </WheelPopover>
   );

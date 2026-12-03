@@ -194,7 +194,7 @@ export default function HabitDetailPage() {
 function BackLink({ archived = false }: { archived?: boolean }) {
   const { m } = useI18n();
   return (
-    <Link href={archived ? "/settings#archived" : "/habits"} className="-mt-1 flex w-fit items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200">
+    <Link href={archived ? "/settings/archived" : "/habits"} className="-mt-1 flex w-fit items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200">
       <ChevronLeft className="h-4 w-4" /> {archived ? m.nav.settings : m.habits.back}
     </Link>
   );

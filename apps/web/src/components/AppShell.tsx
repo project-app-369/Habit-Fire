@@ -49,8 +49,11 @@ const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
   "/settings": { title: "settings", tab: null },
 };
 
+/** Sub-pages of Settings (/settings/account…) share Settings' title. */
+const subOf = (pathname: string) => SUBPAGES[pathname] ?? (pathname.startsWith("/settings/") ? SUBPAGES["/settings"] : undefined);
+
 const isActive = (href: string, pathname: string) => {
-  const sub = SUBPAGES[pathname];
+  const sub = subOf(pathname);
   if (sub) return href === sub.tab;
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 };
@@ -242,7 +245,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   useTabHotkeys();
   const user = useAccountLocaleSync();
   const m = useT();
-  const titleKey = SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.key;
+  const titleKey = subOf(pathname)?.title ?? NAV[tabIndex(pathname)]?.key;
   const title = titleKey ? m.nav[titleKey] : "Habit Fire";
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
@@ -314,7 +317,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               <HeaderCoins />
               <FocusHeaderButton />
               <ThemeToggle />
-              <SettingsLink active={pathname === "/settings"} label={m.settings.open} />
+              <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
               <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
             </div>
           </header>

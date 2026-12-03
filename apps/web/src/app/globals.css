@@ -1930,3 +1930,8 @@ li:has(.progress-pill[aria-expanded="true"]) {
   border-radius: 9999px;
   background: var(--sw);
 }
+
+/* Colour picker: the "any colour" swatch is a rainbow until a custom colour is chosen. */
+.trait-swatch[data-rainbow] {
+  background: conic-gradient(#f87171, #fbbf24, #a3e635, #2dd4bf, #60a5fa, #c084fc, #f472b6, #f87171);
+}

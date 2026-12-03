@@ -160,19 +160,15 @@ export function TodayHub() {
       </section>
       <p className="motto -mt-1 px-1 sm:hidden">{quote}</p>
 
-      <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-          {habits.map((item) => (
-            <HabitTile key={item.id} item={item} busy={busyId === item.id} onTap={tapHabit} />
-          ))}
-          <Link href="/habits" className="habit-tile justify-center text-zinc-500" aria-label={m.lite.newHabit} title={m.lite.newHabit}>
-            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-dashed border-zinc-700">
-              <Plus className="h-6 w-6" />
-            </span>
-            {habits.length === 0 && <span className="text-xs font-medium">{m.lite.newHabit}</span>}
-          </Link>
-        </div>
-      </section>
+      {habits.length > 0 && (
+        <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
+          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+            {habits.map((item) => (
+              <HabitTile key={item.id} item={item} busy={busyId === item.id} onTap={tapHabit} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
       <TodayJourney loop={state.loop} quote={quote} onChanged={load} />

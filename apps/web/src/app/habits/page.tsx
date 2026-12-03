@@ -418,10 +418,20 @@ function countRange(habit: Habit, createdOn: string, done: Set<string>, range: {
 }
 
 /** Bottom row of a habit due today: status, − value +, tick. Archived or not-due habits have none. */
-function Controls({ habit: h, item, busy, onCheck, onChange, compact, align }: Pick<CardProps, "habit" | "item" | "busy" | "onCheck" | "onChange"> & { compact?: boolean; align?: "start" | "end" }) {
-  if (!item) return null;
+function Controls({
+  habit: h,
+  item,
+  busy,
+  onCheck,
+  onChange,
+  compact,
+  align,
+  lead,
+}: Pick<CardProps, "habit" | "item" | "busy" | "onCheck" | "onChange"> & { compact?: boolean; align?: "start" | "end"; lead?: ReactNode }) {
+  if (!item) return <div className="flex min-h-7 items-center">{lead}</div>;
   return (
     <HabitControls
+      lead={lead}
       habit={h}
       value={item.progressValue}
       done={item.done}
@@ -461,12 +471,11 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
         </button>
       </div>
 
-      <Controls habit={h} item={item} busy={busy} onCheck={onCheck} onChange={onChange} compact={compact} />
-
       <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
-      <div className="flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
-        {picked ? (
+      {/* Bottom row: % and days done, then the status and the controls. Picking a day swaps in its editor. */}
+      {picked ? (
+        <div className="flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           <DayEditor
             habit={h}
             date={picked}
@@ -478,16 +487,26 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
             busy={busy}
             onChange={(c) => onDay(picked, c)}
           />
-        ) : (
-          <span className="text-zinc-500">{pct}%</span>
-        )}
-        {!picked && (
-          <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
-            <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-            {n}
-          </span>
-        )}
-      </div>
+        </div>
+      ) : (
+        <Controls
+          habit={h}
+          item={item}
+          busy={busy}
+          onCheck={onCheck}
+          onChange={onChange}
+          compact={compact}
+          lead={
+            <span className="habit-lead">
+              <span className="text-zinc-500">{pct}%</span>
+              <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
+                <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+                {n}
+              </span>
+            </span>
+          }
+        />
+      )}
     </section>
   );
 }
@@ -507,12 +526,22 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
           <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : undefined }} />
           {h.currentHabitStreak}
         </span>
-        <span className="w-9 text-right font-display text-sm font-bold tabular-nums" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)}>
-          {n}
-        </span>
       </div>
       <div className="pl-12">
-        <Controls habit={h} item={item} busy={busy} onCheck={onCheck} onChange={onChange} align="end" />
+        <Controls
+          habit={h}
+          item={item}
+          busy={busy}
+          onCheck={onCheck}
+          onChange={onChange}
+          align="end"
+          lead={
+            <span className="habit-lead" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
+              <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+              {n}
+            </span>
+          }
+        />
       </div>
     </div>
   );

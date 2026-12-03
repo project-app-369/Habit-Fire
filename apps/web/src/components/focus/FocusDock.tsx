@@ -14,6 +14,7 @@ import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPi
 import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 import { TimerLengths } from "./PomodoroLengths";
 import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
+import { FocusEffectFrame } from "./effects/FocusEffect";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -616,7 +617,8 @@ export function FocusDock() {
               </p>
             )}
 
-            <div className="shrink-0" style={ring ? { width: ring, height: ring } : undefined}>
+            <FocusEffectFrame className="shrink-0" running={running} progress={progress} phase={timer.phase}>
+            <div style={ring ? { width: ring, height: ring } : undefined}>
               <FluidRing fluid={!!ring} progress={progress} phase={timer.phase}>
                 <span className={`font-mono font-bold tabular-nums ${fullscreen ? "text-[clamp(3rem,14vmin,6.5rem)]" : "text-5xl"} ${isBreak ? "text-info" : "text-zinc-50"}`}>
                   {clock(remaining)}
@@ -624,6 +626,7 @@ export function FocusDock() {
                 <span className="mt-1 text-xs text-zinc-500">{running ? m.focus.running : ready ? m.focus.ready : m.focus.paused}</span>
               </FluidRing>
             </div>
+            </FocusEffectFrame>
 
             <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />
 

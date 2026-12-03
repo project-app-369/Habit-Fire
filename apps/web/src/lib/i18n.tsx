@@ -73,6 +73,8 @@ export interface AccountUser {
   locale?: string | null;
   /** Own colour per trait, picked in Settings. */
   traitColors?: Record<string, string>;
+  /** Profile picture (account picture or one picked on Profile); null = initials. */
+  avatarUrl?: string | null;
 }
 
 let account: AccountUser | null = null;

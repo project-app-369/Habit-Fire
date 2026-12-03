@@ -13,7 +13,9 @@ import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
-import { IconField, ItemIcon } from "@/components/ui/IconPicker";
+import { IconField } from "@/components/ui/IconPicker";
+import { ColorPicker } from "@/components/ui/ColorPicker";
+import { parseFlatIcon } from "@/components/ui/flatIcons";
 import { ProgressPill } from "@/components/habits/HabitProgress";
 import { DayEditor } from "@/components/habits/DayEditor";
 import { setHabitDay, type DayChange } from "@/lib/habitActions";
@@ -438,13 +440,15 @@ function CheckButton({ item, busy, onCheck, color }: { item?: QueueItem; busy: b
       type="button"
       className="corner-check"
       data-on={item.done}
+      data-tick={item.trackingType === "binary" || undefined}
       disabled={busy}
       style={{ "--hc": color } as CSSProperties}
       onClick={() => onCheck(item)}
       aria-pressed={item.done}
       aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
     >
-      {item.done ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
+      {/* Yes / No habits get a tick box; counters and pomodoros a "+" that adds one. */}
+      {item.done || item.trackingType === "binary" ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
     </button>
   );
 }
@@ -475,17 +479,11 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
   return (
     <section className={`item-in card flex min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
       <div className="flex items-center gap-2.5">
-        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" aria-label={`${m.common.edit}: ${h.title}`}>
-          <span className={compact ? "max-sm:hidden" : ""}>
-            <HabitDot icon={h.icon} title={h.title} on={false} size={32} />
-          </span>
+        {/* Icon + name drawn the same in the Cards and Grid layouts. */}
+        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-2.5" aria-label={`${m.common.edit}: ${h.title}`}>
+          <HabitDot icon={h.icon} title={h.title} on={false} size={32} />
           <span className="min-w-0">
-            <span className={`block text-[15px] font-semibold leading-tight ${compact ? "line-clamp-2 max-sm:text-sm" : "truncate"}`} style={{ color: habitTitleColor(h) }}>
-              {compact && h.icon && (
-                <span className="mr-1 sm:hidden">
-                  <ItemIcon icon={h.icon} />
-                </span>
-              )}
+            <span className="block line-clamp-2 text-[15px] font-semibold leading-tight max-sm:text-sm" style={{ color: habitTitleColor(h) }}>
               {h.title}
             </span>
             <span className="flex items-center gap-1 text-xs font-semibold tabular-nums" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }}>
@@ -751,7 +749,8 @@ function toForm(h: Habit): FormState {
   return {
     title: h.title,
     icon: h.icon,
-    color: h.color,
+    // Older habits could have an icon colour besides the habit colour: the icon's wins, as on screen.
+    color: h.color ?? (parseFlatIcon(h.icon)?.colorIndex ? habitColor({ id: h.id, icon: h.icon }) : null),
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: (TRACKING as readonly string[]).includes(h.trackingType) ? (h.trackingType as FormState["trackingType"]) : "counter",
     targetValue: h.targetValue,
@@ -772,6 +771,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
   const toast = useToast();
   const [form, setForm] = useState<FormState>(EMPTY);
   const habit = editing && editing !== "new" ? editing : null;
+  const formHue = form.color ?? (habit ? habitColor({ id: habit.id }) : null);
 
   useEffect(() => {
     if (editing) setForm(editing === "new" ? EMPTY : toForm(editing));
@@ -834,8 +834,8 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
       title={habit ? m.habits.editHabit : m.lite.newHabit}
       footer={
         <div className="flex items-center gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => void save()}>
-            {m.common.save}
+          <button type="button" className="save-icon-btn" onClick={() => void save()} aria-label={m.common.save} title={m.common.save}>
+            <Check className="h-5 w-5" strokeWidth={3} />
           </button>
           <span className="flex-1" />
           {habit && (
@@ -857,8 +857,9 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
         </div>
       }
     >
-      <form onSubmit={save} className="flex flex-col gap-4 pb-2">
-        <IconField value={form.icon} onChange={(icon) => setForm({ ...form, icon })}>
+      <form onSubmit={save} className="flex flex-col gap-4 pb-2" style={formHue ? ({ "--hc": formHue } as CSSProperties) : undefined}>
+        {/* One colour for the name and the icon: picked in the row below, the icon panel has none. */}
+        <IconField value={form.icon} onChange={(icon) => setForm({ ...form, icon })} tone={formHue ? "var(--hc-ink)" : "currentColor"}>
           <input
             className="input"
             placeholder={m.habits.titlePlaceholder}
@@ -869,35 +870,15 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
           />
         </IconField>
 
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={m.lite.color}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={form.color === null}
-            aria-label={m.lite.autoColor}
-            title={m.lite.autoColor}
-            className="color-swatch color-swatch-auto"
-            data-on={form.color === null}
-            onClick={() => setForm({ ...form, color: null })}
-          >
-            {form.color === null && <Check className="h-4 w-4" strokeWidth={3} />}
-          </button>
-          {HABIT_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={form.color === c}
-              aria-label={c}
-              className="color-swatch"
-              data-on={form.color === c}
-              style={{ background: c }}
-              onClick={() => setForm({ ...form, color: c })}
-            >
-              {form.color === c && <Check className="h-4 w-4" strokeWidth={3} />}
-            </button>
-          ))}
-        </div>
+        <ColorPicker
+          label={m.lite.color}
+          colors={HABIT_COLORS}
+          themed={false}
+          value={form.color}
+          onChange={(color) => setForm({ ...form, color })}
+          builtIn={habit ? habitColor({ id: habit.id }) : "var(--color-zinc-400)"}
+          onBuiltIn={() => setForm({ ...form, color: null })}
+        />
 
         <TraitPicker value={form.traits} customValue={form.customTraits} onChange={(traits, customTraits) => setForm({ ...form, traits, customTraits })} hint={false} />
 

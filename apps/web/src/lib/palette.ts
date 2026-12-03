@@ -46,9 +46,15 @@ export function traitColor(key: string | null | undefined): string {
 }
 
 
-/** A habit's colour: the one the user picked, else a stable palette pick from its id. */
-export function habitColor(h: { id: string; color?: string | null }): string {
+/**
+ * A habit's one colour, used for its name, its icon, its dots and marks: the one the user picked,
+ * else (habits from before there was one choice) its flat icon's colour, else a stable palette
+ * pick from its id.
+ */
+export function habitColor(h: { id: string; color?: string | null; icon?: string | null }): string {
   if (h.color) return h.color;
+  const flat = parseFlatIcon(h.icon ?? null);
+  if (flat && flat.colorIndex > 0 && flat.colorIndex < 11) return flat.color;
   let n = 0;
   for (let i = 0; i < h.id.length; i++) n = (n * 31 + h.id.charCodeAt(i)) >>> 0;
   return HABIT_COLORS[n % HABIT_COLORS.length]!;
@@ -99,10 +105,9 @@ export function builtInTraitColor(key: string): string {
 }
 
 /**
- * A habit title's colour: its flat icon's colour, else the habit's own colour (the tint of its
- * dot), in the theme-tuned shade used for text.
+ * A habit title's colour: the habit's one colour (set as --hc on the row, see habitColor) in the
+ * theme-tuned shade used for text, the same shade its icon is drawn in.
  */
-export function habitTitleColor(h: { icon?: string | null }): string {
-  const flat = parseFlatIcon(h.icon ?? null);
-  return flat ? themedColor(flat.color) : "var(--hc-ink)";
+export function habitTitleColor(_h?: { icon?: string | null }): string {
+  return "var(--hc-ink)";
 }

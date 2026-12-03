@@ -245,6 +245,12 @@ export const updateSettingsSchema = z
     longBreakMinutes: z.number().int().min(MIN_LONG_BREAK_MINUTES).max(MAX_LONG_BREAK_MINUTES),
     /** Own colour per trait as #rrggbb; the whole map is replaced, a trait left out goes back to its built-in colour. */
     traitColors: z.record(z.enum(TRAIT_KEYS), z.string().regex(/^#[0-9a-f]{6}$/i)),
+    /** Profile picture: an https link or a small data: image (resized on the device); null = initials. */
+    avatarUrl: z
+      .string()
+      .max(150_000)
+      .regex(/^(https:\/\/\S+|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/)
+      .nullable(),
   })
   .partial();
 

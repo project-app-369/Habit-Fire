@@ -7,9 +7,10 @@ import { useT } from "@/lib/i18n";
 import { progressText, type HabitLike } from "@/lib/habitActions";
 
 /**
- * Today's value of a counter or pomodoro habit as a pill. Tapping it opens a small panel to
- * step the value down or up, type it in, or (pomodoro) start a focus block on the habit.
- * Reaching the target completes the day; going back under it undoes the day.
+ * Today's value of a counter or pomodoro habit as a pill. Counter: tapping it turns the pill into
+ * a number box with a save (tick) button. Pomodoro: tapping opens a small panel to step the count,
+ * type it, or start a focus block on the habit. Reaching the target completes the day; going back
+ * under it undoes the day.
  */
 export function ProgressPill({
   habit,
@@ -65,6 +66,54 @@ export function ProgressPill({
     e.preventDefault();
     e.stopPropagation();
   };
+
+  if (habit.trackingType === "counter") {
+    const save = () => {
+      if (valid && typed !== value) onSet(typed);
+      setOpen(false);
+    };
+    return (
+      <div ref={box} className="relative inline-flex" style={color ? ({ "--hc": color } as CSSProperties) : undefined} onClick={stop}>
+        {open ? (
+          <form
+            className="progress-edit animate-fade"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+            data-no-swipe
+          >
+            <input
+              autoFocus
+              className="progress-edit-input"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              enterKeyHint="done"
+              aria-label={label ?? m.habits.enterValue}
+              value={draft}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+            />
+            <span className="text-[11px] font-semibold opacity-70">/{habit.targetValue}{habit.unit ? ` ${habit.unit}` : ""}</span>
+            <button type="submit" className="progress-edit-save" disabled={busy || !valid} aria-label={m.common.save} title={m.common.save}>
+              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            className="progress-pill"
+            data-on={done}
+            aria-label={`${habit.title}: ${progressText(m, habit, value)}`}
+            onClick={() => setOpen(true)}
+          >
+            {done && <Check className="h-3 w-3" strokeWidth={3} />}
+            {progressText(m, habit, value)}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div ref={box} className="relative inline-flex" style={color ? ({ "--hc": color } as CSSProperties) : undefined} onClick={stop}>
@@ -133,14 +182,16 @@ export function ProgressPill({
             )}
             <button
               type="button"
-              className="btn btn-primary px-3 py-1 text-xs"
+              className="icon-btn icon-btn-primary"
               disabled={busy || !valid || typed === value}
+              aria-label={m.common.save}
+              title={m.common.save}
               onClick={() => {
                 onSet(typed);
                 setOpen(false);
               }}
             >
-              {m.habits.setValue}
+              <Check className="h-4 w-4" strokeWidth={3} />
             </button>
           </div>
         </div>

@@ -205,5 +205,11 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
     "statements": [
       "-- Users can pick their own colour per trait in Settings; empty = built-in colours.\nALTER TABLE \"users\" ADD COLUMN IF NOT EXISTS \"trait_colors\" jsonb DEFAULT '{}'::jsonb NOT NULL;"
     ]
+  },
+  {
+    "tag": "0013_avatar_url",
+    "statements": [
+      "-- Profile picture: an https link (from the signed-in account) or a small data: image the user picked. Null = initials.\nALTER TABLE \"users\" ADD COLUMN IF NOT EXISTS \"avatar_url\" text;"
+    ]
   }
 ];

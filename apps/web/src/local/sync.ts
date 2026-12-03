@@ -10,6 +10,8 @@
  * The Firebase SDK is loaded on demand, and only once someone has signed in on this device.
  */
 import { STORAGE_KEY } from "./backend";
+import { api } from "@/lib/api";
+import { setAccountUser, type AccountUser } from "@/lib/i18n";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "AIzaSyC6hUhhCqbrcaNzWV848GfVkHg5Lh11FBQ",
@@ -25,20 +27,28 @@ export const rulesConsoleUrl = `https://console.firebase.google.com/project/${co
 
 const ON_KEY = "hf.sync.on"; // set once someone signed in here: the SDK loads at start-up only then
 const MARK_KEY = "hf.sync.mark"; // savedAt of the document both sides last agreed on
+const IDENTITY_KEY = "hf.sync.identity"; // uid whose name and picture were copied into the profile
 const PUSH_DELAY = 4000;
+/** Checks the cloud again when the app comes back to the front, at most this often. */
+const RECHECK_MS = 20_000;
+/** …and every few minutes while it stays open. */
+const POLL_MS = 5 * 60_000;
 
 export type SyncPhase = "off" | "starting" | "signedOut" | "idle" | "syncing" | "conflict" | "error";
 
 export interface SyncState {
   phase: SyncPhase;
   email: string | null;
+  /** The account's own name and picture (Google; email accounts have a name only if set). */
+  name: string | null;
+  photo: string | null;
   lastSync: string | null;
   error: string | null;
   /** Both sides changed since the last sync: timestamps of each, for the choice screen. */
   conflict: { local: string; cloud: string } | null;
 }
 
-let state: SyncState = { phase: "off", email: null, lastSync: null, error: null, conflict: null };
+let state: SyncState = { phase: "off", email: null, name: null, photo: null, lastSync: null, error: null, conflict: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<SyncState>) {
   state = { ...state, ...patch };
@@ -143,8 +153,30 @@ function fail(err: unknown) {
   set({ phase: "error", error: code });
 }
 
+/**
+ * Copies the account's name and picture into the profile, once per account on this device (after
+ * that the profile's own edits win; "use the account's" on Profile copies them again).
+ */
+export async function applyAccountIdentity(force = false) {
+  const s = await load();
+  const u = s.auth.currentUser;
+  if (!u || (!force && safeGet(IDENTITY_KEY) === u.uid)) return;
+  const name = (u.displayName || u.email?.split("@")[0] || "").trim().slice(0, 60);
+  const body: Record<string, unknown> = {};
+  if (name) body.displayName = name;
+  if (u.photoURL?.startsWith("https://")) body.avatarUrl = u.photoURL;
+  if (Object.keys(body).length) {
+    const res = await api<{ user: AccountUser }>("/api/settings", { method: "PATCH", body });
+    setAccountUser(res.user);
+  }
+  safeSet(IDENTITY_KEY, u.uid);
+}
+
+let lastCheck = 0;
+
 /** Compares both sides and does the obvious thing; asks only when both have changed. */
 async function reconcile(s: Sdk, uid: string) {
+  lastCheck = Date.now();
   set({ phase: "syncing", error: null });
   try {
     const remote = await readRemote(s, uid);
@@ -182,10 +214,21 @@ async function boot() {
     const s = await load();
     await s.auth.authStateReady();
     s.A.onAuthStateChanged(s.auth, (user) => {
-      if (!user) return set({ phase: "signedOut", email: null });
-      set({ email: user.email });
-      void reconcile(s, user.uid);
+      if (!user) return set({ phase: "signedOut", email: null, name: null, photo: null });
+      set({ email: user.email, name: user.displayName, photo: user.photoURL });
+      void reconcile(s, user.uid).then(() => {
+        // A pull reloads the page; the name and picture are copied after that, on the next start.
+        if (state.phase === "idle") void applyAccountIdentity().catch(() => {});
+      });
     });
+    // Automatic both ways: back in front (another device may have changed something) and every few minutes.
+    const recheck = () => {
+      const u = s.auth.currentUser;
+      if (!u || document.visibilityState !== "visible" || Date.now() - lastCheck < RECHECK_MS) return;
+      if (state.phase === "idle" || state.phase === "error") void reconcile(s, u.uid);
+    };
+    document.addEventListener("visibilitychange", recheck);
+    setInterval(recheck, POLL_MS);
     window.addEventListener("hf:saved", () => {
       if (!s.auth.currentUser || state.phase === "conflict") return;
       clearTimeout(timer);
@@ -235,13 +278,8 @@ export async function signOutSync() {
   await s.A.signOut(s.auth);
   safeSet(ON_KEY, null);
   safeSet(MARK_KEY, null);
-  set({ phase: "off", email: null, lastSync: null, error: null, conflict: null });
-}
-
-export async function syncNow() {
-  const s = await load();
-  const u = s.auth.currentUser;
-  if (u) await reconcile(s, u.uid);
+  safeSet(IDENTITY_KEY, null);
+  set({ phase: "off", email: null, name: null, photo: null, lastSync: null, error: null, conflict: null });
 }
 
 /** Settles a conflict: keep this device's data (push) or take the cloud's (pull + reload). */

@@ -226,7 +226,7 @@ export function HabitDot({
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       <span className="habit-dot h-full w-full" data-on={on} style={{ fontSize: icon ? size * 0.46 : size * 0.4 }}>
-        {icon ? <ItemIcon icon={icon} /> : Array.from(title.trim())[0]?.toLocaleUpperCase()}
+        {icon ? <ItemIcon icon={icon} tone="currentColor" /> : Array.from(title.trim())[0]?.toLocaleUpperCase()}
       </span>
       {progress !== undefined && !on && (
         <svg className="pointer-events-none absolute -rotate-90" style={{ inset: -5 }} width={size + 10} height={size + 10} aria-hidden>

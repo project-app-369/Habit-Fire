@@ -17,6 +17,7 @@ import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
+import { keepOrder } from "@/lib/stableOrder";
 
 /**
  * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
@@ -37,6 +38,8 @@ export function TodayHub() {
   const lastXp = useRef<number | null>(null);
   /** XP earned by the last check-in, shown briefly as a "+N" rising off the XP number. */
   const [xpGain, setXpGain] = useState<{ n: number; key: number } | null>(null);
+  /** Order the habits and tasks were first shown in: a tick changes an item's look, never its place. */
+  const order = useRef(new Map<string, number>());
 
   const load = useCallback(async () => {
     try {
@@ -48,7 +51,7 @@ export function TodayHub() {
       const xp = next.profile.totalXp;
       if (lastXp.current != null && xp > lastXp.current) setXpGain({ n: xp - lastXp.current, key: Date.now() });
       lastXp.current = xp;
-      setState(next);
+      setState({ ...next, queue: keepOrder(order.current, next.queue) });
     } catch (err) {
       toast("error", (err as Error).message);
     }
@@ -56,7 +59,7 @@ export function TodayHub() {
 
   // Paint last visit's state straight away; load() below swaps in the fresh one.
   usePeek<TodayState>("/api/state", (cached) => {
-    setState((cur) => cur ?? cached);
+    setState((cur) => cur ?? { ...cached, queue: keepOrder(order.current, cached.queue) });
     lastStage.current ??= cached.loop.stage as LoopStage;
     lastXp.current ??= cached.profile.totalXp;
   });

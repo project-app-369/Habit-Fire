@@ -171,7 +171,7 @@ export function FocusEffectPicker() {
               aria-label={m.focusFx.previewLabel(m.focusFx.kinds[k])}
               data-on={on}
               onClick={() => setFocusEffect(k)}
-              className="flex min-w-0 flex-col items-center gap-1.5 rounded-[0.875rem] bg-[var(--surface)] px-1 pb-2 pt-3 text-zinc-300 shadow-[var(--shadow-soft)] outline-2 outline-offset-0 outline-transparent transition-[outline-color,transform] duration-[var(--dur-small)] ease-[var(--ease-out)] active:scale-[0.97] data-[on=true]:text-zinc-50 data-[on=true]:outline-[var(--accent)] [outline-style:solid]"
+              className="flex min-w-0 flex-col items-center gap-1.5 rounded-[0.875rem] bg-[color-mix(in_oklab,var(--surface),var(--accent)_7%)] px-1 pb-2 pt-3 text-zinc-300 shadow-[var(--shadow-soft)] outline-2 outline-offset-0 outline-transparent transition-[outline-color,transform] duration-[var(--dur-small)] ease-[var(--ease-out)] active:scale-[0.97] data-[on=true]:text-zinc-50 data-[on=true]:outline-[var(--accent)] [outline-style:solid]"
             >
               <span className="relative grid place-items-center overflow-hidden p-2" aria-hidden>
                 <TimerRing size={64} stroke={5} progress={progress} phase="focus">

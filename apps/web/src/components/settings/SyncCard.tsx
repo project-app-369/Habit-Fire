@@ -56,6 +56,8 @@ export function SyncCard() {
       "auth/unauthorized-domain": t.errDomain,
       "auth/operation-not-allowed": t.errDisabled,
       "permission-denied": t.errRules,
+      "not-found": t.errNoDb,
+      unavailable: t.errNetwork,
       TOO_BIG: t.errTooBig,
     };
     return map[code] ?? `${t.errOther} (${code})`;
@@ -142,6 +144,11 @@ export function SyncCard() {
             {st.phase === "idle" && (st.lastSync ? t.synced(fmt(st.lastSync)) : t.synced(""))}
             {st.phase === "error" && st.error && errText(st.error)}
           </p>
+          {st.phase === "error" && st.error === "permission-denied" && (
+            <a className="text-xs text-accent underline" href={sync.rulesConsoleUrl} target="_blank" rel="noreferrer">
+              {t.openRules}
+            </a>
+          )}
 
           {st.phase === "conflict" && st.conflict && (
             <div className="flex flex-col gap-2 rounded-xl border border-amber-500/40 p-3">

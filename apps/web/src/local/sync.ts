@@ -20,6 +20,9 @@ const config = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "1:240149162240:web:5637e0f3c8ee3707486be5",
 };
 
+/** Firebase console page where the Firestore rules are edited and published. */
+export const rulesConsoleUrl = `https://console.firebase.google.com/project/${config.projectId}/firestore/rules`;
+
 const ON_KEY = "hf.sync.on"; // set once someone signed in here: the SDK loads at start-up only then
 const MARK_KEY = "hf.sync.mark"; // savedAt of the document both sides last agreed on
 const PUSH_DELAY = 4000;

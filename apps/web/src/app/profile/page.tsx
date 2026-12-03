@@ -9,8 +9,9 @@ import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
+import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
 
-/** Profile, focus edition: who you are and a handful of lifetime numbers. No levels, coins or badges. */
+/** Profile, focus edition: who you are, a handful of lifetime numbers and the trait radar. No levels, coins or badges. */
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
@@ -61,6 +62,8 @@ export default function ProfilePage() {
         <Metric icon={<CheckCircle2 className="h-5 w-5" />} color="#3d9bff" label={m.profile.metrics.tasksCompleted} value={stats.totalTasksCompleted} />
         <Metric icon={<CalendarCheck className="h-5 w-5" />} color="#a86bff" label={m.profile.metrics.completeDays} value={stats.completeDays} />
       </section>
+
+      <TraitRadarCard />
     </AppShell>
   );
 }

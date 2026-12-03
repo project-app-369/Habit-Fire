@@ -1,0 +1,97 @@
+{
+  "id": "/Habit-Fire/minimal/",
+  "lang": "vi",
+  "dir": "ltr",
+  "name": "Habit Fire",
+  "short_name": "Habit Fire",
+  "description": "Theo dõi thói quen, việc cần làm và Pomodoro trong một ứng dụng tối giản. Không cần tài khoản, dùng được offline, dữ liệu nằm ngay trên máy bạn.",
+  "start_url": "/Habit-Fire/minimal/",
+  "scope": "/Habit-Fire/minimal/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f6f7f9",
+  "theme_color": "#f6f7f9",
+  "categories": [
+    "productivity",
+    "lifestyle",
+    "health"
+  ],
+  "icons": [
+    {
+      "src": "/Habit-Fire/minimal/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Habit-Fire/minimal/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Habit-Fire/minimal/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/Habit-Fire/minimal/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/Habit-Fire/minimal/screenshots/today-phone.png",
+      "sizes": "780x1560",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Hôm nay"
+    },
+    {
+      "src": "/Habit-Fire/minimal/og-image.png",
+      "sizes": "1200x630",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Habit Fire"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Thói quen",
+      "url": "/Habit-Fire/minimal/habits/",
+      "icons": [
+        {
+          "src": "/Habit-Fire/minimal/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Tập trung",
+      "url": "/Habit-Fire/minimal/focus/",
+      "icons": [
+        {
+          "src": "/Habit-Fire/minimal/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Việc",
+      "url": "/Habit-Fire/minimal/tasks/",
+      "icons": [
+        {
+          "src": "/Habit-Fire/minimal/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

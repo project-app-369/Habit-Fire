@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Check, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { ICON_COLORS } from "@/components/ui/flatIcons";
@@ -25,6 +25,8 @@ export function TraitColorsCard({ colors, onSaved }: { colors: Record<string, st
   const { m } = useI18n();
   const toast = useToast();
   const [current, setCurrent] = useState<Record<string, string>>(colors);
+  /** The trait whose palette is open; only one at a time. */
+  const [open, setOpen] = useState<string | null>(null);
 
   async function save(next: Record<string, string>, message: string) {
     const before = current;
@@ -46,6 +48,7 @@ export function TraitColorsCard({ colors, onSaved }: { colors: Record<string, st
     const next = { ...current };
     if (hex) next[key] = hex;
     else delete next[key];
+    setOpen(null);
     void save(next, m.settings.colorSaved(traitName(m, key)));
   };
 
@@ -64,24 +67,41 @@ export function TraitColorsCard({ colors, onSaved }: { colors: Record<string, st
           </button>
         )}
       </div>
-      <ul className="grid gap-3 lg:grid-cols-2 lg:gap-x-6">
+      <ul className="grid gap-x-6 gap-y-1 lg:grid-cols-2">
         {TRAITS.map((t) => {
           const name = traitName(m, t.key);
           const mine = current[t.key];
+          const isOpen = open === t.key;
           return (
-            <li key={t.key} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <span className="flex min-w-0 items-center gap-2 sm:w-32 sm:shrink-0">
-                <TraitIcon trait={t.key} size={18} />
-                <span className="truncate text-sm font-medium" style={{ color: traitColor(t.key) }}>
-                  {name}
+            <li key={t.key} className="flex flex-col gap-2 py-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2">
+                  <TraitIcon trait={t.key} size={18} />
+                  <span className="truncate text-sm font-medium" style={{ color: traitColor(t.key) }}>
+                    {name}
+                  </span>
                 </span>
-              </span>
-              <div className="grid flex-1 grid-cols-11 gap-1 sm:max-w-sm sm:gap-1.5" role="radiogroup" aria-label={m.settings.colorFor(name)} data-no-swipe>
-                <Swatch color={builtInTraitColor(t.key)} on={!mine} label={m.settings.builtIn} onClick={() => mine && pick(t.key, null)} builtIn />
-                {CHOICES.map((hex) => (
-                  <Swatch key={hex} color={themedColor(hex)} on={mine?.toLowerCase() === hex} label={hex} onClick={() => mine?.toLowerCase() !== hex && pick(t.key, hex)} />
-                ))}
+                <button
+                  type="button"
+                  className="trait-color-btn"
+                  aria-expanded={isOpen}
+                  aria-label={m.settings.colorFor(name)}
+                  title={m.settings.colorFor(name)}
+                  style={{ "--sw": traitColor(t.key) } as CSSProperties}
+                  onClick={() => setOpen(isOpen ? null : t.key)}
+                >
+                  <span className="trait-color-dot" aria-hidden />
+                  <ChevronDown className={`h-4 w-4 text-zinc-500 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                </button>
               </div>
+              {isOpen && (
+                <div className="animate-fade grid grid-cols-11 gap-1 pb-1 sm:gap-1.5" role="radiogroup" aria-label={m.settings.colorFor(name)} data-no-swipe>
+                  <Swatch color={builtInTraitColor(t.key)} on={!mine} label={m.settings.builtIn} onClick={() => (mine ? pick(t.key, null) : setOpen(null))} builtIn />
+                  {CHOICES.map((hex) => (
+                    <Swatch key={hex} color={themedColor(hex)} on={mine?.toLowerCase() === hex} label={hex} onClick={() => (mine?.toLowerCase() !== hex ? pick(t.key, hex) : setOpen(null))} />
+                  ))}
+                </div>
+              )}
             </li>
           );
         })}

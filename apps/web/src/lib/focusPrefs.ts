@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Per-device focus timer options (Settings → Focus). They depend on what this browser can do, so
+ * Per-device focus timer options (Settings → Focus picks the mode; the toggles sit on the Pomodoro screen). They depend on what this browser can do, so
  * they live in localStorage, not in the account.
  * - background: the timer is driven from a Web Worker (not slowed down in a hidden tab), rings and
  *   notifies on time while the app is in the background, and keeps the screen on while it runs.
@@ -87,7 +87,15 @@ export function useFocusPrefs(): FocusPrefs {
   return useSyncExternalStore(subscribe, getFocusPrefs, () => DEFAULTS);
 }
 
-/** What this browser supports, for the Settings switches and their notes. */
+/**
+ * Opens (true) or closes (false) the floating timer from anywhere: the focus dock, which owns the
+ * window, listens for this. Call it inside a click handler so the browser lets the window open.
+ */
+export function requestPip(open: boolean) {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<boolean>("hf:pip", { detail: open }));
+}
+
+/** What this browser supports, for the Pomodoro screen toggles and their notes. */
 export function focusSupport() {
   if (typeof window === "undefined") return { worker: false, notify: false, wakeLock: false, docPip: false, videoPip: false };
   const v = document.createElement("video") as HTMLVideoElement & { requestPictureInPicture?: unknown };

@@ -5,6 +5,7 @@ import { Maximize2, Pause, Play, SkipForward, Square } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
 import { TimerLengths } from "@/components/focus/PomodoroLengths";
+import { FocusToggles } from "@/components/focus/FocusToggles";
 import { getFocusPrefs } from "@/lib/focusPrefs";
 import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
 import { useI18n } from "@/lib/i18n";
@@ -13,7 +14,9 @@ import { useI18n } from "@/lib/i18n";
 export default function FocusPage() {
   const f = useFocus();
   const { m } = useI18n();
-  const [minutes, setMinutes] = useState(() => getFocusPrefs().focusMinutes);
+  // Read after mount: the saved length lives in this browser, so the server render uses the default.
+  const [minutes, setMinutes] = useState(25);
+  useEffect(() => setMinutes(getFocusPrefs().focusMinutes), []);
   const [target, setTarget] = useState<FocusTarget>(null);
 
   // The timer lives on this page, so the pop-up player stays closed here.
@@ -83,6 +86,8 @@ export default function FocusPage() {
         </div>
 
         <TimerLengths minutes={Math.round(plannedSec / 60)} onMinutes={(n) => (t ? f.setMinutes(n) : setMinutes(n))} phase={t?.phase ?? "focus"} ready={ready} />
+
+        <FocusToggles hasTimer={!!t} />
 
         {f.summary && (
           <p className="text-sm text-zinc-500" title={m.lite.focusedToday}>

@@ -87,7 +87,7 @@ export async function seedDemoHistory(db: Db, userId: string, days = 240, now = 
       } else if (h.trackingType === "counter") {
         value = Math.round(h.targetValue * (0.5 + rand() * 0.7));
       }
-      if (value !== null) progress.push({ habitId: h.id, logicalDate: d, value, updatedAt: createdAt });
+      if (value !== null) progress.push({ habitId: h.id, logicalDate: d, [h.trackingType === "pomodoro" ? "pomodoros" : "value"]: value, updatedAt: createdAt });
       // A counter or pomodoro day counts only once it reaches the target.
       if (value !== null && value < h.targetValue) continue;
       const xp = 10 + Math.round(rand() * 20);

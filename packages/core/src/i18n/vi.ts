@@ -312,6 +312,15 @@ export const vi: Messages = {
     counter: "Đếm",
     pomodoro: "Pomodoro",
   },
+  datePicker: {
+    choose: "Chọn ngày",
+    previousMonth: "Tháng trước",
+    nextMonth: "Tháng sau",
+    previousYear: "Năm trước",
+    nextYear: "Năm sau",
+    today: "Hôm nay",
+    clear: "Không có ngày",
+  },
   weekdays: {
     short: {
       mon: "T2",
@@ -827,6 +836,7 @@ export const vi: Messages = {
     estimate: "Ước tính",
     pomodoroEstimate: "Số pomodoro ước tính",
     dueDate: "Hạn",
+    dueOn: (day) => `Hạn: ${day}`,
     noDate: "Không có ngày",
     today: "Hôm nay",
     tmrw: "Mai",
@@ -1249,6 +1259,13 @@ export const vi: Messages = {
     backgroundHint: "Đồng hồ vẫn chạy đúng giờ khi bạn chuyển tab hay thu nhỏ cửa sổ, đổ chuông và gửi thông báo khi hết phiên. Trên điện thoại, màn hình giữ sáng trong lúc chạy.",
     onTop: "Luôn hiện trên cửa sổ khác",
     onTopHint: "Bắt đầu một phiên sẽ mở đồng hồ nổi, luôn nằm trên các ứng dụng và cửa sổ khác.",
+    optionsLabel: "Tuỳ chọn đồng hồ",
+    backgroundShort: "Chạy nền",
+    onTopShort: "Luôn hiện trên cùng",
+    modeHints: {
+      preset: "Chọn một trong bốn bộ tập trung · nghỉ · nghỉ dài ngay trên màn hình Pomodoro.",
+      fine: "Chỉnh tập trung, nghỉ và nghỉ dài tới từng phút bằng thanh kéo trên màn hình Pomodoro.",
+    },
     notifyOff: "Trang này đang bị chặn thông báo: hãy cho phép trong trình duyệt để được báo khi hết phiên.",
     noPip: "Trình duyệt này không mở được cửa sổ nổi (dùng được trên Chrome và Edge máy tính; Safari và Chrome Android hiện đồng hồ dạng video nổi).",
     limits: "Trình duyệt quyết định phần chạy nền: điện thoại có thể tạm dừng trang khi khoá màn hình hoặc đóng ứng dụng. Khi bạn quay lại, thời gian vẫn luôn đúng.",

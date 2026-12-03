@@ -1,3 +1,4 @@
+import { progressColumn, rowValue } from "./progressValue.js";
 import { and, asc, count, desc, eq, lte } from "drizzle-orm";
 import { addDays, calculateCompletionReward, calculateDayRhythm, isHabitDueOn, resolveLogicalDate, splitTraitXp, type Effort, type TraitXp } from "@habit-fire/core";
 import type { Db, Executor, Tx } from "../client.js";
@@ -52,13 +53,14 @@ export async function setHabitDay(db: Db, userId: string, habitId: string, date:
     let shouldBeDone: boolean;
     if (measured) {
       const row = await tx.query.habitDayProgress.findFirst({ where: and(eq(habitDayProgress.habitId, habitId), eq(habitDayProgress.logicalDate, date)) });
-      const current = row?.value ?? 0;
+      const col = progressColumn(habit.trackingType);
+      const current = rowValue(habit.trackingType, row);
       value =
         change.value !== undefined ? change.value : change.done ? Math.max(current, habit.targetValue) : Math.min(current, Math.max(0, habit.targetValue - 1));
       await tx
         .insert(habitDayProgress)
-        .values({ habitId, logicalDate: date, value, updatedAt: now })
-        .onConflictDoUpdate({ target: [habitDayProgress.habitId, habitDayProgress.logicalDate], set: { value, updatedAt: now } });
+        .values({ habitId, logicalDate: date, [col]: value, updatedAt: now })
+        .onConflictDoUpdate({ target: [habitDayProgress.habitId, habitDayProgress.logicalDate], set: { [col]: value, updatedAt: now } });
       const floor = log?.isMinimum ? (habit.minimumValue ?? habit.targetValue) : habit.targetValue;
       shouldBeDone = value >= floor;
     } else {
@@ -116,7 +118,7 @@ async function setToday(db: Db, user: UserRow, habit: typeof habits.$inferSelect
   let value = 0;
   if (habit.trackingType !== "binary") {
     const row = await db.query.habitDayProgress.findFirst({ where: and(eq(habitDayProgress.habitId, habit.id), eq(habitDayProgress.logicalDate, today)) });
-    const current = row?.value ?? 0;
+    const current = rowValue(habit.trackingType, row);
     const next = change.value !== undefined ? change.value : change.done ? Math.max(current, habit.targetValue) : Math.min(current, Math.max(0, habit.targetValue - 1));
     const res = await recordHabitProgress(db, user.id, habit.id, { value: next }, now);
     completion = res.completion;

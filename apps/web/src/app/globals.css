@@ -2666,14 +2666,43 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .preset-chip-dot {
   opacity: 0.55;
 }
-.preset-chip-big {
-  min-height: 4rem;
+
+/* Pomodoro screen toggles ("Run in background", "Always on top"): a pill that fills with the accent
+   when on, ink switching to the contrasting colour. Disabled = this browser cannot do it. */
+.focus-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-line);
+  background: var(--surface);
+  color: var(--color-zinc-400);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    border-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
-.preset-chip-big .preset-chip-name {
-  font-size: 0.75rem;
+.focus-toggle:hover:not(:disabled) {
+  color: var(--color-zinc-200);
 }
-.preset-chip-big .preset-chip-nums {
-  font-size: 1.25rem;
+.focus-toggle:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.focus-toggle[data-on="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.focus-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Dropdown lists (time zone): drop in from the field with the shared motion tokens. */
@@ -2760,6 +2789,62 @@ li:has(.progress-pill[aria-expanded="true"]) {
   display: flex;
 }
 .ctl-step {
+/* Date picker (components/ui/DatePicker): a month calendar dropping from its field with the shared
+   motion tokens. Selected day = accent fill with contrasting ink; today = accent ring. */
+.date-pop {
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-small) var(--ease-out);
+}
+.date-pop[data-up] {
+  transform-origin: bottom center;
+}
+.date-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-200);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.date-cell:hover:not(:disabled) {
+  background: var(--bg);
+}
+.date-cell[data-today="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.date-cell[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.date-cell:disabled {
+  color: var(--color-zinc-600);
+  cursor: not-allowed;
+}
+.date-step {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+}
+.date-step:hover:not(:disabled) {
+  background: var(--bg);
+}
+.date-step:disabled {
+  opacity: 0.3;
+}
+.date-trigger-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2791,4 +2876,73 @@ li:has(.progress-pill[aria-expanded="true"]) {
 }
 .habit-stepper[data-compact] .progress-edit {
   padding-left: 0.125rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-line);
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out);
+}
+.date-trigger-icon[data-on] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-pop {
+    animation: none;
+  }
+}
+
+/* Fine-tune sliders on the Pomodoro screen: the filled part of the track is the accent. */
+.length-slider {
+  width: 100%;
+  height: 1.75rem;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.length-slider::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--accent) var(--pct, 0%), var(--color-line) var(--pct, 0%));
+}
+.length-slider::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+.length-slider::-moz-range-progress {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+.length-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: -0.4375rem;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.length-slider::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+}
+.length-slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.length-slider:focus-visible {
+  outline: none;
+}
+.length-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
 }

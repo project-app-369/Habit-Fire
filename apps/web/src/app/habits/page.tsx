@@ -18,6 +18,7 @@ import { ColorPicker } from "@/components/ui/ColorPicker";
 import { parseFlatIcon } from "@/components/ui/flatIcons";
 import { HabitControls } from "@/components/habits/HabitControls";
 import { DayEditor } from "@/components/habits/DayEditor";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
 import { HABIT_COLORS, MOOD_COLORS, habitColor, habitTitleColor } from "@/lib/palette";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
@@ -45,7 +46,6 @@ function logicalDay(iso: string | Date): string {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-const maxDay = (a: string, b: string) => (a > b ? a : b);
 const MONDAY_FIRST = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 /* ------------------------------------------------------------------ page */
@@ -138,7 +138,9 @@ export default function HabitsPage() {
     const days = (habits ?? []).map((h) => logicalDay(h.createdAt));
     return days.length ? days.sort()[0]! : (today ?? "");
   }, [habits, today]);
-  const range = !anchor || !today ? null : period === "custom" ? (custom ?? { from: maxDay(floor, addDays(today, -90)), to: today }) : periodRange(period, anchor);
+  /** A custom range may start before the first habit (those days show as not tracked), up to ten years back. */
+  const oldest = today ? `${Number(today.slice(0, 4)) - 10}-01-01` : "";
+  const range = !anchor || !today ? null : period === "custom" ? (custom ?? { from: addDays(today, -90), to: today }) : periodRange(period, anchor);
   const years: number[] = [];
   if (range) for (let y = Number(range.from.slice(0, 4)); y <= Number(range.to.slice(0, 4)); y++) years.push(y);
   useEffect(() => {
@@ -286,8 +288,8 @@ export default function HabitsPage() {
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-1">
             <div className="flex flex-1 flex-wrap justify-center gap-1" role="group" aria-label={m.habits.custom}>
-              {PRESETS.filter((p) => !p.days || addDays(today, -(p.days - 1)) > floor).map((p) => {
-                // Presets reaching past the oldest habit's first day are left out: "All" covers them.
+              {PRESETS.map((p) => {
+                // "All" starts at the oldest habit's first day.
                 const f = p.days ? addDays(today, -(p.days - 1)) : floor;
                 return (
                   <button key={p.key} type="button" className="chip-soft chip-tight" data-on={range.from === f && range.to === today} onClick={() => setCustom({ from: f, to: today })}>
@@ -299,28 +301,14 @@ export default function HabitsPage() {
             {customToggle}
             </div>
             <div className="mx-auto grid w-full max-w-sm grid-cols-2 gap-2">
-              <label className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <span className="meta">{m.habits.from}</span>
-                <input
-                  type="date"
-                  className="input min-w-0"
-                  value={range.from}
-                  min={floor}
-                  max={range.to}
-                  onChange={(e) => e.target.value && setCustom({ from: maxDay(floor, e.target.value), to: range.to })}
-                />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1">
+                <DatePicker label={m.habits.from} value={range.from} min={oldest} max={range.to} today={today} onChange={(d) => setCustom({ from: d, to: range.to })} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1">
                 <span className="meta">{m.habits.to}</span>
-                <input
-                  type="date"
-                  className="input min-w-0"
-                  value={range.to}
-                  min={range.from}
-                  max={today}
-                  onChange={(e) => e.target.value && setCustom({ from: range.from, to: e.target.value > today ? today : e.target.value })}
-                />
-              </label>
+                <DatePicker label={m.habits.to} value={range.to} min={range.from} max={today} today={today} align="right" onChange={(d) => setCustom({ from: range.from, to: d })} />
+              </div>
             </div>
           </div>
         ) : (
@@ -691,7 +679,10 @@ interface FormState {
   color: string | null;
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
+  /** The active mode's target. Each mode also keeps its own (below), so switching never mixes them. */
   targetValue: number;
+  counterTarget: number;
+  pomodoroTarget: number;
   /** Counter only: "glasses", "km"… (empty = plain count). */
   unit: string;
   minimumValue: number;
@@ -710,6 +701,8 @@ const EMPTY: FormState = {
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
+  counterTarget: 1,
+  pomodoroTarget: 4,
   unit: "",
   minimumValue: 0,
   effort: "medium",
@@ -729,6 +722,8 @@ function toForm(h: Habit): FormState {
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: (TRACKING as readonly string[]).includes(h.trackingType) ? (h.trackingType as FormState["trackingType"]) : "counter",
     targetValue: h.targetValue,
+    counterTarget: h.trackingType === "counter" ? h.targetValue : h.counterTarget || 1,
+    pomodoroTarget: h.trackingType === "pomodoro" ? h.targetValue : h.estimatedPomodoros || 4,
     unit: h.unit ?? "",
     minimumValue: h.minimumValue ?? 0,
     effort: h.effort as Effort,
@@ -763,15 +758,16 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
       frequencyRule: form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
-      unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
+      // Kept in every mode (shown only for Counter), so switching away and back keeps it.
+      unit: form.unit.trim() || null,
       minimumValue: form.minimumValue > 0 && form.minimumValue < form.targetValue ? form.minimumValue : null,
       effort: form.effort,
       traits: form.traits,
       customTraits: form.customTraits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
-      // A pomodoro habit's daily focus goal is its pomodoro count.
-      estimatedPomodoros: form.trackingType === "pomodoro" ? Number(form.targetValue) : 0,
+      // The pomodoro target, kept while the habit is in another mode (the counter one is kept by the server).
+      estimatedPomodoros: form.trackingType === "pomodoro" ? Number(form.targetValue) : Number(form.pomodoroTarget),
     };
     try {
       if (habit) await api(`/api/habits/${habit.id}`, { method: "PATCH", body });
@@ -885,7 +881,8 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
                 ...form,
                 trackingType: v,
                 minimumValue: 0,
-                targetValue: v === "binary" ? 1 : v === "pomodoro" ? Math.min(Math.max(form.targetValue, 2), 24) : Math.max(form.targetValue, 1),
+                // Each mode brings back its own target: a counter's 8 glasses never become 8 pomodoros.
+                targetValue: v === "binary" ? 1 : v === "pomodoro" ? form.pomodoroTarget : form.counterTarget,
               })
             }
           />
@@ -898,7 +895,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
               unit={form.unit.trim() || "×"}
               value={form.targetValue}
               options={numberOptions(COUNTER_TARGETS(form.targetValue))}
-              onChange={(v) => setForm({ ...form, targetValue: v })}
+              onChange={(v) => setForm({ ...form, targetValue: v, counterTarget: v })}
             />
             <label className="flex flex-col gap-1">
               <span className="text-xs text-zinc-500">{m.habits.unit}</span>
@@ -913,7 +910,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
               unit="×"
               value={form.targetValue}
               options={numberOptions(numberRange(1, 24, 1, [form.targetValue]))}
-              onChange={(v) => setForm({ ...form, targetValue: v })}
+              onChange={(v) => setForm({ ...form, targetValue: v, pomodoroTarget: v })}
             />
             <WheelPicker
               label={m.habits.pomodoroLength}

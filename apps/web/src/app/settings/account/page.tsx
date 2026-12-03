@@ -4,7 +4,7 @@ import { SettingsSection, useSettingsUser } from "@/components/settings/Settings
 import { AccountCard } from "@/components/settings/AccountCard";
 import { useI18n } from "@/lib/i18n";
 
-/** Language, name, time zone and day start. Settings live only under the header gear, never on Profile. */
+/** Language, time zone and day start. Name, picture, sign-in and sync are on Profile. */
 export default function AccountSettingsPage() {
   const { user, saved } = useSettingsUser();
   const { m } = useI18n();

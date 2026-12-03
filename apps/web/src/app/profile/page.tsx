@@ -11,8 +11,12 @@ import { api, type ProfileData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
+import { SyncCard } from "@/components/settings/SyncCard";
 
-/** Profile, focus edition: who you are, a handful of lifetime numbers and the trait radar. No levels, coins or badges. */
+/**
+ * Profile, focus edition: who you are (name, picture, sign-in and sync), a handful of lifetime numbers
+ * and the trait radar. No levels, coins or badges.
+ */
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
@@ -24,6 +28,12 @@ export default function ProfilePage() {
       .then(setData)
       .catch((e) => toast("error", e.message));
   }, [toast]);
+
+  // Old Settings → Sync links arrive as /profile#sync: scroll there once the page has drawn.
+  const ready = !!data;
+  useEffect(() => {
+    if (ready && window.location.hash === "#sync") document.getElementById("sync")?.scrollIntoView({ block: "start" });
+  }, [ready]);
 
   if (!data) {
     return (
@@ -41,6 +51,13 @@ export default function ProfilePage() {
       <ProfileIdentity user={data.user} onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, ...u } } : d))}>
         <UseAccountButton />
       </ProfileIdentity>
+
+      {/* Sign-in and sync live here and only here; syncing runs by itself once signed in. */}
+      {LOCAL_DB && (
+        <div id="sync" className="scroll-mt-20">
+          <SyncCard />
+        </div>
+      )}
 
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <Metric icon={<Flame className="h-5 w-5" />} color="#ff8a3d" label={m.common.streakLabel} value={streak} />

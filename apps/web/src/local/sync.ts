@@ -298,3 +298,48 @@ export async function resolveConflict(keep: "local" | "cloud") {
     fail(err);
   }
 }
+
+// ------------------------------------------------------------------ leaderboard
+
+/** One person's row in the online leaderboard (`leaderboard/{uid}`): focus seconds and pomodoros per day for the last 30 days, plus all-time totals. */
+export interface CloudBoardEntry {
+  uid: string;
+  name: string;
+  photo: string | null;
+  days: Record<string, number>;
+  poms: Record<string, number>;
+  totalSec: number;
+  totalPoms: number;
+}
+
+/**
+ * The online leaderboard (Pages build): writes this account's row when `mine` is given, removes it
+ * when `mine` is null (left the board), then reads everyone's. Null when nobody is signed in here.
+ * Other people's rows are readable by any signed-in account; each can only write its own (firestore.rules).
+ */
+export async function cloudLeaderboard(mine: Omit<CloudBoardEntry, "uid"> | null): Promise<{ uid: string; entries: CloudBoardEntry[] } | null> {
+  if (safeGet(ON_KEY) !== "1") return null;
+  const s = await load();
+  await s.auth.authStateReady();
+  const u = s.auth.currentUser;
+  if (!u) return null;
+  const ref = s.F.doc(s.fs, "leaderboard", u.uid);
+  if (mine) await s.F.setDoc(ref, { ...mine, updatedAt: s.F.serverTimestamp() });
+  else await s.F.deleteDoc(ref).catch(() => {});
+  const snap = await s.F.getDocs(s.F.query(s.F.collection(s.fs, "leaderboard"), s.F.limit(300)));
+  const entries: CloudBoardEntry[] = [];
+  snap.forEach((d) => {
+    const x = d.data() as Partial<CloudBoardEntry>;
+    if (typeof x.name !== "string") return;
+    entries.push({
+      uid: d.id,
+      name: x.name,
+      photo: typeof x.photo === "string" ? x.photo : null,
+      days: x.days && typeof x.days === "object" ? x.days : {},
+      poms: x.poms && typeof x.poms === "object" ? x.poms : {},
+      totalSec: Number(x.totalSec) || 0,
+      totalPoms: Number(x.totalPoms) || 0,
+    });
+  });
+  return { uid: u.uid, entries };
+}

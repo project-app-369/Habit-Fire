@@ -11,6 +11,7 @@ export * from "./services/shop.js";
 export * from "./services/state.js";
 export * from "./services/activity.js";
 export * from "./services/focus.js";
+export * from "./services/leaderboard.js";
 export * from "./services/traits.js";
 export * from "./services/journey.js";
 export * from "./services/mood.js";

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Maximize2, Pause, Play, SkipForward, Square } from "lucide-react";
+import Link from "next/link";
+import { History, Maximize2, Pause, Play, SkipForward, Square, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
 import { TimerLengths } from "@/components/focus/PomodoroLengths";
@@ -10,6 +11,8 @@ import { FocusEffectFrame } from "@/components/focus/effects/FocusEffect";
 import { getFocusPrefs } from "@/lib/focusPrefs";
 import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
 import { useI18n } from "@/lib/i18n";
+import { FocusMusicButton } from "@/components/focus/FocusMusic";
+import { CountUpSwitch } from "@/components/focus/CountUpSwitch";
 
 /** Focus tab: one big timer. Pick what you are working on and a length, then go. Full screen keeps the screen awake. */
 export default function FocusPage() {
@@ -28,9 +31,9 @@ export default function FocusPage() {
   const t = f.timer;
   const isBreak = t ? t.phase !== "focus" : false;
   const plannedSec = t ? t.plannedSec : minutes * 60;
-  const remaining = t ? f.remaining : minutes * 60;
+  const remaining = t ? f.remaining : f.countUp ? 0 : minutes * 60;
   const ready = !t || (t.phase === "focus" && !t.startedAt);
-  const phaseLabel = !t ? m.lite.focus : t.phase === "focus" ? m.lite.focus : t.phase === "short" ? m.lite.shortBreak : m.lite.longBreak;
+  const phaseLabel = isBreak ? (t!.phase === "short" ? m.lite.shortBreak : m.lite.longBreak) : f.countUp ? m.countUp.phase : m.lite.focus;
 
   return (
     <AppShell>
@@ -38,6 +41,7 @@ export default function FocusPage() {
         <div className="-mt-3 flex w-full items-center justify-between gap-2 sm:-mt-5">
           <span className={`pl-1 text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{phaseLabel}</span>
           <FocusToggles hasTimer={!!t}>
+          <FocusMusicButton />
           <button
             type="button"
             className="focus-icon"
@@ -52,8 +56,8 @@ export default function FocusPage() {
           </button>
           </FocusToggles>
         </div>
-        <FocusEffectFrame running={!!t && f.running} progress={t ? remaining / plannedSec : 1} phase={t?.phase ?? "focus"}>
-        <TimerRing size={224} stroke={12} progress={t ? remaining / plannedSec : 1} phase={t?.phase ?? "focus"}>
+        <FocusEffectFrame running={!!t && f.running} progress={t ? f.progress : f.countUp ? 0 : 1} phase={t?.phase ?? "focus"}>
+        <TimerRing size={224} stroke={12} progress={t ? f.progress : f.countUp ? 0 : 1} phase={t?.phase ?? "focus"}>
           <span className={`font-display text-6xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
           <span className="mt-2 max-w-[11rem] truncate text-sm font-medium text-zinc-400">
             {t?.target ? t.target.title : !t || ready ? m.focus.ready : f.running ? m.focus.running : m.focus.paused}
@@ -72,7 +76,10 @@ export default function FocusPage() {
           />
         )}
 
-        <TimerLengths minutes={Math.round(plannedSec / 60)} onMinutes={(n) => (t ? f.setMinutes(n) : setMinutes(n))} phase={t?.phase ?? "focus"} ready={ready} />
+        <CountUpSwitch ready={ready} />
+        {!f.countUp && (
+          <TimerLengths minutes={Math.round(plannedSec / 60)} onMinutes={(n) => (t ? f.setMinutes(n) : setMinutes(n))} phase={t?.phase ?? "focus"} ready={ready} />
+        )}
 
         <div className="flex items-center gap-4">
           {t && (
@@ -90,7 +97,13 @@ export default function FocusPage() {
             {t && f.running ? <Pause className="h-8 w-8" /> : <Play className="h-8 w-8 translate-x-0.5" />}
           </button>
           {t && (
-            <button type="button" className="focus-ctl" onClick={f.skip} aria-label={m.lite.skip} title={m.lite.skip}>
+            <button
+              type="button"
+              className="focus-ctl"
+              onClick={f.skip}
+              aria-label={t.countUp && !isBreak ? m.countUp.takeBreak : m.lite.skip}
+              title={t.countUp && !isBreak ? m.countUp.takeBreak : m.lite.skip}
+            >
               <SkipForward className="h-5 w-5" />
             </button>
           )}
@@ -105,6 +118,15 @@ export default function FocusPage() {
             {m.lite.sessions(f.summary.pomodoros)}
           </p>
         )}
+
+        <nav className="flex flex-wrap items-center justify-center gap-2" aria-label={m.focusHistory.title}>
+          <Link href="/focus/history" className="btn btn-ghost gap-1.5 px-3 py-1.5 text-sm">
+            <History className="h-4 w-4" aria-hidden /> {m.focusHistory.open}
+          </Link>
+          <Link href="/focus/leaderboard" className="btn btn-ghost gap-1.5 px-3 py-1.5 text-sm">
+            <Trophy className="h-4 w-4" aria-hidden /> {m.leaderboard.open}
+          </Link>
+        </nav>
       </section>
 
     </AppShell>

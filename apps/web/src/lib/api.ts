@@ -6,6 +6,8 @@ import type {
   getHabitHistory,
   getTraitOverview,
   getFocusSummary,
+  getFocusHistory,
+  getLeaderboard,
   logFocusSession,
   getProfile,
   getShop,
@@ -52,6 +54,10 @@ export type InspirationData = JourneyData["inspirations"][number];
 export type ChapterCompleteResult = Jsonify<Awaited<ReturnType<typeof completeChapter>>>;
 export type HistoryData = Jsonify<Awaited<ReturnType<typeof getHabitHistory>>>;
 export type HistoryHabit = HistoryData["habits"][number];
+export type FocusHistory = Jsonify<Awaited<ReturnType<typeof getFocusHistory>>>;
+export type FocusHistorySession = FocusHistory["sessions"][number];
+export type Leaderboard = Jsonify<Awaited<ReturnType<typeof getLeaderboard>>>;
+export type LeaderboardEntry = Leaderboard["entries"][number];
 export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 export class ApiError extends Error {

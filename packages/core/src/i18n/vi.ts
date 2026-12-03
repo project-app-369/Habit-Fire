@@ -649,6 +649,7 @@ export const vi: Messages = {
     pomoDoneOne: (title) => `Xong một pomodoro cho “${title}”`,
     reached: "Đạt mục tiêu",
     left: (n) => `Còn ${n}`,
+    statusOpen: "Chưa xong",
     dayDone: "Đã xong",
     dayMissed: "Bỏ lỡ",
     dayOff: "Không cần",

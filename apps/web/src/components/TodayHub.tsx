@@ -156,9 +156,9 @@ export function TodayHub() {
             <span className="text-lg font-semibold text-zinc-500">/{state.queue.length}</span>
           </span>
         </div>
-        <p className="motto ml-auto hidden max-w-[16rem] text-right sm:block">{quote}</p>
       </section>
-      <p className="motto -mt-1 px-1 sm:hidden">{quote}</p>
+      {/* Today's line, set large so it reads at a glance. */}
+      <blockquote className="motto-hero">{quote}</blockquote>
 
       {habits.length > 0 && (
         <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>

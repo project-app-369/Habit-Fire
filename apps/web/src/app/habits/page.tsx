@@ -13,7 +13,7 @@ import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
 import { EMPTY, HabitForm, frequencyLabel } from "@/components/habits/HabitForm";
 import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
-import { useHabits } from "@/components/habits/useHabits";
+import { HABITS_PAGE_DAYS, useHabits } from "@/components/habits/useHabits";
 import { localDay } from "@/components/tasks/taskUi";
 import { DotMap } from "@/components/habits/DotMap";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type Period } from "@/lib/history";
@@ -30,7 +30,7 @@ const LAYOUTS: { key: Layout; icon: typeof Rows3 }[] = [
 ];
 const STORE = "hf_habits_view";
 /** Days of history loaded: this year and last, for the year view and its arrows. */
-const HISTORY_DAYS = 800;
+const HISTORY_DAYS = HABITS_PAGE_DAYS;
 
 /** Remembered per browser: a viewing convenience, not account data. */
 function readView(): { layout: Layout; period: Period } {

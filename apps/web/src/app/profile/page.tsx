@@ -10,6 +10,7 @@ import { ProfileSilhouette } from "@/components/art/Decoration";
 import { CoinIcon } from "@/components/art/Coin";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
+import { usePeek } from "@/lib/usePeek";
 import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { DayHistory } from "@/components/DayHistory";
@@ -21,6 +22,7 @@ export default function ProfilePage() {
   const toast = useToast();
   const { m } = useI18n();
 
+  usePeek<ProfileData>("/api/profile", setData);
   useEffect(() => {
     api<ProfileData>("/api/profile")
       .then(setData)

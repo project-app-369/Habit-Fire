@@ -11,6 +11,7 @@ import { BREAK_OPTIONS, LONG_BREAK_OPTIONS } from "@/components/focus/FocusDock"
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { setAccountUser, useI18n } from "@/lib/i18n";
 
 type User = ProfileData["user"];
@@ -23,6 +24,7 @@ export default function SettingsPage() {
   const toast = useToast();
   const { m } = useI18n();
 
+  usePeek<{ user: User }>("/api/me", (r) => setUser(r.user));
   useEffect(() => {
     api<{ user: User }>("/api/me")
       .then((r) => setUser(r.user))

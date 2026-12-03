@@ -16,6 +16,7 @@ import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { refreshAppearance } from "@/components/Appearance";
 import { api, type ChapterCompleteResult, type ChapterData, type InspirationData, type JourneyData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n, useT } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -49,6 +50,7 @@ function Journey() {
     }
   }, [toast]);
 
+  usePeek<JourneyData>("/api/journey", setData);
   useEffect(() => {
     void load();
   }, [load]);

@@ -5,12 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, UserRound } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
+import { warm } from "@/lib/cache";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
 import { HeaderCoins, ThemeToggle } from "./HeaderExtras";
 import { FocusHeaderButton } from "./focus/FocusDock";
 import { TraitIcon } from "./art/TraitIcon";
+import { HABITS_PAGE_DAYS } from "./habits/useHabits";
 
 type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey" | "settings";
 
@@ -23,6 +25,18 @@ const NAV: { href: string; key: NavKey; icon: typeof LayoutGrid; phone?: false }
   { href: "/journey", key: "journey", icon: Compass },
   // Five tabs fit a 340px phone; Streaks opens from Traits and Profile there.
   { href: "/streaks", key: "streaks", icon: CalendarDays, phone: false },
+];
+/** What each tab loads first, in tab order; warmed into the cache when the app opens. */
+const WARM_PATHS = [
+  "/api/state",
+  "/api/habits?archived=1",
+  `/api/habits/history?days=${HABITS_PAGE_DAYS}`,
+  "/api/tasks?status=inbox,today,scheduled",
+  "/api/projects",
+  "/api/traits",
+  "/api/journey",
+  "/api/activity",
+  "/api/profile",
 ];
 /** Bottom bar on phones. */
 const PHONE_NAV = NAV.filter((n) => n.phone !== false);
@@ -233,6 +247,8 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
+    // Opening the app: fetch the other tabs' data in the background so switching to them is instant.
+    if (!memory.mounted) warm(WARM_PATHS);
     memory.mounted = true;
   }, []);
 

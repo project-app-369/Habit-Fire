@@ -374,27 +374,6 @@ export function TodayHub() {
             ))}
           </div>
 
-          {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5`}>
-            {habitsByBucket.map((bucket) => (
-              <section key={bucket.key} className="stagger flex flex-col gap-2">
-                <h2 className="eyebrow">{bucket.label}</h2>
-                <div className="grid gap-2">
-                  {bucket.items.map((item) => (
-                    <QueueRow
-                      key={item.id}
-                      item={item}
-                      busy={busyId === item.id}
-                      floater={floaters.find((f) => f.itemId === item.id)?.text}
-                      onToggle={toggle}
-                      onProgress={progress}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-
           <section className="stagger flex flex-col gap-2">
             <h2 className="eyebrow">{m.today.tasks}</h2>
             {taskItems.length > 0 && (

@@ -17,7 +17,7 @@ export default function SettingsPage() {
   const { m } = useI18n();
   return (
     <AppShell>
-      <ul className="card flex flex-col p-1.5">
+      <ul className="card flex w-full max-w-3xl flex-col p-1.5">
         {SECTIONS.map(({ href, key, icon: Icon }) => (
           <li key={key}>
             <Link href={href} className="flex min-h-14 items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-white/[0.04]">

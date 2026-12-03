@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { addDays } from "@habit-fire/core";
 import { datesBetween, type DayKind, type Period } from "@/lib/history";
 import { useI18n } from "@/lib/i18n";
@@ -67,7 +67,7 @@ export function DotMap({
         data-kind={k}
         data-picked={picked === d || undefined}
         data-today={d === today || undefined}
-        style={k === "done" ? { background: color } : undefined}
+        style={k === "done" ? ({ "--dot-fill": color, background: "var(--dot-fill)" } as CSSProperties) : undefined}
         onClick={() => onPick(picked === d ? null : d)}
         aria-label={fmt.weekdayDate(d)}
         aria-pressed={picked === d}

@@ -44,7 +44,17 @@
   /* Selected things get a crisp accent ring, no blur or glow. */
   --ring-accent: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
   --ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
+  /* Motion: one set of durations and curves for every component (mirrors packages/motion/src/tokens.ts,
+     which the Remotion celebrations and JS animations use). Enter with --ease-out, leave with --ease-in,
+     move with --ease-in-out, taps settle with --ease-spring. prefers-reduced-motion turns them off below. */
+  --dur-micro: 120ms;
+  --dur-small: 200ms;
+  --dur-base: 320ms;
+  --dur-emphasis: 480ms;
+  --dur-long: 900ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 }
 
@@ -93,25 +103,26 @@ html {
 }
 
 @theme {
-  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-display-face), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  /* Digits first: fixed-width 0-9 cut from the same faces (app/layout.tsx), so numbers never jump. */
+  --font-sans: var(--font-digits-body), var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-digits-display), var(--font-display-face), var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --color-base: var(--bg);
   --color-surface: var(--surface);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-coin: var(--coin);
   --color-info: var(--info);
-  --animate-float-up: float-up 1.4s ease-out forwards;
-  --animate-pop: pop 0.35s ease-out;
-  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-fade: fade 0.4s ease-out both;
-  --animate-dot-in: dot-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.3) both;
-  --animate-check: check-burst 0.5s ease-out;
-  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
-  --animate-toast-in: toast-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-float-up: float-up 1.4s var(--ease-out) forwards;
+  --animate-pop: pop var(--dur-base) var(--ease-out);
+  --animate-rise: rise var(--dur-emphasis) var(--ease-out) both;
+  --animate-fade: fade var(--dur-base) var(--ease-out) both;
+  --animate-dot-in: dot-in var(--dur-emphasis) var(--ease-spring) both;
+  --animate-check: check-burst var(--dur-emphasis) var(--ease-out);
+  --animate-pulse-soft: pulse-soft 2.4s var(--ease-in-out) infinite;
+  --animate-toast-in: toast-in var(--dur-base) var(--ease-out) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-title: title-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-side-in: side-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-title: title-in var(--dur-base) var(--ease-out) both;
+  --animate-side-in: side-in var(--dur-emphasis) var(--ease-out) both;
 }
 
 /* Tab switch: the incoming page slides in from the side it was tapped on (--dir = -1 | 0 | 1). */
@@ -138,7 +149,7 @@ html {
 }
 
 .page-enter {
-  animation: page-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: page-in var(--dur-base) var(--ease-out) both;
 }
 
 @keyframes float-up {
@@ -253,7 +264,7 @@ html {
 
 /* Children of .stagger rise in one after another (kept short so tab switches feel instant). */
 .stagger > * {
-  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise var(--dur-emphasis) var(--ease-out) both;
 }
 .stagger > *:nth-child(2) { animation-delay: 40ms; }
 .stagger > *:nth-child(3) { animation-delay: 80ms; }
@@ -265,8 +276,8 @@ html {
 /* Progress fills grow from the left on first paint, then follow width changes. */
 .bar-fill {
   transform-origin: left center;
-  animation: bar-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: bar-grow var(--dur-long) var(--ease-out) both;
+  transition: width var(--dur-long) var(--ease-out);
 }
 
 .skeleton {
@@ -279,9 +290,9 @@ html {
 
 .lift {
   transition:
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 0.2s,
-    box-shadow 0.2s;
+    transform var(--dur-small) var(--ease-out),
+    border-color var(--dur-small) var(--ease-out),
+    box-shadow var(--dur-small) var(--ease-out);
 }
 .lift:hover {
   transform: translateY(-2px);
@@ -360,7 +371,7 @@ body::before {
   font-size: 0.875rem;
   font-weight: 600;
   touch-action: manipulation;
-  transition: all 0.15s;
+  transition: all var(--dur-micro) var(--ease-out);
 }
 
 /* Small icon buttons and filter chips still get a finger-sized hit area on phones. */
@@ -486,9 +497,9 @@ body::before {
   letter-spacing: 0.02em;
   touch-action: manipulation;
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
-    border-color 150ms ease;
+    transform var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
 }
 .profile-avatar:hover {
   border-color: var(--accent);
@@ -525,9 +536,9 @@ body::before {
   white-space: nowrap;
   touch-action: manipulation;
   transition:
-    border-color 0.15s,
-    background-color 0.15s,
-    transform 0.15s;
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
 .shell-action svg {
   width: 1rem;
@@ -606,9 +617,9 @@ button.shell-action-primary:hover {
   text-align: center;
   touch-action: manipulation;
   transition:
-    color 0.15s,
-    border-color 0.15s,
-    background-color 0.15s;
+    color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 @media (max-width: 359px) {
   .subnav-chip {
@@ -692,14 +703,14 @@ button.shell-action-primary:hover {
 }
 .sheet-up,
 .drawer {
-  animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: sheet-up var(--dur-base) var(--ease-out) both;
 }
 @media (min-width: 640px) {
   .sheet-up {
-    animation: pop 0.3s ease-out both;
+    animation: pop var(--dur-base) var(--ease-out) both;
   }
   .drawer {
-    animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: drawer-in var(--dur-base) var(--ease-out) both;
   }
 }
 
@@ -787,9 +798,9 @@ body[data-focus-dock] main {
   font-weight: 500;
   line-height: 1.3;
   transition:
-    color 0.2s,
-    background-color 0.2s,
-    transform 0.2s var(--ease-out);
+    color var(--dur-small) var(--ease-out),
+    background-color var(--dur-small) var(--ease-out),
+    transform var(--dur-small) var(--ease-out);
 }
 .side-link:hover {
   color: var(--color-zinc-200);
@@ -803,8 +814,8 @@ body[data-focus-dock] main {
   height: 1.25rem;
   flex-shrink: 0;
   transition:
-    transform 0.35s var(--ease-spring),
-    filter 0.3s;
+    transform var(--dur-base) var(--ease-spring),
+    filter var(--dur-base) var(--ease-out);
 }
 .side-link:hover .side-icon {
   transform: translateY(-1px) scale(1.08);
@@ -841,10 +852,10 @@ body[data-focus-dock] main {
 }
 .nav-glide {
   transition:
-    left 0.42s var(--ease-spring),
-    top 0.42s var(--ease-spring),
-    width 0.42s var(--ease-spring),
-    height 0.42s var(--ease-spring);
+    left var(--dur-emphasis) var(--ease-spring),
+    top var(--dur-emphasis) var(--ease-spring),
+    width var(--dur-emphasis) var(--ease-spring),
+    height var(--dur-emphasis) var(--ease-spring);
 }
 /* Phones: the active tab sits on a flat accent tint behind the icon; no blur, glow or shadow. */
 .mobile-indicator {
@@ -893,7 +904,7 @@ body[data-focus-dock] main {
     font-family: var(--font-display);
     font-size: 0.6875rem;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity var(--dur-small) var(--ease-out);
   }
   .side-link:hover .side-kbd,
   .side-link:focus-visible .side-kbd {
@@ -911,8 +922,8 @@ body[data-focus-dock] main {
   }
   .input {
     transition:
-      border-color 0.15s,
-      box-shadow 0.2s;
+      border-color var(--dur-micro) var(--ease-out),
+      box-shadow var(--dur-small) var(--ease-out);
   }
   .input:focus {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
@@ -966,10 +977,10 @@ body[data-focus-dock] main {
   hyphens: auto;
   touch-action: manipulation;
   transition:
-    color 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    box-shadow 0.25s var(--ease-out),
-    transform 0.25s var(--ease-spring);
+    color var(--dur-small) var(--ease-out),
+    background-color var(--dur-small) var(--ease-out),
+    box-shadow var(--dur-small) var(--ease-out),
+    transform var(--dur-small) var(--ease-spring);
 }
 .seg-sm .seg-btn {
   min-height: 2.25rem;
@@ -991,7 +1002,7 @@ body[data-focus-dock] main {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: var(--ring-accent);
   font-weight: 600;
-  animation: seg-pop 0.3s var(--ease-spring);
+  animation: seg-pop var(--dur-base) var(--ease-spring);
 }
 .seg-on:hover {
   color: color-mix(in srgb, var(--accent) 85%, white);
@@ -1024,7 +1035,7 @@ body[data-focus-dock] main {
   outline: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.2s;
+  transition: box-shadow var(--dur-small) var(--ease-out), border-color var(--dur-small) var(--ease-out);
 }
 .wheel:focus-visible {
   border-color: var(--accent);
@@ -1078,7 +1089,7 @@ body[data-focus-dock] main {
   color: var(--color-zinc-500);
   backface-visibility: hidden;
   will-change: transform, opacity;
-  transition: color 0.15s;
+  transition: color var(--dur-micro) var(--ease-out);
   cursor: pointer;
 }
 .wheel-item[data-center] {
@@ -1140,7 +1151,7 @@ body[data-focus-dock] main {
   background: var(--bg);
   color: var(--color-zinc-500);
   touch-action: manipulation;
-  transition: border-color 0.2s, box-shadow 0.25s var(--ease-out), transform 0.25s var(--ease-spring);
+  transition: border-color var(--dur-small) var(--ease-out), box-shadow var(--dur-small) var(--ease-out), transform var(--dur-small) var(--ease-spring);
 }
 .icon-trigger-sm {
   width: 2.25rem;
@@ -1180,7 +1191,7 @@ body[data-focus-dock] main {
   border-radius: 0.5rem;
   font-size: 1.3rem;
   touch-action: manipulation;
-  transition: background-color 0.15s, box-shadow 0.2s, transform 0.2s var(--ease-spring);
+  transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-small) var(--ease-out), transform var(--dur-small) var(--ease-spring);
 }
 .icon-cell:hover {
   background: rgb(var(--ink) / 0.06);
@@ -1283,8 +1294,8 @@ body[data-focus-dock] main {
     color: var(--color-zinc-500);
     touch-action: manipulation;
     transition:
-      color 0.15s,
-      background-color 0.15s;
+      color var(--dur-micro) var(--ease-out),
+      background-color var(--dur-micro) var(--ease-out);
   }
   .icon-btn:hover:not(:disabled) {
     color: var(--accent);
@@ -1372,7 +1383,7 @@ body[data-focus-dock] main {
     padding: 0.75rem 0.25rem;
     border-top: 1px solid var(--line);
     opacity: 0.55;
-    transition: opacity 0.2s;
+    transition: opacity var(--dur-small) var(--ease-out);
   }
   .sidebar-traits:hover {
     opacity: 1;
@@ -1415,10 +1426,10 @@ body[data-focus-dock] main {
   color: var(--color-zinc-500);
   touch-action: manipulation;
   transition:
-    color 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out),
-    transform 0.25s var(--ease-spring);
+    color var(--dur-small) var(--ease-out),
+    background-color var(--dur-small) var(--ease-out),
+    box-shadow var(--dur-small) var(--ease-out),
+    transform var(--dur-small) var(--ease-spring);
 }
 .trait-toggle:hover:not(:disabled) {
   color: var(--color-zinc-100);
@@ -1482,10 +1493,10 @@ body[data-focus-dock] main {
 }
 .bar-rise {
   transform-origin: bottom;
-  animation: bar-rise 0.6s var(--ease-out) both;
+  animation: bar-rise var(--dur-emphasis) var(--ease-out) both;
 }
 .radar-shape {
-  transition: all 0.6s var(--ease-out);
+  transition: all var(--dur-emphasis) var(--ease-out);
 }
 .gate-step {
   display: flex;
@@ -1527,6 +1538,28 @@ body[data-focus-dock] .layout-fab {
 html[data-theme="light"] [style*="--hc"] {
   --hc-ink: color-mix(in srgb, var(--hc) 62%, #000);
   --hc-fill: color-mix(in srgb, var(--hc) 72%, #000);
+}
+/* Ink on a filled colour (a done tick, a selected pill, the accent): white or near-black, whichever
+   the fill's lightness calls for, so a highlighted icon always stands out, also with the accent that
+   follows your traits and any custom trait colour. The OKLCH lightness switch at 0.58 keeps every
+   palette colour at 4.2:1 or more in both themes, above the 3:1 WCAG asks of icons. Browsers without
+   relative colours keep the old fixed ink through the var() fallbacks. */
+@supports (color: oklch(from red l c h)) {
+  [style*="--hc"] {
+    --hc-on: oklch(from var(--hc-fill) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+  :root,
+  html[data-theme="light"] {
+    --on-accent: oklch(from var(--accent) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+  .trait-swatch {
+    --sw-on: oklch(from var(--sw) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+  .dot-num,
+  .dot-labeled,
+  .month-day {
+    --dot-on: oklch(from var(--dot-fill, #000) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
 }
 :root {
   --day-empty: rgb(255 255 255 / 0.08);
@@ -1601,12 +1634,12 @@ html[data-theme="light"] {
   border: 1.5px solid color-mix(in srgb, var(--hc) 45%, var(--surface));
   color: var(--hc-ink);
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-spring), background-color 0.2s;
+  transition: transform var(--dur-micro) var(--ease-spring), background-color var(--dur-small) var(--ease-out);
 }
 .corner-check[data-on="true"] {
   border-color: var(--hc-fill);
   background: var(--hc-fill);
-  color: var(--surface);
+  color: var(--hc-on, var(--surface));
 }
 .corner-check:active {
   transform: scale(0.88);
@@ -1627,7 +1660,7 @@ html[data-theme="light"] {
 }
 .progress-pill[data-on="true"] {
   background: var(--hc-fill);
-  color: var(--surface);
+  color: var(--hc-on, var(--surface));
 }
 /* Done / not done toggle for a picked day (binary habits). */
 .day-toggle {
@@ -1643,7 +1676,7 @@ html[data-theme="light"] {
   font-weight: 700;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: transform 0.1s;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 .day-toggle:active {
   transform: scale(0.95);
@@ -1727,7 +1760,7 @@ html[data-theme="light"] {
 .dot-num[data-kind="done"],
 .dot-labeled[data-kind="done"],
 .dot-num[data-kind="custom"] {
-  color: var(--surface);
+  color: var(--dot-on, var(--surface));
 }
 
 /* ================= Light theme (toggle in the top bar): invert the zinc scale so every utility reads dark-on-light ================= */
@@ -1837,7 +1870,7 @@ li:has(.progress-pill[aria-expanded="true"]) {
   background: var(--sw);
   color: var(--bg);
   box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.08);
-  transition: transform 0.15s;
+  transition: transform var(--dur-micro) var(--ease-out);
   touch-action: manipulation;
 }
 .trait-swatch:active {
@@ -1876,7 +1909,7 @@ li:has(.progress-pill[aria-expanded="true"]) {
   font-size: 0.9375rem;
   text-align: left;
   touch-action: manipulation;
-  transition: border-color 0.15s, box-shadow 0.2s;
+  transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-small) var(--ease-out);
 }
 .wheel-trigger:hover {
   border-color: var(--color-zinc-600);
@@ -1893,7 +1926,7 @@ li:has(.progress-pill[aria-expanded="true"]) {
 }
 .wheel-trigger-chevron {
   color: var(--color-zinc-500);
-  transition: transform 0.2s;
+  transition: transform var(--dur-small) var(--ease-out);
 }
 .wheel-trigger[data-open="true"] .wheel-trigger-chevron {
   transform: rotate(180deg);
@@ -2001,7 +2034,7 @@ li:has(.progress-pill[aria-expanded="true"]) {
   background: var(--accent);
   color: var(--on-accent);
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-spring);
+  transition: transform var(--dur-micro) var(--ease-spring);
 }
 .save-icon-btn:active {
   transform: scale(0.9);
@@ -2043,7 +2076,7 @@ li:has(.progress-pill[aria-expanded="true"]) {
   height: 1.5rem;
   border-radius: 9999px;
   background: var(--hc-fill);
-  color: var(--surface);
+  color: var(--hc-on, var(--surface));
   touch-action: manipulation;
 }
 .progress-edit-save:disabled {
@@ -2061,4 +2094,315 @@ li:has(.progress-pill[aria-expanded="true"]) {
 }
 .trait-swatch[data-rainbow] {
   background: conic-gradient(#f87171, #fbbf24, #a3e635, #2dd4bf, #60a5fa, #c084fc, #f472b6, #f87171);
+}
+
+/* Today: total XP chip. Gold tint like coins elsewhere; the icon keeps the full gold so it reads on both themes. */
+.today-xp-chip {
+  background: color-mix(in srgb, var(--coin) 16%, transparent);
+  color: var(--coin);
+}
+
+/*
+ * Today stats: streak, done and XP stay on one line at every width (Thái, 2026-12-03). The card is a
+ * size container, so icon and number sizes follow its width instead of breakpoints; the level meter
+ * fills the rest of the line on wide cards and drops to its own thin line on narrow ones.
+ */
+.today-stats {
+  container-type: inline-size;
+}
+.today-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: clamp(0.5rem, 3cqi, 1.25rem);
+  row-gap: 0.75rem;
+}
+/* The three numbers never wrap: they shrink with the card instead. */
+.today-stats-nums {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  column-gap: clamp(0.375rem, 2.5cqi, 1rem);
+  min-width: 0;
+  max-width: 100%;
+}
+.today-stat {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: clamp(0.25rem, 1.4cqi, 0.5rem);
+  min-width: 0;
+}
+.today-stat-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: clamp(1.75rem, 9.5cqi, 3rem);
+  height: clamp(1.75rem, 9.5cqi, 3rem);
+  border-radius: 9999px;
+}
+.today-stat-icon svg {
+  width: 50%;
+  height: 50%;
+}
+.today-stat-value {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 6.2cqi, 1.875rem);
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-zinc-50, currentColor);
+}
+.today-stat-unit {
+  font-size: 0.6em;
+  font-weight: 600;
+  color: var(--color-zinc-500, currentColor);
+}
+.today-stat-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: clamp(1.5rem, 8cqi, 2.5rem);
+  background: var(--line, currentColor);
+}
+
+/* Pomodoro presets: name over "focus · break · long break". Selected = accent fill with contrasting ink. */
+.preset-chip {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.25rem;
+  border-radius: 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--color-zinc-300);
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+.preset-chip:active {
+  transform: scale(0.97);
+}
+.preset-chip[data-on="true"] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.preset-chip-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+.preset-chip-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2em;
+  font-family: var(--font-display);
+  font-size: clamp(0.75rem, 3.4vw, 0.9375rem);
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.preset-chip-dot {
+  opacity: 0.55;
+}
+
+/* Pomodoro screen toggles ("Run in background", "Always on top"): a pill that fills with the accent
+   when on, ink switching to the contrasting colour. Disabled = this browser cannot do it. */
+.focus-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-line);
+  background: var(--surface);
+  color: var(--color-zinc-400);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    border-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+.focus-toggle:hover:not(:disabled) {
+  color: var(--color-zinc-200);
+}
+.focus-toggle:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.focus-toggle[data-on="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.focus-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Dropdown lists (time zone): drop in from the field with the shared motion tokens. */
+.tz-pop {
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-small) var(--ease-out);
+}
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tz-pop {
+    animation: none;
+  }
+}
+
+/* Date picker (components/ui/DatePicker): a month calendar dropping from its field with the shared
+   motion tokens. Selected day = accent fill with contrasting ink; today = accent ring. */
+.date-pop {
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-small) var(--ease-out);
+}
+.date-pop[data-up] {
+  transform-origin: bottom center;
+}
+.date-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-200);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.date-cell:hover:not(:disabled) {
+  background: var(--bg);
+}
+.date-cell[data-today="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.date-cell[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.date-cell:disabled {
+  color: var(--color-zinc-600);
+  cursor: not-allowed;
+}
+.date-step {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+}
+.date-step:hover:not(:disabled) {
+  background: var(--bg);
+}
+.date-step:disabled {
+  opacity: 0.3;
+}
+.date-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-line);
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out);
+}
+.date-trigger-icon[data-on] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-pop {
+    animation: none;
+  }
+}
+
+/* Fine-tune sliders on the Pomodoro screen: the filled part of the track is the accent. */
+.length-slider {
+  width: 100%;
+  height: 1.75rem;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.length-slider::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--accent) var(--pct, 0%), var(--color-line) var(--pct, 0%));
+}
+.length-slider::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+.length-slider::-moz-range-progress {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+.length-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: -0.4375rem;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.length-slider::-moz-range-thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+}
+.length-slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.length-slider:focus-visible {
+  outline: none;
+}
+.length-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
 }

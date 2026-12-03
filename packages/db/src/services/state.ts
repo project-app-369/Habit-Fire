@@ -1,3 +1,4 @@
+import { dayValue } from "./progressValue.js";
 import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
 import {
   BADGES,
@@ -59,17 +60,18 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   const profile = await recordOpen(db, ready.profile, today);
 
   const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits, loop] = await Promise.all([
-    db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt)] }),
+    db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt), asc(habits.id)] }),
     db.query.tasks.findMany({
       where: and(
         eq(tasks.userId, userId),
         sql`(${tasks.status} = 'today' or (${tasks.status} = 'completed' and ${tasks.completedOn} = ${today}))`,
       ),
-      orderBy: [desc(tasks.isMit), asc(tasks.createdAt)],
+      // Ties on created_at (rows made together) fall back to id, so an update never reshuffles them.
+      orderBy: [desc(tasks.isMit), asc(tasks.createdAt), asc(tasks.id)],
     }),
     db.query.completionLogs.findMany({ where: and(eq(completionLogs.userId, userId), eq(completionLogs.logicalDate, today)) }),
     db
-      .select({ habitId: habitDayProgress.habitId, value: habitDayProgress.value })
+      .select({ habitId: habitDayProgress.habitId, value: dayValue })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), eq(habitDayProgress.logicalDate, today))),
@@ -103,7 +105,8 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         timeBucket: h.timeBucket,
         trackingType: h.trackingType,
         targetValue: h.targetValue,
-        unit: h.unit,
+        // The unit is kept while a habit is in another mode, but only a counter shows it.
+        unit: h.trackingType === "counter" ? h.unit : null,
         progressValue: progressByHabit.get(h.id) ?? 0,
         habitStreak: h.currentHabitStreak,
         pomodoroMinutes: h.pomodoroMinutes,

@@ -361,7 +361,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 active ? "text-accent" : "text-zinc-500"
               }`}
             >
-              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
+              <Icon className={`h-5 w-5 transition-transform duration-[var(--dur-base)] ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
               {label}
             </Link>
           );

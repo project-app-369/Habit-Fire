@@ -40,12 +40,16 @@ export function ProgressPill({
   const m = useT();
   const focus = useFocus();
   const [open, setOpen] = useState(false);
+  /** The panel opens to the side with room (a pill in a right-hand tile would push it off screen). */
+  const [toLeft, setToLeft] = useState(align === "end");
   const [draft, setDraft] = useState("");
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setDraft(String(value));
+    const r = box.current?.getBoundingClientRect();
+    if (r) setToLeft(align === "end" ? r.right - 240 >= 8 : r.left + 240 > window.innerWidth - 8);
     const close = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -130,7 +134,7 @@ export function ProgressPill({
       </button>
       {open && (
         <div
-          className={`animate-fade absolute top-full z-30 mt-1.5 flex w-60 flex-col gap-2 rounded-2xl bg-surface p-2.5 shadow-[var(--shadow-soft)] ring-1 ring-black/5 ${align === "end" ? "right-0" : "left-0"}`}
+          className={`animate-fade absolute top-full z-30 mt-1.5 flex w-60 flex-col gap-2 rounded-2xl bg-surface p-2.5 shadow-[var(--shadow-soft)] ring-1 ring-black/5 ${toLeft ? "right-0" : "left-0"}`}
           role="dialog"
           aria-label={label ?? m.habits.enterValue}
           data-no-swipe

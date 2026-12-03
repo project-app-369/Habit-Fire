@@ -43,6 +43,8 @@ const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | 
   "/streaks": "streaks",
   "/traits": "traits",
 };
+/** Sub-pages of Settings (/settings/account…) share Settings' title. */
+const subOf = (pathname: string) => SUBPAGES[pathname] ?? (pathname.startsWith("/settings/") ? SUBPAGES["/settings"] : undefined);
 
 const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
@@ -208,7 +210,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
   const user = useAccountLocaleSync();
   useTraitColors(user?.traitColors);
   const m = useT();
-  const sub = SUBPAGES[pathname];
+  const sub = subOf(pathname);
   const tab = NAV[tabIndex(pathname)];
   const title = titleOverride ?? (sub ? m.nav[sub] : tab ? m.lite.nav[tab.key] : "Habit Fire");
   const [firstMount] = useState(() => !memory.mounted);
@@ -233,7 +235,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
             <div className="flex shrink-0 items-center gap-2">
               {actions}
               <ThemeToggle />
-              <SettingsLink active={pathname === "/settings"} label={m.settings.open} />
+              <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
               <ProfileAvatar name={user?.displayName} active={pathname === "/profile"} label={m.nav.openProfile} />
             </div>
           </header>

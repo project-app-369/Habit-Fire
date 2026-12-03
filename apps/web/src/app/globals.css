@@ -2493,3 +2493,49 @@ li:has(.progress-pill[aria-expanded="true"]) {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 0.75rem), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 0.75rem), transparent 100%);
 }
+
+/* Today: XP and level. Gold tint like coins elsewhere; the icon keeps the full gold so it reads on both themes. */
+.today-xp-chip {
+  background: color-mix(in srgb, var(--coin) 14%, var(--paper));
+  color: var(--coin);
+}
+.today-xp-fill {
+  --meter-color: var(--coin);
+  transition: width var(--dur-emphasis) var(--ease-out);
+}
+/* "+N XP" pops up over the XP number after a check-in, then goes. A solid gold pill so it reads over anything. */
+.today-xp-gain {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  position: absolute;
+  left: 3.75rem;
+  top: -0.5rem;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  box-shadow: var(--shadow-soft);
+  animation: xp-gain var(--dur-long) var(--ease-out) forwards;
+}
+@keyframes xp-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}

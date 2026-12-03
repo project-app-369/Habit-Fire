@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
-import { Check, Flame, Play, Plus, Smile, Timer } from "lucide-react";
+import { Check, Flame, Play, Plus, Smile, Timer, Zap } from "lucide-react";
 import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
 import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
@@ -20,8 +20,9 @@ import { useDailyQuote } from "@/lib/quote";
 
 /**
  * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
- * tasks, where you are on the Journey, and a one-tap mood check-in. Few words; icons, numbers
- * and colour do the talking.
+ * tasks, where you are on the Journey, your XP and level, and a one-tap mood check-in. Few words;
+ * icons, numbers and colour do the talking. XP is paid by the server on every completion
+ * (services/completions.ts), the same rules as the full edition.
  */
 export function TodayHub() {
   const [state, setState] = useState<TodayState | null>(null);
@@ -33,6 +34,9 @@ export function TodayHub() {
   const { m, fmt } = useI18n();
   const quote = useDailyQuote(state?.today);
   const lastStage = useRef<LoopStage | null>(null);
+  const lastXp = useRef<number | null>(null);
+  /** XP earned by the last check-in, shown briefly as a "+N" rising off the XP number. */
+  const [xpGain, setXpGain] = useState<{ n: number; key: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -41,6 +45,9 @@ export function TodayHub() {
       const stage = next.loop.stage as LoopStage;
       if (lastStage.current && stageIndex(stage) > stageIndex(lastStage.current)) toast("achievement", m.lite.journey.reached(stageName(m, stage)));
       lastStage.current = stage;
+      const xp = next.profile.totalXp;
+      if (lastXp.current != null && xp > lastXp.current) setXpGain({ n: xp - lastXp.current, key: Date.now() });
+      lastXp.current = xp;
       setState(next);
     } catch (err) {
       toast("error", (err as Error).message);
@@ -51,6 +58,7 @@ export function TodayHub() {
   usePeek<TodayState>("/api/state", (cached) => {
     setState((cur) => cur ?? cached);
     lastStage.current ??= cached.loop.stage as LoopStage;
+    lastXp.current ??= cached.profile.totalXp;
   });
   usePeek<{ mood: number | null }>("/api/mood", (r) => setMood((cur) => cur ?? r.mood));
 
@@ -136,12 +144,13 @@ export function TodayHub() {
   const habits = state.queue.filter((q) => q.kind === "habit");
   const tasks = state.queue.filter((q) => q.kind === "task");
   const doneCount = state.queue.filter((q) => q.done).length;
+  const lvl = state.profile.level;
 
   return (
     <AppShell title={<span className="capitalize">{fmt.weekdayDate(state.today)}</span>} actions={moodButton}>
-      <section className="card flex items-center gap-4 p-4 sm:p-5">
+      <section className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
         <div className="flex items-center gap-2" title={m.lite.keptGoing}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#fff1e6] text-[#ff8a3d]">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,#ff8a3d_14%,var(--paper))] text-[#ff8a3d]">
             <Flame className="h-6 w-6" strokeWidth={2.4} />
           </span>
           <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">{state.streakIncludingToday}</span>
@@ -155,6 +164,42 @@ export function TodayHub() {
             {doneCount}
             <span className="text-lg font-semibold text-zinc-500">/{state.queue.length}</span>
           </span>
+        </div>
+        <div className="hidden h-10 w-px bg-line sm:block" aria-hidden />
+        {/* XP and level: own row on phones, the rest of the line on wider screens. */}
+        <div className="flex min-w-0 basis-full items-center gap-3 border-t border-line pt-3 sm:basis-auto sm:flex-1 sm:border-0 sm:pt-0">
+          <div className="relative flex shrink-0 items-center gap-2" title={m.lite.xpTotal}>
+            <span className="today-xp-chip flex h-12 w-12 items-center justify-center rounded-full">
+              <Zap className="h-6 w-6" strokeWidth={2.4} />
+            </span>
+            <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">
+              {fmt.number(state.profile.totalXp)}
+              <span className="ml-1 text-lg font-semibold text-zinc-500">XP</span>
+            </span>
+            {xpGain && (
+              <span key={xpGain.key} className="today-xp-gain" aria-live="polite" onAnimationEnd={() => setXpGain(null)}>
+                {m.common.plusXp(xpGain.n)}
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 sm:max-w-md" title={m.lite.xpLevel(lvl.currentLevelXp, lvl.nextLevelXp)}>
+            <div className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
+              <span className="font-semibold text-zinc-200">{m.common.level(lvl.level)}</span>
+              <span className="truncate tabular-nums">
+                {fmt.number(lvl.currentLevelXp)} / {fmt.number(lvl.nextLevelXp)}
+              </span>
+            </div>
+            <div
+              className="meter mt-1.5"
+              role="progressbar"
+              aria-label={m.common.level(lvl.level)}
+              aria-valuemin={0}
+              aria-valuemax={lvl.nextLevelXp}
+              aria-valuenow={lvl.currentLevelXp}
+            >
+              <div className="meter-fill today-xp-fill" style={{ width: `${Math.round(lvl.progress * 100)}%` }} />
+            </div>
+          </div>
         </div>
       </section>
       {/* Today's line, set large so it reads at a glance. */}

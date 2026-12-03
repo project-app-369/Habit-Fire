@@ -82,6 +82,8 @@ export const vi: Messages = {
     streak: (n: number) => `Chuỗi ${n} ngày`,
     daysDone: (n: number) => `${n} ngày đã làm`,
     keptGoing: "Số ngày bạn đã bước tiếp",
+    xpTotal: "Tổng XP từ mọi thói quen và việc bạn hoàn thành",
+    xpLevel: (cur: number, next: number) => `${cur} / ${next} XP tới cấp kế tiếp`,
     focus: "Tập trung",
     shortBreak: "Nghỉ ngắn",
     longBreak: "Nghỉ dài",

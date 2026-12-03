@@ -12,6 +12,7 @@ import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
 import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -21,6 +22,7 @@ export default function StreaksPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<ActivityData>("/api/activity", setData);
   useEffect(() => {
     api<ActivityData>("/api/activity")
       .then(setData)

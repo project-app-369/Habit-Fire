@@ -12,6 +12,7 @@ import { ChapterSetup } from "@/components/chapters/ChapterSetup";
 import { ChapterPlanPanel, useChapterTitle } from "@/components/chapters/ChapterPlanPanel";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { api, type ChapterData, type JourneyData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
 
@@ -33,6 +34,7 @@ export default function JourneyPage() {
     }
   }, [toast]);
 
+  usePeek<JourneyData>("/api/journey", setData);
   useEffect(() => {
     void load();
     // Today's "New chapter" button lands here with ?new=1.

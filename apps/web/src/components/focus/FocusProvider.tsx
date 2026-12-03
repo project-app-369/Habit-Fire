@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from "next/navigation";
 import { DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
 import { api, type FocusLogResult, type FocusSummary, type Task } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
 import { useT } from "@/lib/i18n";
@@ -169,6 +170,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [signedOut]);
 
+  usePeek<FocusSummary>(signedOut ? null : "/api/focus", setSummary);
   useEffect(refreshSummary, [refreshSummary]);
 
   const running = !!timer?.endsAt;

@@ -7,6 +7,7 @@
  * from Settings.
  */
 import { PGlite } from "@electric-sql/pglite";
+import { clearCache } from "@/lib/cache";
 import { drizzle } from "drizzle-orm/pglite";
 import { getTableName, is } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
@@ -124,11 +125,18 @@ let saving: Promise<void> = Promise.resolve();
 export function save(pg: PGlite): Promise<void> {
   saving = saving.then(async () => {
     const data = await dump(pg);
+    const raw = JSON.stringify(data);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (err) {
-      console.error("Habit Fire: could not save to localStorage", err);
-      throw err;
+      localStorage.setItem(STORAGE_KEY, raw);
+    } catch {
+      // Out of room: the data matters more than the copies kept for fast page loads, so drop those and retry.
+      clearCache();
+      try {
+        localStorage.setItem(STORAGE_KEY, raw);
+      } catch (err) {
+        console.error("Habit Fire: could not save to localStorage", err);
+        throw err;
+      }
     }
   });
   return saving;

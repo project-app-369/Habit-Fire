@@ -13,6 +13,7 @@ import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { prefersReducedMotion } from "./motion";
 import { habitColor } from "@/lib/palette";
 import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
@@ -45,6 +46,13 @@ export function TodayHub() {
       toast("error", (err as Error).message);
     }
   }, [toast, m]);
+
+  // Paint last visit's state straight away; load() below swaps in the fresh one.
+  usePeek<TodayState>("/api/state", (cached) => {
+    setState((cur) => cur ?? cached);
+    lastStage.current ??= cached.loop.stage as LoopStage;
+  });
+  usePeek<{ mood: number | null }>("/api/mood", (r) => setMood((cur) => cur ?? r.mood));
 
   useEffect(() => {
     void load();

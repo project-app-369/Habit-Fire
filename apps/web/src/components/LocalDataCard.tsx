@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import { useToast } from "@/components/Toasts";
+import { clearCache } from "@/lib/cache";
 import { useI18n } from "@/lib/i18n";
 import { loadLocalBackend } from "@/local/flags";
 
@@ -33,6 +34,7 @@ export function LocalDataCard() {
     try {
       const { importData } = await loadLocalBackend();
       importData(await f.text());
+      clearCache();
       toast("info", m.profile.localLoaded);
       window.location.reload();
     } catch {
@@ -48,6 +50,7 @@ export function LocalDataCard() {
     }
     const { clearData } = await loadLocalBackend();
     clearData();
+    clearCache();
     window.location.reload();
   }
 

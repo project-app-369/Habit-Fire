@@ -20,6 +20,7 @@ import { setHabitDay, type DayChange } from "@/lib/habitActions";
 import { HABIT_COLORS, MOOD_COLORS, habitColor } from "@/lib/palette";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
 import { api, newKey, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 
 type Layout = "cards" | "grid" | "list";
@@ -110,6 +111,16 @@ export default function HabitsPage() {
       toast("error", (err as Error).message);
     }
   }, [loadAll, loadYear, anchor, toast]);
+
+  // Last visit's habits and this year's history paint first; the loads below replace them.
+  usePeek<{ habits: Habit[] }>("/api/habits?archived=1", (r) => setHabits((cur) => cur ?? r.habits));
+  usePeek<TodayState>("/api/state", (s) => {
+    setQueue((cur) => (cur.length ? cur : s.queue.filter((q) => q.kind === "habit")));
+    setToday((cur) => cur ?? s.today);
+    setAnchor((a) => a ?? s.today);
+  });
+  const thisYear = new Date().getFullYear();
+  usePeek<HistoryData>(`/api/history?year=${thisYear}`, (d) => setHistory((h) => (h[thisYear] ? h : { ...h, [thisYear]: d })));
 
   useEffect(() => {
     loadAll().catch((e) => toast("error", (e as Error).message));

@@ -7,6 +7,7 @@ import { AppShell, initials } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
 
@@ -17,6 +18,7 @@ export default function ProfilePage() {
   const { m } = useI18n();
   const quote = useDailyQuote();
 
+  usePeek<ProfileData>("/api/profile", setData);
   useEffect(() => {
     api<ProfileData>("/api/profile")
       .then(setData)

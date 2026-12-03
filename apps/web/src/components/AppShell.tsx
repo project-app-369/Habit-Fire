@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { CalendarDays, House, ListTodo, Mountain, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
+import { warm } from "@/lib/cache";
 import { prefersReducedMotion } from "./motion";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -17,6 +18,18 @@ const NAV: { href: string; key: NavKey; icon: typeof House }[] = [
   { href: "/focus", key: "focus", icon: Timer },
   { href: "/tasks", key: "tasks", icon: ListTodo },
   { href: "/journey", key: "journey", icon: Mountain },
+];
+
+/** What each tab loads first, in tab order; warmed into the cache when the app opens. */
+const WARM_PATHS = () => [
+  "/api/state",
+  "/api/mood",
+  "/api/habits?archived=1",
+  `/api/history?year=${new Date().getFullYear()}`,
+  "/api/focus",
+  "/api/tasks?status=inbox,today,scheduled",
+  "/api/projects",
+  "/api/journey",
 ];
 
 /** Pages outside the tab bar keep no tab lit; their title comes from the general nav labels. */
@@ -196,6 +209,8 @@ export function AppShell({ children, actions, title: titleOverride }: { children
   const title = titleOverride ?? (sub ? m.nav[sub] : tab ? m.lite.nav[tab.key] : "Habit Fire");
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
+    // Opening the app: fetch the other tabs' data in the background so switching to them is instant.
+    if (!memory.mounted) warm(WARM_PATHS());
     memory.mounted = true;
   }, []);
 

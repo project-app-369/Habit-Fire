@@ -17,6 +17,7 @@ import type {
   tasks,
   customTraits,
 } from "@habit-fire/db";
+import { clearCache, remember, scheduleRefresh, setFetcher } from "./cache";
 
 /** Shape of a value after a JSON round-trip (Dates become strings). */
 type Jsonify<T> = T extends Date
@@ -63,24 +64,49 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** GETs already on the wire: a second caller for the same path shares the first request. */
+const inflight = new Map<string, Promise<unknown>>();
+
+export function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = init.method ?? (init.body === undefined ? "GET" : "POST");
+  if (method !== "GET") {
+    // A read that started before this change could answer with the old state: later reads go out fresh.
+    inflight.clear();
+    return request<T>(path, method, init.body);
+  }
+  const pending = inflight.get(path);
+  if (pending) return pending as Promise<T>;
+  const p = request<T>(path, method, undefined).finally(() => {
+    if (inflight.get(path) === p) inflight.delete(path);
+  });
+  inflight.set(path, p);
+  return p;
+}
+
+async function request<T>(path: string, method: string, body: unknown): Promise<T> {
+  const startedAt = Date.now();
   const res = await fetch(path, {
-    method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-    headers: init.body === undefined ? undefined : { "content-type": "application/json" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
     cache: "no-store",
   });
   const data = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string } };
   if (!res.ok) {
     if (res.status === 401 && typeof window !== "undefined") {
+      clearCache();
       // Expired or unknown session: pick up a fresh demo session and come back here.
       window.location.href = `/api/auth/demo?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     }
     throw new ApiError(res.status, data.error?.code ?? "error", data.error?.message ?? res.statusText);
   }
+  if (method === "GET") remember(path, data, startedAt);
+  else scheduleRefresh();
   return data as T;
 }
+
+setFetcher((path) => api(path));
 
 export function newKey(): string {
   return crypto.randomUUID();

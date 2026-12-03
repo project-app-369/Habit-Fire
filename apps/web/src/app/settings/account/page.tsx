@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { SettingsSection, useSettingsUser } from "@/components/settings/SettingsShell";
+import { AccountCard } from "@/components/settings/AccountCard";
+import { useI18n } from "@/lib/i18n";
 
-/** This section moved to the Profile page (header avatar); old links land there. */
-export default function MovedToProfile() {
-  const router = useRouter();
-  useEffect(() => router.replace("/profile#account"), [router]);
-  return null;
+/** Language, name, time zone and day start. Settings live only under the header gear, never on Profile. */
+export default function AccountSettingsPage() {
+  const { user, saved } = useSettingsUser();
+  const { m } = useI18n();
+  return <SettingsSection title={m.settings.sections.account.title}>{user ? <AccountCard user={user} onSaved={saved} /> : <div className="skeleton h-64" />}</SettingsSection>;
 }

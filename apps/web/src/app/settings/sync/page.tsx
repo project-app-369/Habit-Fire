@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { SettingsSection } from "@/components/settings/SettingsShell";
+import { SyncCard } from "@/components/settings/SyncCard";
+import { useI18n } from "@/lib/i18n";
+import { LOCAL_DB } from "@/local/flags";
 
-/** This section moved to the Profile page (header avatar); old links land there. */
-export default function MovedToProfile() {
-  const router = useRouter();
-  useEffect(() => router.replace("/profile#sync"), [router]);
-  return null;
+export default function SyncSettingsPage() {
+  const { m } = useI18n();
+  return <SettingsSection title={m.settings.sections.sync.title}>{LOCAL_DB && <SyncCard />}</SettingsSection>;
 }

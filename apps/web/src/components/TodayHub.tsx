@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import { Check, Flame, Play, Plus, Smile, Timer, Zap } from "lucide-react";
+import { HabitControls } from "@/components/habits/HabitControls";
+import { changeProgress, tickHabit } from "@/lib/habitActions";
 import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
 import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
@@ -100,11 +102,11 @@ export function TodayHub() {
         : api("/api/completions", { body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey() } }),
     );
 
-  /** Counter / pomodoro habits: a tap adds one until the target is reached; a tap on a done one undoes it. */
-  const tapHabit = (item: QueueItem) => {
-    if (item.trackingType === "binary" || item.done) return toggle(item);
-    return run(item, () => api(`/api/habits/${item.id}/progress`, { body: { delta: 1 } }));
-  };
+  /** The tick: completes a habit (a counter / pomodoro fills to its target) or undoes a done one. */
+  const tickItem = (item: QueueItem) => run(item, () => tickHabit(item, item.done, item.progressValue));
+  /** − / + and a typed value on counter / pomodoro habits. */
+  const stepHabit = (item: QueueItem, change: { delta: number } | { value: number }) =>
+    run(item, () => changeProgress(item, change));
 
   async function pickMood(next: number) {
     setMood(next);
@@ -213,9 +215,9 @@ export function TodayHub() {
 
       {habits.length > 0 && (
         <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 min-[520px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6">
             {habits.map((item) => (
-              <HabitTile key={item.id} item={item} busy={busyId === item.id} onTap={tapHabit} />
+              <HabitTile key={item.id} item={item} busy={busyId === item.id} onTick={tickItem} onStep={stepHabit} />
             ))}
           </div>
         </section>
@@ -298,34 +300,43 @@ export function HabitDot({
   );
 }
 
-function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTap: (item: QueueItem) => void }) {
-  const { m } = useI18n();
+function HabitTile({
+  item,
+  busy,
+  onTick,
+  onStep,
+}: {
+  item: QueueItem;
+  busy: boolean;
+  onTick: (item: QueueItem) => void;
+  onStep: (item: QueueItem, change: { delta: number } | { value: number }) => void;
+}) {
   const measured = item.trackingType !== "binary";
   const color = habitColor(item);
   return (
-    <button
-      type="button"
-      className="item-in habit-tile"
-      data-done={item.done}
-      disabled={busy}
-      onClick={() => onTap(item)}
-      style={{ "--hc": color } as CSSProperties}
-      aria-pressed={item.done}
-      aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
-    >
+    <div className="item-in habit-tile" data-done={item.done} style={{ "--hc": color } as CSSProperties}>
       <HabitDot icon={item.icon} title={item.title} on={item.done} progress={measured ? item.progressValue / item.targetValue : undefined} />
       <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight" style={{ color: habitTitleColor(item) }}>{item.title}</span>
       <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color: "var(--hc-ink)" }}>
-        {measured && !item.done ? (
-          `${item.progressValue}/${item.targetValue}${item.trackingType === "pomodoro" ? " ×" : item.unit ? ` ${item.unit}` : ""}`
-        ) : item.habitStreak > 0 ? (
+        {item.habitStreak > 0 && (
           <>
             <Flame className="h-3 w-3" strokeWidth={2.6} />
             {item.habitStreak}
           </>
-        ) : null}
+        )}
       </span>
-    </button>
+      <HabitControls
+        habit={item}
+        value={item.progressValue}
+        done={item.done}
+        busy={busy}
+        color={color}
+        compact
+        onTick={() => onTick(item)}
+        onDelta={(delta) => onStep(item, { delta })}
+        onSet={(value) => onStep(item, { value })}
+      />
+    </div>
   );
 }
 

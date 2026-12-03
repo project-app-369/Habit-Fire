@@ -99,6 +99,12 @@ async function restore(pg: PGlite, data: LocalData) {
         JSON.stringify(rows),
       ]);
     }
+    // A file saved before newer migrations: replay their data steps (UPDATE statements) on its rows,
+    // e.g. 0014 moving pomodoro habits' progress into its own column. Each is written to run once.
+    const at = MIGRATIONS.findIndex((m) => m.tag === data.schema);
+    if (at >= 0) {
+      for (const m of MIGRATIONS.slice(at + 1)) for (const st of m.statements) if (/^\s*(--[^\n]*\n\s*)*UPDATE\b/i.test(st)) await tx.exec(st);
+    }
   });
 }
 

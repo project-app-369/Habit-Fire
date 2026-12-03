@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { TRAITS, badgeText, tierName, traitShort } from "@habit-fire/core";
-import { ChevronRight, Flag, LogOut, Settings, Shield } from "lucide-react";
+import { ChevronRight, Flag, LogOut, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
 import { ProfileSilhouette } from "@/components/art/Decoration";
@@ -55,13 +55,7 @@ export default function ProfilePage() {
   const earned = data.badges.filter((b) => b.unlockedAt).length;
 
   return (
-    <AppShell
-      actions={
-        <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
-          <Settings className="h-5 w-5" />
-        </Link>
-      }
-    >
+    <AppShell>
       <section className="card relative overflow-hidden p-4 sm:p-5">
         <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
         <div className="relative flex min-w-0 flex-col gap-2">
@@ -101,7 +95,7 @@ export default function ProfilePage() {
             {data.traits.map((t) => (
               <li key={t.key} className="flex flex-col items-center gap-1 text-center">
                 <TraitEmblem trait={t.key} tier={t.tier} size={52} locked={t.xp === 0} />
-                <span className="text-[11px] font-medium text-zinc-200">{traitShort(m, t.key)}</span>
+                <span className="text-[11px] font-medium" style={{ color: traitColor(t.key) }}>{traitShort(m, t.key)}</span>
                 <span className="-mt-1 text-[10px] text-zinc-500">
                   {m.common.lv(t.level)} · {tierName(m, t.tier)}
                 </span>
@@ -167,7 +161,7 @@ export default function ProfilePage() {
                   className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2"
                   style={{ "--trait": traitColor(def.key) } as CSSProperties}
                 >
-                  <span className="w-20 shrink-0 text-xs text-zinc-300">{traitShort(m, def.key)}</span>
+                  <span className="w-20 shrink-0 text-xs" style={{ color: "var(--trait)" }}>{traitShort(m, def.key)}</span>
                   <span className="flex flex-1 items-center justify-between gap-1">
                     {mine.map((b) => (
                       <span key={b.key} title={`${badgeText(m, b).name}${b.unlockedAt ? "" : m.profile.locked}`}>

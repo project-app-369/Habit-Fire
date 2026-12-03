@@ -49,6 +49,7 @@ export type PublicUser = {
   locale: string | null;
   breakMinutes: number;
   longBreakMinutes: number;
+  traitColors: Record<string, string>;
 };
 
 export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
@@ -61,6 +62,7 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     locale: u.locale,
     breakMinutes: u.breakMinutes,
     longBreakMinutes: u.longBreakMinutes,
+    traitColors: u.traitColors ?? {},
   };
 }
 

@@ -4,14 +4,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Minus, Play, Plus } from "lucide-react";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useT } from "@/lib/i18n";
-import { parseFlatIcon } from "@/components/ui/flatIcons";
 import { progressText, type HabitLike } from "@/lib/habitActions";
-import { themedColor, traitColor } from "@/lib/palette";
+import { itemHue, traitColor } from "@/lib/palette";
 
 /** A habit's colour on the Habits page: its flat icon's colour, else its first trait's. */
 export function habitHue(h: { icon: string | null; traits: readonly string[] }): string {
-  const flat = parseFlatIcon(h.icon);
-  return flat ? themedColor(flat.color) : traitColor(h.traits[0]);
+  return itemHue(h) ?? traitColor(null);
 }
 
 /**

@@ -22,7 +22,7 @@ import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useT } from "@/lib/i18n";
-import { traitColor } from "@/lib/palette";
+import { itemHue, traitColor } from "@/lib/palette";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 
@@ -268,7 +268,7 @@ export function TodayHub() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <span className="truncate font-medium text-zinc-100">{traitShort(m, t.key)}</span>
+                            <span className="truncate font-medium" style={{ color: traitColor(t.key) }}>{traitShort(m, t.key)}</span>
                             <span className="shrink-0 text-[11px] text-zinc-500">
                               {m.common.lv(t.level)} · {tierName(m, t.tier)}
                               {t.gated && ` · ${m.today.atGate}`}
@@ -352,27 +352,6 @@ export function TodayHub() {
               {m.today.nothingPlannedBody}
             </EmptyState>
           )}
-
-          {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5`}>
-            {habitsByBucket.map((bucket) => (
-              <section key={bucket.key} className="stagger flex flex-col gap-2">
-                <h2 className="eyebrow">{bucket.label}</h2>
-                <div className="grid gap-2">
-                  {bucket.items.map((item) => (
-                    <QueueRow
-                      key={item.id}
-                      item={item}
-                      busy={busyId === item.id}
-                      floater={floaters.find((f) => f.itemId === item.id)?.text}
-                      onToggle={toggle}
-                      onProgress={progress}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
 
           {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
           <div className={`grid items-start gap-x-4 gap-y-5`}>
@@ -525,7 +504,7 @@ function QueueRow({
       >
         <ItemIcon icon={item.icon} className="text-xl" />
         <span className="min-w-0">
-          <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
+          <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
             {item.title}
           </span>

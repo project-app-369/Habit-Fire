@@ -1049,6 +1049,32 @@ export const en = {
     languageSaved: "Language updated",
   },
 
+  settings: {
+    open: "Open settings",
+    general: "General",
+    traitColors: "Trait colours",
+    traitColorsHint: "Each trait's icon, name, chart line and the habits that train it share this colour.",
+    builtIn: "Built-in colour",
+    colorFor: (name: string) => `${name} colour`,
+    colorSaved: (name: string) => `${name} colour saved`,
+    customColor: "Any colour",
+    customTraits: "Your trait types",
+    customTraitsHint: "Trait types you made with the + in the trait picker. Their colour is used wherever they appear.",
+    noCustomTraits: "No trait types yet. Make one with the + when you add a habit or task.",
+    sections: {
+      account: { title: "Account", hint: "Language, name, time zone and when a new day starts" },
+      focus: { title: "Focus", hint: "Short and long breaks between pomodoros" },
+      colours: { title: "Colours", hint: "A colour for each trait and your own trait types" },
+      archived: { title: "Archived", hint: "Habits you put away; restore them here" },
+    },
+    back: "Settings",
+    resetColors: "Use built-in colours",
+    colorsReset: "Built-in colours restored",
+    archived: "Archived habits",
+    archivedHint: "Archived habits leave Today and the Habits tab but keep their history.",
+    restored: (title: string) => `"${title}" is back on the Habits tab`,
+  },
+
   focus: {
     phase: { focus: "Focus", short: "Short break", long: "Long break" },
     habitComplete: (title: string, xp: number) => `${title} complete! +${xp} XP`,

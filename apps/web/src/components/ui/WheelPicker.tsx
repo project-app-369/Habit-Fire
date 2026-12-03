@@ -1,7 +1,9 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown } from "lucide-react";
 
 export interface WheelOption<T extends string | number> {
   value: T;
@@ -23,42 +25,32 @@ export function numberOptions(values: number[], format: (n: number) => string = 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
- * iOS-style dial: a snapping drum you flick, drag, scroll, tap or drive with arrow keys.
- * Replaces number inputs. The value commits when the wheel settles.
+ * iOS-style horizontal dial: a snapping drum you flick, drag, scroll, tap or drive with arrow keys.
+ * Always sideways, so it never fights the page's vertical scroll. The value commits when it settles.
  */
-export function WheelPicker<T extends string | number>({
+function WheelDial<T extends string | number>({
   value,
   options,
   onChange,
-  label,
   ariaLabel,
   unit,
   unitLabel,
-  rows = 5,
   itemSize,
-  orientation = "vertical",
-  className = "",
+  autoFocus = false,
 }: {
   value: T;
   options: readonly WheelOption<T>[];
   onChange: (v: T) => void;
-  label?: string;
   ariaLabel?: string;
-  /** Unit shown beside the centred value, e.g. "min" or an icon. */
   unit?: React.ReactNode;
-  /** Spoken unit when `unit` is not plain text. */
   unitLabel?: string;
-  /** Visible rows (vertical) — odd numbers keep the selection centred. */
-  rows?: 3 | 5;
-  /** Row height (vertical) or column width (horizontal) in px. */
   itemSize?: number;
-  orientation?: "vertical" | "horizontal";
-  className?: string;
+  autoFocus?: boolean;
 }) {
   const unitText = unitLabel ?? (typeof unit === "string" ? unit : undefined);
-  const vertical = orientation === "vertical";
-  const size = itemSize ?? (vertical ? 36 : 56);
-  const labelId = useId();
+  const vertical = false as boolean;
+  const size = itemSize ?? 56;
+  const wheel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const items = useRef<(HTMLDivElement | null)[]>([]);
   const valueRef = useRef(value);
@@ -113,6 +105,7 @@ export function WheelPicker<T extends string | number>({
     scrollToIndex(index, false);
     lastTick.current = index;
     paint();
+    if (autoFocus) wheel.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -202,9 +195,160 @@ export function WheelPicker<T extends string | number>({
     }
   }
 
-  const span = vertical ? rows * size : undefined;
-  const pad = vertical ? ((rows - 1) / 2) * size : undefined;
   const current = options[index];
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <div
+          ref={wheel}
+          className="wheel wheel-h"
+          role="spinbutton"
+          tabIndex={0}
+          aria-label={ariaLabel}
+          aria-valuenow={typeof current?.value === "number" ? current.value : index}
+          aria-valuemin={typeof options[0]?.value === "number" ? (options[0].value as number) : 0}
+          aria-valuemax={typeof options.at(-1)?.value === "number" ? (options.at(-1)!.value as number) : options.length - 1}
+          aria-valuetext={current ? `${current.label}${unitText ? ` ${unitText}` : ""}` : undefined}
+          onKeyDown={onKey}
+          style={{ "--wheel-item": `${size}px` } as React.CSSProperties}
+          data-no-swipe
+        >
+          <div className="wheel-band" aria-hidden />
+          <div
+            ref={scroller}
+            className="wheel-scroller"
+            onScroll={onScroll}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            aria-hidden
+          >
+            <div className="wheel-spacer" />
+            {options.map((o, i) => (
+              <div
+                key={String(o.value)}
+                ref={(el) => {
+                  items.current[i] = el;
+                }}
+                className="wheel-item"
+                style={{ width: size }}
+                onClick={() => (i === index ? undefined : onChange(o.value))}
+              >
+                {o.label}
+              </div>
+            ))}
+            <div className="wheel-spacer" />
+          </div>
+        </div>
+      </div>
+      {unit && (
+        <span className="shrink-0 text-xs font-semibold text-accent" aria-hidden>
+          {unit}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A closed dial: a field showing the value. Tapping it opens the dial in a small panel just below
+ * (or above, near the bottom of the screen), so nothing on the page scrolls sideways or catches a
+ * vertical swipe until the user asks for it. Closes on a tap outside, Escape, or page scroll.
+ */
+function WheelPopover({
+  display,
+  label,
+  ariaLabel,
+  className = "",
+  triggerClassName = "",
+  onStep,
+  onClose,
+  children,
+}: {
+  /** What the closed field shows. */
+  display: React.ReactNode;
+  label?: string;
+  ariaLabel?: string;
+  className?: string;
+  triggerClassName?: string;
+  /** Arrow keys on the closed field step the value. */
+  onStep?: (delta: number) => void;
+  /** Called once each time the dial collapses (tap outside, Escape, scroll, or tapping the field again, or leaving the page while open). */
+  onClose?: () => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) closeRef.current?.();
+    wasOpen.current = open;
+  }, [open]);
+  // Leaving the page with the dial open still keeps what was dialled in.
+  useEffect(
+    () => () => {
+      if (wasOpen.current) closeRef.current?.();
+    },
+    [],
+  );
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+  const panelId = useId();
+
+  const place = useCallback(() => {
+    const t = trigger.current;
+    if (!t) return;
+    const r = t.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(Math.max(r.width, 280), vw - 24);
+    const left = Math.max(12, Math.min(vw - width - 12, r.left + r.width / 2 - width / 2));
+    const h = panel.current?.offsetHeight ?? 72;
+    const below = r.bottom + 6;
+    const top = below + h > vh - 8 && r.top - h - 6 > 8 ? r.top - h - 6 : below;
+    setPos({ left, top, width });
+  }, []);
+
+  useIsoLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return;
+    const inside = (n: EventTarget | null) => n instanceof Node && (panel.current?.contains(n) || trigger.current?.contains(n));
+    const onDown = (e: Event) => !inside(e.target) && setOpen(false);
+    const onScroll = (e: Event) => !(e.target instanceof Node && panel.current?.contains(e.target)) && setOpen(false);
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Close only the dial, not the sheet it sits in.
+      e.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", place);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, place]);
+
+  function onTriggerKey(e: KeyboardEvent) {
+    const map: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+    if (onStep && !open && e.key in map) {
+      e.preventDefault();
+      onStep(map[e.key]!);
+    }
+  }
 
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
@@ -213,70 +357,136 @@ export function WheelPicker<T extends string | number>({
           {label}
         </span>
       )}
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="min-w-0 flex-1">
+      <button
+        ref={trigger}
+        type="button"
+        className={`wheel-trigger ${triggerClassName}`}
+        data-open={open}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={ariaLabel}
+        aria-labelledby={label && !ariaLabel ? labelId : undefined}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={onTriggerKey}
+        data-no-swipe
+      >
+        <span className="min-w-0 truncate">{display}</span>
+        <ChevronDown className="wheel-trigger-chevron h-4 w-4 shrink-0" aria-hidden />
+      </button>
+      {open &&
+        createPortal(
           <div
-            className={`wheel ${vertical ? "wheel-v" : "wheel-h"}`}
-            role="spinbutton"
-            tabIndex={0}
-            aria-label={ariaLabel}
-            aria-labelledby={label && !ariaLabel ? labelId : undefined}
-            aria-valuenow={typeof current?.value === "number" ? current.value : index}
-            aria-valuemin={typeof options[0]?.value === "number" ? (options[0].value as number) : 0}
-            aria-valuemax={typeof options.at(-1)?.value === "number" ? (options.at(-1)!.value as number) : options.length - 1}
-            aria-valuetext={current ? `${current.label}${unitText ? ` ${unitText}` : ""}` : undefined}
-            onKeyDown={onKey}
-            style={{ "--wheel-item": `${size}px` } as React.CSSProperties}
+            ref={panel}
+            id={panelId}
+            role="dialog"
+            aria-label={ariaLabel ?? label}
+            className="wheel-pop animate-fade"
+            style={pos ? { left: pos.left, top: pos.top, width: pos.width } : { left: 0, top: 0, opacity: 0, pointerEvents: "none" }}
             data-no-swipe
           >
-            <div className="wheel-band" aria-hidden />
-            <div
-              ref={scroller}
-              className="wheel-scroller"
-              style={vertical ? { height: span } : undefined}
-              onScroll={onScroll}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              aria-hidden
-            >
-              <div className="wheel-spacer" style={vertical ? { height: pad } : undefined} />
-              {options.map((o, i) => (
-                <div
-                  key={String(o.value)}
-                  ref={(el) => {
-                    items.current[i] = el;
-                  }}
-                  className="wheel-item"
-                  style={vertical ? { height: size } : { width: size }}
-                  onClick={() => (i === index ? undefined : onChange(o.value))}
-                >
-                  {o.label}
-                </div>
-              ))}
-              <div className="wheel-spacer" style={vertical ? { height: pad } : undefined} />
-            </div>
-            {unit && vertical && (
-              <span className="wheel-unit" aria-hidden>
-                {unit}
-              </span>
-            )}
-          </div>
-        </div>
-        {unit && !vertical && (
-          <span className="shrink-0 text-xs font-semibold text-accent" aria-hidden>
-            {unit}
-          </span>
+            {children}
+          </div>,
+          document.body,
         )}
-      </div>
     </div>
+  );
+}
+
+/**
+ * Replaces number inputs: a field with the value; tap it to open a horizontal dial.
+ * `rows` and `orientation` are accepted for older callers and ignored: every dial is horizontal now.
+ */
+export function WheelPicker<T extends string | number>({
+  value,
+  options,
+  onChange,
+  label,
+  ariaLabel,
+  unit,
+  unitLabel,
+  itemSize,
+  className = "",
+}: {
+  value: T;
+  options: readonly WheelOption<T>[];
+  onChange: (v: T) => void;
+  label?: string;
+  ariaLabel?: string;
+  /** Unit shown beside the value, e.g. "min" or an icon. */
+  unit?: React.ReactNode;
+  /** Spoken unit when `unit` is not plain text. */
+  unitLabel?: string;
+  /** @deprecated Ignored; dials are horizontal and open on tap. */
+  rows?: 3 | 5;
+  /** Column width in px. */
+  itemSize?: number;
+  /** @deprecated Ignored; dials are horizontal and open on tap. */
+  orientation?: "vertical" | "horizontal";
+  className?: string;
+}) {
+  // The dial works on a draft; the value is committed (and onChange fires, e.g. to save and toast) when it collapses.
+  const [draft, setDraft] = useState<T>(value);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) setDraft(value);
+  }, [value]);
+
+  const found = options.findIndex((o) => o.value === draft);
+  const index = found < 0 ? 0 : found;
+  const current = options[index];
+  const unitText = unitLabel ?? (typeof unit === "string" ? unit : undefined);
+  const name = ariaLabel ?? label;
+  const commit = () => {
+    dirty.current = false;
+    if (draftRef.current !== valueRef.current) changeRef.current(draftRef.current);
+  };
+  return (
+    <WheelPopover
+      label={label}
+      ariaLabel={name ? `${name}: ${current?.label ?? ""}${unitText ? ` ${unitText}` : ""}` : undefined}
+      className={className}
+      onClose={commit}
+      onStep={(d) => {
+        const next = Math.max(0, Math.min(options.length - 1, index + d));
+        if (next === index) return;
+        const v = options[next]!.value;
+        setDraft(v);
+        changeRef.current(v);
+      }}
+      display={
+        <span className="flex items-center gap-1.5">
+          <span className="font-semibold tabular-nums text-zinc-100">{current?.label}</span>
+          {unit && <span className="inline-flex items-center text-xs font-semibold text-accent">{unit}</span>}
+        </span>
+      }
+    >
+      <WheelDial
+        value={draft}
+        options={options}
+        onChange={(v) => {
+          dirty.current = true;
+          setDraft(v);
+        }}
+        ariaLabel={name}
+        unit={unit}
+        unitLabel={unitLabel}
+        itemSize={itemSize}
+        autoFocus
+      />
+    </WheelPopover>
   );
 }
 
 const HOURS = numberOptions(numberRange(0, 23), (n) => String(n).padStart(2, "0"));
 
-/** Hour + minute dials for an "HH:MM" value (minutes in 5-minute steps, keeps an off-step stored minute). */
+/** An "HH:MM" field; tap it for an hour dial and a minute dial (5-minute steps, keeps an off-step stored minute). */
 export function TimeWheel({
   value,
   onChange,
@@ -286,7 +496,7 @@ export function TimeWheel({
 }: {
   value: string;
   onChange: (v: string) => void;
-  /** Visible caption above the dials. */
+  /** Visible caption above the field. */
   label?: string;
   /** Accessible name when there is no visible caption. */
   name?: string;
@@ -294,17 +504,40 @@ export function TimeWheel({
 }) {
   const t = useT();
   const title = name ?? label ?? t.common.time;
-  const [h, m] = (value || "09:00").split(":").map(Number) as [number, number];
-  const minutes = numberOptions(numberRange(0, 59, minuteStep, [m]), (n) => String(n).padStart(2, "0"));
   const fmt = (hh: number, mm: number) => `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  // Hour and minute are drafted together; the time is committed when the dial collapses.
+  const [draft, setDraft] = useState(value || "09:00");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const valueRef = useRef(value || "09:00");
+  valueRef.current = value || "09:00";
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) setDraft(value || "09:00");
+  }, [value]);
+  const [h, m] = draft.split(":").map(Number) as [number, number];
+  const minutes = numberOptions(numberRange(0, 59, minuteStep, [m]), (n) => String(n).padStart(2, "0"));
+  const edit = (next: string) => {
+    dirty.current = true;
+    setDraft(next);
+  };
   return (
-    <div className="flex flex-col gap-1">
-      {label && <span className="text-xs text-zinc-400">{label}</span>}
-      <div className="flex items-center gap-1">
-        <WheelPicker rows={3} ariaLabel={t.common.hourOf(title)} value={h} options={HOURS} onChange={(v) => onChange(fmt(v, m))} className="w-16" />
-        <span className="font-bold text-zinc-500">:</span>
-        <WheelPicker rows={3} ariaLabel={t.common.minuteOf(title)} value={m} options={minutes} onChange={(v) => onChange(fmt(h, v))} className="w-16" />
+    <WheelPopover
+      label={label}
+      ariaLabel={`${title}: ${fmt(h, m)}`}
+      triggerClassName="wheel-trigger-auto"
+      display={<span className="font-semibold tabular-nums text-zinc-100">{fmt(h, m)}</span>}
+      onClose={() => {
+        dirty.current = false;
+        if (draftRef.current !== valueRef.current) changeRef.current(draftRef.current);
+      }}
+    >
+      <div className="flex flex-col gap-2">
+        <WheelDial ariaLabel={t.common.hourOf(title)} value={h} options={HOURS} onChange={(v) => edit(fmt(v, m))} itemSize={48} autoFocus />
+        <WheelDial ariaLabel={t.common.minuteOf(title)} value={m} options={minutes} onChange={(v) => edit(fmt(h, v))} itemSize={48} />
       </div>
-    </div>
+    </WheelPopover>
   );
 }

@@ -1037,6 +1037,32 @@ export const vi: Messages = {
     languageSaved: "Đã đổi ngôn ngữ",
   },
 
+  settings: {
+    open: "Mở cài đặt",
+    general: "Chung",
+    traitColors: "Màu phẩm chất",
+    traitColorsHint: "Biểu tượng, tên, đường biểu đồ và các thói quen rèn phẩm chất đó dùng chung màu này.",
+    builtIn: "Màu mặc định",
+    colorFor: (name) => `Màu ${name}`,
+    colorSaved: (name) => `Đã lưu màu ${name}`,
+    customColor: "Màu tuỳ ý",
+    customTraits: "Loại phẩm chất của bạn",
+    customTraitsHint: "Các loại phẩm chất bạn tạo bằng dấu + khi chọn phẩm chất. Màu này dùng ở mọi nơi chúng xuất hiện.",
+    noCustomTraits: "Chưa có loại phẩm chất nào. Tạo bằng dấu + khi thêm thói quen hoặc việc.",
+    sections: {
+      account: { title: "Tài khoản", hint: "Ngôn ngữ, tên, múi giờ và giờ bắt đầu ngày mới" },
+      focus: { title: "Tập trung", hint: "Nghỉ ngắn và nghỉ dài giữa các pomodoro" },
+      colours: { title: "Màu sắc", hint: "Màu cho từng phẩm chất và loại phẩm chất của bạn" },
+      archived: { title: "Lưu trữ", hint: "Thói quen đã cất đi; khôi phục tại đây" },
+    },
+    back: "Cài đặt",
+    resetColors: "Dùng màu mặc định",
+    colorsReset: "Đã trả về màu mặc định",
+    archived: "Thói quen đã lưu trữ",
+    archivedHint: "Thói quen đã lưu trữ rời khỏi Hôm nay và tab Thói quen nhưng vẫn giữ lịch sử.",
+    restored: (title) => `"${title}" đã trở lại tab Thói quen`,
+  },
+
   focus: {
     phase: { focus: "Tập trung", short: "Nghỉ ngắn", long: "Nghỉ dài" },
     habitComplete: (title, xp) => `Hoàn thành ${title}! +${xp} XP`,

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, UserRound } from "lucide-react";
+import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, Settings, UserRound } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { warm } from "@/lib/cache";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
@@ -49,8 +49,11 @@ const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
   "/settings": { title: "settings", tab: null },
 };
 
+/** Sub-pages of Settings (/settings/account…) share Settings' title. */
+const subOf = (pathname: string) => SUBPAGES[pathname] ?? (pathname.startsWith("/settings/") ? SUBPAGES["/settings"] : undefined);
+
 const isActive = (href: string, pathname: string) => {
-  const sub = SUBPAGES[pathname];
+  const sub = subOf(pathname);
   if (sub) return href === sub.tab;
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 };
@@ -242,7 +245,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   useTabHotkeys();
   const user = useAccountLocaleSync();
   const m = useT();
-  const titleKey = SUBPAGES[pathname]?.title ?? NAV[tabIndex(pathname)]?.key;
+  const titleKey = subOf(pathname)?.title ?? NAV[tabIndex(pathname)]?.key;
   const title = titleKey ? m.nav[titleKey] : "Habit Fire";
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
@@ -302,7 +305,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 <p className="truncate text-[11px] font-medium uppercase leading-tight tracking-wider text-zinc-500">Habit Fire</p>
                 <h1
                   key={title}
-                  className="animate-title font-display mt-0.5 truncate text-xl font-bold leading-snug text-zinc-50 sm:text-2xl"
+                  className="animate-title font-display mt-0.5 truncate text-lg font-bold leading-snug text-zinc-50 min-[380px]:text-xl sm:text-2xl"
                   style={{ ["--dir" as string]: dir }}
                 >
                   {title}
@@ -314,7 +317,8 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               <HeaderCoins />
               <FocusHeaderButton />
               <ThemeToggle />
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop" || pathname === "/settings"} label={m.nav.openProfile} />
+              <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
+              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -374,6 +378,22 @@ export function initials(name: string | undefined): string {
   const first = Array.from(words[0]!);
   const last = Array.from(words.at(-1)!);
   return (words.length > 1 ? first[0]! + last[0]! : first.slice(0, 2).join("")).toLocaleUpperCase();
+}
+
+/** Gear in the top bar, on every page: the way into Settings (language, focus breaks, trait colours, archived habits). */
+function SettingsLink({ active, label }: { active: boolean; label: string }) {
+  return (
+    <Link
+      href="/settings"
+      className={`shell-action shell-icon ${active ? "text-accent" : ""}`}
+      data-active={active}
+      aria-current={active ? "page" : undefined}
+      aria-label={label}
+      title={label}
+    >
+      <Settings className="h-5 w-5" strokeWidth={active ? 2.4 : 2} aria-hidden />
+    </Link>
+  );
 }
 
 /** The account's picture in the top bar. It is the way into Profile (and sign out lives there). */

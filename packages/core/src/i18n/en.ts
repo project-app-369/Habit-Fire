@@ -88,6 +88,8 @@ export const en = {
     streak: (n: number) => `${n}-day streak`,
     daysDone: (n: number) => `${n} ${n === 1 ? "day" : "days"} done`,
     keptGoing: "Days you kept going",
+    xpTotal: "Total XP from every habit and task you complete",
+    xpLevel: (cur: number, next: number) => `${cur} / ${next} XP to the next level`,
     focus: "Focus",
     shortBreak: "Short break",
     longBreak: "Long break",

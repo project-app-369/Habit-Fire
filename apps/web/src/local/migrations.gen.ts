@@ -221,5 +221,12 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       "UPDATE \"habits\" SET \"counter_target\" = \"target_value\" WHERE \"tracking_type\" = 'counter';",
       "UPDATE \"habits\" SET \"estimated_pomodoros\" = \"target_value\" WHERE \"tracking_type\" = 'pomodoro';"
     ]
+  },
+  {
+    "tag": "0015_focus_history_leaderboard",
+    "statements": [
+      "-- Focus history tells a count-up (Reverse Pomodoro) session from a regular pomodoro; the leaderboard\n-- only lists accounts that chose to join it.\nALTER TABLE \"focus_sessions\" ADD COLUMN IF NOT EXISTS \"mode\" text DEFAULT 'pomodoro' NOT NULL;",
+      "ALTER TABLE \"users\" ADD COLUMN IF NOT EXISTS \"on_leaderboard\" boolean DEFAULT false NOT NULL;"
+    ]
   }
 ];

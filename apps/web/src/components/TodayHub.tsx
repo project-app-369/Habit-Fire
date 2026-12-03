@@ -11,7 +11,7 @@ import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { prefersReducedMotion } from "./motion";
-import { habitColor } from "@/lib/palette";
+import { habitColor, habitTitleColor, itemHue } from "@/lib/palette";
 import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
@@ -262,7 +262,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
       aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
     >
       <HabitDot icon={item.icon} title={item.title} on={item.done} progress={measured ? item.progressValue / item.targetValue : undefined} />
-      <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-zinc-100">{item.title}</span>
+      <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight" style={{ color: habitTitleColor(item) }}>{item.title}</span>
       <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color: "var(--hc-ink)" }}>
         {measured && !item.done ? (
           `${item.progressValue}/${item.targetValue}${item.trackingType === "pomodoro" ? " ×" : item.unit ? ` ${item.unit}` : ""}`
@@ -293,7 +293,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
       >
         {item.done && <Check className="h-3.5 w-3.5" strokeWidth={3.2} />}
       </button>
-      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`}>
+      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
         {item.icon && <ItemIcon icon={item.icon} className="mr-1.5" />}
         {item.title}
       </span>

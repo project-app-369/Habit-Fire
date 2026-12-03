@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, House, ListTodo, Mountain, Timer, UserRound } from "lucide-react";
+import { CalendarDays, House, ListTodo, Mountain, Settings, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { warm } from "@/lib/cache";
+import { useTraitColors } from "@/lib/traitColors";
 import { prefersReducedMotion } from "./motion";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -205,6 +206,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
   const swipe = useSwipeNav(pathname);
   useTabHotkeys();
   const user = useAccountLocaleSync();
+  useTraitColors(user?.traitColors);
   const m = useT();
   const sub = SUBPAGES[pathname];
   const tab = NAV[tabIndex(pathname)];
@@ -231,7 +233,8 @@ export function AppShell({ children, actions, title: titleOverride }: { children
             <div className="flex shrink-0 items-center gap-2">
               {actions}
               <ThemeToggle />
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/settings"} label={m.nav.openProfile} />
+              <SettingsLink active={pathname === "/settings"} label={m.settings.open} />
+              <ProfileAvatar name={user?.displayName} active={pathname === "/profile"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -282,7 +285,23 @@ export function initials(name: string | undefined): string {
   return (words.length > 1 ? first[0]! + last[0]! : first.slice(0, 2).join("")).toLocaleUpperCase();
 }
 
-/** The account's picture in the top bar: the way into Profile and Settings. */
+/** Gear in the top bar, on every page: the way into Settings (language, breaks, trait colours, archived habits, data). */
+function SettingsLink({ active, label }: { active: boolean; label: string }) {
+  return (
+    <Link
+      href="/settings"
+      className={`shell-action shell-icon ${active ? "text-accent" : ""}`}
+      data-active={active}
+      aria-current={active ? "page" : undefined}
+      aria-label={label}
+      title={label}
+    >
+      <Settings className="h-5 w-5" strokeWidth={active ? 2.4 : 2} aria-hidden />
+    </Link>
+  );
+}
+
+/** The account's picture in the top bar: the way into Profile. */
 function ProfileAvatar({ name, active, label }: { name?: string; active: boolean; label: string }) {
   const text = initials(name);
   return (

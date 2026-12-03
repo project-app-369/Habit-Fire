@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, CheckCircle2, Flame, Repeat, Settings, Trophy } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Flame, Repeat, Trophy } from "lucide-react";
 import { AppShell, initials } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
@@ -26,15 +26,9 @@ export default function ProfilePage() {
       .catch((e) => toast("error", e.message));
   }, [toast]);
 
-  const settings = (
-    <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
-      <Settings className="h-5 w-5" />
-    </Link>
-  );
-
   if (!data) {
     return (
-      <AppShell actions={settings}>
+      <AppShell>
         <div className="skeleton h-48" />
       </AppShell>
     );
@@ -44,7 +38,7 @@ export default function ProfilePage() {
   const streak = profile.currentStreak + ((data.heatmap.at(-1)?.ratio ?? 0) > 0 ? 1 : 0);
 
   return (
-    <AppShell actions={settings}>
+    <AppShell>
       <section className="card flex items-center gap-4 p-4 sm:p-5">
         <span className="font-display flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-lg font-bold text-accent">
           {initials(data.user.displayName)}

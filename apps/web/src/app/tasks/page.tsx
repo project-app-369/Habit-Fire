@@ -46,6 +46,7 @@ import { SubNav } from "@/components/SubNav";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
+import { itemHue } from "@/lib/palette";
 import { Sheet } from "@/components/Sheet";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
@@ -687,7 +688,10 @@ function TaskRow({
         </span>
       </button>
       <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
-        <span className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
+        <span
+          className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}
+          style={done ? undefined : { color: itemHue(t) }}
+        >
           <ItemIcon icon={t.icon} className="text-[1rem]" />
           {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-coin text-coin" />}
           <span className="truncate">{t.title}</span>

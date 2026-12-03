@@ -71,6 +71,8 @@ export function useT(): Messages {
 export interface AccountUser {
   displayName: string;
   locale?: string | null;
+  /** Own colour per trait, picked in Settings. */
+  traitColors?: Record<string, string>;
 }
 
 let account: AccountUser | null = null;

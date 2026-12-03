@@ -11,6 +11,8 @@ import { useSyncExternalStore } from "react";
  * - mode: how lengths are picked. "preset" offers a few fixed focus · break · long break sets;
  *   "fine" lets you choose each length to the minute.
  * - focusMinutes: length of a free focus block (habits and tasks keep their own length).
+ * - countUp: the timer counts up from zero (Reverse Pomodoro) and the break is earned from the time
+ *   focused; a session that reaches the focus length counts as one pomodoro.
  */
 export type PomodoroMode = "preset" | "fine";
 
@@ -19,6 +21,7 @@ export interface FocusPrefs {
   onTop: boolean;
   mode: PomodoroMode;
   focusMinutes: number;
+  countUp: boolean;
 }
 
 /** Fixed sets for Preset mode: focus, short break and long break (after every 4th), in minutes. */
@@ -40,7 +43,7 @@ export function matchPreset(focus: number, brk: number, long: number): PomodoroP
 }
 
 const KEY = "hf.focus.prefs";
-const DEFAULTS: FocusPrefs = { background: true, onTop: false, mode: "preset", focusMinutes: 25 };
+const DEFAULTS: FocusPrefs = { background: true, onTop: false, mode: "preset", focusMinutes: 25, countUp: false };
 const listeners = new Set<() => void>();
 let cache: FocusPrefs | null = null;
 

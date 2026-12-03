@@ -2,12 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
+import { COUNT_UP_MAX_SEC, DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter, countUpBreakMinutes } from "@habit-fire/core";
 import { api, type FocusLogResult, type FocusSummary, type Task } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
-import { getFocusPrefs, startWorkerClock, useFocusPrefs } from "@/lib/focusPrefs";
+import { getFocusPrefs, setFocusPrefs, startWorkerClock, useFocusPrefs } from "@/lib/focusPrefs";
+import { FocusMusicAuto } from "./FocusMusic";
 import { useT } from "@/lib/i18n";
 import type { Messages } from "@habit-fire/core";
 
@@ -29,11 +30,25 @@ export interface TimerState {
   startedAt: number;
   /** Pomodoros finished in this run (drives the long break). */
   cycle: number;
+  /**
+   * Count-up (Reverse Pomodoro): the focus block runs open-ended up to COUNT_UP_MAX_SEC (plannedSec)
+   * and shows the time spent; focusSec is then the length that counts as one pomodoro.
+   */
+  countUp?: boolean;
 }
 
 interface FocusApi {
   timer: TimerState | null;
+  /** Seconds left in the block; during a count-up focus block, the seconds spent so far (the clock to show). */
   remaining: number;
+  /** Seconds spent in the current block. */
+  elapsed: number;
+  /** How full the ring is, 0..1 (counts down; a count-up block fills once per pomodoro length). */
+  progress: number;
+  /** The timer counts up (Reverse Pomodoro) instead of down. */
+  countUp: boolean;
+  /** Switches between count-down and count-up; a timer that has not started yet follows. */
+  setCountUp: (on: boolean) => void;
   running: boolean;
   summary: FocusSummary | null;
   sheetOpen: boolean;
@@ -136,6 +151,15 @@ function notify(title: string, body: string) {
 }
 
 const remainingOf = (t: TimerState, now: number) => (t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec);
+const elapsedOf = (t: TimerState, now: number) => Math.max(0, t.plannedSec - remainingOf(t, now));
+const isCountingUp = (t: TimerState | null) => !!t?.countUp && t.phase === "focus";
+
+/** A fresh focus block, ready to start: counts down `minutes`, or counts up with `minutes` as one pomodoro. */
+function readyBlock(target: FocusTarget, minutes: number, countUp: boolean, cycle = 0): TimerState {
+  const sec = Math.round(minutes * 60);
+  const planned = countUp ? COUNT_UP_MAX_SEC : sec;
+  return { target, phase: "focus", plannedSec: planned, focusSec: sec, endsAt: null, remainingSec: planned, startedAt: 0, cycle, countUp: countUp || undefined };
+}
 
 export function FocusProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -206,10 +230,12 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           body: {
             entityType: t.target?.kind,
             entityId: t.target?.id,
-            plannedSec: t.plannedSec,
+            // A count-up block has no set length: what was planned is what ran.
+            plannedSec: t.countUp ? Math.max(60, Math.round(durationSec)) : t.plannedSec,
             durationSec: Math.max(1, Math.round(durationSec)),
             completed,
             startedAt: new Date(t.startedAt).toISOString(),
+            mode: t.countUp ? "countup" : "pomodoro",
           },
         });
         if (res.progress?.completion) {
@@ -230,7 +256,8 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       if (t.phase === "focus") {
         await logFocus(t, t.plannedSec, true);
         const cycle = t.cycle + 1;
-        const { long, minutes } = breakMinutesAfter(cycle, breakRef.current, longRef.current);
+        // Count-up reached its limit: the break is earned from the time spent, as with skip.
+        const { long, minutes } = t.countUp ? countUpBreakMinutes(t.plannedSec, longRef.current) : breakMinutesAfter(cycle, breakRef.current, longRef.current);
         const breakSec = minutes * 60;
         const mm = mRef.current;
         notify(mm.focus.pomodoroDone, long ? mm.focus.longBreak : mm.focus.shortBreak);
@@ -240,12 +267,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       } else {
         notify(mRef.current.focus.breakOver, mRef.current.focus.breakOverBody);
         toast("info", mRef.current.focus.breakOverToast);
+        const planned = t.countUp ? COUNT_UP_MAX_SEC : t.focusSec;
         setTimer({
           ...t,
           phase: "focus",
-          plannedSec: t.focusSec,
+          plannedSec: planned,
           endsAt: null,
-          remainingSec: t.focusSec,
+          remainingSec: planned,
           startedAt: 0,
         });
       }
@@ -265,9 +293,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 
   const start = useCallback((target: FocusTarget, minutes = getFocusPrefs().focusMinutes) => {
     if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
-    const sec = Math.round(minutes * 60);
     const at = Date.now();
-    setTimer({ target, phase: "focus", plannedSec: sec, focusSec: sec, endsAt: at + sec * 1000, remainingSec: sec, startedAt: at, cycle: 0 });
+    const block = readyBlock(target, minutes, getFocusPrefs().countUp);
+    setTimer({ ...block, endsAt: at + block.plannedSec * 1000, startedAt: at });
     setNow(at);
     setSheetOpen(true);
   }, []);
@@ -275,8 +303,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const prepare = useCallback((target: FocusTarget = null, minutes = getFocusPrefs().focusMinutes) => {
     setTimer((t) => {
       if (t) return t; // a timer is already on: just show it
-      const sec = Math.round(minutes * 60);
-      return { target, phase: "focus", plannedSec: sec, focusSec: sec, endsAt: null, remainingSec: sec, startedAt: 0, cycle: 0 };
+      return readyBlock(target, minutes, getFocusPrefs().countUp);
     });
     setSheetOpen(true);
   }, []);
@@ -285,8 +312,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setTimer((t) => {
       if (!t || t.phase !== "focus" || t.startedAt) return t;
       if (!minutes) return { ...t, target };
-      const sec = Math.round(minutes * 60);
-      return { ...t, target, plannedSec: sec, focusSec: sec, remainingSec: sec };
+      return { ...readyBlock(target, minutes, !!t.countUp, t.cycle) };
     });
   }, []);
 
@@ -304,8 +330,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const stop = useCallback(() => {
     setTimer((t) => {
       if (t && t.phase === "focus" && t.startedAt) {
-        const ran = t.plannedSec - remainingOf(t, Date.now());
-        if (ran >= 60) void logFocus(t, ran, false);
+        const ran = elapsedOf(t, Date.now());
+        // A count-up block that reached the pomodoro length counts as one.
+        if (ran >= 60) void logFocus(t, ran, !!t.countUp && ran >= t.focusSec);
       }
       return null;
     });
@@ -317,20 +344,60 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setTimer((t) => {
       if (!t) return t;
       if (t.phase === "focus") {
-        const ran = t.startedAt ? t.plannedSec - remainingOf(t, Date.now()) : 0;
-        if (ran >= 60) void logFocus(t, ran, false);
-        const breakSec = breakRef.current * 60;
+        const ran = t.startedAt ? elapsedOf(t, Date.now()) : 0;
+        const full = !!t.countUp && ran >= t.focusSec;
+        if (ran >= 60) void logFocus(t, ran, full);
+        // Count-up: "skip" is how you take the break you earned (a fifth of the time focused).
+        const earned = t.countUp && ran >= 60 ? countUpBreakMinutes(ran, longRef.current) : null;
+        const breakSec = (earned?.minutes ?? breakRef.current) * 60;
         const at = Date.now();
-        return { ...t, phase: "short", plannedSec: breakSec, endsAt: at + breakSec * 1000, remainingSec: breakSec, startedAt: at };
+        return {
+          ...t,
+          phase: earned?.long ? "long" : "short",
+          plannedSec: breakSec,
+          endsAt: at + breakSec * 1000,
+          remainingSec: breakSec,
+          startedAt: at,
+          cycle: full ? t.cycle + 1 : t.cycle,
+        };
       }
-      return { ...t, phase: "focus", plannedSec: t.focusSec, endsAt: null, remainingSec: t.focusSec, startedAt: 0 };
+      const planned = t.countUp ? COUNT_UP_MAX_SEC : t.focusSec;
+      return { ...t, phase: "focus", plannedSec: planned, endsAt: null, remainingSec: planned, startedAt: 0 };
     });
   }, [logFocus]);
 
   const setMinutes = useCallback((minutes: number) => {
     const sec = minutes * 60;
-    setTimer((t) => (t && !t.endsAt && t.phase === "focus" && !t.startedAt ? { ...t, plannedSec: sec, focusSec: sec, remainingSec: sec } : t));
+    setTimer((t) => {
+      if (!t || t.endsAt || t.phase !== "focus" || t.startedAt) return t;
+      return t.countUp ? { ...t, focusSec: sec } : { ...t, plannedSec: sec, focusSec: sec, remainingSec: sec };
+    });
   }, []);
+
+  const setCountUp = useCallback((on: boolean) => {
+    setFocusPrefs({ countUp: on });
+    setTimer((t) => {
+      if (!t || t.phase !== "focus" || t.startedAt || !!t.countUp === on) return t;
+      return readyBlock(t.target, t.focusSec / 60, on, t.cycle);
+    });
+  }, []);
+
+  // Count-up: a soft chime each time the block passes another pomodoro length, so you know a break is earned.
+  const passed = timer && isCountingUp(timer) && timer.startedAt ? Math.floor(elapsedOf(timer, now) / Math.max(60, timer.focusSec)) : 0;
+  const passedRef = useRef({ key: 0, n: 0 });
+  useEffect(() => {
+    if (!timer?.startedAt || !isCountingUp(timer)) return;
+    const ref = passedRef.current;
+    if (ref.key !== timer.startedAt) {
+      passedRef.current = { key: timer.startedAt, n: passed };
+      return;
+    }
+    if (passed > ref.n) {
+      ref.n = passed;
+      chime();
+      notify(mRef.current.countUp.reached, mRef.current.countUp.reachedBody(Math.round((passed * timer.focusSec) / 60)));
+    }
+  }, [passed, timer]);
 
   const setBreakMinutes = useCallback(
     (minutes: number) => {
@@ -373,7 +440,19 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const value = useMemo<FocusApi>(
     () => ({
       timer,
-      remaining: timer ? remainingOf(timer, now) : 0,
+      remaining: timer ? (isCountingUp(timer) ? elapsedOf(timer, now) : remainingOf(timer, now)) : 0,
+      elapsed: timer ? elapsedOf(timer, now) : 0,
+      progress: !timer
+        ? 1
+        : isCountingUp(timer)
+          ? timer.startedAt
+            ? (elapsedOf(timer, now) % Math.max(60, timer.focusSec)) / Math.max(60, timer.focusSec)
+            : 0
+          : timer.plannedSec
+            ? remainingOf(timer, now) / timer.plannedSec
+            : 0,
+      countUp: timer ? !!timer.countUp : prefs.countUp,
+      setCountUp,
       running,
       summary,
       sheetOpen,
@@ -396,6 +475,8 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     [
       timer,
       now,
+      prefs.countUp,
+      setCountUp,
       running,
       summary,
       sheetOpen,
@@ -419,6 +500,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     <FocusContext.Provider value={value}>
       {children}
       {!signedOut && <FocusDock />}
+      {!signedOut && <FocusMusicAuto />}
     </FocusContext.Provider>
   );
 }

@@ -188,19 +188,19 @@ export function DatePicker({
           data-up={place.up || undefined}
         >
           <div className="flex items-center gap-0.5">
-            <button type="button" className="stepper-btn h-7 w-7 shrink-0" disabled={!canPrevYear} onClick={() => shift(-12)} aria-label={m.datePicker.previousYear}>
+            <button type="button" className="date-step" disabled={!canPrevYear} onClick={() => shift(-12)} aria-label={m.datePicker.previousYear}>
               <ChevronsLeft className="h-4 w-4" />
             </button>
-            <button type="button" className="stepper-btn h-7 w-7 shrink-0" disabled={!canPrev} onClick={() => shift(-1)} aria-label={m.datePicker.previousMonth}>
+            <button type="button" className="date-step" disabled={!canPrev} onClick={() => shift(-1)} aria-label={m.datePicker.previousMonth}>
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="font-display min-w-0 flex-1 truncate text-center text-sm font-semibold text-zinc-100 tabular-nums" aria-live="polite">
               {month.charAt(0).toUpperCase() + month.slice(1)}
             </span>
-            <button type="button" className="stepper-btn h-7 w-7 shrink-0" disabled={!canNext} onClick={() => shift(1)} aria-label={m.datePicker.nextMonth}>
+            <button type="button" className="date-step" disabled={!canNext} onClick={() => shift(1)} aria-label={m.datePicker.nextMonth}>
               <ChevronRight className="h-4 w-4" />
             </button>
-            <button type="button" className="stepper-btn h-7 w-7 shrink-0" disabled={!canNextYear} onClick={() => shift(12)} aria-label={m.datePicker.nextYear}>
+            <button type="button" className="date-step" disabled={!canNextYear} onClick={() => shift(12)} aria-label={m.datePicker.nextYear}>
               <ChevronsRight className="h-4 w-4" />
             </button>
           </div>

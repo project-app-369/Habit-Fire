@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import { badgeText, effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
-import { Check, Flag, Minus, Play, Plus, Shield, Star, Timer, TrendingUp } from "lucide-react";
+import { Check, Flag, Flame, Minus, Play, Plus, Shield, Star, Timer, TrendingUp, Zap } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { ItemIcon } from "./ui/IconPicker";
 import { EmptyState } from "./ui/EmptyState";
 import { OrbitDecoration } from "./art/Decoration";
-import { CoinIcon } from "./art/Coin";
 import { TraitIcon } from "./art/TraitIcon";
 import { TraitChips } from "./traits/TraitPicker";
 import { refreshAppearance } from "./Appearance";
@@ -22,7 +21,7 @@ import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { keepOrder } from "@/lib/stableOrder";
-import { useT } from "@/lib/i18n";
+import { useI18n, useT } from "@/lib/i18n";
 import { itemHue, traitColor } from "@/lib/palette";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
@@ -33,7 +32,7 @@ export function TodayHub() {
   const [floaters, setFloaters] = useState<{ id: number; itemId: string; text: string }[]>([]);
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
-  const m = useT();
+  const { m, locale } = useI18n();
   const mRef = useRef(m);
   mRef.current = m;
   const playCelebration = useCelebrate();
@@ -217,10 +216,46 @@ export function TodayHub() {
                   </div>
                   <RhythmRing ratio={day.ratio} color={RHYTHM_COLOR[day.rhythm] ?? "var(--accent)"} />
                 </div>
+                {/* Streak, done and XP share one line at every width; sizes follow the card (container units). */}
+                <div className="today-stats">
+                  <div className="today-stats-nums">
+                    <div className="today-stat" title={m.common.streakLabel}>
+                      <span className="today-stat-icon bg-[color-mix(in_srgb,#ff8a3d_16%,transparent)] text-[#ff8a3d]">
+                        <Flame strokeWidth={2.4} />
+                      </span>
+                      <span className="today-stat-value">{state.streakIncludingToday}</span>
+                    </div>
+                    <div className="today-stat-sep" aria-hidden />
+                    <div className="today-stat" title={m.today.doneOfShort(day.completedCount, day.dueCount)}>
+                      <span className="today-stat-icon bg-accent/15 text-accent">
+                        <Check strokeWidth={2.6} />
+                      </span>
+                      <span className="today-stat-value">
+                        {day.completedCount}
+                        <span className="today-stat-unit">/{day.dueCount}</span>
+                      </span>
+                    </div>
+                    <div className="today-stat-sep" aria-hidden />
+                    <div className="today-stat" title={`${profile.totalXp.toLocaleString(locale)} XP`}>
+                      <span className="today-stat-icon today-xp-chip">
+                        <Zap strokeWidth={2.4} />
+                      </span>
+                      <span className="today-stat-value">
+                        {profile.totalXp.toLocaleString(locale)}
+                        <span className="today-stat-unit ml-[0.2em]">XP</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
                 <div>
-                  <div className="flex items-center justify-between text-xs text-zinc-400">
-                    <span className="font-semibold text-zinc-200">{m.common.level(profile.level.level)}</span>
-                    <span>
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="font-semibold text-zinc-200">{m.common.level(profile.level.level)}</span>
+                      <span className="inline-flex items-center gap-1 tabular-nums" title={m.common.shieldsLabel}>
+                        <Shield className="h-3.5 w-3.5 text-info" aria-hidden /> {profile.streakShields}
+                      </span>
+                    </span>
+                    <span className="tabular-nums">
                       {profile.level.currentLevelXp} / {profile.level.nextLevelXp} XP
                     </span>
                   </div>
@@ -233,16 +268,11 @@ export function TodayHub() {
                     />
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                  <Stat icon={<Flag className="h-4 w-4 text-accent" />} label={m.common.streakLabel} value={m.common.daysShort(state.streakIncludingToday)} />
-                  <Stat icon={<CoinIcon size={16} />} label={m.common.coinsLabel} value={profile.coins} />
-                  <Stat icon={<Shield className="h-4 w-4 text-info" />} label={m.common.shieldsLabel} value={profile.streakShields} />
-                  {state.momentum && (
-                    <span className="animate-pop rounded bg-coin/10 px-2 py-0.5 text-xs font-semibold text-coin">
-                      {state.momentumCount >= 4 ? m.rhythm.momentum150 : m.rhythm.momentum125}
-                    </span>
-                  )}
-                </div>
+                {state.momentum && (
+                  <span className="animate-pop self-start rounded bg-coin/10 px-2 py-0.5 text-xs font-semibold text-coin">
+                    {state.momentumCount >= 4 ? m.rhythm.momentum150 : m.rhythm.momentum125}
+                  </span>
+                )}
               </div>
             </section>
           {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
@@ -442,16 +472,6 @@ function RhythmRing({ ratio, color }: { ratio: number; color: string }) {
         {Math.round(pct * 100)}%
       </text>
     </svg>
-  );
-}
-
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
-  return (
-    <span className="flex items-center gap-1.5" title={label}>
-      {icon}
-      <span className="stat-value text-[1rem]">{value}</span>
-      <span className="text-xs text-zinc-500">{label}</span>
-    </span>
   );
 }
 

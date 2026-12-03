@@ -7,6 +7,7 @@ import { CalendarDays, House, ListTodo, Mountain, Settings, Timer, UserRound } f
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { warm } from "@/lib/cache";
 import { useTraitColors } from "@/lib/traitColors";
+import { LOCAL_DB, loadSync } from "@/local/flags";
 import { prefersReducedMotion } from "./motion";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -43,6 +44,8 @@ const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | 
   "/streaks": "streaks",
   "/traits": "traits",
 };
+/** Sub-pages of Settings (/settings/account…) share Settings' title. */
+const subOf = (pathname: string) => SUBPAGES[pathname] ?? (pathname.startsWith("/settings/") ? SUBPAGES["/settings"] : undefined);
 
 const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
@@ -208,7 +211,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
   const user = useAccountLocaleSync();
   useTraitColors(user?.traitColors);
   const m = useT();
-  const sub = SUBPAGES[pathname];
+  const sub = subOf(pathname);
   const tab = NAV[tabIndex(pathname)];
   const title = titleOverride ?? (sub ? m.nav[sub] : tab ? m.lite.nav[tab.key] : "Habit Fire");
   const [firstMount] = useState(() => !memory.mounted);
@@ -216,6 +219,15 @@ export function AppShell({ children, actions, title: titleOverride }: { children
     // Opening the app: fetch the other tabs' data in the background so switching to them is instant.
     if (!memory.mounted) warm(WARM_PATHS());
     memory.mounted = true;
+  }, []);
+  useEffect(() => {
+    // Cloud sync only starts on devices that signed in before (the Firebase SDK is not loaded otherwise).
+    if (!LOCAL_DB) return;
+    try {
+      if (localStorage.getItem("hf.sync.on") === "1") void loadSync().then((s) => s.startSync()).catch(() => {});
+    } catch {
+      /* storage blocked: no sync */
+    }
   }, []);
 
   return (
@@ -233,7 +245,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
             <div className="flex shrink-0 items-center gap-2">
               {actions}
               <ThemeToggle />
-              <SettingsLink active={pathname === "/settings"} label={m.settings.open} />
+              <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
               <ProfileAvatar name={user?.displayName} active={pathname === "/profile"} label={m.nav.openProfile} />
             </div>
           </header>

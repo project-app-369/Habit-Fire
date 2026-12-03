@@ -1,0 +1,259 @@
+/**
+ * Optional cloud copy of the local JSON document (GitHub Pages build only).
+ *
+ * Sign-in is Firebase Auth (Google or email + password); the data goes to one Firestore document,
+ * `users/{uid}`, as gzip + base64 of the same JSON that sits in localStorage. The browser stays the
+ * source of truth: it keeps working offline and pushes a few seconds after each change.
+ *
+ * The web config below is public by design (it only names the project); access is guarded by the
+ * Firestore rules, which let a person read and write only their own document.
+ * The Firebase SDK is loaded on demand, and only once someone has signed in on this device.
+ */
+import { STORAGE_KEY } from "./backend";
+
+const config = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "AIzaSyC6hUhhCqbrcaNzWV848GfVkHg5Lh11FBQ",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "habit-fire-1.firebaseapp.com",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "habit-fire-1",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ?? "habit-fire-1.firebasestorage.app",
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? "240149162240",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "1:240149162240:web:5637e0f3c8ee3707486be5",
+};
+
+const ON_KEY = "hf.sync.on"; // set once someone signed in here: the SDK loads at start-up only then
+const MARK_KEY = "hf.sync.mark"; // savedAt of the document both sides last agreed on
+const PUSH_DELAY = 4000;
+
+export type SyncPhase = "off" | "starting" | "signedOut" | "idle" | "syncing" | "conflict" | "error";
+
+export interface SyncState {
+  phase: SyncPhase;
+  email: string | null;
+  lastSync: string | null;
+  error: string | null;
+  /** Both sides changed since the last sync: timestamps of each, for the choice screen. */
+  conflict: { local: string; cloud: string } | null;
+}
+
+let state: SyncState = { phase: "off", email: null, lastSync: null, error: null, conflict: null };
+const listeners = new Set<() => void>();
+function set(patch: Partial<SyncState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+export const getSyncState = () => state;
+export function subscribeSync(l: () => void) {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+}
+
+type Sdk = {
+  auth: import("firebase/auth").Auth;
+  fs: import("firebase/firestore").Firestore;
+  A: typeof import("firebase/auth");
+  F: typeof import("firebase/firestore");
+};
+let sdk: Promise<Sdk> | null = null;
+function load(): Promise<Sdk> {
+  sdk ??= (async () => {
+    const [{ initializeApp, getApps }, A, F] = await Promise.all([import("firebase/app"), import("firebase/auth"), import("firebase/firestore")]);
+    const app = getApps()[0] ?? initializeApp(config);
+    return { auth: A.getAuth(app), fs: F.getFirestore(app), A, F };
+  })();
+  return sdk;
+}
+
+const safeGet = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const safeSet = (k: string, v: string | null) => {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {
+    /* private mode: sync still works for this visit */
+  }
+};
+
+/** The stored document's savedAt, or null when this browser has no data yet. */
+function localSavedAt(): string | null {
+  const raw = safeGet(STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as { savedAt?: string }).savedAt ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function pack(text: string): Promise<string> {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function unpack(b64: string): Promise<string> {
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
+interface Remote {
+  data: string;
+  savedAt: string;
+}
+
+async function readRemote(s: Sdk, uid: string): Promise<Remote | null> {
+  const snap = await s.F.getDoc(s.F.doc(s.fs, "users", uid));
+  if (!snap.exists()) return null;
+  const d = snap.data() as Partial<Remote>;
+  return typeof d.data === "string" && typeof d.savedAt === "string" ? { data: d.data, savedAt: d.savedAt } : null;
+}
+
+async function push(s: Sdk, uid: string) {
+  const raw = safeGet(STORAGE_KEY);
+  const at = localSavedAt();
+  if (!raw || !at) return;
+  const data = await pack(raw);
+  if (data.length > 900_000) throw new Error("TOO_BIG");
+  await s.F.setDoc(s.F.doc(s.fs, "users", uid), { data, savedAt: at, updatedAt: s.F.serverTimestamp() });
+  safeSet(MARK_KEY, at);
+  set({ phase: "idle", lastSync: new Date().toISOString(), error: null, conflict: null });
+}
+
+/** Replaces the local document with the cloud one and reloads, so the database restarts from it. */
+async function pull(remote: Remote) {
+  const text = await unpack(remote.data);
+  safeSet(STORAGE_KEY, text);
+  safeSet(MARK_KEY, remote.savedAt);
+  window.location.reload();
+}
+
+function fail(err: unknown) {
+  const code = (err as { code?: string; message?: string }).code ?? (err as Error).message ?? String(err);
+  set({ phase: "error", error: code });
+}
+
+/** Compares both sides and does the obvious thing; asks only when both have changed. */
+async function reconcile(s: Sdk, uid: string) {
+  set({ phase: "syncing", error: null });
+  try {
+    const remote = await readRemote(s, uid);
+    const local = localSavedAt();
+    const mark = safeGet(MARK_KEY);
+    if (!remote) return void (await push(s, uid));
+    if (!local) return void (await pull(remote));
+    if (remote.savedAt === local) {
+      safeSet(MARK_KEY, local);
+      return void set({ phase: "idle", lastSync: new Date().toISOString(), conflict: null });
+    }
+    const localChanged = mark !== local;
+    const remoteChanged = mark !== remote.savedAt;
+    if (localChanged && !remoteChanged) return void (await push(s, uid));
+    if (remoteChanged && !localChanged) return void (await pull(remote));
+    set({ phase: "conflict", conflict: { local, cloud: remote.savedAt } });
+  } catch (err) {
+    fail(err);
+  }
+}
+
+let started = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Called by the app shell on every page: does nothing unless this device has signed in before. */
+export function startSync() {
+  if (started || safeGet(ON_KEY) !== "1") return;
+  started = true;
+  void boot();
+}
+
+async function boot() {
+  set({ phase: "starting" });
+  try {
+    const s = await load();
+    await s.auth.authStateReady();
+    s.A.onAuthStateChanged(s.auth, (user) => {
+      if (!user) return set({ phase: "signedOut", email: null });
+      set({ email: user.email });
+      void reconcile(s, user.uid);
+    });
+    window.addEventListener("hf:saved", () => {
+      if (!s.auth.currentUser || state.phase === "conflict") return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const u = s.auth.currentUser;
+        if (!u || state.phase === "conflict") return;
+        set({ phase: "syncing" });
+        push(s, u.uid).catch(fail);
+      }, PUSH_DELAY);
+    });
+    window.addEventListener("online", () => {
+      const u = s.auth.currentUser;
+      if (u && state.phase === "error") void reconcile(s, u.uid);
+    });
+  } catch (err) {
+    fail(err);
+  }
+}
+
+async function entered() {
+  safeSet(ON_KEY, "1");
+  started = false;
+  startSync();
+}
+
+export async function signInGoogle() {
+  const s = await load();
+  await s.A.signInWithPopup(s.auth, new s.A.GoogleAuthProvider());
+  await entered();
+}
+
+export async function signInEmail(email: string, password: string, create: boolean) {
+  const s = await load();
+  if (create) await s.A.createUserWithEmailAndPassword(s.auth, email, password);
+  else await s.A.signInWithEmailAndPassword(s.auth, email, password);
+  await entered();
+}
+
+export async function resetPassword(email: string) {
+  const s = await load();
+  await s.A.sendPasswordResetEmail(s.auth, email);
+}
+
+export async function signOutSync() {
+  const s = await load();
+  clearTimeout(timer);
+  await s.A.signOut(s.auth);
+  safeSet(ON_KEY, null);
+  safeSet(MARK_KEY, null);
+  set({ phase: "off", email: null, lastSync: null, error: null, conflict: null });
+}
+
+export async function syncNow() {
+  const s = await load();
+  const u = s.auth.currentUser;
+  if (u) await reconcile(s, u.uid);
+}
+
+/** Settles a conflict: keep this device's data (push) or take the cloud's (pull + reload). */
+export async function resolveConflict(keep: "local" | "cloud") {
+  const s = await load();
+  const u = s.auth.currentUser;
+  if (!u) return;
+  set({ phase: "syncing", conflict: null });
+  try {
+    if (keep === "local") await push(s, u.uid);
+    else {
+      const remote = await readRemote(s, u.uid);
+      if (remote) await pull(remote);
+    }
+  } catch (err) {
+    fail(err);
+  }
+}

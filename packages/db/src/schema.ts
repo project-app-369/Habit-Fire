@@ -32,6 +32,8 @@ export const users = pgTable("users", {
   traitColors: jsonb("trait_colors").$type<Record<string, string>>().notNull().default({}),
   /** Profile picture: https link or a small data: image picked on Profile. Null = initials. */
   avatarUrl: text("avatar_url"),
+  /** Shows this account's focus time on the leaderboard (off until the user joins). */
+  onLeaderboard: boolean("on_leaderboard").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -202,6 +204,8 @@ export const focusSessions = pgTable(
     durationSec: integer("duration_sec").notNull(),
     /** True when the full block ran; only these count as pomodoros. */
     completed: boolean("completed").notNull(),
+    /** "pomodoro" (counts down a set length) or "countup" (open-ended, Reverse Pomodoro). */
+    mode: text("mode").notNull().default("pomodoro"),
     logicalDate: date("logical_date").notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }).defaultNow().notNull(),

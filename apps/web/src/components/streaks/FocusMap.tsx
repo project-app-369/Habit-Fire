@@ -255,7 +255,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                     <div
                       key={ci}
                       role="row"
-                      className={`flex flex-col rounded-[4px] transition-shadow duration-300 ${colWeek && colWeek === pinnedWeek ? "shadow-[0_0_0_2px_rgb(255_184_77/0.35)]" : ""}`}
+                      className={`flex flex-col rounded-[4px] transition-shadow duration-[var(--dur-base)] ${colWeek && colWeek === pinnedWeek ? "shadow-[0_0_0_2px_rgb(255_184_77/0.35)]" : ""}`}
                       style={{ gap: GAP }}
                     >
                       {col.map((day, ri) => {
@@ -277,7 +277,7 @@ export function FocusMap({ data, lens, onLensChange }: { data: ActivityData; len
                               onFocus={(e) => showHover(e, day, ri, band)}
                               onBlur={() => setHover(null)}
                               onClick={() => setPinned(isPinned ? null : day.date)}
-                              className={`relative block rounded-[3px] outline-none transition-all duration-300 ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-coin ${
+                              className={`relative block rounded-[3px] outline-none transition-all duration-[var(--dur-base)] ease-out hover:scale-125 focus-visible:ring-2 focus-visible:ring-coin ${
                                 on ? "opacity-100" : "scale-[0.7] opacity-20"
                               } ${lit && level >= 3 ? "animate-pulse-soft" : ""} ${isPinned ? "z-10 scale-125 ring-2 ring-coin" : ""} ${
                                 isToday && !isPinned ? "ring-1 ring-zinc-400/70" : ""

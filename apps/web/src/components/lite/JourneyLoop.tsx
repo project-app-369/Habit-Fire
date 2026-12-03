@@ -38,7 +38,7 @@ export function StageDots({ stage, missed = false }: { stage: LoopStage; missed?
     <span className="relative flex flex-1 items-center justify-between" aria-hidden>
       <span className="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-line" />
       <span
-        className="absolute left-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accent transition-[width] duration-700"
+        className="absolute left-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accent transition-[width] duration-[var(--dur-long)]"
         style={{ width: `calc((100% - 0.5rem) * ${current / (n - 1)})` }}
       />
       {LOOP_STAGES.map((s, i) => (

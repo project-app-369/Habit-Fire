@@ -4,6 +4,7 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import { FocusProvider } from "@/components/focus/FocusProvider";
 import { CelebrationProvider } from "@/components/celebrate/CelebrationProvider";
 import { Be_Vietnam_Pro, Lexend } from "next/font/google";
+import localFont from "next/font/local";
 import { messagesFor } from "@habit-fire/core";
 import { I18nProvider } from "@/lib/i18n";
 import { requestLocale } from "@/server/locale";
@@ -27,6 +28,31 @@ const body = Be_Vietnam_Pro({
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
   display: "swap",
+});
+
+// The two faces above have proportional digits only (no `tnum`), so numbers changed width as they
+// counted. These hold just 0-9 cut from the same faces with one fixed width per weight
+// (scripts/make-digit-fonts.py); they sit first in the font stacks in globals.css.
+const digitsDisplay = localFont({
+  src: [
+    { path: "./fonts/digits-display-500.woff2", weight: "500" },
+    { path: "./fonts/digits-display-600.woff2", weight: "600" },
+    { path: "./fonts/digits-display-700.woff2", weight: "700" },
+  ],
+  variable: "--font-digits-display",
+  display: "swap",
+  adjustFontFallback: false,
+});
+const digitsBody = localFont({
+  src: [
+    { path: "./fonts/digits-body-400.woff2", weight: "400" },
+    { path: "./fonts/digits-body-500.woff2", weight: "500" },
+    { path: "./fonts/digits-body-600.woff2", weight: "600" },
+    { path: "./fonts/digits-body-700.woff2", weight: "700" },
+  ],
+  variable: "--font-digits-body",
+  display: "swap",
+  adjustFontFallback: false,
 });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -113,7 +139,7 @@ export default async function RootLayout({
 }>) {
   const [locale, theme] = await Promise.all([pageLocale(), pageTheme()]);
   return (
-    <html lang={locale} data-theme={theme} style={{ colorScheme: theme }} className={`${display.variable} ${body.variable}`}>
+    <html lang={locale} data-theme={theme} style={{ colorScheme: theme }} className={`${display.variable} ${body.variable} ${digitsDisplay.variable} ${digitsBody.variable}`}>
       {LOCAL_DB && (
         <head>
           <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

@@ -239,7 +239,7 @@ export function HabitDot({
             strokeWidth={3}
             strokeLinecap="round"
             strokeDasharray={`${c * Math.min(1, progress)} ${c}`}
-            style={{ transition: "stroke-dasharray 0.4s var(--ease-out)" }}
+            style={{ transition: "stroke-dasharray var(--dur-emphasis) var(--ease-out)" }}
           />
         </svg>
       )}

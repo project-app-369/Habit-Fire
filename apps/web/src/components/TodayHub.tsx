@@ -148,33 +148,34 @@ export function TodayHub() {
 
   return (
     <AppShell title={<span className="capitalize">{fmt.weekdayDate(state.today)}</span>} actions={moodButton}>
-      <section className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
-        <div className="flex items-center gap-2" title={m.lite.keptGoing}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,#ff8a3d_14%,var(--paper))] text-[#ff8a3d]">
-            <Flame className="h-6 w-6" strokeWidth={2.4} />
-          </span>
-          <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">{state.streakIncludingToday}</span>
-        </div>
-        <div className="h-10 w-px bg-line" aria-hidden />
-        <div className="flex items-center gap-2" title={m.lite.doneToday(doneCount, state.queue.length)}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-accent">
-            <Check className="h-6 w-6" strokeWidth={2.6} />
-          </span>
-          <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">
-            {doneCount}
-            <span className="text-lg font-semibold text-zinc-500">/{state.queue.length}</span>
-          </span>
-        </div>
-        <div className="hidden h-10 w-px bg-line sm:block" aria-hidden />
-        {/* XP and level: own row on phones, the rest of the line on wider screens. */}
-        <div className="flex min-w-0 basis-full items-center gap-3 border-t border-line pt-3 sm:basis-auto sm:flex-1 sm:border-0 sm:pt-0">
-          <div className="relative flex shrink-0 items-center gap-2" title={m.lite.xpTotal}>
-            <span className="today-xp-chip flex h-12 w-12 items-center justify-center rounded-full">
-              <Zap className="h-6 w-6" strokeWidth={2.4} />
+      <section className="card today-stats p-4 sm:p-5">
+        {/* Streak, done and XP always share one line, from 340px phones to desktop; sizes follow the card width. */}
+        <div className="today-stats-row">
+          <div className="today-stats-nums">
+          <div className="today-stat" title={m.lite.keptGoing}>
+            <span className="today-stat-icon bg-[color-mix(in_srgb,#ff8a3d_14%,var(--paper))] text-[#ff8a3d]">
+              <Flame strokeWidth={2.4} />
             </span>
-            <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">
+            <span className="today-stat-value">{state.streakIncludingToday}</span>
+          </div>
+          <div className="today-stat-sep" aria-hidden />
+          <div className="today-stat" title={m.lite.doneToday(doneCount, state.queue.length)}>
+            <span className="today-stat-icon bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-accent">
+              <Check strokeWidth={2.6} />
+            </span>
+            <span className="today-stat-value">
+              {doneCount}
+              <span className="today-stat-unit">/{state.queue.length}</span>
+            </span>
+          </div>
+          <div className="today-stat-sep" aria-hidden />
+          <div className="today-stat relative" title={m.lite.xpTotal}>
+            <span className="today-stat-icon today-xp-chip">
+              <Zap strokeWidth={2.4} />
+            </span>
+            <span className="today-stat-value">
               {fmt.number(state.profile.totalXp)}
-              <span className="ml-1 text-lg font-semibold text-zinc-500">XP</span>
+              <span className="today-stat-unit ml-[0.2em]">XP</span>
             </span>
             {xpGain && (
               <span key={xpGain.key} className="today-xp-gain" aria-live="polite" onAnimationEnd={() => setXpGain(null)}>
@@ -182,7 +183,9 @@ export function TodayHub() {
               </span>
             )}
           </div>
-          <div className="min-w-0 flex-1 sm:max-w-md" title={m.lite.xpLevel(lvl.currentLevelXp, lvl.nextLevelXp)}>
+          </div>
+          {/* Level meter: the rest of the line on wide cards, its own thin line under the numbers on phones. */}
+          <div className="today-level" title={m.lite.xpLevel(lvl.currentLevelXp, lvl.nextLevelXp)}>
             <div className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
               <span className="font-semibold text-zinc-200">{m.common.level(lvl.level)}</span>
               <span className="truncate tabular-nums">

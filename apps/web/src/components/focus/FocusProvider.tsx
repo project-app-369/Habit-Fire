@@ -263,7 +263,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     });
   }, [now, timer, finishBlock]);
 
-  const start = useCallback((target: FocusTarget, minutes = 25) => {
+  const start = useCallback((target: FocusTarget, minutes = getFocusPrefs().focusMinutes) => {
     if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
     const sec = Math.round(minutes * 60);
     const at = Date.now();
@@ -272,7 +272,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setSheetOpen(true);
   }, []);
 
-  const prepare = useCallback((target: FocusTarget = null, minutes = 25) => {
+  const prepare = useCallback((target: FocusTarget = null, minutes = getFocusPrefs().focusMinutes) => {
     setTimer((t) => {
       if (t) return t; // a timer is already on: just show it
       const sec = Math.round(minutes * 60);

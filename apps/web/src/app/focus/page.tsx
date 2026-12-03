@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coffee, Maximize2, Pause, Play, SkipForward, Square } from "lucide-react";
+import { Maximize2, Pause, Play, SkipForward, Square } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { BREAK_OPTIONS, LONG_BREAK_OPTIONS, TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
+import { TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
+import { TimerLengths } from "@/components/focus/PomodoroLengths";
+import { getFocusPrefs } from "@/lib/focusPrefs";
 import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
-import { WheelPicker } from "@/components/ui/WheelPicker";
 import { useI18n } from "@/lib/i18n";
-
-const LENGTHS = [15, 25, 45, 60];
 
 /** Focus tab: one big timer. Pick what you are working on and a length, then go. Full screen keeps the screen awake. */
 export default function FocusPage() {
   const f = useFocus();
   const { m } = useI18n();
-  const [minutes, setMinutes] = useState(25);
+  const [minutes, setMinutes] = useState(() => getFocusPrefs().focusMinutes);
   const [target, setTarget] = useState<FocusTarget>(null);
 
   // The timer lives on this page, so the pop-up player stays closed here.
@@ -61,25 +60,6 @@ export default function FocusPage() {
           />
         )}
 
-        {ready && (
-          <div className="flex flex-wrap justify-center gap-1.5" role="radiogroup" aria-label={m.focus.length}>
-            {[...new Set([...LENGTHS, Math.round(plannedSec / 60)])].sort((a, b) => a - b).map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={Math.round(plannedSec / 60) === n}
-                className="chip-soft px-3 tabular-nums"
-                data-on={Math.round(plannedSec / 60) === n}
-                onClick={() => (t ? f.setMinutes(n) : setMinutes(n))}
-              >
-                {n}
-                <span className="text-xs font-medium opacity-70">{m.common.min}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="flex items-center gap-4">
           {t && (
             <button type="button" className="focus-ctl" onClick={f.stop} aria-label={m.lite.stop} title={m.lite.stop}>
@@ -102,12 +82,7 @@ export default function FocusPage() {
           )}
         </div>
 
-        {(ready || t?.phase === "short") && (
-          <BreakWheel label={m.focus.breakLength} value={f.breakMinutes} options={BREAK_OPTIONS} onChange={f.setBreakMinutes} />
-        )}
-        {(ready || t?.phase === "long") && (
-          <BreakWheel label={m.focus.longBreakLength} value={f.longBreakMinutes} options={LONG_BREAK_OPTIONS} onChange={f.setLongBreakMinutes} />
-        )}
+        <TimerLengths minutes={Math.round(plannedSec / 60)} onMinutes={(n) => (t ? f.setMinutes(n) : setMinutes(n))} phase={t?.phase ?? "focus"} ready={ready} />
 
         {f.summary && (
           <p className="text-sm text-zinc-500" title={m.lite.focusedToday}>
@@ -119,17 +94,5 @@ export default function FocusPage() {
       </section>
 
     </AppShell>
-  );
-}
-
-function BreakWheel({ label, value, options, onChange }: { label: string; value: number; options: typeof BREAK_OPTIONS; onChange: (v: number) => void }) {
-  const { m } = useI18n();
-  return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-1">
-      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-        <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {label}
-      </span>
-      <WheelPicker orientation="horizontal" ariaLabel={label} unit={m.common.min} className="w-full" value={value} options={options} onChange={onChange} />
-    </div>
   );
 }

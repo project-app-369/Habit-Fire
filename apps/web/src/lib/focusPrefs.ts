@@ -8,14 +8,39 @@ import { useSyncExternalStore } from "react";
  * - background: the timer is driven from a Web Worker (not slowed down in a hidden tab), rings and
  *   notifies on time while the app is in the background, and keeps the screen on while it runs.
  * - onTop: the floating timer window (Picture-in-Picture) opens by itself when a block starts.
+ * - mode: how lengths are picked. "preset" offers a few fixed focus · break · long break sets;
+ *   "fine" lets you choose each length to the minute.
+ * - focusMinutes: length of a free focus block (habits and tasks keep their own length).
  */
+export type PomodoroMode = "preset" | "fine";
+
 export interface FocusPrefs {
   background: boolean;
   onTop: boolean;
+  mode: PomodoroMode;
+  focusMinutes: number;
+}
+
+/** Fixed sets for Preset mode: focus, short break and long break (after every 4th), in minutes. */
+export const POMODORO_PRESETS = [
+  { key: "short", focus: 15, brk: 3, long: 10 },
+  { key: "classic", focus: 25, brk: 5, long: 20 },
+  { key: "long", focus: 50, brk: 10, long: 30 },
+  { key: "deep", focus: 90, brk: 15, long: 30 },
+] as const;
+export type PomodoroPreset = (typeof POMODORO_PRESETS)[number];
+
+/** Fine-tune range for a focus block, in minutes. */
+export const MIN_FOCUS_MINUTES = 1;
+export const MAX_FOCUS_MINUTES = 180;
+
+/** The preset whose three lengths match, if any. */
+export function matchPreset(focus: number, brk: number, long: number): PomodoroPreset | undefined {
+  return POMODORO_PRESETS.find((p) => p.focus === focus && p.brk === brk && p.long === long);
 }
 
 const KEY = "hf.focus.prefs";
-const DEFAULTS: FocusPrefs = { background: true, onTop: false };
+const DEFAULTS: FocusPrefs = { background: true, onTop: false, mode: "preset", focusMinutes: 25 };
 const listeners = new Set<() => void>();
 let cache: FocusPrefs | null = null;
 

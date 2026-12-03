@@ -1,21 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ChevronRight, Cloud, Database, Palette, Timer, UserRound } from "lucide-react";
+import { Archive, ChevronRight, Database, Languages, Palette, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useI18n } from "@/lib/i18n";
 import { LOCAL_DB } from "@/local/flags";
 
 const SECTIONS = [
-  { href: "/settings/account", key: "account", icon: UserRound },
+  { href: "/settings/account", key: "account", icon: Languages },
   { href: "/settings/focus", key: "focus", icon: Timer },
   { href: "/settings/colours", key: "colours", icon: Palette },
   { href: "/settings/archived", key: "archived", icon: Archive },
-  { href: "/settings/sync", key: "sync", icon: Cloud, localOnly: true },
   { href: "/settings/data", key: "data", icon: Database, localOnly: true },
 ] as const;
 
-/** Settings menu: one row per section, each opening its own page. The gear in the top bar opens this. */
+/**
+ * Settings menu: one row per section, each opening its own page. The gear in the top bar opens this.
+ * Sign-in and sync are not here: they live on Profile, the one place for the account.
+ */
 export default function SettingsPage() {
   const { m } = useI18n();
   return (

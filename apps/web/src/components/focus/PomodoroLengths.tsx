@@ -1,8 +1,8 @@
 "use client";
 
-import { Coffee, Timer } from "lucide-react";
+import { Coffee } from "lucide-react";
 import { Segmented } from "@/components/ui/Segmented";
-import { numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { InlineWheel, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { useT } from "@/lib/i18n";
 import {
   MAX_FOCUS_MINUTES,
@@ -83,9 +83,9 @@ export function PomodoroModeCard() {
 }
 
 /**
- * The length controls under a timer that has not started. Preset mode: one row of preset chips.
- * Fine-tune: a focus length dial to the minute, plus the break dials (only the one that applies
- * during a break). `minutes` is this block's length; `onMinutes` changes it.
+ * The length controls under a timer that has not started. Preset mode: the four preset chips in
+ * two rows (2 × 2). Fine-tune: three open number dials under the ring, focus length first, then the
+ * break and the long break, each captioned with a cup (only the one that applies during a break). `minutes` is this block's length; `onMinutes` changes it.
  */
 export function TimerLengths({
   minutes,
@@ -107,7 +107,7 @@ export function TimerLengths({
     if (!ready) return null;
     const current = matchPreset(minutes, f.breakMinutes, f.longBreakMinutes);
     return (
-      <div className="grid w-full max-w-md grid-cols-4 gap-1.5" role="radiogroup" aria-label={m.focus.modes.preset}>
+      <div className="preset-grid" role="radiogroup" aria-label={m.focus.modes.preset}>
         {POMODORO_PRESETS.map((p) => (
           <PresetChip
             key={p.key}
@@ -124,70 +124,45 @@ export function TimerLengths({
   }
 
   return (
-    <>
-      {ready && (
-        <LengthDial icon={<Timer className="h-3.5 w-3.5 text-accent" aria-hidden />} label={m.focus.length} value={minutes} options={focusOptions(minutes)} onChange={onMinutes} />
-      )}
+    <div className="flex w-full max-w-sm flex-col gap-2.5">
+      {ready && <LengthDial label={m.focus.length} value={minutes} options={focusOptions(minutes)} onChange={onMinutes} />}
       {(ready || phase === "short") && (
-        <LengthDial icon={<Coffee className="h-3.5 w-3.5 text-info" aria-hidden />} label={m.focus.breakLength} value={f.breakMinutes} options={BREAK_OPTIONS} onChange={f.setBreakMinutes} />
+        <LengthDial caption label={m.focus.breakLength} value={f.breakMinutes} options={BREAK_OPTIONS} onChange={f.setBreakMinutes} />
       )}
       {(ready || phase === "long") && (
-        <LengthDial
-          icon={<Coffee className="h-3.5 w-3.5 text-info" aria-hidden />}
-          label={m.focus.longBreakLength}
-          value={f.longBreakMinutes}
-          options={LONG_BREAK_OPTIONS}
-          onChange={f.setLongBreakMinutes}
-        />
+        <LengthDial caption label={m.focus.longBreakLength} value={f.longBreakMinutes} options={LONG_BREAK_OPTIONS} onChange={f.setLongBreakMinutes} />
       )}
-    </>
+    </div>
   );
 }
 
 /**
- * Fine-tune length on the Pomodoro screen: a slider over the allowed minutes, with the value shown in
- * steady-width digits. Arrow keys move it a minute at a time.
+ * Fine-tune length on the Pomodoro screen: an open number dial (flick, drag, tap a neighbour or use
+ * the arrow keys); the chosen minute sits highlighted in the middle and its neighbours fade out.
+ * Break dials carry a cup caption above; the focus dial sits right under the ring without one.
  */
 function LengthDial({
-  icon,
+  caption = false,
   label,
   value,
   options,
   onChange,
 }: {
-  icon: React.ReactNode;
+  caption?: boolean;
   label: string;
   value: number;
   options: ReturnType<typeof numberOptions>;
   onChange: (v: number) => void;
 }) {
   const m = useT();
-  const nums = options.map((o) => o.value);
-  const min = Math.min(...nums);
-  const max = Math.max(...nums);
-  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
-    <label className="flex w-full max-w-sm flex-col gap-1">
-      <span className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
-        <span className="inline-flex items-center gap-1">
-          {icon} {label}
+    <div className="flex w-full flex-col gap-1">
+      {caption && (
+        <span className="inline-flex items-center justify-center gap-1 text-[11px] text-zinc-500" aria-hidden>
+          <Coffee className="h-3.5 w-3.5 text-info" /> {label}
         </span>
-        <span className="font-display text-sm font-bold tabular-nums text-zinc-100">
-          {value} <span className="text-[11px] font-semibold text-zinc-500">{m.common.min}</span>
-        </span>
-      </span>
-      <input
-        type="range"
-        className="length-slider"
-        min={min}
-        max={max}
-        step={1}
-        value={value}
-        style={{ "--pct": `${pct}%` } as React.CSSProperties}
-        aria-label={label}
-        aria-valuetext={`${value} ${m.common.min}`}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-    </label>
+      )}
+      <InlineWheel flat value={value} options={options} onChange={onChange} ariaLabel={label} unit={m.common.min} itemSize={52} className="length-wheel" />
+    </div>
   );
 }

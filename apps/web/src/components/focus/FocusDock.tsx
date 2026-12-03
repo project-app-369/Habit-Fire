@@ -12,7 +12,7 @@ import { useFocus, type FocusPhase, type FocusTarget } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 import { TimerLengths } from "./PomodoroLengths";
-import { FocusToggles } from "./FocusToggles";
+import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -586,20 +586,22 @@ export function FocusDock() {
                     <Sun className="h-3.5 w-3.5" aria-hidden /> {m.focus.screenOn}
                   </span>
                 )}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => setFullscreen(!fullscreen)}
-                  aria-label={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
-                  title={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
-                >
-                  {fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
-                </button>
-                {!fullscreen && (
-                  <button type="button" className="icon-btn" onClick={() => setSheetOpen(false)} aria-label={m.focus.minimise} title={m.focus.keepRunning}>
-                    <ChevronDown className="h-5 w-5" />
+                <FocusToggles hasTimer>
+                  <button
+                    type="button"
+                    className="focus-icon"
+                    onClick={() => setFullscreen(!fullscreen)}
+                    aria-label={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
+                    title={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
+                  >
+                    {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
                   </button>
-                )}
+                  {!fullscreen && (
+                    <button type="button" className="focus-icon" onClick={() => setSheetOpen(false)} aria-label={m.focus.minimise} title={`${m.focus.minimise}: ${m.focus.keepRunning}`}>
+                      <ChevronDown aria-hidden />
+                    </button>
+                  )}
+                </FocusToggles>
               </div>
             </div>
 
@@ -645,7 +647,7 @@ export function FocusDock() {
               </button>
             </div>
 
-            <FocusToggles hasTimer />
+            <FocusNotifyNote />
 
             <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-4 text-xs text-zinc-500">
               <span className="inline-flex items-center gap-1">

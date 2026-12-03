@@ -55,7 +55,7 @@ export function TimerRing({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - Math.min(1, Math.max(0, progress)))}
-          style={{ transition: "stroke-dashoffset 0.3s linear" }}
+          style={{ transition: "stroke-dashoffset var(--dur-base) linear" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
@@ -729,7 +729,7 @@ function FluidRing({ fluid, progress, phase, children }: { fluid: boolean; progr
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - Math.min(1, Math.max(0, progress)))}
-          style={{ transition: "stroke-dashoffset 0.3s linear" }}
+          style={{ transition: "stroke-dashoffset var(--dur-base) linear" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>

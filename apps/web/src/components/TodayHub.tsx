@@ -431,7 +431,7 @@ function RhythmRing({ ratio, color }: { ratio: number; color: string }) {
         strokeLinecap="round"
         strokeDasharray={`${c * pct} ${c}`}
         transform="rotate(-90 28 28)"
-        style={{ transition: "stroke-dasharray 600ms ease" }}
+        style={{ transition: "stroke-dasharray var(--dur-emphasis) var(--ease-out)" }}
       />
       <text x={28} y={32} textAnchor="middle" fontSize={12} fontWeight={600} fill="currentColor">
         {Math.round(pct * 100)}%
@@ -491,8 +491,8 @@ function QueueRow({
         title={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
       >
         <span
-          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
-            item.done ? "animate-check border-accent bg-accent text-base" : "border-zinc-600 bg-base hover:border-accent"
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-[var(--dur-small)] ${
+            item.done ? "animate-check border-accent bg-accent text-[var(--on-accent)]" : "border-zinc-600 bg-base hover:border-accent"
           }`}
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
@@ -504,7 +504,7 @@ function QueueRow({
       >
         <ItemIcon icon={item.icon} className="text-xl" />
         <span className="min-w-0">
-          <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
+          <span className={`block truncate text-sm font-medium transition-colors duration-[var(--dur-base)] ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
             {item.title}
           </span>

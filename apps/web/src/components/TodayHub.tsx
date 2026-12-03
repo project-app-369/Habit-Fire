@@ -403,8 +403,8 @@ export function TodayHub() {
               </button>
             </form>
             {state.inboxCount > 0 && (
-              <Link href="/tasks" className="text-xs text-zinc-500 hover:text-zinc-300">
-                {m.today.inboxWaiting(state.inboxCount)}
+              <Link href="/tasks?list=all" className="text-xs text-zinc-500 hover:text-zinc-300">
+                {m.today.undatedWaiting(state.inboxCount)}
               </Link>
             )}
           </section>

@@ -13,7 +13,6 @@ import {
   Archive,
   Folder,
   Hash,
-  Inbox,
   ListChecks,
   ListFilter,
   Play,
@@ -73,7 +72,6 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
   tomorrow: Sunrise,
   week: CalendarRange,
   next7: CalendarDays,
-  inbox: Inbox,
   high: Flag,
   medium: Flag,
   low: Flag,
@@ -84,7 +82,7 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
 };
 
 /** Lists shown as chips on phones; the rest live in the Lists sheet. */
-const CHIP_LISTS: SmartListKey[] = ["today", "overdue", "tomorrow", "next7", "inbox", "high", "all", "completed"];
+const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue", "high", "all", "completed"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
@@ -115,8 +113,10 @@ export default function TasksPage() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(LIST_STORAGE) as ListKey | null;
-      if (saved) setList(saved);
+      // A link can open a list directly (/tasks?list=all); the old Inbox list now lives in All open.
+      const fromUrl = new URLSearchParams(window.location.search).get("list") as ListKey | null;
+      const saved = fromUrl ?? (localStorage.getItem(LIST_STORAGE) as ListKey | null);
+      if (saved) setList(saved === "inbox" ? "all" : saved);
     } catch {
       /* ignore */
     }
@@ -530,8 +530,8 @@ function ListNav({
 
   return (
     <nav className="flex flex-col gap-4 text-sm" aria-label={m.tasks.taskLists}>
-      <ul className="flex flex-col gap-0.5">{(["today", "overdue", "tomorrow", "week", "next7", "inbox"] as const).map(smart)}</ul>
-      <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
+      <ul className="flex flex-col gap-0.5">{(["today", "tomorrow", "next7", "overdue", "week"] as const).map(smart)}</ul>
+      <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["all", "planned", "high", "medium", "low"] as const).map(smart)}</ul>
       <div className="border-t border-line pt-3">
         <p className="mb-1 px-2.5 eyebrow">{m.tasks.projects}</p>
         <ul className="flex flex-col gap-0.5">
@@ -577,7 +577,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const shownPriority = priority || defaultPriority;
   const projectId = list.startsWith("project:") ? list.slice(8) : undefined;
   const listTag = list.startsWith("tag:") ? list.slice(4) : undefined;
-  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (m.smartLists[list as SmartListKey] ?? m.smartLists.inbox));
+  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (m.smartLists[list as SmartListKey] ?? m.smartLists.all));
 
   async function submit(e: FormEvent) {
     e.preventDefault();

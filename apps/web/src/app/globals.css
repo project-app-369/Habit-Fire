@@ -2986,8 +2986,8 @@ li:has(.progress-pill[aria-expanded="true"]) {
     padding-right: 0.5rem;
   }
 }
-/* Very narrow grid cards: no room for the status words, the tick and the value already say it. */
-.habit-controls[data-compact] {
+/* Narrow rows: the status words step aside when there is no room; the tick and the value already say it. */
+.habit-controls {
   container-type: inline-size;
 }
 @container (max-width: 150px) {
@@ -2995,6 +2995,14 @@ li:has(.progress-pill[aria-expanded="true"]) {
     display: none;
   }
   .habit-controls-line .habit-lead {
+    margin-right: auto;
+  }
+}
+@container (max-width: 300px) {
+  .habit-status[data-lead][data-measured] {
+    display: none;
+  }
+  .habit-controls-line .habit-lead:has(+ .habit-status[data-measured]) {
     margin-right: auto;
   }
 }

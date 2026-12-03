@@ -85,7 +85,7 @@ export function HabitControls({
     <div className="habit-controls" data-compact={compact || undefined} style={{ "--hc": color } as CSSProperties}>
       <div className="habit-controls-line">
         {lead}
-        <span className="habit-status" data-on={done} data-lead={lead ? true : undefined}>
+        <span className="habit-status" data-on={done} data-lead={lead ? true : undefined} data-measured={measured || undefined}>
           {status}
         </span>
         {!compact && stepper}

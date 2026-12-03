@@ -527,7 +527,7 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
           {h.currentHabitStreak}
         </span>
       </div>
-      <div className="pl-12">
+      <div className="pl-12 max-[400px]:pl-10">
         <Controls
           habit={h}
           item={item}

@@ -20,6 +20,7 @@ import { ReasonCard } from "./chapters/ReasonCard";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useT } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -55,6 +56,13 @@ export function TodayHub() {
       toast("error", (err as Error).message);
     }
   }, [toast, playCelebration]);
+
+  // Paint last visit's state straight away; load() below swaps in the fresh one.
+  usePeek<TodayState>("/api/state", (cached) => {
+    if (stateRef.current) return;
+    stateRef.current = cached;
+    setState(cached);
+  });
 
   useEffect(() => {
     void load();

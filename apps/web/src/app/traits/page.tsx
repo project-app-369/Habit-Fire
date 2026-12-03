@@ -15,6 +15,7 @@ import { MonthChips, MonthLegend, RadarLegend, TraitDeltas } from "@/components/
 import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
+import { usePeek } from "@/lib/usePeek";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
@@ -40,6 +41,7 @@ export default function TraitsPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<TraitOverview>("/api/traits", setData);
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)

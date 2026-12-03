@@ -58,6 +58,8 @@ import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
+import { peek } from "@/lib/cache";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 
 type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
@@ -141,13 +143,20 @@ export default function TasksPage() {
     setClosed(t.tasks);
   }, []);
 
+  // Last visit's lists paint first; loadOpen() replaces them a moment later.
+  usePeek<{ tasks: Task[] }>("/api/tasks?status=inbox,today,scheduled", (r) => {
+    setOpen((cur) => cur ?? r.tasks);
+    setToday(todayLocal());
+  });
+  usePeek<{ projects: Project[] }>("/api/projects", (r) => setProjects((cur) => (cur.length ? cur : r.projects)));
+
   useEffect(() => {
     loadOpen().catch((e) => toast("error", e.message));
   }, [loadOpen, toast]);
 
   useEffect(() => {
     if (!isClosedList) return;
-    setClosed(null);
+    setClosed(peek<{ tasks: Task[] }>(`/api/tasks?status=${list}`)?.tasks ?? null);
     loadClosed(list).catch((e) => toast("error", e.message));
   }, [isClosedList, list, loadClosed, toast]);
 

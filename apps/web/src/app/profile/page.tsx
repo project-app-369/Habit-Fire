@@ -14,6 +14,7 @@ import { usePeek } from "@/lib/usePeek";
 import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { DayHistory } from "@/components/DayHistory";
+import { AccountCard } from "@/components/settings/AccountCard";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -184,6 +185,8 @@ export default function ProfilePage() {
         </span>
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
+
+      <AccountCard user={data.user} onSaved={(user) => setData((d) => (d ? { ...d, user } : d))} />
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">

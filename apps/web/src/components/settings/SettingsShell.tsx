@@ -39,8 +39,7 @@ export function SettingsSection({ title, children }: { title: string; children: 
         </Link>
         <h2 className="font-display text-xl font-semibold">{title}</h2>
       </div>
-      {/* Settings read as a form: keep cards at a comfortable width on laptop and desktop screens. */}
-      <div className="flex w-full max-w-3xl flex-col gap-4 sm:gap-5">{children}</div>
+      <div className="flex w-full flex-col gap-4 sm:gap-5">{children}</div>
     </AppShell>
   );
 }

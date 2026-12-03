@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ChevronRight, Palette, Timer, UserRound } from "lucide-react";
+import { Archive, ChevronRight, Palette, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useI18n } from "@/lib/i18n";
 
 const SECTIONS = [
-  { href: "/settings/account", key: "account", icon: UserRound },
   { href: "/settings/focus", key: "focus", icon: Timer },
   { href: "/settings/colours", key: "colours", icon: Palette },
   { href: "/settings/archived", key: "archived", icon: Archive },
@@ -17,7 +16,7 @@ export default function SettingsPage() {
   const { m } = useI18n();
   return (
     <AppShell>
-      <ul className="card flex w-full max-w-3xl flex-col p-1.5">
+      <ul className="card grid w-full gap-x-2 p-1.5 lg:grid-cols-2">
         {SECTIONS.map(({ href, key, icon: Icon }) => (
           <li key={key}>
             <Link href={href} className="flex min-h-14 items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-white/[0.04]">

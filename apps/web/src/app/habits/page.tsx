@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { CalendarCheck, ChevronLeft, ChevronRight, Clock, Flame, LayoutGrid, List, Plus, Rows3 } from "lucide-react";
+import { CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Flame, LayoutGrid, List, Plus, Rows3 } from "lucide-react";
 import { addDays } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
 import { Sheet } from "@/components/Sheet";
@@ -12,12 +12,12 @@ import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
 import { EMPTY, HabitForm, frequencyLabel } from "@/components/habits/HabitForm";
 import { HabitControls } from "@/components/habits/HabitControls";
-import { habitHue } from "@/components/habits/HabitProgress";
+import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
 import { HABITS_PAGE_DAYS, useHabits } from "@/components/habits/useHabits";
 import { localDay } from "@/components/tasks/taskUi";
 import { DotMap } from "@/components/habits/DotMap";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type Period } from "@/lib/history";
-import { type DayChange } from "@/lib/habitActions";
+import { isMeasured, type DayChange } from "@/lib/habitActions";
 import { DayEditor } from "@/components/habits/DayEditor";
 import type { Habit } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -244,6 +244,34 @@ function rangeStats(h: Habit, done: Set<string>, range: { from: string; to: stri
   return { n, due, best, pct: due ? Math.round((n / due) * 100) : 0 };
 }
 
+/** Corner tick: "+" until today counts, a filled check after. Archived habits have none. */
+function CornerCheck({ habit, checked, busy, onCheck, color }: { habit: Habit; checked: boolean; busy: boolean; onCheck: () => void; color: string }) {
+  const m = useI18n().m;
+  if (habit.isArchived) return null;
+  const label = checked ? m.habits.uncheck(habit.title) : m.habits.check(habit.title);
+  return (
+    <button
+      type="button"
+      className="corner-check"
+      data-on={checked}
+      data-tick={habit.trackingType === "binary" || undefined}
+      disabled={busy}
+      style={{ "--hc": color } as CSSProperties}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onCheck();
+      }}
+      aria-pressed={checked}
+      aria-label={label}
+      title={label}
+    >
+      {/* Yes / No habits get a tick box; counters and pomodoros a "+" that adds one. */}
+      {checked || habit.trackingType === "binary" ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
+    </button>
+  );
+}
+
 function IconDisc({ habit, size }: { habit: Habit; size: number }) {
   return (
     <span
@@ -359,46 +387,25 @@ function HabitRow({ habit: h, color, done, checked, value, streak, busy, range, 
   const m = useI18n().m;
   const { n } = rangeStats(h, done, range, today);
   return (
-    <li className={`flex flex-col gap-1 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
-      <div className="flex items-center gap-2.5">
-        <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <IconDisc habit={h} size={34} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold" style={{ color: "var(--hc)" }}>{h.title}</span>
-            <span className="block truncate text-xs text-zinc-500">{frequencyLabel(m, h.frequencyRule)}</span>
-          </span>
-        </Link>
-        <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500" title={m.habits.streak(streak)}>
-          <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: streak > 0 ? "var(--hc-ink)" : undefined }} />
-          {streak}
+    <li className={`flex items-center gap-2.5 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
+      <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <IconDisc habit={h} size={34} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold" style={{ color: "var(--hc)" }}>{h.title}</span>
+          <span className="block truncate text-xs text-zinc-500">{frequencyLabel(m, h.frequencyRule)}</span>
         </span>
-        {h.isArchived && (
-          <span className="w-7 text-right font-display text-sm font-bold tabular-nums" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)}>
-            {n}
-          </span>
-        )}
-      </div>
-      {!h.isArchived && (
-        <div className="pl-[3.125rem] max-[400px]:pl-10">
-          <HabitControls
-            habit={h}
-            value={value}
-            done={checked}
-            busy={busy}
-            color={color}
-            align="end"
-            onTick={onCheck}
-            onDelta={onDelta}
-            onSet={onSet}
-            lead={
-              <span className="habit-lead" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
-                <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-                {n}
-              </span>
-            }
-          />
-        </div>
-      )}
+      </Link>
+      {isMeasured(h) && !h.isArchived && <ProgressPill habit={h} value={value} done={checked} busy={busy} color={color} onDelta={onDelta} onSet={onSet} align="end" />}
+      <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500" title={m.habits.streak(streak)}>
+        <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: streak > 0 ? "var(--hc-ink)" : undefined }} />
+        {streak}
+      </span>
+      <span className="w-7 text-right font-display text-sm font-bold tabular-nums max-sm:hidden" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)}>
+        {n}
+      </span>
+      <span className="flex w-9 justify-end">
+        <CornerCheck habit={h} checked={checked} busy={busy} onCheck={onCheck} color={color} />
+      </span>
     </li>
   );
 }

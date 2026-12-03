@@ -20,6 +20,7 @@ import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { keepOrder } from "@/lib/stableOrder";
 import { useI18n, useT } from "@/lib/i18n";
 import { itemHue, traitColor } from "@/lib/palette";
 
@@ -40,6 +41,8 @@ export function TodayHub() {
   const watchChange = useRef(false);
   // A complete day only gets the full clip when it unlocked a complete-day badge (the 1st, the 7th).
   const milestoneDay = useRef(false);
+  /** Order the habits and tasks were first shown in: a tick changes an item's look, never its place. */
+  const order = useRef(new Map<string, number>());
 
   const load = useCallback(async () => {
     try {
@@ -49,8 +52,9 @@ export function TodayHub() {
         celebrationsFromStateChange(mRef.current, stateRef.current, next, milestoneDay.current, (text) => toast("xp", text)).forEach(playCelebration);
         milestoneDay.current = false;
       }
-      stateRef.current = next;
-      setState(next);
+      const shown = { ...next, queue: keepOrder(order.current, next.queue) };
+      stateRef.current = shown;
+      setState(shown);
     } catch (err) {
       toast("error", (err as Error).message);
     }
@@ -59,8 +63,9 @@ export function TodayHub() {
   // Paint last visit's state straight away; load() below swaps in the fresh one.
   usePeek<TodayState>("/api/state", (cached) => {
     if (stateRef.current) return;
-    stateRef.current = cached;
-    setState(cached);
+    const shown = { ...cached, queue: keepOrder(order.current, cached.queue) };
+    stateRef.current = shown;
+    setState(shown);
   });
 
   useEffect(() => {

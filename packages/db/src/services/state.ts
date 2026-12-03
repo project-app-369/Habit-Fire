@@ -59,13 +59,14 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   const profile = await recordOpen(db, ready.profile, today);
 
   const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits, loop] = await Promise.all([
-    db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt)] }),
+    db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt), asc(habits.id)] }),
     db.query.tasks.findMany({
       where: and(
         eq(tasks.userId, userId),
         sql`(${tasks.status} = 'today' or (${tasks.status} = 'completed' and ${tasks.completedOn} = ${today}))`,
       ),
-      orderBy: [desc(tasks.isMit), asc(tasks.createdAt)],
+      // Ties on created_at (rows made together) fall back to id, so an update never reshuffles them.
+      orderBy: [desc(tasks.isMit), asc(tasks.createdAt), asc(tasks.id)],
     }),
     db.query.completionLogs.findMany({ where: and(eq(completionLogs.userId, userId), eq(completionLogs.logicalDate, today)) }),
     db

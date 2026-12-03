@@ -1005,6 +1005,23 @@ export const vi: Messages = {
     inProgress: " (đang diễn ra)",
   },
 
+  /** Hiệu ứng khi Pomodoro chạy (Cài đặt → Tập trung), vẽ quanh vòng đếm giờ. */
+  focusFx: {
+    title: "Hiệu ứng khi chạy",
+    hint: "Hiện quanh đồng hồ khi một phiên đang chạy. Lưu trên thiết bị này.",
+    reduced: "Thiết bị đang bật giảm chuyển động nên hiệu ứng đứng yên.",
+    previewLabel: (name: string) => `Dùng hiệu ứng ${name}`,
+    kinds: { none: "Không", ember: "Tàn lửa", wave: "Sóng nước", orbit: "Quỹ đạo", breath: "Hơi thở", sand: "Cát chảy" },
+    hints: {
+      none: "Chỉ có vòng đếm giờ, không có gì chuyển động.",
+      ember: "Tàn lửa bay lên từ vòng như đống lửa trại.",
+      wave: "Nước trong vòng rút dần theo thời gian còn lại.",
+      orbit: "Ba đốm sáng bay quanh vòng, vài giây một vòng.",
+      breath: "Quầng sáng nở ra 4 giây rồi lắng 4 giây: thở theo nhịp.",
+      sand: "Cát rơi và đầy dần như đồng hồ cát khi phiên trôi qua.",
+    },
+  },
+
   profile: {
     changePhoto: "Đổi ảnh đại diện",
     removePhoto: "Xoá ảnh",

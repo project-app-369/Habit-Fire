@@ -1017,6 +1017,23 @@ export const en = {
     inProgress: " (in progress)",
   },
 
+  /** Pomodoro running effects (Settings → Focus), drawn around the timer ring. */
+  focusFx: {
+    title: "Running effect",
+    hint: "Plays around the timer while a block runs. Saved on this device.",
+    reduced: "Your device asks for less motion, so the effect stays still.",
+    previewLabel: (name: string) => `Use the ${name} effect`,
+    kinds: { none: "None", ember: "Embers", wave: "Water", orbit: "Orbit", breath: "Breath", sand: "Sand" },
+    hints: {
+      none: "Just the ring, nothing moves.",
+      ember: "Sparks drift up from the ring like a campfire.",
+      wave: "Water inside the ring drains as the time runs down.",
+      orbit: "Three lights circle the ring, one lap every few seconds.",
+      breath: "The glow swells for 4 seconds and settles for 4: breathe along.",
+      sand: "Sand falls and piles up like an hourglass as the block goes by.",
+    },
+  },
+
   profile: {
     changePhoto: "Change picture",
     removePhoto: "Remove picture",

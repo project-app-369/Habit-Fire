@@ -96,7 +96,6 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
           {m.streaks.traitsLink}
         </Link>
       </div>
-      <p className="-mt-1 text-[11px] text-zinc-500">{m.streaks.traitStreaksNote(active[0]!.target)}</p>
       <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {active.map((s) => {
           const def = getTrait(s.trait)!;

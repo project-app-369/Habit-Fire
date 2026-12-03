@@ -51,7 +51,6 @@ export default function ShopPage() {
         )
       }
     >
-      <p className="text-sm text-zinc-400">{m.shop.intro}</p>
       {!shop ? (
         <div className="skeleton h-48" />
       ) : (

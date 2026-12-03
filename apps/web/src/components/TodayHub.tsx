@@ -170,32 +170,37 @@ export function TodayHub() {
         </section>
       )}
 
-      {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
-      <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
+      {/* Laptops and up: journey and tasks side by side so the row uses the full width. */}
+      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+          {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
+          <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
+        </div>
 
-      <section className="card flex flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
-        {tasks.map((item) => (
-          <TaskRow key={item.id} item={item} busy={busyId === item.id} onToggle={toggle} />
-        ))}
-        <form onSubmit={quickAdd} className="flex items-center gap-3 px-2 py-1.5">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center text-zinc-500">
-            <Plus className="h-5 w-5" />
-          </span>
-          <input
-            className="min-h-10 w-full bg-transparent text-[1rem] text-zinc-100 outline-none placeholder:text-zinc-500 sm:text-sm"
-            placeholder={m.lite.addTask}
-            aria-label={m.lite.addTask}
-            value={quickTitle}
-            onChange={(e) => setQuickTitle(e.target.value)}
-            maxLength={200}
-          />
-        </form>
-        {state.inboxCount > 0 && (
-          <Link href="/tasks" className="px-3 pb-1 text-xs text-zinc-500 hover:text-zinc-300">
-            {m.today.inboxWaiting(state.inboxCount)}
-          </Link>
-        )}
-      </section>
+        <section className="card flex min-w-0 flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
+          {tasks.map((item) => (
+            <TaskRow key={item.id} item={item} busy={busyId === item.id} onToggle={toggle} />
+          ))}
+          <form onSubmit={quickAdd} className="flex items-center gap-3 px-2 py-1.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-zinc-500">
+              <Plus className="h-5 w-5" />
+            </span>
+            <input
+              className="min-h-10 w-full bg-transparent text-[1rem] text-zinc-100 outline-none placeholder:text-zinc-500 sm:text-sm"
+              placeholder={m.lite.addTask}
+              aria-label={m.lite.addTask}
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              maxLength={200}
+            />
+          </form>
+          {state.inboxCount > 0 && (
+            <Link href="/tasks" className="px-3 pb-1 text-xs text-zinc-500 hover:text-zinc-300">
+              {m.today.inboxWaiting(state.inboxCount)}
+            </Link>
+          )}
+        </section>
+      </div>
 
       <MoodCheckIn open={moodOpen} current={mood} quote={quote} onPick={pickMood} onClose={() => setMoodOpen(false)} />
     </AppShell>

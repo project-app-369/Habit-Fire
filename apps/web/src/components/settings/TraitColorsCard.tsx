@@ -56,7 +56,6 @@ export function TraitColorsCard({ colors, onSaved }: { colors: Record<string, st
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="eyebrow">{m.settings.traitColors}</h2>
-          <p className="mt-1 text-[11px] text-zinc-500">{m.settings.traitColorsHint}</p>
         </div>
         {customised && (
           <button type="button" className="btn btn-ghost shrink-0 px-2.5 py-1.5 text-xs" onClick={() => void save({}, m.settings.colorsReset)}>

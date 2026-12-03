@@ -2300,13 +2300,14 @@ li:has(.progress-pill[aria-expanded="true"]) {
 
 /* ================= Laptop and desktop widths ================= */
 /* The frame holds the content plus its gutters, so the content column never gets narrower as
-   the gutter grows on big screens (it used to shrink from 944px at 1440 to 896px at 1920). */
+   the gutter grows on big screens. */
 :root {
   --frame-max: 64rem;
 }
-@media (min-width: 1536px) {
+/* Laptops and desktops: the column fills the screen (minus gutters) up to 90rem of content. */
+@media (min-width: 1024px) {
   :root {
-    --frame-max: calc(68rem + 2 * var(--shell-x));
+    --frame-max: calc(90rem + 2 * var(--shell-x));
   }
 }
 /* New-habit button: next to the content column's bottom-right corner instead of the far screen edge. */

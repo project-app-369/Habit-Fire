@@ -84,7 +84,6 @@ export function SyncCard() {
   return (
     <section className="card flex flex-col gap-3 p-4">
       <h2 className="eyebrow">{t.title}</h2>
-      <p className="text-[11px] text-zinc-500">{t.hint}</p>
 
       {!signedIn && (st.phase === "off" || st.phase === "signedOut" || st.phase === "error") && (
         <>

@@ -166,7 +166,6 @@ function Loop({ data, onChanged }: { data: JourneyData; onChanged: () => void })
       <LoopRing stage={stage} missed={data.comebackNow} size={260} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
       <div className="-mt-2 text-center">
         {shown !== stage && <p className="text-sm font-semibold text-zinc-100">{stageName(m, shown)}</p>}
-        <p className="mt-0.5 text-sm text-zinc-500">{j.stageHint[shown]}</p>
         {shown === stage && next && <p className={`mt-2 text-xs font-medium ${data.comebackNow ? "text-accent" : "text-zinc-300"}`}>{next}</p>}
       </div>
       {stage === "inspiration" && (

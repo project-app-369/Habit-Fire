@@ -57,7 +57,6 @@ export function LocalDataCard() {
   return (
     <section className="card flex flex-col gap-3 p-4">
       <h2 className="eyebrow">{m.profile.localData}</h2>
-      <p className="text-[11px] text-zinc-500">{m.profile.localDataHint}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" onClick={download}>
           <Download className="h-4 w-4" /> {m.profile.localDownload}

@@ -46,7 +46,6 @@ export function ArchivedHabitsCard() {
           {m.settings.archived}
           {archived.length > 0 && <span className="ml-1.5 tabular-nums text-zinc-500">{archived.length}</span>}
         </h2>
-        <p className="mt-1 text-[11px] text-zinc-500">{m.settings.archivedHint}</p>
       </div>
       {habits === null ? (
         <div className="skeleton h-14" />

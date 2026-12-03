@@ -469,8 +469,6 @@ function ExploreBar(props: {
               onChange={(i) => props.setRunIndex(i < 0 ? null : i)}
             />
           )}
-          {lens === "weeks" && <span>{m.focusMap.weeksNote}</span>}
-          {lens === "months" && <span>{m.focusMap.monthsNote}</span>}
         </div>
       )}
 

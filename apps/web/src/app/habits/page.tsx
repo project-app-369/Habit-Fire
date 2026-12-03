@@ -353,7 +353,7 @@ export default function HabitsPage() {
           <span className="text-sm font-medium">{m.lite.noHabits}</span>
         </button>
       ) : (
-        <div className={layout === "list" ? "card flex flex-col p-1.5" : layout === "grid" ? "grid grid-cols-2 gap-2.5 sm:gap-3" : "grid gap-3 lg:grid-cols-2"}>
+        <div className={layout === "list" ? "card flex flex-col p-1.5" : layout === "grid" ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 xl:grid-cols-4" : "grid gap-3 lg:grid-cols-2"}>
           {visible.map((h) => {
             const hi = info.get(h.id) ?? { createdOn: today!, done: new Set<string>(), values: new Map<string, number>() };
             const props = {
@@ -933,7 +933,6 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
               })
             }
           />
-          <p className="px-1 text-xs text-zinc-500">{m.habits.modeHint[form.trackingType]}</p>
         </div>
 
         {form.trackingType === "counter" && (

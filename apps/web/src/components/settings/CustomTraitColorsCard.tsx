@@ -32,7 +32,6 @@ export function CustomTraitColorsCard() {
     <section className="card flex flex-col gap-3 p-4">
       <div>
         <h2 className="eyebrow">{m.settings.customTraits}</h2>
-        <p className="mt-1 text-[11px] text-zinc-500">{m.settings.customTraitsHint}</p>
       </div>
       {all.length === 0 ? (
         <p className="py-1 text-sm text-zinc-500">{m.settings.noCustomTraits}</p>

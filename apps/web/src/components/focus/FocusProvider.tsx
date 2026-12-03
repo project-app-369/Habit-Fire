@@ -7,6 +7,7 @@ import { api, type FocusLogResult, type FocusSummary, type Task } from "@/lib/ap
 import { usePeek } from "@/lib/usePeek";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
+import { getFocusPrefs, startWorkerClock, useFocusPrefs } from "@/lib/focusPrefs";
 import { useT } from "@/lib/i18n";
 import type { Messages } from "@habit-fire/core";
 
@@ -117,14 +118,20 @@ function chime() {
   }
 }
 
+/**
+ * System notification when the app is not in front: the tab is hidden or, with background mode on,
+ * another window has focus. Phones only show notifications through the service worker.
+ */
 function notify(title: string, body: string) {
   navigator.vibrate?.([120, 60, 120]);
-  if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
-    try {
-      new Notification(title, { body, icon: "/icon.svg", tag: "habitfire-focus" });
-    } catch {
-      /* some mobile browsers only allow notifications from a service worker */
-    }
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const away = document.visibilityState !== "visible" || (getFocusPrefs().background && !document.hasFocus());
+  if (!away) return;
+  const opts = { body, icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`, tag: "habitfire-focus" };
+  try {
+    new Notification(title, opts);
+  } catch {
+    void navigator.serviceWorker?.getRegistration().then((reg) => reg?.showNotification(title, opts)).catch(() => {});
   }
 }
 
@@ -174,11 +181,19 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   useEffect(refreshSummary, [refreshSummary]);
 
   const running = !!timer?.endsAt;
+  const prefs = useFocusPrefs();
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [running]);
+  // Background mode: a worker clock keeps ticking (and ends the block on time) in a hidden tab,
+  // where the page's own timers are slowed to about once a minute.
+  const endsAt = timer?.endsAt ?? null;
+  useEffect(() => {
+    if (!endsAt || !prefs.background) return;
+    return startWorkerClock(endsAt, () => setNow(Date.now()));
+  }, [endsAt, prefs.background]);
 
   const logFocus = useCallback(
     async (t: TimerState, durationSec: number, completed: boolean) => {

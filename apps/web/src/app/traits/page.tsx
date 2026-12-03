@@ -324,7 +324,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                     have={`${t.nextGate.consistentWeeks.have}`}
                   />
                 </div>
-                {t.gated && <p className="mt-2 text-[11px] text-zinc-500">{m.traitsPage.gatedNote}</p>}
               </div>
             ) : (
               <p className="text-xs text-coin">{m.traitsPage.maxed}</p>

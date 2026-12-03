@@ -9,15 +9,16 @@ import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
-import { useDailyQuote } from "@/lib/quote";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
+import { AccountCard } from "@/components/settings/AccountCard";
+import { SyncCard } from "@/components/settings/SyncCard";
+import { LOCAL_DB } from "@/local/flags";
 
 /** Profile, focus edition: who you are, a handful of lifetime numbers and the trait radar. No levels, coins or badges. */
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
   const toast = useToast();
   const { m } = useI18n();
-  const quote = useDailyQuote();
 
   usePeek<ProfileData>("/api/profile", setData);
   useEffect(() => {
@@ -45,11 +46,8 @@ export default function ProfilePage() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-semibold text-zinc-50">{data.user.displayName}</p>
-          <p className="truncate text-sm text-zinc-500">{data.user.email}</p>
         </div>
       </section>
-
-      <p className="motto px-1">{quote}</p>
 
       <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
         <Metric icon={<Flame className="h-5 w-5" />} color="#ff8a3d" label={m.common.streakLabel} value={streak} />
@@ -60,6 +58,16 @@ export default function ProfilePage() {
       </section>
 
       <TraitRadarCard />
+
+      {/* Account and cloud sync live here: the header avatar is the one place for "me". */}
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
+        <AccountCard user={data.user} onSaved={(user) => setData((d) => (d ? { ...d, user } : d))} />
+        {LOCAL_DB && (
+          <div id="sync" className="scroll-mt-24">
+            <SyncCard />
+          </div>
+        )}
+      </div>
     </AppShell>
   );
 }

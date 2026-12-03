@@ -575,7 +575,6 @@ export function FocusDock() {
               </span>
               {f.summary && <span>{m.focus.todayLine(f.summary.pomodoros, formatMinutes(Math.round(f.summary.seconds / 60)))}</span>}
             </div>
-            {!fullscreen && <p className="-mt-2 text-center text-[11px] text-zinc-600">{m.focus.note}</p>}
             {fullscreen && <div className="-mt-5 flex-1" aria-hidden />}
           </div>
         </div>

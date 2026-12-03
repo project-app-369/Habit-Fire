@@ -134,7 +134,6 @@ export function ChapterSetup({ plan, onCancel, onCreated }: { plan: JourneyData[
             />
           </label>
         ))}
-        <p className="text-[11px] opacity-60">{m.chapterPlan.setupHint}</p>
       </div>
 
       <WheelPicker
@@ -154,7 +153,6 @@ export function ChapterSetup({ plan, onCancel, onCreated }: { plan: JourneyData[
       <button className="btn btn-primary self-start" disabled={busy || !ready}>
         {m.journey.startChapterBtn}
       </button>
-      {template && <p className="text-[11px] opacity-60">{m.chapterPlan.planNote}</p>}
     </form>
   );
 }

@@ -269,7 +269,6 @@ function CustomTraitPanel({
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-zinc-500">{m.traitPicker.baseHint}</span>
       </div>
 
       <div className="flex items-center gap-2">

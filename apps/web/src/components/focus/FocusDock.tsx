@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase, type FocusTarget } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
+import { TimerLengths } from "./PomodoroLengths";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -619,51 +620,7 @@ export function FocusDock() {
               </FluidRing>
             </div>
 
-            {ready && (
-              <WheelPicker
-                orientation="horizontal"
-                ariaLabel={m.focus.length}
-                unit={m.common.min}
-                className="w-full max-w-xs"
-                value={Math.round(timer.plannedSec / 60)}
-                options={numberOptions(numberRange(5, 120, 5, [Math.round(timer.plannedSec / 60)]))}
-                onChange={(m) => f.setMinutes(m)}
-              />
-            )}
-
-            {(ready || timer.phase === "short") && (
-              <div className="flex w-full max-w-xs flex-col items-center gap-1">
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                  <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {m.focus.breakLength}
-                </span>
-                <WheelPicker
-                  orientation="horizontal"
-                  ariaLabel={m.focus.breakLength}
-                  unit={m.common.min}
-                  className="w-full"
-                  value={f.breakMinutes}
-                  options={BREAK_OPTIONS}
-                  onChange={(v) => f.setBreakMinutes(v)}
-                />
-              </div>
-            )}
-
-            {(ready || timer.phase === "long") && (
-              <div className="flex w-full max-w-xs flex-col items-center gap-1">
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                  <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {m.focus.longBreakLength}
-                </span>
-                <WheelPicker
-                  orientation="horizontal"
-                  ariaLabel={m.focus.longBreakLength}
-                  unit={m.common.min}
-                  className="w-full"
-                  value={f.longBreakMinutes}
-                  options={LONG_BREAK_OPTIONS}
-                  onChange={(v) => f.setLongBreakMinutes(v)}
-                />
-              </div>
-            )}
+            <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />
 
             <div className="flex shrink-0 items-center gap-4">
               <button type="button" className="btn btn-ghost h-12 w-12 rounded-full p-0" onClick={f.stop} aria-label={m.focus.stop}>

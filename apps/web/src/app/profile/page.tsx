@@ -3,9 +3,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { TRAITS, badgeText, tierName, traitShort } from "@habit-fire/core";
-import { ChevronRight, Flag, LogOut, Shield } from "lucide-react";
+import { ChevronRight, Flag, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProfileIdentity } from "@/components/ProfileIdentity";
+import { AccountSyncCard } from "@/components/AccountSyncCard";
 import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
 import { ProfileSilhouette } from "@/components/art/Decoration";
 import { CoinIcon } from "@/components/art/Coin";
@@ -30,11 +31,6 @@ export default function ProfilePage() {
       .catch((e) => toast("error", e.message));
   }, [toast]);
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.href = "/login";
-  }
-
   if (!data) {
     return (
       <AppShell>
@@ -58,6 +54,7 @@ export default function ProfilePage() {
   return (
     <AppShell>
       <ProfileIdentity user={data.user} onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, ...u } } : d))} />
+      <AccountSyncCard email={data.user.email} />
 
       <section className="card relative overflow-hidden p-4 sm:p-5">
         <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
@@ -187,15 +184,6 @@ export default function ProfilePage() {
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
 
-      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="truncate text-xs text-zinc-500">{data.user.email}</p>
-        </div>
-        <button type="button" className="btn btn-ghost" onClick={logout}>
-          <LogOut className="h-4 w-4" /> {m.profile.signOut}
-        </button>
-      </section>
     </AppShell>
   );
 }

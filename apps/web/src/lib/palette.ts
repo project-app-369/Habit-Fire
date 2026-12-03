@@ -1,4 +1,5 @@
 import { HABIT_COLORS, getTrait } from "@habit-fire/core";
+import { parseFlatIcon } from "@/components/ui/flatIcons";
 
 export { HABIT_COLORS };
 
@@ -65,4 +66,43 @@ export const EMPTY_DAY = "var(--day-empty)";
  */
 export function themedColor(hex: string): string {
   return `light-dark(color-mix(in srgb, ${hex} 55%, #000), ${hex})`;
+}
+
+/**
+ * The colour an item's title is written in, so the name matches its icon: the flat icon's colour,
+ * else its first trait's colour (the tint behind emoji and letter icons). Undefined when the item
+ * has neither, and the title keeps the normal text colour.
+ */
+export function itemHue(item: { icon?: string | null; traits?: readonly string[] | null }): string | undefined {
+  const flat = parseFlatIcon(item.icon ?? null);
+  if (flat) return themedColor(flat.color);
+  const first = item.traits?.[0];
+  return first && getTrait(first) ? traitColor(first) : undefined;
+}
+
+/** Built-in trait colours (dark, light), the same values as --t-<key> in globals.css. Shown as the "built-in" swatch in Settings. */
+export const TRAIT_BUILTIN: Record<string, readonly [dark: string, light: string]> = {
+  body: ["#4ade80", "#166534"],
+  mind: ["#60a5fa", "#1d4ed8"],
+  intellect: ["#a78bfa", "#6d28d9"],
+  creativity: ["#e879f9", "#a21caf"],
+  connection: ["#fb7185", "#be123c"],
+  discipline: ["#fb923c", "#9a3412"],
+  healthy: ["#2dd4bf", "#115e59"],
+  career: ["#facc15", "#854d0e"],
+};
+
+/** A trait's built-in colour for the current theme, ignoring the user's own pick. */
+export function builtInTraitColor(key: string): string {
+  const pair = TRAIT_BUILTIN[key];
+  return pair ? `light-dark(${pair[1]}, ${pair[0]})` : "var(--t-neutral)";
+}
+
+/**
+ * A habit title's colour: its flat icon's colour, else the habit's own colour (the tint of its
+ * dot), in the theme-tuned shade used for text.
+ */
+export function habitTitleColor(h: { icon?: string | null }): string {
+  const flat = parseFlatIcon(h.icon ?? null);
+  return flat ? themedColor(flat.color) : "var(--hc-ink)";
 }

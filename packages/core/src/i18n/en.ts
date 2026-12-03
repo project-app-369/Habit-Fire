@@ -1138,6 +1138,21 @@ export const en = {
     installed: "Habit Fire installed",
   },
 
+  settings: {
+    open: "Open settings",
+    general: "General",
+    traitColors: "Trait colours",
+    traitColorsHint: "Each trait's icon, name, chart line and the habits that train it share this colour.",
+    builtIn: "Built-in colour",
+    colorFor: (name: string) => `${name} colour`,
+    colorSaved: (name: string) => `${name} colour saved`,
+    resetColors: "Use built-in colours",
+    colorsReset: "Built-in colours restored",
+    archived: "Archived habits",
+    archivedHint: "Archived habits leave Today and the Habits tab but keep their history.",
+    restored: (title: string) => `"${title}" is back on the Habits tab`,
+  },
+
   focus: {
     phase: { focus: "Focus", short: "Short break", long: "Long break" },
     habitComplete: (title: string, xp: number) => `${title} complete! +${xp} XP`,

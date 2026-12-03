@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { Archive, ArchiveRestore, CalendarCheck, CalendarRange, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
 import { WEEKDAYS, addDays, parseFrequencyRule, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
-import { AppShell, ShellAction } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
 import { HabitDot } from "@/components/TodayHub";
 import { MoodFace } from "@/components/lite/Mood";
 import { Sheet } from "@/components/Sheet";
@@ -17,7 +17,7 @@ import { IconField, ItemIcon } from "@/components/ui/IconPicker";
 import { ProgressPill } from "@/components/habits/HabitProgress";
 import { DayEditor } from "@/components/habits/DayEditor";
 import { setHabitDay, type DayChange } from "@/lib/habitActions";
-import { HABIT_COLORS, MOOD_COLORS, habitColor } from "@/lib/palette";
+import { HABIT_COLORS, MOOD_COLORS, habitColor, habitTitleColor } from "@/lib/palette";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
 import { api, newKey, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
@@ -64,7 +64,6 @@ export default function HabitsPage() {
   const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [layout, setLayout] = useState<Layout>("grid");
-  const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<Habit | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -211,7 +210,8 @@ export default function HabitsPage() {
   }
 
   const ready = habits && today && anchor && range && years.every((y) => history[y]);
-  const visible = (habits ?? []).filter((h) => h.isArchived === showArchived);
+  // Archived habits live in Settings; this tab shows only the ones in play.
+  const visible = (habits ?? []).filter((h) => !h.isArchived);
   const label = !anchor || !range || period === "custom" ? "" : period === "year" ? anchor.slice(0, 4) : period === "month" ? fmt.monthYear(anchor.slice(0, 7)) : `${fmt.dayMonth(range.from)} – ${fmt.dayMonth(range.to)}`;
   const atEnd = !today || !range || range.to >= today;
   /** Custom range on / off: a round icon button at the end of the stepper row. */
@@ -237,15 +237,7 @@ export default function HabitsPage() {
   const moodDates = range ? datesBetween(range.from, range.to).filter((d) => moods.has(d)) : [];
 
   return (
-    <AppShell
-      actions={
-        <>
-          <ShellAction label={m.lite.showArchived} className={showArchived ? "text-accent" : ""} onClick={() => setShowArchived((v) => !v)}>
-            <Archive />
-          </ShellAction>
-        </>
-      }
-    >
+    <AppShell>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex gap-1" role="tablist">
@@ -358,7 +350,7 @@ export default function HabitsPage() {
           <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-dashed border-zinc-700">
             <Plus className="h-6 w-6" />
           </span>
-          <span className="text-sm font-medium">{showArchived ? m.habits.noArchived : m.lite.noHabits}</span>
+          <span className="text-sm font-medium">{m.lite.noHabits}</span>
         </button>
       ) : (
         <div className={layout === "list" ? "card flex flex-col p-1.5" : layout === "grid" ? "grid grid-cols-2 gap-2.5 sm:gap-3" : "grid gap-3 lg:grid-cols-2"}>
@@ -381,7 +373,7 @@ export default function HabitsPage() {
             };
             return layout === "list" ? <HabitRow key={h.id} {...props} /> : <HabitCard key={h.id} {...props} compact={layout === "grid"} />;
           })}
-          {!showArchived && moodDates.length > 0 && layout !== "list" && (
+          {moodDates.length > 0 && layout !== "list" && (
             <MoodCard dates={moodDates} moods={moods} range={range!} period={mapPeriod} today={today!} />
           )}
         </div>
@@ -488,7 +480,7 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
             <HabitDot icon={h.icon} title={h.title} on={false} size={32} />
           </span>
           <span className="min-w-0">
-            <span className={`block text-[15px] font-semibold leading-tight text-zinc-50 ${compact ? "line-clamp-2 max-sm:text-sm" : "truncate"}`}>
+            <span className={`block text-[15px] font-semibold leading-tight ${compact ? "line-clamp-2 max-sm:text-sm" : "truncate"}`} style={{ color: habitTitleColor(h) }}>
               {compact && h.icon && (
                 <span className="mr-1 sm:hidden">
                   <ItemIcon icon={h.icon} />
@@ -548,7 +540,7 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
     <div className={`item-in flex items-center gap-3 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
       <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${m.common.edit}: ${h.title}`}>
         <HabitDot icon={h.icon} title={h.title} on={false} size={36} />
-        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-zinc-100 sm:text-sm">{h.title}</span>
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold sm:text-sm" style={{ color: habitTitleColor(h) }}>{h.title}</span>
       </button>
       <ValuePill habit={h} item={item} busy={busy} onChange={onChange} align="end" />
       <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500">

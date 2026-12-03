@@ -257,7 +257,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
         <TraitEmblem trait={t.key} tier={t.tier} size={48} locked={t.xp === 0} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium text-zinc-100">
+            <span className="font-medium" style={{ color: "var(--trait)" }}>
               {traitName(m, t.key)}
               {t.inChapter && (
                 <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">{m.traitsPage.chapterFocus}</span>

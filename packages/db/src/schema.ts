@@ -28,6 +28,8 @@ export const users = pgTable("users", {
   breakMinutes: integer("break_minutes").notNull().default(5),
   /** Long break after every 4th pomodoro, in minutes. */
   longBreakMinutes: integer("long_break_minutes").notNull().default(20),
+  /** The user's own colour per trait ({ body: "#f87171" }); traits left out keep the built-in colour. */
+  traitColors: jsonb("trait_colors").$type<Record<string, string>>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

@@ -231,6 +231,8 @@ export const updateSettingsSchema = z
     breakMinutes: z.number().int().min(MIN_BREAK_MINUTES).max(MAX_BREAK_MINUTES),
     /** Long break after every 4th pomodoro, in minutes (default 20). */
     longBreakMinutes: z.number().int().min(MIN_LONG_BREAK_MINUTES).max(MAX_LONG_BREAK_MINUTES),
+    /** Own colour per trait as #rrggbb; the whole map is replaced, a trait left out goes back to its built-in colour. */
+    traitColors: z.record(z.enum(TRAIT_KEYS), z.string().regex(/^#[0-9a-f]{6}$/i)),
   })
   .partial();
 

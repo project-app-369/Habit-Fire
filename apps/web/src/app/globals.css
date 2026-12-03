@@ -461,6 +461,10 @@ body::before {
   .shell-actions:has(> .shell-action:not(.shell-icon)) > .focus-entry {
     display: none;
   }
+  /* With the Settings gear in the bar too, the coin count also steps aside there (Today and every other tab still show it). */
+  .shell-actions:has(> .shell-action:not(.shell-icon)) > .shell-coins {
+    display: none;
+  }
 }
 
 /* Account picture in the top bar: the way into Profile. */
@@ -1819,4 +1823,40 @@ li:has(.progress-pill[aria-expanded="true"]) {
   .layout-tight .layout-btn {
     width: 2rem;
   }
+}
+
+/* ================= Settings: trait colour swatches ================= */
+.trait-swatch {
+  display: flex;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--sw);
+  color: var(--bg);
+  box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.08);
+  transition: transform 0.15s;
+  touch-action: manipulation;
+}
+.trait-swatch:active {
+  transform: scale(0.9);
+}
+.trait-swatch[data-on="true"] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--sw);
+}
+/* The built-in colour sits apart from the palette with a thin ring of its own. */
+.trait-swatch[data-builtin] {
+  background: color-mix(in srgb, var(--sw) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--sw);
+  color: var(--sw);
+}
+.trait-swatch[data-builtin][data-on="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--sw),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--sw);
 }

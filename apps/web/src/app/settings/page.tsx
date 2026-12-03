@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { messagesFor, type Locale } from "@habit-fire/core";
-import { ChevronLeft } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { TraitColorsCard } from "@/components/settings/TraitColorsCard";
+import { ArchivedHabitsCard } from "@/components/settings/ArchivedHabitsCard";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { BREAK_OPTIONS, LONG_BREAK_OPTIONS } from "@/components/focus/FocusDock";
@@ -18,7 +18,7 @@ type User = ProfileData["user"];
 
 const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
 
-/** Settings live on their own page, opened from the gear on Profile, so Profile stays a summary. */
+/** Settings live on their own page, opened from the gear in the top bar on every page. */
 export default function SettingsPage() {
   const [user, setUser] = useState<User | null>(null);
   const toast = useToast();
@@ -33,20 +33,21 @@ export default function SettingsPage() {
 
   return (
     <AppShell>
-      <Link href="/profile" className="-mt-1 flex w-fit items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200">
-        <ChevronLeft className="h-4 w-4" /> {m.nav.profile}
-      </Link>
       {user ? (
-        <SettingsForm
-          user={user}
-          onSaved={(u) => {
-            setUser(u);
-            setAccountUser(u);
-          }}
-        />
+        <>
+          <SettingsForm
+            user={user}
+            onSaved={(u) => {
+              setUser(u);
+              setAccountUser(u);
+            }}
+          />
+          <TraitColorsCard colors={user.traitColors ?? {}} onSaved={(u) => setUser(u)} />
+        </>
       ) : (
         <div className="skeleton h-64" />
       )}
+      <ArchivedHabitsCard />
     </AppShell>
   );
 }
@@ -85,7 +86,7 @@ function SettingsForm({ user, onSaved }: { user: User; onSaved: (u: User) => voi
 
   return (
     <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-3">
-      <h2 className="eyebrow sm:col-span-3">{m.profile.settings}</h2>
+      <h2 className="eyebrow sm:col-span-3">{m.settings.general}</h2>
       <div className="flex flex-col gap-1 sm:col-span-3">
         <LanguagePicker onChange={saveLocale} className="sm:max-w-sm" />
         <span className="text-[11px] text-zinc-500">{m.profile.languageHint}</span>

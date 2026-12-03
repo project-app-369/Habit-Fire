@@ -78,7 +78,7 @@ export default function HabitDetailPage() {
 
   return (
     <AppShell>
-      <BackLink />
+      <BackLink archived={h.isArchived} />
 
       {editing ? (
         <HabitForm
@@ -95,7 +95,7 @@ export default function HabitDetailPage() {
           <div className="flex items-center gap-3">
             <ItemIcon icon={h.icon} className={`text-3xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-lg font-semibold leading-snug">{h.title}</h2>
+              <h2 className="font-display text-lg font-semibold leading-snug" style={{ color: habitHue(h) }}>{h.title}</h2>
             </div>
             <StreakBadge n={streakOf(h)} />
             {!h.isArchived && (
@@ -190,11 +190,12 @@ export default function HabitDetailPage() {
   );
 }
 
-function BackLink() {
+/** Back to where the habit is listed: the Habits tab, or Settings for an archived one. */
+function BackLink({ archived = false }: { archived?: boolean }) {
   const { m } = useI18n();
   return (
-    <Link href="/habits" className="-mt-1 flex w-fit items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200">
-      <ChevronLeft className="h-4 w-4" /> {m.habits.back}
+    <Link href={archived ? "/settings#archived" : "/habits"} className="-mt-1 flex w-fit items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200">
+      <ChevronLeft className="h-4 w-4" /> {archived ? m.nav.settings : m.habits.back}
     </Link>
   );
 }

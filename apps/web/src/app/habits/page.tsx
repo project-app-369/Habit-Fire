@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Flame, LayoutGrid, List, Plus, Rows3 } from "lucide-react";
 import { addDays } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
-import { SubNav } from "@/components/SubNav";
 import { Sheet } from "@/components/Sheet";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ItemIcon } from "@/components/ui/IconPicker";
@@ -56,7 +55,6 @@ export default function HabitsPage() {
   const { habits, today, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, load } = useHabits(HISTORY_DAYS);
   const { m, fmt } = useI18n();
   const [creating, setCreating] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
   const [layout, setLayout] = useState<Layout>("cards");
   const [period, setPeriod] = useState<Period>("week");
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -78,7 +76,8 @@ export default function HabitsPage() {
   }, [today, anchor]);
 
   const range = anchor ? periodRange(period, anchor) : null;
-  const visible = (habits ?? []).filter((h) => h.isArchived === showArchived);
+  // Archived habits live in Settings; this tab shows only the ones in play.
+  const visible = (habits ?? []).filter((h) => !h.isArchived);
   const label = !anchor || !range ? "" : period === "year" ? anchor.slice(0, 4) : period === "month" ? fmt.monthYear(anchor.slice(0, 7)) : `${fmt.dayMonth(range.from)} – ${fmt.dayMonth(range.to)}`;
   const atEnd = !today || !range || range.to >= today;
   const earliest = today ? addDays(today, -(HISTORY_DAYS - 1)) : "";
@@ -124,16 +123,7 @@ export default function HabitsPage() {
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SubNav
-            label={m.habits.status}
-            items={[
-              { key: "active", label: m.habits.active, count: (habits ?? []).filter((h) => !h.isArchived).length },
-              { key: "archived", label: m.habits.archived, count: (habits ?? []).filter((h) => h.isArchived).length },
-            ]}
-            value={showArchived ? "archived" : "active"}
-            onChange={(k) => setShowArchived(k === "archived")}
-          />
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center gap-0.5">
             <button type="button" className="stepper-btn" disabled={atStart} onClick={() => anchor && setAnchor(shiftAnchor(period, anchor, -1))} aria-label={m.habits.prevPeriod}>
               <ChevronLeft className="h-5 w-5" />
@@ -152,8 +142,8 @@ export default function HabitsPage() {
           <div className="skeleton h-48" />
         </div>
       ) : visible.length === 0 ? (
-        <EmptyState glyph={showArchived ? "scroll" : "repeat"} title={showArchived ? m.habits.noArchived : m.habits.startFirst}>
-          {showArchived ? m.habits.noArchivedBody : m.habits.startFirstBody}
+        <EmptyState glyph="repeat" title={m.habits.startFirst}>
+          {m.habits.startFirstBody}
         </EmptyState>
       ) : (
         <ul className={layout === "list" ? "card flex flex-col p-1.5" : layout === "grid" ? "grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3" : "grid gap-3 lg:grid-cols-2"}>
@@ -307,7 +297,7 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
               <IconDisc habit={h} size={compact ? 32 : 38} />
             </span>
             <span className="min-w-0">
-              <span className={`block font-semibold leading-tight text-zinc-50 ${compact ? "line-clamp-2 text-sm" : "truncate text-[15px]"}`}>
+              <span className={`block font-semibold leading-tight ${compact ? "line-clamp-2 text-sm" : "truncate text-[15px]"}`} style={{ color: "var(--hc)" }}>
                 {compact && h.icon && (
                   <span className="mr-1 sm:hidden">
                     <ItemIcon icon={h.icon} />
@@ -389,7 +379,7 @@ function HabitRow({ habit: h, color, done, checked, value, streak, busy, range, 
       <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <IconDisc habit={h} size={34} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-zinc-100">{h.title}</span>
+          <span className="block truncate text-sm font-semibold" style={{ color: "var(--hc)" }}>{h.title}</span>
           <span className="block truncate text-xs text-zinc-500">{frequencyLabel(m, h.frequencyRule)}</span>
         </span>
       </Link>

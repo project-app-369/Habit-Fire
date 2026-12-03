@@ -1037,6 +1037,21 @@ export const vi: Messages = {
     languageSaved: "Đã đổi ngôn ngữ",
   },
 
+  settings: {
+    open: "Mở cài đặt",
+    general: "Chung",
+    traitColors: "Màu phẩm chất",
+    traitColorsHint: "Biểu tượng, tên, đường biểu đồ và các thói quen rèn phẩm chất đó dùng chung màu này.",
+    builtIn: "Màu mặc định",
+    colorFor: (name) => `Màu ${name}`,
+    colorSaved: (name) => `Đã lưu màu ${name}`,
+    resetColors: "Dùng màu mặc định",
+    colorsReset: "Đã trả về màu mặc định",
+    archived: "Thói quen đã lưu trữ",
+    archivedHint: "Thói quen đã lưu trữ rời khỏi Hôm nay và tab Thói quen nhưng vẫn giữ lịch sử.",
+    restored: (title) => `"${title}" đã trở lại tab Thói quen`,
+  },
+
   focus: {
     phase: { focus: "Tập trung", short: "Nghỉ ngắn", long: "Nghỉ dài" },
     habitComplete: (title, xp) => `Hoàn thành ${title}! +${xp} XP`,

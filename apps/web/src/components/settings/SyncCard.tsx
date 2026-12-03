@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Cloud, CloudOff, LogOut, RefreshCw } from "lucide-react";
 import { useToast } from "@/components/Toasts";
 import { useI18n } from "@/lib/i18n";
+import { loadSync } from "@/local/flags";
 
 type SyncMod = typeof import("@/local/sync");
 
@@ -14,7 +15,7 @@ function useSync() {
   useEffect(() => {
     let off = () => {};
     let live = true;
-    void import("@/local/sync").then((s) => {
+    void loadSync().then((s) => {
       if (!live) return;
       s.startSync();
       off = s.subscribeSync(() => bump((n) => n + 1));

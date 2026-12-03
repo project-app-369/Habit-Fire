@@ -7,7 +7,7 @@ import { CalendarDays, House, ListTodo, Mountain, Settings, Timer, UserRound } f
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { warm } from "@/lib/cache";
 import { useTraitColors } from "@/lib/traitColors";
-import { LOCAL_DB } from "@/local/flags";
+import { LOCAL_DB, loadSync } from "@/local/flags";
 import { prefersReducedMotion } from "./motion";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -224,7 +224,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
     // Cloud sync only starts on devices that signed in before (the Firebase SDK is not loaded otherwise).
     if (!LOCAL_DB) return;
     try {
-      if (localStorage.getItem("hf.sync.on") === "1") void import("@/local/sync").then((s) => s.startSync());
+      if (localStorage.getItem("hf.sync.on") === "1") void loadSync().then((s) => s.startSync()).catch(() => {});
     } catch {
       /* storage blocked: no sync */
     }

@@ -11,7 +11,7 @@ import { setAccountUser, useI18n } from "@/lib/i18n";
 
 const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
 
-/** Language, name, time zone and day start. Lives on the Profile page (the header avatar opens it). */
+/** Language, name, time zone and day start. Shown on Settings → Account. */
 export function AccountCard({ user, onSaved }: { user: SettingsUser; onSaved?: (u: SettingsUser) => void }) {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [timezone, setTimezone] = useState(user.timezone);
@@ -37,8 +37,7 @@ export function AccountCard({ user, onSaved }: { user: SettingsUser; onSaved?: (
   };
 
   return (
-    <form id="account" onSubmit={save} className="card grid scroll-mt-24 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-      <h2 className="eyebrow sm:col-span-2 lg:col-span-4">{m.settings.sections.account.title}</h2>
+    <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex flex-col gap-1 sm:col-span-2">
         <LanguagePicker onChange={saveLocale} />
       </div>

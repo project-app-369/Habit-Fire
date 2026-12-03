@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { CalendarCheck, CheckCircle2, Flame, Repeat, Trophy } from "lucide-react";
 import { AppShell, initials } from "@/components/AppShell";
 import { CountUp } from "@/components/motion";
@@ -10,9 +9,6 @@ import { api, type ProfileData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
-import { AccountCard } from "@/components/settings/AccountCard";
-import { SyncCard } from "@/components/settings/SyncCard";
-import { LOCAL_DB } from "@/local/flags";
 
 /** Profile, focus edition: who you are, a handful of lifetime numbers and the trait radar. No levels, coins or badges. */
 export default function ProfilePage() {
@@ -58,16 +54,6 @@ export default function ProfilePage() {
       </section>
 
       <TraitRadarCard />
-
-      {/* Account and cloud sync live here: the header avatar is the one place for "me". */}
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
-        <AccountCard user={data.user} onSaved={(user) => setData((d) => (d ? { ...d, user } : d))} />
-        {LOCAL_DB && (
-          <div id="sync" className="scroll-mt-24">
-            <SyncCard />
-          </div>
-        )}
-      </div>
     </AppShell>
   );
 }

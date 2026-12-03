@@ -17,6 +17,7 @@ import { IconField } from "@/components/ui/IconPicker";
 import { ColorPicker } from "@/components/ui/ColorPicker";
 import { parseFlatIcon } from "@/components/ui/flatIcons";
 import { HabitControls } from "@/components/habits/HabitControls";
+import { ProgressPill } from "@/components/habits/HabitProgress";
 import { DayEditor } from "@/components/habits/DayEditor";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
@@ -417,6 +418,44 @@ function countRange(habit: Habit, createdOn: string, done: Set<string>, range: {
   return { n, pct: due ? Math.round((n / due) * 100) : 0 };
 }
 
+/** Corner button: "+" until today's check-in, a filled check after. Only for habits due today. */
+function CheckButton({ item, busy, onCheck, color }: { item?: QueueItem; busy: boolean; onCheck: (i: QueueItem) => void; color: string }) {
+  const { m } = useI18n();
+  if (!item) return null;
+  return (
+    <button
+      type="button"
+      className="corner-check"
+      data-on={item.done}
+      data-tick={item.trackingType === "binary" || undefined}
+      disabled={busy}
+      style={{ "--hc": color } as CSSProperties}
+      onClick={() => onCheck(item)}
+      aria-pressed={item.done}
+      aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
+    >
+      {/* Yes / No habits get a tick box; counters and pomodoros a "+" that adds one. */}
+      {item.done || item.trackingType === "binary" ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
+    </button>
+  );
+}
+
+/** Counter / pomodoro habits due today: today's value as a pill (step it or type it). */
+function ValuePill({ habit: h, item, busy, onChange, align }: Pick<CardProps, "habit" | "item" | "busy" | "onChange"> & { align?: "start" | "end" }) {
+  if (!item || h.trackingType === "binary") return null;
+  return (
+    <ProgressPill
+      habit={h}
+      value={item.progressValue}
+      done={item.done}
+      busy={busy}
+      align={align}
+      onDelta={(delta) => onChange({ delta })}
+      onSet={(value) => onChange({ value })}
+    />
+  );
+}
+
 /** Bottom row of a habit due today: status, − value +, tick. Archived or not-due habits have none. */
 function Controls({
   habit: h,
@@ -516,33 +555,22 @@ function HabitRow({ habit: h, createdOn, done, item, busy, range, today, onCheck
   const color = habitColor(h);
   const { n } = countRange(h, createdOn, done, range, today);
   return (
-    <div className={`item-in flex flex-col gap-1 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${m.common.edit}: ${h.title}`}>
-          <HabitDot icon={h.icon} title={h.title} on={false} size={36} />
-          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold sm:text-sm" style={{ color: habitTitleColor(h) }}>{h.title}</span>
-        </button>
-        <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500">
-          <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : undefined }} />
-          {h.currentHabitStreak}
-        </span>
-      </div>
-      <div className="pl-12 max-[400px]:pl-10">
-        <Controls
-          habit={h}
-          item={item}
-          busy={busy}
-          onCheck={onCheck}
-          onChange={onChange}
-          align="end"
-          lead={
-            <span className="habit-lead" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
-              <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-              {n}
-            </span>
-          }
-        />
-      </div>
+    <div className={`item-in flex items-center gap-3 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
+      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${m.common.edit}: ${h.title}`}>
+        <HabitDot icon={h.icon} title={h.title} on={false} size={36} />
+        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold sm:text-sm" style={{ color: habitTitleColor(h) }}>{h.title}</span>
+      </button>
+      <ValuePill habit={h} item={item} busy={busy} onChange={onChange} align="end" />
+      <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-zinc-500">
+        <Flame className="h-3 w-3" strokeWidth={2.6} style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : undefined }} />
+        {h.currentHabitStreak}
+      </span>
+      <span className="w-9 text-right font-display text-sm font-bold tabular-nums" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)}>
+        {n}
+      </span>
+      <span className="flex w-9 justify-end">
+        <CheckButton item={item} busy={busy} onCheck={(i) => (i.done || i.trackingType === "binary" ? onCheck(i) : onChange({ delta: 1 }))} color={color} />
+      </span>
     </div>
   );
 }

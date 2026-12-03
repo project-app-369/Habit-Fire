@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DURATION } from "@habit-fire/motion/tokens";
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** Animates a number from its previous value to `value` (ease-out), e.g. streak counters. */
-export function CountUp({ value, duration = 900, className }: { value: number; duration?: number; className?: string }) {
+export function CountUp({ value, duration = DURATION.long, className }: { value: number; duration?: number; className?: string }) {
   const [shown, setShown] = useState(prefersReducedMotion() ? value : 0);
   const from = useRef(shown);
 
@@ -69,7 +70,7 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - drawn)}
-          style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.2, 0.8, 0.2, 1)" }}
+          style={{ transition: "stroke-dashoffset var(--dur-long) var(--ease-out)" }}
         />
       </svg>
       <span className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold text-zinc-300">{children}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { DURATION } from "@habit-fire/motion/tokens";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -7,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "@/components/motion";
 
 /** How long the closing animation runs (matches .sheet-closing in globals.css). */
-const EXIT_MS = 220;
+const EXIT_MS = DURATION.small + 20; // sheet-down (globals.css --dur-small) plus a frame
 /** Drag the handle this far down (px), or flick it fast enough, to close. */
 const DRAG_CLOSE_PX = 110;
 const DRAG_CLOSE_VELOCITY = 0.6;
@@ -96,7 +97,7 @@ export function Sheet({
     const el = panel.current;
     if (!d || d.id !== e.pointerId || !el) return;
     const velocity = d.dy / Math.max(1, performance.now() - d.t);
-    el.style.transition = "transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1)";
+    el.style.transition = "transform var(--dur-small) var(--ease-out)";
     if (d.dy > DRAG_CLOSE_PX || (d.dy > 24 && velocity > DRAG_CLOSE_VELOCITY)) {
       draggedOut.current = true;
       el.style.transform = "translate3d(0, 105%, 0)";

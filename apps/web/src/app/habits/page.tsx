@@ -648,7 +648,7 @@ function DotMap({
         data-kind={custom ? "custom" : k}
         data-picked={picked === d || undefined}
         data-today={d === today || undefined}
-        style={k === "done" ? { background: color } : custom ? { background: k } : undefined}
+        style={k === "done" || custom ? ({ "--dot-fill": k === "done" ? color : k, background: "var(--dot-fill)" } as CSSProperties) : undefined}
         onClick={() => onPick(picked === d ? null : d)}
         aria-label={fmt.weekdayDate(d)}
         aria-pressed={picked === d}

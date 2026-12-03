@@ -1,11 +1,11 @@
 "use client";
 
-import { SettingsSection } from "@/components/settings/SettingsShell";
-import { SyncCard } from "@/components/settings/SyncCard";
-import { useI18n } from "@/lib/i18n";
-import { LOCAL_DB } from "@/local/flags";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function SyncSettingsPage() {
-  const { m } = useI18n();
-  return <SettingsSection title={m.settings.sections.sync.title}>{LOCAL_DB && <SyncCard />}</SettingsSection>;
+/** Sync moved into Account; keep old links working. */
+export default function SyncSettingsRedirect() {
+  const router = useRouter();
+  useEffect(() => router.replace("/settings/account"), [router]);
+  return null;
 }

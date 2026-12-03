@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import {
   EFFORTS,
@@ -265,7 +265,9 @@ export function HabitForm({
         )}
         {form.trackingType === "pomodoro" && ` ${m.habits.rewardNote}`}
       </p>
-      <button className="btn btn-primary self-start">{m.habits.saveHabit}</button>
+      <button className="save-icon-btn self-start" aria-label={m.habits.saveHabit} title={m.habits.saveHabit}>
+        <Check className="h-5 w-5" strokeWidth={3} />
+      </button>
     </form>
   );
 }

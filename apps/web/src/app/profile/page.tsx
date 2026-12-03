@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TRAITS, badgeText, tierName, traitShort } from "@habit-fire/core";
 import { ChevronRight, Flag, LogOut, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ProfileIdentity } from "@/components/ProfileIdentity";
 import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
 import { ProfileSilhouette } from "@/components/art/Decoration";
 import { CoinIcon } from "@/components/art/Coin";
@@ -56,11 +57,12 @@ export default function ProfilePage() {
 
   return (
     <AppShell>
+      <ProfileIdentity user={data.user} onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, ...u } } : d))} />
+
       <section className="card relative overflow-hidden p-4 sm:p-5">
         <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
         <div className="relative flex min-w-0 flex-col gap-2">
-          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="font-display -mt-1 text-2xl font-semibold">{m.common.level(profile.level.level)}</p>
+          <p className="font-display text-2xl font-semibold">{m.common.level(profile.level.level)}</p>
           <p className="-mt-1 text-xs text-zinc-400">
             {strongest.length > 0 ? m.profile.strongestIn(m.common.list(strongest.map((t) => traitShort(m, t.key)))) : m.profile.growHint}
           </p>

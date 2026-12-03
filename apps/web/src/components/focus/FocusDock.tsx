@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, ChevronsUpDown, Coffee, Maximize2, Minimize2, Pause, PictureInPicture2, Play, SkipForward, Square, Sun, Timer } from "lucide-react";
 import { PomodoroIcon, PomodoroRow } from "@/components/ui/PomodoroIcon";
@@ -10,6 +10,7 @@ import { api, type Habit, type Task } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase, type FocusTarget } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -107,13 +108,25 @@ function useWakeLock(on: boolean) {
   return held;
 }
 
-/** Floating always-on-top timer window (Document Picture-in-Picture, Chrome / Edge desktop). */
-function usePipWindow() {
+/**
+ * Floating always-on-top timer window. Chrome / Edge on desktop get a real mini window (Document
+ * Picture-in-Picture) with the app's own controls; other browsers that can float a video (Safari,
+ * Chrome on Android) get the timer drawn on a canvas and played as a Picture-in-Picture video.
+ */
+function usePipWindow(paint: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
   const [win, setWin] = useState<Window | null>(null);
-  const supported = !!docPip();
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    const s = focusSupport();
+    setSupported(s.docPip || s.videoPip);
+  }, []);
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
+
   async function open() {
     const dp = docPip();
-    if (!dp) return;
+    if (!dp) return openVideo();
     if (dp.window) return setWin(dp.window);
     const w = await dp.requestWindow({ width: 300, height: 190 });
     // Same styles, theme and fonts as the app.
@@ -139,9 +152,43 @@ function usePipWindow() {
     w.addEventListener("pagehide", () => setWin(null));
     setWin(w);
   }
+
+  async function openVideo() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 270;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || typeof canvas.captureStream !== "function") return;
+    paintRef.current(ctx, canvas.width, canvas.height);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.srcObject = canvas.captureStream(4);
+    // Off screen but in the page: some browsers only float videos that are attached.
+    v.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    document.body.appendChild(v);
+    (v as HTMLVideoElement & { _canvas?: HTMLCanvasElement })._canvas = canvas;
+    try {
+      await v.play();
+      await v.requestPictureInPicture();
+      v.addEventListener("leavepictureinpicture", () => {
+        v.remove();
+        setVideo((cur) => (cur === v ? null : cur));
+      });
+      setVideo(v);
+    } catch {
+      v.remove();
+    }
+  }
+
   function close() {
     win?.close();
     setWin(null);
+    if (video) {
+      if (document.pictureInPictureElement === video) void document.exitPictureInPicture().catch(() => {});
+      video.remove();
+      setVideo(null);
+    }
   }
   // Follow theme changes in the main window.
   useEffect(() => {
@@ -153,7 +200,55 @@ function usePipWindow() {
     obs.observe(document.documentElement, { attributes: true });
     return () => obs.disconnect();
   }, [win]);
-  return { win, supported, open, close };
+  /** Redraws the video frame; called whenever the time on screen changes. */
+  const redraw = () => {
+    const canvas = (video as (HTMLVideoElement & { _canvas?: HTMLCanvasElement }) | null)?._canvas;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) paintRef.current(ctx, canvas.width, canvas.height);
+  };
+  return { win, open: !!win || !!video, supported, openWindow: open, close, redraw };
+}
+
+/** Draws the timer for the video Picture-in-Picture: ring, time, phase and what it is for. */
+function paintTimer(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  t: { remaining: number; progress: number; phase: FocusPhase; label: string; title: string; dark: boolean },
+) {
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue("--accent").trim() || "#ff8a3d";
+  const info = css.getPropertyValue("--color-info").trim() || "#1fb8b0";
+  const tone = t.phase === "focus" ? accent : info;
+  ctx.fillStyle = t.dark ? "#101114" : "#f6f7f9";
+  ctx.fillRect(0, 0, w, h);
+  const r = h * 0.36;
+  const cx = h * 0.5;
+  const cy = h * 0.5;
+  ctx.lineWidth = h * 0.05;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = t.dark ? "#26282e" : "#e7e9ee";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = tone;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, t.progress)));
+  ctx.stroke();
+  ctx.fillStyle = t.dark ? "#fafafa" : "#18181b";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${Math.round(h * 0.16)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.fillText(clock(t.remaining), cx, cy);
+  ctx.textAlign = "left";
+  ctx.fillStyle = tone;
+  ctx.font = `700 ${Math.round(h * 0.075)}px system-ui, sans-serif`;
+  ctx.fillText(t.label.toUpperCase(), h * 1.02, h * 0.4);
+  ctx.fillStyle = t.dark ? "#d4d4d8" : "#3f3f46";
+  ctx.font = `600 ${Math.round(h * 0.085)}px system-ui, sans-serif`;
+  let title = t.title;
+  while (title.length > 1 && ctx.measureText(title).width > w - h * 1.08) title = title.slice(0, -2) + "…";
+  ctx.fillText(title, h * 1.02, h * 0.58);
 }
 
 type Choice = { target: NonNullable<FocusTarget>; icon: string | null; minutes: number; meta: string };
@@ -326,8 +421,34 @@ export function FocusDock() {
   const PHASE_LABEL = m.focus.phase;
   const formatMinutes = m.common.duration;
   const { timer, remaining, running, sheetOpen, setSheetOpen, fullscreen, setFullscreen } = f;
-  const pip = usePipWindow();
-  const awake = useWakeLock(fullscreen && !!timer);
+  const prefs = useFocusPrefs();
+  const pip = usePipWindow((ctx, w, h) => {
+    if (!timer) return;
+    paintTimer(ctx, w, h, {
+      remaining,
+      progress: timer.plannedSec ? remaining / timer.plannedSec : 0,
+      phase: timer.phase,
+      label: PHASE_LABEL[timer.phase],
+      title: timer.target?.title ?? m.focus.freeFocus,
+      dark: (document.documentElement.dataset.theme ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark",
+    });
+  });
+  // Background mode on a phone: keep the screen on while a block runs, or the system freezes the page.
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  const awake = useWakeLock((fullscreen && !!timer) || (prefs.background && coarse && running));
+  // Video Picture-in-Picture shows a drawn frame: redraw it whenever the time changes.
+  useEffect(() => {
+    if (pip.open && !pip.win) pip.redraw();
+  });
+  // "Keep on top of other windows": the floating timer opens by itself when a block starts
+  // (the press on Start counts as the user's go-ahead, which browsers require for a new window).
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (running && !wasRunning.current && prefs.onTop && pip.supported && !pip.open) void pip.openWindow().catch(() => {});
+    wasRunning.current = running;
+  }, [running, prefs.onTop, pip]);
+  // The Focus tab draws the timer itself (full screen still comes from here).
 
   useEffect(() => {
     if (!timer) return;
@@ -362,8 +483,8 @@ export function FocusDock() {
 
   // Closing the timer closes the floating window too.
   useEffect(() => {
-    if (!timer && pip.win) pip.close();
-  }, [timer, pip.win]);
+    if (!timer && pip.open) pip.close();
+  }, [timer, pip]);
 
   if (!timer) return null;
   const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
@@ -377,12 +498,12 @@ export function FocusDock() {
     <button
       type="button"
       className="icon-btn"
-      onClick={() => (pip.win ? pip.close() : void pip.open())}
-      aria-label={pip.win ? m.focus.pipClose : m.focus.pip}
-      aria-pressed={!!pip.win}
-      title={pip.win ? m.focus.pipClose : m.focus.pip}
+      onClick={() => (pip.open ? pip.close() : void pip.openWindow().catch(() => {}))}
+      aria-label={pip.open ? m.focus.pipClose : m.focus.pip}
+      aria-pressed={pip.open}
+      title={pip.open ? m.focus.pipClose : m.focus.pip}
     >
-      <PictureInPicture2 className={`h-5 w-5 ${pip.win ? "text-accent" : ""}`} />
+      <PictureInPicture2 className={`h-5 w-5 ${pip.open ? "text-accent" : ""}`} />
     </button>
   );
 

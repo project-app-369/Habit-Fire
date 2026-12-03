@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { Check, ImagePlus, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { FLAT_ICONS, ICON_COLORS, encodeFlatIcon, parseFlatIcon } from "./flatIcons";
 import { themedColor } from "@/lib/palette";
@@ -30,14 +30,14 @@ export const ICON_GROUPS: {
 ];
 
 /** The user's chosen icon before a title (a coloured flat icon or an emoji), or nothing at all. */
-export function ItemIcon({ icon, className = "" }: { icon?: string | null; className?: string }) {
+export function ItemIcon({ icon, className = "", tone }: { icon?: string | null; className?: string; /** Draw a flat icon in this colour instead of its own (e.g. "currentColor"). */ tone?: string }) {
   if (!icon) return null;
   const flat = parseFlatIcon(icon);
   if (flat) {
     const { Icon, color } = flat;
     return (
       <span className={`item-icon ${className}`} aria-hidden>
-        <Icon style={{ color: themedColor(color), width: "1em", height: "1em" }} strokeWidth={2} />
+        <Icon style={{ color: tone ?? themedColor(color), width: "1em", height: "1em" }} strokeWidth={2} />
       </span>
     );
   }
@@ -51,17 +51,21 @@ export function ItemIcon({ icon, className = "" }: { icon?: string | null; class
 /**
  * A title row with an icon button in front. Tapping it opens a panel below the row with two
  * tabs: flat icons in a colour of your choice (the default) and emoji. "No icon" clears it.
+ * With `tone`, the colour is chosen elsewhere (one choice for the name and the icon): the panel
+ * has no colour row and draws the icons in that colour.
  */
 export function IconField({
   value,
   onChange,
   children,
   compact = false,
+  tone,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
   children: ReactNode;
   compact?: boolean;
+  tone?: string;
 }) {
   const m = useT();
   const [open, setOpen] = useState(false);
@@ -96,7 +100,7 @@ export function IconField({
           title={value ? m.icons.change : m.icons.chooseOptional}
           className={`icon-trigger ${compact ? "icon-trigger-sm" : ""} ${value ? "" : "icon-trigger-empty"} ${open ? "icon-trigger-open" : ""}`}
         >
-          {value ? <ItemIcon icon={value} className="text-xl leading-none" /> : <ImagePlus className="h-4 w-4" />}
+          {value ? <ItemIcon icon={value} tone={tone} className="text-xl leading-none" /> : <ImagePlus className="h-4 w-4" />}
         </button>
         <div className="min-w-0 flex-1">{children}</div>
       </div>
@@ -121,32 +125,40 @@ export function IconField({
           </div>
           {tab === "flat" ? (
             <>
-              <div className="flex flex-col gap-1">
-                <span className="meta">{m.icons.color}</span>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label={m.icons.color}>
-                  {ICON_COLORS.map((c, i) => (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-pressed={colorIndex === i}
-                      aria-label={`${m.icons.color} ${i + 1}`}
-                      onClick={() => {
-                        setColorIndex(i);
-                        if (flatValue) onChange(encodeFlatIcon(flatValue.key, i));
-                      }}
-                      className={`h-7 w-7 rounded-full border-2 transition-transform ${colorIndex === i ? "scale-110 border-zinc-100" : "border-transparent"}`}
-                      style={{ background: c }}
-                    />
-                  ))}
+              {!tone && (
+                <div className="swatch-row -mx-1" role="radiogroup" aria-label={m.icons.color}>
+                  {/* The 10 colours of every colour row (1-10; 0 and 11 stay readable for old icons). */}
+                  {ICON_COLORS.slice(1, 11).map((c, j) => {
+                    const i = j + 1;
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        role="radio"
+                        aria-checked={colorIndex === i}
+                        aria-label={`${m.icons.color} ${i}`}
+                        onClick={() => {
+                          setColorIndex(i);
+                          if (flatValue) onChange(encodeFlatIcon(flatValue.key, i));
+                        }}
+                        className="trait-swatch"
+                        data-on={colorIndex === i}
+                        style={{ "--sw": themedColor(c) } as React.CSSProperties}
+                      >
+                        {colorIndex === i && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
               <div className="icon-grid">
                 {Object.entries(FLAT_ICONS).map(([key, Icon]) => {
-                  const v = encodeFlatIcon(key, colorIndex);
+                  // With an outside colour the icon keeps none of its own (index 0).
+                  const v = encodeFlatIcon(key, tone ? 0 : colorIndex);
                   const on = flatValue?.key === key;
                   return (
                     <button key={key} type="button" aria-pressed={on} aria-label={key} onClick={() => pick(v)} className={`icon-cell ${on ? "icon-cell-on" : ""}`}>
-                      <Icon style={{ color: ICON_COLORS[colorIndex], width: "1.25rem", height: "1.25rem" }} strokeWidth={2} />
+                      <Icon style={{ color: tone ?? themedColor(ICON_COLORS[colorIndex]!), width: "1.25rem", height: "1.25rem" }} strokeWidth={2} />
                     </button>
                   );
                 })}

@@ -253,6 +253,7 @@ function CornerCheck({ habit, checked, busy, onCheck, color }: { habit: Habit; c
       type="button"
       className="corner-check"
       data-on={checked}
+      data-tick={habit.trackingType === "binary" || undefined}
       disabled={busy}
       style={{ "--hc": color } as CSSProperties}
       onClick={(e) => {
@@ -264,7 +265,8 @@ function CornerCheck({ habit, checked, busy, onCheck, color }: { habit: Habit; c
       aria-label={label}
       title={label}
     >
-      {checked ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
+      {/* Yes / No habits get a tick box; counters and pomodoros a "+" that adds one. */}
+      {checked || habit.trackingType === "binary" ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
     </button>
   );
 }
@@ -292,17 +294,11 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
     <li className="min-w-0">
       <section className={`card flex h-full min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
         <div className="flex items-start gap-2.5">
-          <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-            <span className={compact ? "max-sm:hidden" : ""}>
-              <IconDisc habit={h} size={compact ? 32 : 38} />
-            </span>
+          {/* Icon + name drawn the same in the Cards and Grid layouts. */}
+          <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-2.5">
+            <IconDisc habit={h} size={34} />
             <span className="min-w-0">
-              <span className={`block font-semibold leading-tight ${compact ? "line-clamp-2 text-sm" : "truncate text-[15px]"}`} style={{ color: "var(--hc)" }}>
-                {compact && h.icon && (
-                  <span className="mr-1 sm:hidden">
-                    <ItemIcon icon={h.icon} />
-                  </span>
-                )}
+              <span className="block line-clamp-2 text-[15px] font-semibold leading-tight max-sm:text-sm" style={{ color: "var(--hc)" }}>
                 {h.title}
               </span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold tabular-nums">

@@ -5,7 +5,7 @@ import { Maximize2, Pause, Play, SkipForward, Square } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
 import { TimerLengths } from "@/components/focus/PomodoroLengths";
-import { FocusToggles } from "@/components/focus/FocusToggles";
+import { FocusNotifyNote, FocusToggles } from "@/components/focus/FocusToggles";
 import { getFocusPrefs } from "@/lib/focusPrefs";
 import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
 import { useI18n } from "@/lib/i18n";
@@ -34,22 +34,28 @@ export default function FocusPage() {
   return (
     <AppShell>
       <section className="card relative flex flex-col items-center gap-5 px-4 py-6 sm:py-8">
-        <button
-          type="button"
-          className="icon-btn absolute right-2 top-2"
-          onClick={() => {
-            if (!t) f.prepare(target, minutes);
-            f.setFullscreen(true);
-          }}
-          aria-label={m.focus.fullscreen}
-          title={m.focus.fullscreen}
-        >
-          <Maximize2 className="h-5 w-5" />
-        </button>
-        <span className={`text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{phaseLabel}</span>
+        <div className="-mt-3 flex w-full items-center justify-between gap-2 sm:-mt-5">
+          <span className={`pl-1 text-xs font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{phaseLabel}</span>
+          <FocusToggles hasTimer={!!t}>
+          <button
+            type="button"
+            className="focus-icon"
+            onClick={() => {
+              if (!t) f.prepare(target, minutes);
+              f.setFullscreen(true);
+            }}
+            aria-label={m.focus.fullscreen}
+            title={m.focus.fullscreen}
+          >
+            <Maximize2 aria-hidden />
+          </button>
+          </FocusToggles>
+        </div>
         <TimerRing size={224} stroke={12} progress={t ? remaining / plannedSec : 1} phase={t?.phase ?? "focus"}>
           <span className={`font-display text-6xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
-          {t?.target && <span className="mt-2 max-w-[11rem] truncate text-sm font-medium text-zinc-400">{t.target.title}</span>}
+          <span className="mt-2 max-w-[11rem] truncate text-sm font-medium text-zinc-400">
+            {t?.target ? t.target.title : !t || ready ? m.focus.ready : f.running ? m.focus.running : m.focus.paused}
+          </span>
         </TimerRing>
 
         {ready && (
@@ -62,6 +68,8 @@ export default function FocusPage() {
             }}
           />
         )}
+
+        <TimerLengths minutes={Math.round(plannedSec / 60)} onMinutes={(n) => (t ? f.setMinutes(n) : setMinutes(n))} phase={t?.phase ?? "focus"} ready={ready} />
 
         <div className="flex items-center gap-4">
           {t && (
@@ -85,9 +93,7 @@ export default function FocusPage() {
           )}
         </div>
 
-        <TimerLengths minutes={Math.round(plannedSec / 60)} onMinutes={(n) => (t ? f.setMinutes(n) : setMinutes(n))} phase={t?.phase ?? "focus"} ready={ready} />
-
-        <FocusToggles hasTimer={!!t} />
+        <FocusNotifyNote />
 
         {f.summary && (
           <p className="text-sm text-zinc-500" title={m.lite.focusedToday}>

@@ -1264,7 +1264,7 @@ export const vi: Messages = {
     onTopShort: "Luôn hiện trên cùng",
     modeHints: {
       preset: "Chọn một trong bốn bộ tập trung · nghỉ · nghỉ dài ngay trên màn hình Pomodoro.",
-      fine: "Chỉnh tập trung, nghỉ và nghỉ dài tới từng phút bằng thanh kéo trên màn hình Pomodoro.",
+      fine: "Chỉnh tập trung, nghỉ và nghỉ dài tới từng phút bằng bánh xe số trên màn hình Pomodoro.",
     },
     notifyOff: "Trang này đang bị chặn thông báo: hãy cho phép trong trình duyệt để được báo khi hết phiên.",
     noPip: "Trình duyệt này không mở được cửa sổ nổi (dùng được trên Chrome và Edge máy tính; Safari và Chrome Android hiện đồng hồ dạng video nổi).",

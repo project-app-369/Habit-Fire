@@ -1,3 +1,4 @@
+import { rememberTargets } from "./progressValue.js";
 import { and, arrayOverlaps, asc, count, desc, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
 import {
   ACCELERATION_WINDOW_DAYS,
@@ -465,7 +466,7 @@ export async function acceptLevelUp(db: Db, userId: string, habitId: string, now
     if (!s) throw new ServiceError("bad_request", "No level-up available for this habit yet");
     const [row] = await tx
       .update(habits)
-      .set(s.kind === "target" ? { targetValue: s.to as number, leveledUpOn: today } : { effort: s.to as Effort, leveledUpOn: today })
+      .set(s.kind === "target" ? { ...rememberTargets({ targetValue: s.to as number }, habit.trackingType), leveledUpOn: today } : { effort: s.to as Effort, leveledUpOn: today })
       .where(eq(habits.id, habitId))
       .returning();
     return row!;

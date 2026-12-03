@@ -224,6 +224,15 @@ export const en = {
   },
   trackingShort: { binary: "Yes/No", counter: "Counter", pomodoro: "Pomodoro" },
   /** Monday-first weekday names. */
+  datePicker: {
+    choose: "Choose a date",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    previousYear: "Previous year",
+    nextYear: "Next year",
+    today: "Today",
+    clear: "No date",
+  },
   weekdays: {
     short: {
       mon: "Mon",
@@ -759,6 +768,7 @@ export const en = {
     estimate: "Estimate",
     pomodoroEstimate: "Pomodoro estimate",
     dueDate: "Due date",
+    dueOn: (day: string) => `Due ${day}`,
     noDate: "No date",
     today: "Today",
     tmrw: "Tmrw",
@@ -1135,6 +1145,13 @@ export const en = {
     backgroundHint: "The timer keeps exact time when you switch tabs or minimise the window, rings and sends a notification when a block ends. On a phone the screen stays on while it runs.",
     onTop: "Always on top of other windows",
     onTopHint: "Starting a block opens the floating timer, which stays above other apps and windows.",
+    optionsLabel: "Timer options",
+    backgroundShort: "Run in background",
+    onTopShort: "Always on top",
+    modeHints: {
+      preset: "Pick one of four focus · break · long break sets right on the Pomodoro screen.",
+      fine: "Set focus, break and long break to the minute with the dials on the Pomodoro screen.",
+    },
     notifyOff: "Notifications are blocked for this site: allow them in the browser to be told when a block ends.",
     noPip: "This browser cannot float a window above others (works in Chrome and Edge on a computer; Safari and Chrome on Android float a video timer).",
     limits: "Browsers decide how much runs in the background: a phone may pause the page once the screen locks or the app is closed. The time is always correct when you come back.",

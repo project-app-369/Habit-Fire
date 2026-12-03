@@ -2,8 +2,7 @@
 
 import { Coffee, Timer } from "lucide-react";
 import { Segmented } from "@/components/ui/Segmented";
-import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
-import { useToast } from "@/components/Toasts";
+import { numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { useT } from "@/lib/i18n";
 import {
   MAX_FOCUS_MINUTES,
@@ -31,7 +30,7 @@ function useApplyPreset() {
 }
 
 /** One preset as a chip: "25 · 5 · 20" with the preset's name above it. */
-function PresetChip({ p, on, onPick, big }: { p: PomodoroPreset; on: boolean; onPick: () => void; big?: boolean }) {
+function PresetChip({ p, on, onPick }: { p: PomodoroPreset; on: boolean; onPick: () => void }) {
   const m = useT();
   return (
     <button
@@ -40,7 +39,7 @@ function PresetChip({ p, on, onPick, big }: { p: PomodoroPreset; on: boolean; on
       aria-checked={on}
       data-on={on}
       onClick={onPick}
-      className={`preset-chip ${big ? "preset-chip-big" : ""}`}
+      className="preset-chip"
       title={m.focus.presetSaved(p.focus, p.brk, p.long)}
     >
       <span className="preset-chip-name">{m.focus.presets[p.key]}</span>
@@ -60,19 +59,15 @@ function PresetChip({ p, on, onPick, big }: { p: PomodoroPreset; on: boolean; on
 }
 
 /**
- * Settings → Focus: Preset (fixed focus · break · long break sets) or Fine-tune (each length to the
- * minute). The mode is per device; break lengths are saved to the account as before.
+ * Settings → Focus: only the choice between Preset (fixed focus · break · long break sets) and
+ * Fine-tune (each length to the minute). Either way the lengths are picked on the Pomodoro screen.
+ * The mode is per device; break lengths are saved to the account as before.
  */
 export function PomodoroModeCard() {
   const m = useT();
-  const f = useFocus();
-  const toast = useToast();
   const prefs = useFocusPrefs();
-  const apply = useApplyPreset();
-  const current = matchPreset(prefs.focusMinutes, f.breakMinutes, f.longBreakMinutes);
-
   return (
-    <section className="card flex flex-col gap-4 p-4">
+    <section className="card flex flex-col gap-3 p-4">
       <Segmented<PomodoroMode>
         label={m.focus.mode}
         value={prefs.mode}
@@ -82,56 +77,7 @@ export function PomodoroModeCard() {
           { value: "fine", label: m.focus.modes.fine },
         ]}
       />
-      <p className="-mt-2 text-xs leading-snug text-zinc-500">{m.focus.modeHint}</p>
-      {prefs.mode === "preset" ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={m.focus.modes.preset}>
-          {POMODORO_PRESETS.map((p) => (
-            <PresetChip
-              key={p.key}
-              p={p}
-              big
-              on={current?.key === p.key}
-              onPick={() => {
-                apply(p);
-                toast("info", m.focus.presetSaved(p.focus, p.brk, p.long));
-              }}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <WheelPicker
-            label={m.focus.focusMinutes}
-            unit={m.common.min}
-            value={prefs.focusMinutes}
-            options={focusOptions(prefs.focusMinutes)}
-            onChange={(v) => {
-              setFocusPrefs({ focusMinutes: v });
-              toast("info", m.focus.focusSaved(v));
-            }}
-          />
-          <WheelPicker
-            label={m.profile.breakMinutes}
-            unit={m.common.min}
-            value={f.breakMinutes}
-            options={BREAK_OPTIONS}
-            onChange={(v) => {
-              f.setBreakMinutes(v);
-              toast("info", m.focus.breakSaved(v));
-            }}
-          />
-          <WheelPicker
-            label={m.profile.longBreakMinutes}
-            unit={m.common.min}
-            value={f.longBreakMinutes}
-            options={LONG_BREAK_OPTIONS}
-            onChange={(v) => {
-              f.setLongBreakMinutes(v);
-              toast("info", m.focus.longBreakSaved(v));
-            }}
-          />
-        </div>
-      )}
+      <p className="text-xs leading-snug text-zinc-500">{prefs.mode === "preset" ? m.focus.modeHints.preset : m.focus.modeHints.fine}</p>
     </section>
   );
 }
@@ -198,6 +144,10 @@ export function TimerLengths({
   );
 }
 
+/**
+ * Fine-tune length on the Pomodoro screen: a slider over the allowed minutes, with the value shown in
+ * steady-width digits. Arrow keys move it a minute at a time.
+ */
 function LengthDial({
   icon,
   label,
@@ -212,12 +162,32 @@ function LengthDial({
   onChange: (v: number) => void;
 }) {
   const m = useT();
+  const nums = options.map((o) => o.value);
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-1">
-      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-        {icon} {label}
+    <label className="flex w-full max-w-sm flex-col gap-1">
+      <span className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+        <span className="inline-flex items-center gap-1">
+          {icon} {label}
+        </span>
+        <span className="font-display text-sm font-bold tabular-nums text-zinc-100">
+          {value} <span className="text-[11px] font-semibold text-zinc-500">{m.common.min}</span>
+        </span>
       </span>
-      <WheelPicker ariaLabel={label} unit={m.common.min} className="w-full" value={value} options={options} onChange={onChange} />
-    </div>
+      <input
+        type="range"
+        className="length-slider"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        style={{ "--pct": `${pct}%` } as React.CSSProperties}
+        aria-label={label}
+        aria-valuetext={`${value} ${m.common.min}`}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+    </label>
   );
 }

@@ -96,8 +96,13 @@ export const habits = pgTable(
     icon: text("icon"),
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
-    /** Counter: the value to reach. Pomodoro: how many pomodoros make the day. Binary: 1. */
+    /** The active target: counter value to reach, pomodoros that make the day, or 1 (binary). */
     targetValue: integer("target_value").notNull().default(1),
+    /**
+     * The counter target, kept while the habit is in another mode so switching back restores it.
+     * The pomodoro target is kept the same way in `estimatedPomodoros`.
+     */
+    counterTarget: integer("counter_target").notNull().default(1),
     /** Unit after a counter value ("glasses", "km"); null = plain count. */
     unit: text("unit"),
     effort: text("effort").notNull().default("medium"),
@@ -121,7 +126,11 @@ export const habits = pgTable(
   (t) => [index("habits_user_idx").on(t.userId)],
 );
 
-/** Running value of counter habits (or pomodoros done on pomodoro habits) for one logical day. */
+/**
+ * What a measured habit did on one logical day. The counter count (`value`) and the pomodoros done
+ * (`pomodoros`) are separate, so switching a habit between Counter and Pomodoro never mixes them:
+ * each mode reads and writes only its own column. See `dayValue` in services/progressValue.ts.
+ */
 export const habitDayProgress = pgTable(
   "habit_day_progress",
   {
@@ -129,7 +138,10 @@ export const habitDayProgress = pgTable(
       .notNull()
       .references(() => habits.id, { onDelete: "cascade" }),
     logicalDate: date("logical_date").notNull(),
+    /** Counter count for the day. */
     value: integer("value").notNull().default(0),
+    /** Pomodoros done for the day (full focus blocks, or set by hand). */
+    pomodoros: integer("pomodoros").notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.habitId, t.logicalDate] })],

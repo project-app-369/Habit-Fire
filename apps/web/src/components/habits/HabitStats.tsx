@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/DatePicker";
 import { useState, type CSSProperties } from "react";
 import { addDays, isHabitDueOn, weekStartOf } from "@habit-fire/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -79,7 +80,9 @@ export function HabitStats({
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
   const floor = start > earliest ? start : earliest;
-  const [custom, setCustom] = useState(() => ({ from: addDays(today, -90) < floor ? floor : addDays(today, -90), to: today }));
+  // A custom range may start before the habit did (those days count as not tracked), up to ten years back.
+  const oldest = `${Number(today.slice(0, 4)) - 10}-01-01`;
+  const [custom, setCustom] = useState(() => ({ from: addDays(today, -90), to: today }));
 
   let from: string;
   let to: string;
@@ -143,8 +146,8 @@ export function HabitStats({
       {period === "custom" ? (
         <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label={m.habits.custom}>
-          {PRESETS.filter((p) => !p.days || addDays(today, -(p.days - 1)) > floor).map((p) => {
-            // Presets reaching past the habit's first day are left out: "All" already covers them.
+          {PRESETS.map((p) => {
+            // "All" starts at the habit's first day.
             const f = p.days ? addDays(today, -(p.days - 1)) : floor;
             return (
               <button key={p.key} type="button" className="chip-soft px-3" data-on={custom.from === f && custom.to === today} onClick={() => setCustom({ from: f, to: today })}>
@@ -154,28 +157,14 @@ export function HabitStats({
           })}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="meta">{m.habits.from}</span>
-            <input
-              type="date"
-              className="input min-w-0"
-              value={custom.from}
-              min={floor}
-              max={custom.to}
-              onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value < floor ? floor : e.target.value })}
-            />
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
+            <DatePicker label={m.habits.from} value={custom.from} min={oldest} max={custom.to} today={today} onChange={(d) => setCustom({ ...custom, from: d })} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="meta">{m.habits.to}</span>
-            <input
-              type="date"
-              className="input min-w-0"
-              value={custom.to}
-              min={custom.from}
-              max={today}
-              onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value > today ? today : e.target.value })}
-            />
-          </label>
+            <DatePicker label={m.habits.to} value={custom.to} min={custom.from} max={today} today={today} align="right" onChange={(d) => setCustom({ ...custom, to: d })} />
+          </div>
         </div>
         </div>
       ) : (

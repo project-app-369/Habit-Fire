@@ -1,3 +1,4 @@
+import { dayValue } from "./progressValue.js";
 import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
 import {
   BADGES,
@@ -70,7 +71,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
     }),
     db.query.completionLogs.findMany({ where: and(eq(completionLogs.userId, userId), eq(completionLogs.logicalDate, today)) }),
     db
-      .select({ habitId: habitDayProgress.habitId, value: habitDayProgress.value })
+      .select({ habitId: habitDayProgress.habitId, value: dayValue })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), eq(habitDayProgress.logicalDate, today))),
@@ -104,7 +105,8 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         timeBucket: h.timeBucket,
         trackingType: h.trackingType,
         targetValue: h.targetValue,
-        unit: h.unit,
+        // The unit is kept while a habit is in another mode, but only a counter shows it.
+        unit: h.trackingType === "counter" ? h.unit : null,
         progressValue: progressByHabit.get(h.id) ?? 0,
         habitStreak: h.currentHabitStreak,
         pomodoroMinutes: h.pomodoroMinutes,

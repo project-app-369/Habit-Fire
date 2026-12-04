@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { TargetPicker, TimerRing, clock } from "@/components/focus/FocusDock";
 import { TimerLengths } from "@/components/focus/PomodoroLengths";
 import { FocusNotifyNote, FocusToggles } from "@/components/focus/FocusToggles";
+import { FocusEffectFrame } from "@/components/focus/effects/FocusEffect";
 import { getFocusPrefs } from "@/lib/focusPrefs";
 import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
 import { useI18n } from "@/lib/i18n";
@@ -55,12 +56,14 @@ export default function FocusPage() {
           </button>
           </FocusToggles>
         </div>
+        <FocusEffectFrame running={!!t && f.running} progress={t ? f.progress : f.countUp ? 0 : 1} phase={t?.phase ?? "focus"}>
         <TimerRing size={224} stroke={12} progress={t ? f.progress : f.countUp ? 0 : 1} phase={t?.phase ?? "focus"}>
           <span className={`font-display text-6xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
           <span className="mt-2 max-w-[11rem] truncate text-sm font-medium text-zinc-400">
             {t?.target ? t.target.title : !t || ready ? m.focus.ready : f.running ? m.focus.running : m.focus.paused}
           </span>
         </TimerRing>
+        </FocusEffectFrame>
 
         {ready && (
           <TargetPicker

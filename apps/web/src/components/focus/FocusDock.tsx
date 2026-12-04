@@ -13,6 +13,7 @@ import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPi
 import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 import { TimerLengths } from "./PomodoroLengths";
 import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
+import { RoundDots } from "./RoundDots";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -530,6 +531,7 @@ export function FocusDock() {
                 <span className={`block font-mono text-lg font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-100"}`}>{clock(remaining)}</span>
                 <span className="block truncate text-[11px] text-zinc-500">
                   {PHASE_LABEL[timer.phase]}
+                  {f.round && !f.round.complete ? ` · ${f.round.n}/${f.round.of}` : ""}
                   {timer.target ? ` · ${timer.target.title}` : ""}
                 </span>
               </span>
@@ -623,6 +625,7 @@ export function FocusDock() {
               </FluidRing>
             </div>
 
+            <RoundDots className="-mt-2" />
             <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />
 
             <div className="flex shrink-0 items-center gap-4">

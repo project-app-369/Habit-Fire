@@ -3,11 +3,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter } from "@habit-fire/core";
-import { api, type FocusLogResult, type FocusSummary, type Task } from "@/lib/api";
+import { api, type FocusLogResult, type FocusSummary, type Habit, type Task } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
 import { getFocusPrefs, startWorkerClock, useFocusPrefs } from "@/lib/focusPrefs";
+import { askNotifyPermission, showNotification } from "@/lib/notify";
 import { useT } from "@/lib/i18n";
 import type { Messages } from "@habit-fire/core";
 
@@ -29,6 +30,17 @@ export interface TimerState {
   startedAt: number;
   /** Pomodoros finished in this run (drives the long break). */
   cycle: number;
+  /**
+   * Pomodoros the target (a task's estimate, a pomodoro habit's daily target) asks for and how many
+   * are done, counting this run. null: the target has no set number (or the timer is free);
+   * undefined: not looked up yet. Drives "auto next" and the "round 2 of 4" line.
+   */
+  rounds?: Rounds | null;
+}
+
+export interface Rounds {
+  done: number;
+  goal: number;
 }
 
 interface FocusApi {
@@ -60,6 +72,8 @@ interface FocusApi {
   /** Long break after every 4th pomodoro, in minutes (default 20). */
   longBreakMinutes: number;
   setLongBreakMinutes: (minutes: number) => void;
+  /** The pomodoro this run is on, out of the target's set number; null when it has none. */
+  round: { n: number; of: number; complete: boolean } | null;
 }
 
 const FocusContext = createContext<FocusApi | null>(null);
@@ -118,24 +132,33 @@ function chime() {
   }
 }
 
+const remainingOf = (t: TimerState, now: number) => (t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec);
+
+/** Pomodoros still to go on the target, or 0 when it has no set number. */
+const roundsLeft = (t: TimerState) => (t.rounds ? Math.max(0, t.rounds.goal - t.rounds.done) : 0);
+
 /**
- * System notification when the app is not in front: the tab is hidden or, with background mode on,
- * another window has focus. Phones only show notifications through the service worker.
+ * The focus block after a break. With "auto next" on and pomodoros still to go on the target, it
+ * starts right away; otherwise it waits for play.
  */
-function notify(title: string, body: string) {
-  navigator.vibrate?.([120, 60, 120]);
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  const away = document.visibilityState !== "visible" || (getFocusPrefs().background && !document.hasFocus());
-  if (!away) return;
-  const opts = { body, icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/icon.svg`, tag: "habitfire-focus" };
-  try {
-    new Notification(title, opts);
-  } catch {
-    void navigator.serviceWorker?.getRegistration().then((reg) => reg?.showNotification(title, opts)).catch(() => {});
-  }
+function nextFocusBlock(t: TimerState, autoNext: boolean): TimerState {
+  const planned = t.focusSec;
+  const at = Date.now();
+  const go = autoNext && roundsLeft(t) > 0;
+  return { ...t, phase: "focus", plannedSec: planned, endsAt: go ? at + planned * 1000 : null, remainingSec: planned, startedAt: go ? at : 0 };
 }
 
-const remainingOf = (t: TimerState, now: number) => (t.endsAt ? Math.max(0, Math.ceil((t.endsAt - now) / 1000)) : t.remainingSec);
+/** Looks up how many pomodoros a task or habit asks for and how many are done today (null: no set number). */
+async function lookupRounds(target: NonNullable<FocusTarget>): Promise<Rounds | null> {
+  if (target.kind === "task") {
+    const r = await api<{ tasks: Task[] }>("/api/tasks?status=inbox,today,scheduled");
+    const t = r.tasks.find((x) => x.id === target.id);
+    return t && t.estimatedPomodoros > 0 ? { done: t.completedPomodoros, goal: t.estimatedPomodoros } : null;
+  }
+  const r = await api<{ habits: Habit[] }>("/api/habits");
+  const h = r.habits.find((x) => x.id === target.id);
+  return h && h.trackingType === "pomodoro" && h.targetValue > 0 ? { done: h.todayValue ?? 0, goal: h.targetValue } : null;
+}
 
 export function FocusProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -196,10 +219,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }, [endsAt, prefs.background]);
 
   const logFocus = useCallback(
-    async (t: TimerState, durationSec: number, completed: boolean) => {
+    async (t: TimerState, durationSec: number, completed: boolean): Promise<FocusLogResult | null> => {
       // Two tabs can both see the same block end; log it once.
       const key = `${t.startedAt}`;
-      if (readStorage<string>(LOGGED_KEY) === key) return;
+      if (readStorage<string>(LOGGED_KEY) === key) return null;
       writeStorage(LOGGED_KEY, key);
       try {
         const res = await api<FocusLogResult>("/api/focus", {
@@ -217,8 +240,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         }
         window.dispatchEvent(new CustomEvent(FOCUS_LOGGED_EVENT, { detail: res }));
         refreshSummary();
+        return res;
       } catch (err) {
         toast("error", mRef.current.focus.couldNotSave((err as Error).message));
+        return null;
       }
     },
     [refreshSummary, toast],
@@ -227,31 +252,73 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const finishBlock = useCallback(
     async (t: TimerState) => {
       chime();
+      const auto = getFocusPrefs();
+      const title = t.target?.title ?? "";
       if (t.phase === "focus") {
-        await logFocus(t, t.plannedSec, true);
+        const res = await logFocus(t, t.plannedSec, true);
         const cycle = t.cycle + 1;
+        // The server's count wins (another device may have added some); else count this one here.
+        const rounds = t.rounds ? (res?.rounds ?? { done: t.rounds.done + 1, goal: t.rounds.goal }) : (res?.rounds ?? t.rounds);
         const { long, minutes } = breakMinutesAfter(cycle, breakRef.current, longRef.current);
         const breakSec = minutes * 60;
         const mm = mRef.current;
-        notify(mm.focus.pomodoroDone, long ? mm.focus.longBreak : mm.focus.shortBreak);
-        toast("quest", mm.focus.pomodoroDoneToast(t.target?.title ?? ""));
+        const allDone = !!rounds && rounds.done >= rounds.goal;
+        // Every pomodoro of the target is done: the break is set up but waits, so the timer stops here.
+        const goBreak = auto.autoBreak && !allDone;
+        const breakName = long ? mm.focus.longBreak : mm.focus.shortBreak;
+        showNotification(
+          "timer",
+          allDone ? mm.focus.roundsDone : mm.focus.pomodoroDone,
+          [title, allDone ? mm.focus.roundsDoneBody(rounds!.goal) : rounds ? mm.focus.roundOf(rounds.done, rounds.goal) : "", goBreak ? breakName : allDone ? "" : mm.focus.breakReady]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        toast("quest", allDone ? `${mm.focus.roundsDone}: ${title}` : mm.focus.pomodoroDoneToast(title));
         const at = Date.now();
-        setTimer({ ...t, phase: long ? "long" : "short", plannedSec: breakSec, endsAt: at + breakSec * 1000, remainingSec: breakSec, startedAt: at, cycle });
-      } else {
-        notify(mRef.current.focus.breakOver, mRef.current.focus.breakOverBody);
-        toast("info", mRef.current.focus.breakOverToast);
+        // Auto break off (or nothing left to do): the break is set up and waits for play.
         setTimer({
           ...t,
-          phase: "focus",
-          plannedSec: t.focusSec,
-          endsAt: null,
-          remainingSec: t.focusSec,
-          startedAt: 0,
+          phase: long ? "long" : "short",
+          plannedSec: breakSec,
+          endsAt: goBreak ? at + breakSec * 1000 : null,
+          remainingSec: breakSec,
+          startedAt: goBreak ? at : 0,
+          cycle,
+          rounds,
         });
+      } else {
+        const mm = mRef.current;
+        const next = nextFocusBlock(t, auto.autoNext);
+        const r = t.rounds;
+        showNotification("timer", mm.focus.breakOver, next.endsAt && r ? [title, mm.focus.roundStarted(r.done + 1, r.goal)].filter(Boolean).join(" · ") : mm.focus.breakOverBody);
+        toast("info", next.endsAt && r ? mm.focus.roundStarted(r.done + 1, r.goal) : mm.focus.breakOverToast);
+        setTimer(next);
       }
     },
     [logFocus, toast],
   );
+
+  // Find out how many pomodoros the target asks for, once per target (a free timer has none).
+  const targetKey = timer ? (timer.target ? `${timer.target.kind}:${timer.target.id}` : "free") : null;
+  const needsRounds = !!timer && timer.rounds === undefined;
+  useEffect(() => {
+    if (!needsRounds || !targetKey) return;
+    let alive = true;
+    const target = timer?.target ?? null;
+    const done = (rounds: Rounds | null) => {
+      if (!alive) return;
+      setTimer((t) => {
+        const key = t ? (t.target ? `${t.target.kind}:${t.target.id}` : "free") : null;
+        return t && key === targetKey && t.rounds === undefined ? { ...t, rounds } : t;
+      });
+    };
+    if (!target) done(null);
+    else void lookupRounds(target).then(done, () => done(null));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsRounds, targetKey]);
 
   // Watch for the end of the running block (also catches blocks that ended while the tab was closed).
   useEffect(() => {
@@ -264,7 +331,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }, [now, timer, finishBlock]);
 
   const start = useCallback((target: FocusTarget, minutes = getFocusPrefs().focusMinutes) => {
-    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+    void askNotifyPermission();
     const sec = Math.round(minutes * 60);
     const at = Date.now();
     setTimer({ target, phase: "focus", plannedSec: sec, focusSec: sec, endsAt: at + sec * 1000, remainingSec: sec, startedAt: at, cycle: 0 });
@@ -284,9 +351,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const setTarget = useCallback((target: FocusTarget, minutes?: number) => {
     setTimer((t) => {
       if (!t || t.phase !== "focus" || t.startedAt) return t;
-      if (!minutes) return { ...t, target };
+      if (!minutes) return { ...t, target, rounds: undefined };
       const sec = Math.round(minutes * 60);
-      return { ...t, target, plannedSec: sec, focusSec: sec, remainingSec: sec };
+      return { ...t, target, rounds: undefined, plannedSec: sec, focusSec: sec, remainingSec: sec };
     });
   }, []);
 
@@ -297,7 +364,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const resume = useCallback(() => {
     const at = Date.now();
     setNow(at);
-    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+    void askNotifyPermission();
     setTimer((t) => (t && !t.endsAt ? { ...t, endsAt: at + t.remainingSec * 1000, startedAt: t.startedAt || at } : t));
   }, []);
 
@@ -323,7 +390,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         const at = Date.now();
         return { ...t, phase: "short", plannedSec: breakSec, endsAt: at + breakSec * 1000, remainingSec: breakSec, startedAt: at };
       }
-      return { ...t, phase: "focus", plannedSec: t.focusSec, endsAt: null, remainingSec: t.focusSec, startedAt: 0 };
+      return nextFocusBlock(t, getFocusPrefs().autoNext);
     });
   }, [logFocus]);
 
@@ -392,6 +459,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setBreakMinutes,
       longBreakMinutes,
       setLongBreakMinutes,
+      round: timer?.rounds ? { n: Math.min(timer.rounds.goal, timer.rounds.done + (timer.phase === "focus" ? 1 : 0)), of: timer.rounds.goal, complete: timer.rounds.done >= timer.rounds.goal } : null,
     }),
     [
       timer,
@@ -424,14 +492,28 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * While the app is open, pops a notification + toast when a task's reminder time comes.
- * Checks open tasks every few minutes; each reminder fires once per browser.
+ * While the app is open, pops a notification + toast when a task comes due (its due date and time)
+ * and when its reminder time comes. Looks at open tasks every couple of minutes and whenever the app
+ * comes back to the front; each one fires once per browser, and one missed by up to 10 minutes
+ * (a sleeping laptop, a hidden tab) still fires late.
  */
 function useTaskReminders(signedOut: boolean, toast: (kind: "info", text: string) => void, mRef: { current: Messages }) {
   useEffect(() => {
     if (signedOut) return;
     let timers: ReturnType<typeof setTimeout>[] = [];
-    const WINDOW_MS = 6 * 60 * 1000;
+    const AHEAD_MS = 3 * 60 * 1000;
+    const LATE_MS = 10 * 60 * 1000;
+
+    const fire = (key: string, task: Task, due: boolean) => {
+      const seen = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
+      if (seen.has(key)) return;
+      seen.add(key);
+      writeStorage(FIRED_KEY, [...seen].slice(-200));
+      chime();
+      const mm = mRef.current;
+      showNotification("task", due ? mm.focus.taskDue : mm.focus.taskReminder, task.title, { tag: `habitfire-task-${task.id}`, url: "/tasks" });
+      toast("info", `${due ? "⏳" : "⏰"} ${due ? mm.focus.taskDueToast(task.title) : task.title}`);
+    };
 
     const check = async () => {
       timers.forEach(clearTimeout);
@@ -441,32 +523,31 @@ function useTaskReminders(signedOut: boolean, toast: (kind: "info", text: string
       const fired = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
       const nowMs = Date.now();
       for (const t of res.tasks) {
-        if (!t.reminderAt) continue;
-        const key = `${t.id}@${t.reminderAt}`;
-        const at = new Date(t.reminderAt).getTime();
-        if (fired.has(key) || at > nowMs + WINDOW_MS || at < nowMs - WINDOW_MS) continue;
-        timers.push(
-          setTimeout(
-            () => {
-              const seen = new Set(readStorage<string[]>(FIRED_KEY) ?? []);
-              if (seen.has(key)) return;
-              seen.add(key);
-              writeStorage(FIRED_KEY, [...seen].slice(-200));
-              chime();
-              notify(mRef.current.focus.taskReminder, t.title);
-              toast("info", `⏰ ${t.title}`);
-            },
-            Math.max(0, at - nowMs),
-          ),
-        );
+        const moments: [string | null, boolean][] = [
+          [t.reminderAt, false],
+          [t.dueAt, true],
+        ];
+        for (const [iso, due] of moments) {
+          if (!iso) continue;
+          // A reminder set for the due time itself would ring twice: the due notice covers it.
+          if (!due && t.dueAt && new Date(t.dueAt).getTime() === new Date(iso).getTime()) continue;
+          const key = `${due ? "due:" : ""}${t.id}@${iso}`;
+          const at = new Date(iso).getTime();
+          if (fired.has(key) || at > nowMs + AHEAD_MS || at < nowMs - LATE_MS) continue;
+          timers.push(setTimeout(() => fire(key, t, due), Math.max(0, at - nowMs)));
+        }
       }
     };
 
     void check();
-    const id = setInterval(check, 5 * 60 * 1000);
+    const id = setInterval(check, 2 * 60 * 1000);
+    const onShow = () => document.visibilityState === "visible" && void check();
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       clearInterval(id);
+      document.removeEventListener("visibilitychange", onShow);
       timers.forEach(clearTimeout);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedOut, toast]);
 }

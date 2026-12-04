@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
 import { EMPTY, HabitForm, frequencyLabel } from "@/components/habits/HabitForm";
+import { HabitControls } from "@/components/habits/HabitControls";
 import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
 import { HABITS_PAGE_DAYS, useHabits } from "@/components/habits/useHabits";
 import { localDay } from "@/components/tasks/taskUi";
@@ -288,8 +289,7 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
   const { n, due, best, pct } = rangeStats(h, done, range, today);
   const createdOn = createdOnOf(h);
   const kindOf = (d: string) => dayKind({ createdOn, frequencyRule: h.frequencyRule }, done, d, today);
-  const measured = isMeasured(h) && !h.isArchived;
-
+  
   return (
     <li className="min-w-0">
       <section className={`card flex h-full min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
@@ -321,20 +321,35 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
               </span>
             </span>
           </Link>
-          <CornerCheck habit={h} checked={checked} busy={busy} onCheck={onCheck} color={color} />
         </div>
-
-        {measured && (
-          <div className="-mt-1 flex items-center gap-2">
-            <ProgressPill habit={h} value={value} done={checked} busy={busy} color={color} onDelta={onDelta} onSet={onSet} />
-            {!compact && (
-              <span className="truncate text-xs text-zinc-500">{checked ? m.habits.reached : m.habits.left(Math.max(0, h.targetValue - value))}</span>
-            )}
-          </div>
-        )}
 
         <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
+        {/* Bottom row: % and days done, then the status and the controls. Picking a day swaps in its editor. */}
+        {!h.isArchived && !picked ? (
+          <div className="mt-auto">
+            <HabitControls
+              habit={h}
+              value={value}
+              done={checked}
+              busy={busy}
+              color={color}
+              compact={compact}
+              onTick={onCheck}
+              onDelta={onDelta}
+              onSet={onSet}
+              lead={
+                <span className="habit-lead">
+                  <span className="text-zinc-500" title={`${m.habits.statRate} · ${m.habits.doneOfDue(n, due)}`}>{pct}%</span>
+                  <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
+                    <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
+                    {n}
+                  </span>
+                </span>
+              }
+            />
+          </div>
+        ) : (
         <div className="mt-auto flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           {picked ? (
             <DayEditor
@@ -362,6 +377,7 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
             </span>
           )}
         </div>
+        )}
       </section>
     </li>
   );

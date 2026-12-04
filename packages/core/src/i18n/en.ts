@@ -671,6 +671,7 @@ export const en = {
     pomoDoneOne: (title: string) => `One pomodoro done for "${title}"`,
     reached: "Target reached",
     left: (n: number) => `${n} to go`,
+    statusOpen: "Not done yet",
     dayDone: "Done",
     dayMissed: "Missed",
     dayOff: "Not due",

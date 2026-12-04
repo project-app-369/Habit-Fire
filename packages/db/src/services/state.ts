@@ -19,6 +19,7 @@ import { loadTraitActivity, loadTraitRows, playerStats, traitStatuses } from "./
 import { toPublicUser } from "./auth.js";
 import { loopSummary, recordOpen } from "./journey.js";
 import { nextSmallStep, isTraitKey } from "@habit-fire/core";
+import { currentXpBoost } from "./xpBoost.js";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -156,11 +157,14 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   );
   const rhythm = calculateDayRhythm(counts.ratio);
   const momentumCount = Number(recent[0]?.n ?? 0);
+  const xpBoost = await currentXpBoost(db, profile, today);
   return {
     user: toPublicUser(user),
     today,
     day: { ...rhythm, ratio: counts.ratio, dueCount: counts.dueCount, completedCount: counts.completedCount },
     profile: publicProfile(profile),
+    /** Week / month streak boost on today's XP (x1.5 / x2), or null. */
+    xpBoost,
     traits,
     // A day that already has a completion keeps the streak alive; show it optimistically.
     streakIncludingToday: profile.currentStreak + (counts.completedCount > 0 ? 1 : 0),
@@ -220,6 +224,7 @@ export async function getProfile(db: Db, userId: string, now = new Date()) {
       name: a.name,
       description: a.description,
       rewardCoins: a.rewardCoins,
+      rewardXp: a.rewardXp,
       glyph: a.glyph,
       rank: a.rank,
       trait: a.trait ?? null,

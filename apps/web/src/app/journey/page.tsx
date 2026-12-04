@@ -11,7 +11,9 @@ import { useToast } from "@/components/Toasts";
 import { ChapterSetup } from "@/components/chapters/ChapterSetup";
 import { ChapterPlanPanel, useChapterTitle } from "@/components/chapters/ChapterPlanPanel";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
-import { api, type ChapterData, type JourneyData } from "@/lib/api";
+import { badgeText } from "@habit-fire/core";
+import { useChapterMetCelebration } from "@/components/celebrate/useRewardFeedback";
+import { api, type ChapterCompleteResult, type ChapterData, type JourneyData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
@@ -19,7 +21,7 @@ import { useDailyQuote } from "@/lib/quote";
 /**
  * Journey, focus edition: the growth loop's seven stages (forward only, one lap per chapter), the
  * chapter you are in (chapters 1-5 prefilled with criteria, your own from 6), what has added up
- * so far, and the chapters behind you. No traits or rewards.
+ * so far, and the chapters behind you. Finishing a chapter pays XP and badges; no traits or coins.
  */
 export default function JourneyPage() {
   const [data, setData] = useState<JourneyData | null>(null);
@@ -88,13 +90,16 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
   const [confirmClose, setConfirmClose] = useState(false);
   const pct = Math.round(ch.progress.ratio * 100);
   const titleOf = useChapterTitle();
+  // Every criterion met: confetti and a congratulation, once per chapter.
+  useChapterMetCelebration(ch);
 
   async function finish() {
     setBusy(true);
     try {
-      await api(`/api/chapters/${ch.id}/complete`, { body: {} });
+      const res = await api<ChapterCompleteResult>(`/api/chapters/${ch.id}/complete`, { body: {} });
       celebrate({ kind: "chapter", title: titleOf(ch), colors: ["#3d7bff"] });
-      toast("achievement", j.finished);
+      toast("achievement", m.rewards.chapterPaid(res.xp));
+      for (const b of res.badgesUnlocked) toast("achievement", m.rewards.badgeXp(badgeText(m, b).name, b.rewardXp));
       onChanged();
     } catch (err) {
       toast("error", (err as Error).message);

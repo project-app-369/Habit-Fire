@@ -81,6 +81,7 @@ export const vi: Messages = {
     doneToday: (done: number, due: number) => `Xong ${done}/${due} hôm nay`,
     streak: (n: number) => `Chuỗi ${n} ngày`,
     daysDone: (n: number) => `${n} ngày đã làm`,
+    targetMet: (pct: number) => `Đạt ${pct}% mục tiêu`,
     keptGoing: "Số ngày bạn đã bước tiếp",
     xpTotal: "Tổng XP từ mọi thói quen và việc bạn hoàn thành",
     xpLevel: (cur: number, next: number) => `${cur} / ${next} XP tới cấp kế tiếp`,

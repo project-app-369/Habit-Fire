@@ -1098,7 +1098,7 @@ export const en = {
     volume: "Volume",
     auto: "Play while focusing",
     autoNote: "Starts with each focus block and fades out on breaks, pause and stop.",
-    generated: "Every sound is made on your device as it plays: nothing to download, no copyrighted music.",
+    generated: "Nature and places are real stereo recordings (CC0, Freesound), downloaded the first time they play. Noise and music are made on your device as they play.",
     filter: "Sound groups",
     groupCount: (n: number) => `${n} sounds`,
     playingIn: "Playing",

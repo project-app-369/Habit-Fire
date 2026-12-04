@@ -4,14 +4,14 @@ import { useSyncExternalStore } from "react";
 import { EASE } from "@habit-fire/motion/tokens";
 
 /**
- * Pomodoro running effects: five canvas animations drawn around (or inside) the timer ring while a
+ * Pomodoro running effects: ten canvas animations drawn around (or inside) the timer ring while a
  * block runs. Kept apart from the timer code on purpose: FocusDock / the Focus tab only wrap their
  * ring in <FocusEffectFrame>, and Settings → Focus shows the picker with live previews.
  *
  * Geometry: the canvas is the ring's box grown by FX_BLEED on every side, so the ring's centre line
  * sits at radius R = side / 2 / (1 + 2 * FX_BLEED) * RING_R, where RING_R is where the stroke runs.
  */
-export const FOCUS_EFFECTS = ["none", "ember", "wave", "orbit", "breath", "sand"] as const;
+export const FOCUS_EFFECTS = ["none", "ember", "wave", "orbit", "breath", "sand", "ripple", "firefly", "aurora", "petals", "radar"] as const;
 export type FocusEffectKind = (typeof FOCUS_EFFECTS)[number];
 export const DEFAULT_EFFECT: FocusEffectKind = "ember";
 
@@ -416,6 +416,237 @@ function sand(): FxScene {
   };
 }
 
+/** Ripple: every 2.4 s a ring of water spreads out from the timer and fades, like a drop in a pond. */
+function ripple(): FxScene {
+  const PERIOD = 2.4;
+  const COUNT = 3;
+  return {
+    frame(ctx, side, t, dt, s) {
+      const { c, R, k } = geom(side);
+      // Still frame: the rings spaced evenly, so it reads as ripples without moving.
+      const base = dt === 0 && t === 0 ? 0.15 : t;
+      ctx.save();
+      ctx.strokeStyle = s.color;
+      for (let i = 0; i < COUNT; i++) {
+        const u = ((base / PERIOD + i / COUNT) % 1 + 1) % 1;
+        const e = 1 - (1 - u) ** 2; // fast at first, slowing as it spreads
+        const r = R * (1.0 + 0.2 * e);
+        ctx.globalAlpha = (1 - u) ** 1.6 * 0.55;
+        ctx.lineWidth = (2.6 - 1.8 * u) * k;
+        ctx.beginPath();
+        ctx.arc(c, c, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // A faint lit rim where each ripple starts.
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 5 * k;
+      ctx.beginPath();
+      ctx.arc(c, c, R * 1.01, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+}
+
+/** Fireflies: a dozen soft lights drift slowly around the ring and blink on and off at their own pace. */
+function firefly(): FxScene {
+  const rand = rng(23);
+  const flies = Array.from({ length: 14 }, () => ({
+    a: rand() * Math.PI * 2,
+    r: 0.9 + rand() * 0.3,
+    speed: (rand() - 0.5) * 0.25,
+    wob: 0.4 + rand() * 0.8,
+    blink: 0.35 + rand() * 0.45,
+    phase: rand() * Math.PI * 2,
+    size: 2 + rand() * 1.6,
+  }));
+  return {
+    frame(ctx, side, t, _dt, s) {
+      const { c, R, k } = geom(side);
+      ctx.save();
+      for (const f of flies) {
+        const a = f.a + t * f.speed + Math.sin(t * f.wob + f.phase) * 0.12;
+        const rr = R * (f.r + Math.sin(t * f.wob * 1.3 + f.phase) * 0.04);
+        const x = c + Math.cos(a) * rr;
+        const y = c + Math.sin(a) * rr;
+        // Mostly dim, now and then a warm glow: a squared sine keeps the "on" moments short.
+        const glow = Math.max(0, Math.sin(t * f.blink * Math.PI + f.phase)) ** 2;
+        const size = f.size * k;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, size * 5);
+        g.addColorStop(0, withAlpha(s.color, 0.7 * glow));
+        g.addColorStop(1, withAlpha(s.color, 0));
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, size * 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.4 + 0.6 * glow;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** Aurora: two soft ribbons of light ripple along the outside of the ring and slowly shift. */
+function aurora(): FxScene {
+  const bands = [
+    { a: 0.2, base: 1.06, amp: 0.05, waves: 3, speed: 0.35, width: 7, off: 0 },
+    { a: 0.14, base: 1.12, amp: 0.045, waves: 5, speed: -0.22, width: 5, off: 1.7 },
+  ];
+  return {
+    frame(ctx, side, t, _dt, s) {
+      const { c, R, k } = geom(side);
+      ctx.save();
+      ctx.fillStyle = s.color;
+      const N = 72;
+      for (const b of bands) {
+        // Each ribbon: an outer and inner edge traced around the circle, its width breathing along the way.
+        const outer: [number, number][] = [];
+        const inner: [number, number][] = [];
+        for (let i = 0; i <= N; i++) {
+          const a = (i / N) * Math.PI * 2;
+          const wave = Math.sin(a * b.waves + t * b.speed * Math.PI + b.off);
+          const mid = R * (b.base + b.amp * wave);
+          const w = b.width * k * (0.55 + 0.45 * Math.sin(a * 2 - t * 0.6 + b.off));
+          outer.push([c + Math.cos(a) * (mid + w), c + Math.sin(a) * (mid + w)]);
+          inner.push([c + Math.cos(a) * (mid - w), c + Math.sin(a) * (mid - w)]);
+        }
+        ctx.globalAlpha = b.a;
+        ctx.beginPath();
+        outer.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        for (let i = inner.length - 1; i >= 0; i--) ctx.lineTo(inner[i]![0], inner[i]![1]);
+        ctx.closePath();
+        ctx.fill("evenodd");
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** Petals: a few petals drift down past the ring, turning and swaying as they fall. */
+function petals(): FxScene {
+  type P = { x: number; y: number; vy: number; sway: number; spin: number; rot: number; size: number; seed: number };
+  const rand = rng(31);
+  const ps: P[] = [];
+  let warmed = false;
+  const add = (side: number, k: number, anywhere: boolean) => {
+    ps.push({
+      x: rand() * side,
+      y: anywhere ? rand() * side : -6 * k,
+      vy: (9 + rand() * 9) * k,
+      sway: 6 + rand() * 8,
+      spin: (rand() - 0.5) * 2.4,
+      rot: rand() * Math.PI * 2,
+      size: (3.6 + rand() * 2.6) * k,
+      seed: rand() * 10,
+    });
+  };
+  return {
+    frame(ctx, side, t, dt, s) {
+      const { k } = geom(side);
+      if (!warmed) {
+        for (let i = 0; i < 12; i++) add(side, k, true);
+        warmed = true;
+      }
+      if (dt > 0) {
+        const d = Math.min(dt, 0.1);
+        for (let i = ps.length - 1; i >= 0; i--) {
+          const p = ps[i]!;
+          p.y += p.vy * d;
+          p.rot += p.spin * d;
+          if (p.y > side + 6 * k) {
+            ps.splice(i, 1);
+            add(side, k, false);
+          }
+        }
+      }
+      ctx.save();
+      ctx.fillStyle = s.color;
+      for (const p of ps) {
+        const x = p.x + Math.sin(t * 0.9 + p.seed) * p.sway * k;
+        // Fade in at the top and out at the bottom so petals never pop at the canvas edge.
+        const edge = Math.min(1, p.y / (side * 0.15), (side - p.y) / (side * 0.15));
+        ctx.globalAlpha = Math.max(0, edge) * 0.6;
+        ctx.save();
+        ctx.translate(x, p.y);
+        ctx.rotate(p.rot + Math.sin(t * 1.4 + p.seed) * 0.5);
+        // Flip like a falling leaf: the petal's width shrinks and grows.
+        ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(t * 1.1 + p.seed)), 1);
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size);
+        ctx.quadraticCurveTo(p.size * 0.9, 0, 0, p.size);
+        ctx.quadraticCurveTo(-p.size * 0.9, 0, 0, -p.size);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** Radar: a beam sweeps round the ring every 6 s, leaving a fading wedge and lighting a few blips. */
+function radar(): FxScene {
+  const rand = rng(47);
+  const blips = Array.from({ length: 5 }, () => ({ a: rand() * Math.PI * 2, r: 0.35 + rand() * 0.5 }));
+  const PERIOD = 6;
+  return {
+    frame(ctx, side, t, dt, s) {
+      const { c, R, k } = geom(side);
+      const r = R - 7 * k;
+      const still = dt === 0 && t === 0;
+      const head = -Math.PI / 2 + ((still ? 1.2 : t) / PERIOD) * Math.PI * 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c, c, r, 0, Math.PI * 2);
+      ctx.clip();
+      // The fading wedge behind the beam, drawn as thin slices getting fainter.
+      ctx.fillStyle = s.color;
+      const SLICES = 16;
+      const span = Math.PI * 0.55;
+      for (let i = 0; i < SLICES; i++) {
+        const a1 = head - (i / SLICES) * span;
+        const a0 = head - ((i + 1) / SLICES) * span;
+        ctx.globalAlpha = 0.16 * (1 - i / SLICES) ** 1.4;
+        ctx.beginPath();
+        ctx.moveTo(c, c);
+        ctx.arc(c, c, r, a0, a1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Beam line.
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 1.2 * k;
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.lineTo(c + Math.cos(head) * r, c + Math.sin(head) * r);
+      ctx.stroke();
+      // Two faint range rings.
+      ctx.globalAlpha = 0.1;
+      ctx.lineWidth = 1 * k;
+      for (const f of [0.4, 0.72]) {
+        ctx.beginPath();
+        ctx.arc(c, c, r * f, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Blips glow when the beam passes and fade until it comes round again.
+      for (const b of blips) {
+        const since = (((head - b.a) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const glow = (1 - since / (Math.PI * 2)) ** 3;
+        ctx.globalAlpha = 0.08 + 0.6 * glow;
+        ctx.beginPath();
+        ctx.arc(c + Math.cos(b.a) * r * b.r, c + Math.sin(b.a) * r * b.r, (1.4 + 1.2 * glow) * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export function makeScene(kind: Exclude<FocusEffectKind, "none">): FxScene {
   switch (kind) {
     case "ember":
@@ -428,5 +659,15 @@ export function makeScene(kind: Exclude<FocusEffectKind, "none">): FxScene {
       return breath();
     case "sand":
       return sand();
+    case "ripple":
+      return ripple();
+    case "firefly":
+      return firefly();
+    case "aurora":
+      return aurora();
+    case "petals":
+      return petals();
+    case "radar":
+      return radar();
   }
 }

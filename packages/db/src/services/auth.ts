@@ -41,6 +41,8 @@ export function isValidTimeZone(tz: string): boolean {
 }
 
 export type PublicUser = {
+  focusShortMinutes: number;
+  focusLongMinutes: number;
   id: string;
   email: string;
   displayName: string;
@@ -56,6 +58,8 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     displayName: u.displayName,
     timezone: u.timezone,
     dayResetHour: u.dayResetHour,
+    focusShortMinutes: u.focusShortMinutes,
+    focusLongMinutes: u.focusLongMinutes,
     minimalistMode: u.minimalistMode,
   };
 }

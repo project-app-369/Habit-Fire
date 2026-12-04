@@ -80,9 +80,9 @@ export async function api<T>(
     if (
       res.status === 401 &&
       typeof window !== "undefined" &&
-      !window.location.pathname.startsWith("/login")
+      !window.location.pathname.startsWith("/login") && window.location.pathname !== "/profile"
     ) {
-      window.location.href = "/login";
+      window.location.href = "/profile";
     }
     throw new ApiError(
       res.status,

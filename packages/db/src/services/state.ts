@@ -64,7 +64,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
     }),
     db.query.completionLogs.findMany({ where: and(eq(completionLogs.userId, userId), eq(completionLogs.logicalDate, today)) }),
     db
-      .select({ habitId: habitDayProgress.habitId, value: habitDayProgress.value })
+      .select({ habitId: habitDayProgress.habitId, value: habitDayProgress.value, pomodoros:habitDayProgress.pomodoros })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), eq(habitDayProgress.logicalDate, today))),
@@ -81,7 +81,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   ]);
 
   const logByEntity = new Map(logs.map((l) => [`${l.entityType}:${l.entityId}`, l]));
-  const progressByHabit = new Map(progress.map((p) => [p.habitId, p.value]));
+  const progressByHabit = new Map(progress.map((p) => [p.habitId, p]));
 
   const queue = [
     ...habitsDueOn(habitList, user, today).map((h) => {
@@ -98,7 +98,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         targetValue: h.targetValue,
         unit: h.unit,
         minimumValue: h.minimumValue,
-        progressValue: progressByHabit.get(h.id) ?? 0,
+        progressValue: (h.trackingType === "pomodoro" ? progressByHabit.get(h.id)?.pomodoros : progressByHabit.get(h.id)?.value) ?? 0,
         habitStreak: h.currentHabitStreak,
         pomodoroMinutes: h.pomodoroMinutes,
         estimatedPomodoros: h.estimatedPomodoros,

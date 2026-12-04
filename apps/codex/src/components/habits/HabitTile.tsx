@@ -1,7 +1,7 @@
 "use client";
 import { memo, useMemo, useRef, type CSSProperties } from "react";
 import { Check, Flame, Plus, CalendarCheck } from "lucide-react";
-import { addDays, diffDays, isHabitDueOn } from "@habit-fire/core";
+import { addDays, diffDays, effortBaseXp, isHabitDueOn } from "@habit-fire/core";
 import type { Habit } from "@/lib/api";
 import { useTraitCatalog } from "@/components/traits/TraitCatalog";
 import { useLocale } from "@/components/i18n/LocaleProvider";
@@ -11,6 +11,7 @@ import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
 
 export const HabitTile = memo(function HabitTile({
   habit: h,
+  awardedXp,
   layout,
   from,
   to,
@@ -23,6 +24,7 @@ export const HabitTile = memo(function HabitTile({
   onCheck,
 }: {
   habit: Habit;
+  awardedXp?:number|null;
   layout: string;
   from: string;
   to: string;
@@ -117,13 +119,13 @@ export const HabitTile = memo(function HabitTile({
           )}
           <span className="habit-title-stack">
             <span className="habit-tile-title">{h.title}</span>
-            {layout !== "list" && (
+            {(
               <span
                 className="habit-tile-streak"
                 title={`${h.currentHabitStreak} ${t("day streak")}`}
               >
                 <Flame size={12} aria-hidden />
-                {h.currentHabitStreak}
+                {h.currentHabitStreak} <span className="habit-inline-xp">+{awardedXp ?? effortBaseXp(h.effort as import("@habit-fire/core").Effort)} XP</span>
               </span>
             )}
           </span>

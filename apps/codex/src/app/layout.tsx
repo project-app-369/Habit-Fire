@@ -15,6 +15,7 @@ import "./scrollbars.css";
 import "./header-theme.css";
 import "./growth.css";
 import "./habit-alignment.css";
+import "./requirement-sync.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex 2",

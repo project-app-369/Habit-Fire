@@ -32,7 +32,7 @@ export async function createHabit(db: Db, userId: string, input: NewHabitInput) 
   await assertTraitOwnership(db, userId, input.traits);
   const [row] = await db
     .insert(habits)
-    .values({ ...input, icon: input.icon ?? null, minimumValue: input.minimumValue ?? null, userId })
+    .values({ ...input, counterTarget: input.trackingType === "pomodoro" ? 1 : input.targetValue, pomodoroTarget: input.trackingType === "pomodoro" ? input.targetValue : 1, icon: input.icon ?? null, minimumValue: input.minimumValue ?? null, userId })
     .returning();
   return row!;
 }
@@ -40,9 +40,14 @@ export async function createHabit(db: Db, userId: string, input: NewHabitInput) 
 export async function updateHabit(db: Db, userId: string, id: string, input: UpdateHabitInput) {
   await assertTraitOwnership(db, userId, input.traits);
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
+  const existing = await db.query.habits.findFirst({where:and(eq(habits.id,id),eq(habits.userId,userId))});
+  if (!existing) throw new ServiceError("not_found", "Habit not found");
+  const mode = input.trackingType ?? existing.trackingType;
+  const changed = mode !== existing.trackingType;
+  const target = input.targetValue ?? (changed ? mode === "pomodoro" ? existing.pomodoroTarget : mode === "binary" ? 1 : existing.counterTarget : existing.targetValue);
   const [row] = await db
     .update(habits)
-    .set(input)
+    .set({...input,targetValue:target,...(mode === "pomodoro" ? {pomodoroTarget:target} : mode !== "binary" ? {counterTarget:target} : {})})
     .where(and(eq(habits.id, id), eq(habits.userId, userId)))
     .returning();
   if (!row) throw new ServiceError("not_found", "Habit not found");

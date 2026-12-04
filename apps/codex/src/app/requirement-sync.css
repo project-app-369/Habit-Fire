@@ -1,0 +1,40 @@
+/* Claude requirement parity, retaining each Codex version's visual theme. */
+.sync-focus-settings,.account-sync-card{display:grid;gap:12px;padding:16px;min-width:0}
+.account-sync-card form{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.account-sync-card label{display:grid;gap:6px;flex:1;min-width:160px}
+.timezone-picker{display:grid;gap:8px;min-width:0}
+.timezone-picker .input{min-width:0;width:100%}
+.focus-length-controls{display:grid;gap:8px;width:100%;max-width:400px}
+.focus-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.focus-presets button{min-height:44px;border:1px solid var(--line);border-radius:12px;font-variant-numeric:tabular-nums}
+.focus-presets button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,var(--surface));color:var(--text)}
+.focus-minute-fields{display:grid;gap:10px;font-size:12px}
+.focus-minute-fields label{display:grid;gap:4px}
+.focus-minute-fields label>div{display:flex;align-items:center;gap:12px}
+.focus-minute-fields input[type=range]{min-width:0;flex:1;accent-color:var(--accent)}
+.focus-minute-fields input[type=number]{width:64px;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--text);text-align:center}
+.focus-toggles{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+.focus-toggles button{white-space:normal;min-height:44px;flex:1;font-size:12px}
+.focus-toggles button[aria-pressed=true]{border-color:var(--accent);color:var(--text)}
+.habit-inline-xp{margin-left:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sync-row-meta{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:11px;min-width:0}
+.p-inline-xp{display:block;font-size:10px;line-height:1.6;font-weight:400;color:var(--p-muted,var(--text));text-decoration:none;white-space:nowrap}
+.today-total-xp{margin-left:6px;font-variant-numeric:tabular-nums}
+html[data-theme] .ascend-daily-stats{flex-wrap:nowrap;gap:8px;font-size:clamp(10px,2.8vw,12px);font-variant-numeric:tabular-nums}
+.ascend-daily-stats>span{gap:4px;white-space:nowrap;min-width:0}
+.ascend-daily-stats svg{width:13px;height:13px;flex:none}
+.p-day-progress{gap:6px;font-variant-numeric:tabular-nums}
+.p-day-progress progress{flex:1;min-width:8px}
+.quick-date-picker{min-width:0;max-width:145px;min-height:40px;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px}
+html{font-variant-numeric:tabular-nums}
+
+.daily-inspiration{font-size:clamp(17px,4.4vw,23px);font-weight:500;line-height:1.45;overflow-wrap:anywhere;padding:12px 4px;color:var(--text)}
+
+.habit-library-list .habit-title-stack{flex-direction:row;align-items:center;gap:8px}
+.quick-date-picker{flex:1 1 128px}
+.quick-date-picker+button{flex:none}
+
+.habit-library-grid .habit-tile-heading{padding-bottom:20px;min-height:64px}
+.habit-library-grid .habit-tile-streak{position:absolute;left:0;bottom:0;font-size:10px;max-width:100%}
+.habit-library-list .habit-tile-title{flex:1;min-width:0}
+.habit-library-list .habit-tile-streak{flex:none}

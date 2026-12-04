@@ -4,11 +4,13 @@ import {
   useLocale,
   LanguageSwitcher,
 } from "@/components/i18n/LocaleProvider";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { TRAIT_KEYS } from "@habit-fire/core";
 import { Crystal } from "@/components/ascend/Crystal";
 import { api, ApiError } from "@/lib/api";
 export default function LoginPage() {
+  const [hydrated,setHydrated]=useState(false);
+  useEffect(()=>setHydrated(true),[]);
   const { t: tx, localeTag } = useLocale();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -29,7 +31,7 @@ export default function LoginPage() {
           body: { email, password, displayName, timezone },
         });
       }
-      window.location.href = "/";
+      window.location.href = "/profile";
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not reach the server",
@@ -60,6 +62,7 @@ export default function LoginPage() {
           <label className="flex flex-col gap-1 text-xs text-zinc-400">
             <LocaleText text={"Name"} />
             <input
+              disabled={!hydrated}
               className="input"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -72,6 +75,7 @@ export default function LoginPage() {
         <label className="flex flex-col gap-1 text-xs text-zinc-400">
           <LocaleText text={"Email"} />
           <input
+              disabled={!hydrated}
             className="input"
             type="email"
             value={email}
@@ -83,6 +87,7 @@ export default function LoginPage() {
         <label className="flex flex-col gap-1 text-xs text-zinc-400">
           <LocaleText text={"Password"} />
           <input
+              disabled={!hydrated}
             className="input"
             type="password"
             value={password}
@@ -95,7 +100,7 @@ export default function LoginPage() {
           />
         </label>
         {error && <p className="text-sm text-red-400">{tx(error)}</p>}
-        <button className="btn btn-primary mt-1" disabled={busy}>
+        <button className="btn btn-primary mt-1" disabled={busy || !hydrated}>
           {busy ? "…" : mode === "login" ? tx("Sign in") : tx("Create account")}
         </button>
       </form>

@@ -1,4 +1,6 @@
 "use client";
+import { TimezonePicker } from "@/components/ui/TimezonePicker";
+import { FocusModeSettings } from "@/components/focus/FocusPreferences";
 import { PageLoadState } from "@/components/ui/PageLoadState";
 import {
   LocaleText,
@@ -6,8 +8,7 @@ import {
   LanguageSwitcher,
 } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState, type FormEvent } from "react";
-import { LogOut } from "lucide-react";
-import { AppShell, ShellAction } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
 import {
   WheelPicker,
   numberOptions,
@@ -34,21 +35,9 @@ export default function SettingsPage() {
         toast("error", e.message);
       });
   }, [toast]);
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.href = "/login";
-  }
   return (
-    <AppShell
-      actions={
-        <ShellAction label="Sign out" onClick={logout}>
-          <LogOut />
-          <span className="hidden sm:inline">
-            <LocaleText text="Sign out" />
-          </span>
-        </ShellAction>
-      }
-    >
+    <AppShell>
+      <FocusModeSettings />
       {data ? (
         <Settings data={data} onSaved={(user) => setData({ ...data, user })} />
       ) : (
@@ -65,7 +54,6 @@ function Settings({
   onSaved: (u: ProfileData["user"]) => void;
 }) {
   const { t: tx, localeTag } = useLocale();
-  const [displayName, setDisplayName] = useState(data.user.displayName);
   const [timezone, setTimezone] = useState(data.user.timezone);
   const [dayResetHour, setDayResetHour] = useState(data.user.dayResetHour);
   const [saving, setSaving] = useState(false);
@@ -79,7 +67,7 @@ function Settings({
         user: ProfileData["user"];
       }>("/api/settings", {
         method: "PATCH",
-        body: { displayName, timezone, dayResetHour },
+        body: { timezone, dayResetHour },
       });
       onSaved(res.user);
       toast("info", "Settings saved");
@@ -98,22 +86,8 @@ function Settings({
         <LocaleText text={"Settings"} />
       </h2>
       <label className="flex flex-col gap-1 text-xs text-zinc-400">
-        <LocaleText text={"Name"} />
-        <input
-          className="input"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          maxLength={60}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400">
         <LocaleText text={"Timezone"} />
-        <input
-          className="input"
-          value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-          placeholder={tx("Asia/Saigon")}
-        />
+        <TimezonePicker value={timezone} disabled={saving} onChange={async zone=>{setTimezone(zone);setSaving(true);try{const res=await api<{user:ProfileData["user"]}>("/api/settings",{method:"PATCH",body:{timezone:zone}});onSaved(res.user);toast("info",tx("Settings saved"));}catch(e){setTimezone(data.user.timezone);toast("error",(e as Error).message);}finally{setSaving(false);}}} />
       </label>
       <label className="flex flex-col gap-1 text-xs text-zinc-400">
         <LocaleText text={"New day starts at"} />

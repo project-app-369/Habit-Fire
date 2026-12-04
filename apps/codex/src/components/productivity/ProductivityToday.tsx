@@ -7,10 +7,12 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { effortBaseXp } from "@habit-fire/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Check, Circle, Flame, Plus, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { DailyInspiration } from "@/components/journey/DailyInspiration";
 import { DailyReflection } from "@/components/DailyReflection";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
@@ -18,9 +20,11 @@ import { ItemIcon } from "@/components/ui/IconPicker";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
+import { useFocusPrefs } from "@/lib/focus-prefs";
 import { reconcileRows } from "@/lib/collections";
 
 export function ProductivityToday() {
+  const prefs=useFocusPrefs();
   const router=useRouter();
   const { localeTag } = useLocale();
   const vi = localeTag.startsWith("vi");
@@ -143,7 +147,7 @@ export function ProductivityToday() {
           <div>
             <p>{vi ? "Giữ nhịp tập trung" : "Make room for focus"}</p>
             <strong>
-              25 <small>{vi ? "phút" : "min"}</small>
+              {focus.timer ? Math.round(focus.timer.plannedSec/60) : prefs.focus} <small>{vi ? "phút" : "min"}</small>
             </strong>
           </div>
           <button
@@ -171,8 +175,10 @@ export function ProductivityToday() {
           <span>
             <Flame size={15} />
             {state?.streakIncludingToday ?? 0}
+            <span className="today-total-xp">{state?.profile.totalXp ?? 0} XP</span>
           </span>
         </div>
+        <DailyInspiration />
         <form onSubmit={add} className="p-quick-add">
           <Plus size={20} aria-hidden />
           <input
@@ -297,7 +303,7 @@ const ProductivityRow = memo(function ProductivityRow({
         className="p-row-title"
       >
         <ItemIcon icon={item.icon} />
-        <span>{item.title}</span>
+        <span>{item.title}<small className="p-inline-xp">{item.kind === "habit" ? `${item.habitStreak} · ` : ""}+{item.xpAwarded ?? effortBaseXp(item.effort as import("@habit-fire/core").Effort)} XP</small></span>
       </Link>
       {!item.done && (
         <button

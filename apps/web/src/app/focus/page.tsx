@@ -13,6 +13,7 @@ import { useFocus, type FocusTarget } from "@/components/focus/FocusProvider";
 import { useI18n } from "@/lib/i18n";
 import { FocusMusicButton } from "@/components/focus/FocusMusic";
 import { CountUpSwitch } from "@/components/focus/CountUpSwitch";
+import { RoundDots } from "@/components/focus/RoundDots";
 
 /** Focus tab: one big timer. Pick what you are working on and a length, then go. Full screen keeps the screen awake. */
 export default function FocusPage() {
@@ -64,6 +65,8 @@ export default function FocusPage() {
           </span>
         </TimerRing>
         </FocusEffectFrame>
+
+        <RoundDots className="-mt-2" />
 
         {ready && (
           <TargetPicker

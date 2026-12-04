@@ -49,3 +49,16 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// A tap on a notification (Pomodoro ended, task due) brings the app to the front, or opens it.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.registration.scope));
+      if (open) return open.focus();
+      return self.clients.openWindow(url);
+    }),
+  );
+});

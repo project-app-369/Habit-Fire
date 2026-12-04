@@ -38,6 +38,21 @@ export function breakMinutesAfter(
   return { long, minutes: long ? longBreakMinutes : breakMinutes };
 }
 
+/** Longest count-up (Reverse Pomodoro) session; it ends by itself here, matching the log limit. */
+export const COUNT_UP_MAX_SEC = 4 * 3600;
+/** Count-up earns one minute of break per this many minutes of focus (Flowtime 5:1). */
+export const COUNT_UP_BREAK_RATIO = 5;
+
+/**
+ * Break earned by a count-up session: a fifth of the focus time, at least one minute and at most
+ * the long break (25 min of focus → 5 min, 50 → 10).
+ */
+export function countUpBreakMinutes(focusSec: number, longBreakMinutes: number = DEFAULT_LONG_BREAK_MINUTES): { long: boolean; minutes: number } {
+  const earned = Math.max(1, Math.round(focusSec / 60 / COUNT_UP_BREAK_RATIO));
+  const minutes = Math.min(earned, Math.max(1, longBreakMinutes));
+  return { long: minutes >= longBreakMinutes, minutes };
+}
+
 export interface Subtask {
   id: string;
   title: string;

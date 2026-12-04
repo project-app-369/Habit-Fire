@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ChevronRight, Languages, Palette, Timer } from "lucide-react";
+import { Archive, Bell, ChevronRight, Languages, Palette, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useI18n } from "@/lib/i18n";
 
 const SECTIONS = [
   { href: "/settings/account", key: "account", icon: Languages },
   { href: "/settings/focus", key: "focus", icon: Timer },
+  { href: "/settings/notifications", key: "notifications", icon: Bell },
   { href: "/settings/colours", key: "colours", icon: Palette },
   { href: "/settings/archived", key: "archived", icon: Archive },
 ] as const;

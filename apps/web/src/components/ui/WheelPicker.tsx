@@ -37,6 +37,8 @@ function WheelDial<T extends string | number>({
   unitLabel,
   itemSize,
   autoFocus = false,
+  flat = false,
+  className = "",
 }: {
   value: T;
   options: readonly WheelOption<T>[];
@@ -46,6 +48,9 @@ function WheelDial<T extends string | number>({
   unitLabel?: string;
   itemSize?: number;
   autoFocus?: boolean;
+  /** No drum bend: neighbours only fade with distance (the open dial on the Pomodoro screen). */
+  flat?: boolean;
+  className?: string;
 }) {
   const unitText = unitLabel ?? (typeof unit === "string" ? unit : undefined);
   const vertical = false as boolean;
@@ -85,12 +90,12 @@ function WheelDial<T extends string | number>({
       if (!el) return;
       const d = Math.max(-3, Math.min(3, i - p));
       const a = Math.abs(d);
-      el.style.transform = vertical ? `rotateX(${-d * 22}deg) scale(${1 - a * 0.06})` : `rotateY(${d * 24}deg) scale(${1 - a * 0.08})`;
-      el.style.opacity = String(Math.max(0.12, 1 - a * 0.32));
+      el.style.transform = flat ? "" : vertical ? `rotateX(${-d * 22}deg) scale(${1 - a * 0.06})` : `rotateY(${d * 24}deg) scale(${1 - a * 0.08})`;
+      el.style.opacity = String(flat ? Math.max(0.14, 1 - a * 0.36) : Math.max(0.12, 1 - a * 0.32));
       if (a < 0.5) el.dataset.center = "";
       else delete el.dataset.center;
     });
-  }, [pos, size, vertical]);
+  }, [pos, size, vertical, flat]);
 
   const settle = useCallback(() => {
     if (drag.current) return;
@@ -198,11 +203,11 @@ function WheelDial<T extends string | number>({
   const current = options[index];
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className={`flex min-w-0 items-center gap-2 ${className}`}>
       <div className="min-w-0 flex-1">
         <div
           ref={wheel}
-          className="wheel wheel-h"
+          className={`wheel wheel-h${flat ? " wheel-flat" : ""}`}
           role="spinbutton"
           tabIndex={0}
           aria-label={ariaLabel}
@@ -251,6 +256,9 @@ function WheelDial<T extends string | number>({
     </div>
   );
 }
+
+/** The dial itself, always open (no field to tap first): used for Fine-tune on the Pomodoro screen. */
+export { WheelDial as InlineWheel };
 
 /**
  * A closed dial: a field showing the value. Tapping it opens the dial in a small panel just below

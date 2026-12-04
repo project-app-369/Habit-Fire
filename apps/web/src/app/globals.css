@@ -2890,11 +2890,10 @@ li:has(.progress-pill[aria-expanded="true"]) {
 }
 
 
-/* Bottom row of a habit: status on the left; −, value, + and the tick on the right. */
+/* Bottom row of a habit card, one line: − value + fills it, the tick sits on the right. No status words. */
 .habit-controls {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
   min-width: 0;
   width: 100%;
 }
@@ -2904,57 +2903,28 @@ li:has(.progress-pill[aria-expanded="true"]) {
   gap: 0.5rem;
   min-height: 2.25rem;
 }
-.habit-status {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  font-size: 0.75rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-zinc-500);
-  transition: color var(--dur-base) var(--ease-out);
-}
-.habit-status[data-on="true"] {
-  color: var(--hc-ink);
+.habit-controls-line > .corner-check {
+  margin-left: auto;
 }
 .habit-stepper {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.25rem;
-  flex-shrink: 0;
-}
-.habit-stepper[data-compact] {
-  width: 100%;
-  gap: 0.25rem;
-}
-/* Narrow tiles: smaller steppers, and the value takes whatever room is left. */
-.habit-stepper[data-compact] .ctl-step {
-  width: 1.75rem;
-  height: 1.75rem;
-}
-.habit-stepper[data-compact] > div:not(.habit-stepper) {
+  gap: 0.375rem;
   flex: 1 1 0;
   min-width: 0;
 }
-.habit-stepper[data-compact] .progress-pill,
-.habit-stepper[data-compact] .progress-edit {
-  width: 100%;
-  min-width: 0;
-  padding: 0 0.25rem;
-  font-size: 0.6875rem;
-}
-/* The value keeps one width as digits change (steady-width digit fonts), so − and + never jump. */
-.habit-stepper .progress-pill,
-.habit-stepper .progress-edit {
-  min-width: 3.75rem;
-  justify-content: center;
-  white-space: nowrap;
-}
+/* The value takes whatever room is left between − and +. */
 .habit-stepper > div {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.habit-stepper .progress-pill,
+.habit-stepper .progress-edit {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
 }
 .ctl-step {
   display: inline-flex;
@@ -2975,6 +2945,20 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .ctl-step:disabled {
   opacity: 0.35;
 }
+/* Narrow tiles: smaller − and +, tighter gaps, so the whole row stays on one line. */
+.habit-controls[data-compact] .habit-controls-line,
+.habit-stepper[data-compact] {
+  gap: 0.25rem;
+}
+.habit-stepper[data-compact] .ctl-step {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.habit-stepper[data-compact] .progress-pill,
+.habit-stepper[data-compact] .progress-edit {
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+}
 /* Typing a value in a narrow tile: the box keeps the room, the "/target unit" hint steps aside. */
 .habit-stepper[data-compact] .progress-edit > span {
   display: none;
@@ -2982,13 +2966,6 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .habit-stepper[data-compact] .progress-edit-input {
   flex: 1 1 0;
   width: auto;
-}
-.habit-stepper[data-compact] .progress-edit {
-  padding-left: 0.125rem;
-}
-/* Habits card / list: % and days-done lead the bottom row, so the status sits next to the controls. */
-.habit-status[data-lead] {
-  text-align: right;
 }
 .habit-lead {
   display: inline-flex;
@@ -2999,16 +2976,7 @@ li:has(.progress-pill[aria-expanded="true"]) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.habit-controls[data-compact] .habit-controls-line {
-  gap: 0.375rem;
-}
-.habit-controls[data-compact] .habit-lead {
-  gap: 0.375rem;
-}
-.habit-controls[data-compact] .habit-status {
-  font-size: 0.6875rem;
-}
-/* Phones: − and + a little smaller so % / days, − value + and the tick share one row. */
+/* Phones: − and + a little smaller. */
 @media (max-width: 420px) {
   .habit-controls-line {
     gap: 0.375rem;
@@ -3017,30 +2985,34 @@ li:has(.progress-pill[aria-expanded="true"]) {
     width: 1.75rem;
     height: 1.75rem;
   }
-  .habit-stepper:not([data-compact]) .progress-pill,
-  .habit-stepper:not([data-compact]) .progress-edit {
-    min-width: 3.25rem;
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-  }
 }
-/* Narrow rows: the status words step aside when there is no room; the tick and the value already say it. */
+/* Very narrow tiles (two-column grid on phones): everything shrinks a step so − value + and the tick still fit one line. */
 .habit-controls {
   container-type: inline-size;
 }
-@container (max-width: 150px) {
-  .habit-status[data-lead] {
+@container (max-width: 200px) {
+  .habit-controls-line,
+  .habit-stepper,
+  .habit-stepper[data-compact] {
+    gap: 0.125rem;
+  }
+  .habit-stepper .ctl-step,
+  .habit-stepper[data-compact] .ctl-step {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .habit-controls-line > .corner-check {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+  }
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    padding: 0 0.125rem;
+    font-size: 0.625rem;
+    letter-spacing: -0.01em;
+  }
+  .habit-stepper .progress-pill > svg {
     display: none;
-  }
-  .habit-controls-line .habit-lead {
-    margin-right: auto;
-  }
-}
-@container (max-width: 300px) {
-  .habit-status[data-lead][data-measured] {
-    display: none;
-  }
-  .habit-controls-line .habit-lead:has(+ .habit-status[data-measured]) {
-    margin-right: auto;
   }
 }

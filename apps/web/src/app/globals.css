@@ -48,7 +48,17 @@
   /* Selected things get a crisp accent ring, no blur or glow. */
   --ring-accent: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
   --ring-accent-strong: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
+  /* Motion: one set of durations and curves for every component (mirrors packages/motion/src/tokens.ts,
+     which the Remotion celebrations and JS animations use). Enter with --ease-out, leave with --ease-in,
+     move with --ease-in-out, taps settle with --ease-spring. prefers-reduced-motion turns them off below. */
+  --dur-micro: 120ms;
+  --dur-small: 200ms;
+  --dur-base: 320ms;
+  --dur-emphasis: 480ms;
+  --dur-long: 900ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 }
 
@@ -97,25 +107,26 @@ html {
 }
 
 @theme {
-  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-display-face), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  /* Digits first: fixed-width 0-9 cut from the same faces (app/layout.tsx), so numbers never jump. */
+  --font-sans: var(--font-digits-body), var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-digits-display), var(--font-display-face), var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --color-base: var(--bg);
   --color-surface: var(--surface);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-coin: var(--coin);
   --color-info: var(--info);
-  --animate-float-up: float-up 1.4s ease-out forwards;
-  --animate-pop: pop 0.35s ease-out;
-  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-fade: fade 0.4s ease-out both;
-  --animate-dot-in: dot-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.3) both;
-  --animate-check: check-burst 0.5s ease-out;
-  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
-  --animate-toast-in: toast-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-float-up: float-up 1.4s var(--ease-out) forwards;
+  --animate-pop: pop var(--dur-base) var(--ease-out);
+  --animate-rise: rise var(--dur-emphasis) var(--ease-out) both;
+  --animate-fade: fade var(--dur-base) var(--ease-out) both;
+  --animate-dot-in: dot-in var(--dur-emphasis) var(--ease-spring) both;
+  --animate-check: check-burst var(--dur-emphasis) var(--ease-out);
+  --animate-pulse-soft: pulse-soft 2.4s var(--ease-in-out) infinite;
+  --animate-toast-in: toast-in var(--dur-base) var(--ease-out) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-title: title-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-side-in: side-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-title: title-in var(--dur-base) var(--ease-out) both;
+  --animate-side-in: side-in var(--dur-emphasis) var(--ease-out) both;
 }
 
 /* Tab switch: the incoming page slides in from the side it was tapped on (--dir = -1 | 0 | 1). */
@@ -142,7 +153,7 @@ html {
 }
 
 .page-enter {
-  animation: page-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: page-in var(--dur-base) var(--ease-out) both;
 }
 
 @keyframes float-up {
@@ -257,7 +268,7 @@ html {
 
 /* Children of .stagger rise in one after another (kept short so tab switches feel instant). */
 .stagger > * {
-  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise var(--dur-emphasis) var(--ease-out) both;
 }
 .stagger > *:nth-child(2) { animation-delay: 40ms; }
 .stagger > *:nth-child(3) { animation-delay: 80ms; }
@@ -269,8 +280,8 @@ html {
 /* Progress fills grow from the left on first paint, then follow width changes. */
 .bar-fill {
   transform-origin: left center;
-  animation: bar-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: bar-grow var(--dur-long) var(--ease-out) both;
+  transition: width var(--dur-long) var(--ease-out);
 }
 
 .skeleton {
@@ -283,9 +294,9 @@ html {
 
 .lift {
   transition:
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 0.2s,
-    box-shadow 0.2s;
+    transform var(--dur-small) var(--ease-out),
+    border-color var(--dur-small) var(--ease-out),
+    box-shadow var(--dur-small) var(--ease-out);
 }
 .lift:hover {
   transform: translateY(-2px);
@@ -364,7 +375,7 @@ body::before {
   font-size: 0.875rem;
   font-weight: 600;
   touch-action: manipulation;
-  transition: all 0.15s;
+  transition: all var(--dur-micro) var(--ease-out);
 }
 
 /* Small icon buttons and filter chips still get a finger-sized hit area on phones. */
@@ -474,9 +485,47 @@ body::before {
   letter-spacing: 0.02em;
   touch-action: manipulation;
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease,
-    border-color 150ms ease;
+    transform var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+.profile-avatar img {
+  margin: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+}
+/* Profile page: the picture is the button to change it. */
+.profile-photo {
+  position: relative;
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.profile-photo:active {
+  transform: scale(0.95);
+}
+.profile-photo-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  width: 1.375rem;
+  height: 1.375rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid var(--surface);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .profile-avatar:hover {
   border-color: var(--accent);
@@ -513,9 +562,9 @@ body::before {
   white-space: nowrap;
   touch-action: manipulation;
   transition:
-    border-color 0.15s,
-    background-color 0.15s,
-    transform 0.15s;
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
 .shell-action svg {
   width: 1rem;
@@ -580,9 +629,9 @@ button.shell-action-primary:hover {
   text-align: center;
   touch-action: manipulation;
   transition:
-    color 0.15s,
-    border-color 0.15s,
-    background-color 0.15s;
+    color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 @media (max-width: 359px) {
   .subnav-chip {
@@ -666,15 +715,85 @@ button.shell-action-primary:hover {
 }
 .sheet-up,
 .drawer {
-  animation: sheet-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: sheet-up var(--dur-base) var(--ease-out) both;
 }
 @media (min-width: 640px) {
   .sheet-up {
-    animation: pop 0.3s ease-out both;
+    animation: pop var(--dur-base) var(--ease-out) both;
   }
   .drawer {
-    animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: drawer-in var(--dur-base) var(--ease-out) both;
   }
+}
+
+/* Closing: sheets slide back down on phones, dialogs/drawers fade-shrink on wider screens. */
+@keyframes sheet-down {
+  from { transform: none; }
+  to { transform: translate3d(0, 100%, 0); }
+}
+@keyframes pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.96); }
+}
+@keyframes drawer-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate3d(24px, 0, 0); }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.sheet-closing {
+  animation: sheet-down var(--dur-small) var(--ease-in) both !important;
+}
+@media (min-width: 640px) {
+  .sheet-up.sheet-closing { animation: pop-out var(--dur-small) var(--ease-in) both !important; }
+  .drawer.sheet-closing { animation: drawer-out var(--dur-small) var(--ease-in) both !important; }
+}
+.sheet-overlay-out {
+  animation: fade-out var(--dur-small) var(--ease-in) both;
+  pointer-events: none;
+}
+/* The sheet's top bar is the drag handle on phones. */
+.sheet-grab {
+  touch-action: none;
+  cursor: grab;
+}
+@media (min-width: 640px) {
+  .sheet-grab { touch-action: auto; cursor: auto; }
+}
+
+/* A row that appears (new habit, new task, list switch) eases in. `backwards` so it never
+   overrides a row's own opacity (done items are dimmed) once the animation ends. */
+@keyframes item-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.item-in {
+  animation: item-in var(--dur-base) var(--ease-out) backwards;
+}
+/* Done / undone dims smoothly instead of jumping. */
+.item-in {
+  transition-property: opacity, transform, border-color, box-shadow, background-color;
+  transition-duration: var(--dur-small);
+  transition-timing-function: var(--ease-out);
+}
+
+/* Theme switch: the new theme spreads in a circle from the toggle (View Transitions). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal var(--dur-emphasis) var(--ease-in-out) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0%)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 0%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) { animation: none; }
 }
 
 /* The focus mini player floats above the bottom nav; keep page content clear of it. */
@@ -761,9 +880,9 @@ body[data-focus-dock] main {
   font-weight: 500;
   line-height: 1.3;
   transition:
-    color 0.2s,
-    background-color 0.2s,
-    transform 0.2s var(--ease-out);
+    color var(--dur-small) var(--ease-out),
+    background-color var(--dur-small) var(--ease-out),
+    transform var(--dur-small) var(--ease-out);
 }
 .side-link:hover {
   color: var(--color-zinc-200);
@@ -777,8 +896,8 @@ body[data-focus-dock] main {
   height: 1.25rem;
   flex-shrink: 0;
   transition:
-    transform 0.35s var(--ease-spring),
-    filter 0.3s;
+    transform var(--dur-base) var(--ease-spring),
+    filter var(--dur-base) var(--ease-out);
 }
 .side-link:hover .side-icon {
   transform: translateY(-1px) scale(1.08);
@@ -815,10 +934,10 @@ body[data-focus-dock] main {
 }
 .nav-glide {
   transition:
-    left 0.42s var(--ease-spring),
-    top 0.42s var(--ease-spring),
-    width 0.42s var(--ease-spring),
-    height 0.42s var(--ease-spring);
+    left var(--dur-emphasis) var(--ease-spring),
+    top var(--dur-emphasis) var(--ease-spring),
+    width var(--dur-emphasis) var(--ease-spring),
+    height var(--dur-emphasis) var(--ease-spring);
 }
 /* Phones: the active tab glows (soft light behind the icon, glowing icon), no pill or box. */
 .mobile-indicator {
@@ -875,7 +994,7 @@ body[data-focus-dock] main {
     font-family: var(--font-display);
     font-size: 0.6875rem;
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity var(--dur-small) var(--ease-out);
   }
   .side-link:hover .side-kbd,
   .side-link:focus-visible .side-kbd {
@@ -893,8 +1012,8 @@ body[data-focus-dock] main {
   }
   .input {
     transition:
-      border-color 0.15s,
-      box-shadow 0.2s;
+      border-color var(--dur-micro) var(--ease-out),
+      box-shadow var(--dur-small) var(--ease-out);
   }
   .input:focus {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
@@ -948,10 +1067,10 @@ body[data-focus-dock] main {
   hyphens: auto;
   touch-action: manipulation;
   transition:
-    color 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    box-shadow 0.25s var(--ease-out),
-    transform 0.25s var(--ease-spring);
+    color var(--dur-small) var(--ease-out),
+    background-color var(--dur-small) var(--ease-out),
+    box-shadow var(--dur-small) var(--ease-out),
+    transform var(--dur-small) var(--ease-spring);
 }
 .seg-sm .seg-btn {
   min-height: 2.25rem;
@@ -973,7 +1092,7 @@ body[data-focus-dock] main {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: var(--ring-accent);
   font-weight: 600;
-  animation: seg-pop 0.3s var(--ease-spring);
+  animation: seg-pop var(--dur-base) var(--ease-spring);
 }
 .seg-on:hover {
   color: color-mix(in srgb, var(--accent) 85%, white);
@@ -1006,7 +1125,7 @@ body[data-focus-dock] main {
   outline: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: box-shadow 0.25s var(--ease-out), border-color 0.2s;
+  transition: box-shadow var(--dur-small) var(--ease-out), border-color var(--dur-small) var(--ease-out);
 }
 .wheel:focus-visible {
   border-color: var(--accent);
@@ -1060,7 +1179,7 @@ body[data-focus-dock] main {
   color: var(--color-zinc-500);
   backface-visibility: hidden;
   will-change: transform, opacity;
-  transition: color 0.15s;
+  transition: color var(--dur-micro) var(--ease-out);
   cursor: pointer;
 }
 .wheel-item[data-center] {
@@ -1122,7 +1241,7 @@ body[data-focus-dock] main {
   background: var(--bg);
   color: var(--color-zinc-500);
   touch-action: manipulation;
-  transition: border-color 0.2s, box-shadow 0.25s var(--ease-out), transform 0.25s var(--ease-spring);
+  transition: border-color var(--dur-small) var(--ease-out), box-shadow var(--dur-small) var(--ease-out), transform var(--dur-small) var(--ease-spring);
 }
 .icon-trigger-sm {
   width: 2.25rem;
@@ -1162,7 +1281,7 @@ body[data-focus-dock] main {
   border-radius: 0.5rem;
   font-size: 1.3rem;
   touch-action: manipulation;
-  transition: background-color 0.15s, box-shadow 0.2s, transform 0.2s var(--ease-spring);
+  transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-small) var(--ease-out), transform var(--dur-small) var(--ease-spring);
 }
 .icon-cell:hover {
   background: rgb(var(--ink) / 0.06);
@@ -1265,12 +1384,25 @@ body[data-focus-dock] main {
     color: var(--color-zinc-500);
     touch-action: manipulation;
     transition:
-      color 0.15s,
-      background-color 0.15s;
+      color var(--dur-micro) var(--ease-out),
+      background-color var(--dur-micro) var(--ease-out);
   }
   .icon-btn:hover:not(:disabled) {
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  /* Icon-only primary action (Save as a tick). */
+  .icon-btn-primary {
+    border-radius: 9999px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .icon-btn-primary:hover:not(:disabled) {
+    color: var(--on-accent, #fff);
+    background: color-mix(in srgb, var(--accent) 88%, #000);
+  }
+  .icon-btn-primary:disabled {
+    opacity: 0.4;
   }
   .icon-btn-danger:hover:not(:disabled) {
     color: #e5484d;
@@ -1354,7 +1486,7 @@ body[data-focus-dock] main {
     padding: 0.75rem 0.25rem;
     border-top: 1px solid var(--line);
     opacity: 0.55;
-    transition: opacity 0.2s;
+    transition: opacity var(--dur-small) var(--ease-out);
   }
   .sidebar-traits:hover {
     opacity: 1;
@@ -1396,10 +1528,10 @@ body[data-focus-dock] main {
   color: var(--color-zinc-500);
   touch-action: manipulation;
   transition:
-    color 0.2s var(--ease-out),
-    background-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out),
-    transform 0.25s var(--ease-spring);
+    color var(--dur-small) var(--ease-out),
+    background-color var(--dur-small) var(--ease-out),
+    box-shadow var(--dur-small) var(--ease-out),
+    transform var(--dur-small) var(--ease-spring);
 }
 .trait-toggle:hover:not(:disabled) {
   color: var(--color-zinc-100);
@@ -1463,10 +1595,10 @@ body[data-focus-dock] main {
 }
 .bar-rise {
   transform-origin: bottom;
-  animation: bar-rise 0.6s var(--ease-out) both;
+  animation: bar-rise var(--dur-emphasis) var(--ease-out) both;
 }
 .radar-shape {
-  transition: all 0.6s var(--ease-out);
+  transition: all var(--dur-emphasis) var(--ease-out);
 }
 .gate-step {
   display: flex;
@@ -1545,7 +1677,7 @@ body {
   border-radius: 9999px;
   color: var(--color-zinc-500);
   touch-action: manipulation;
-  transition: color 0.2s, transform 0.15s;
+  transition: color var(--dur-small) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 @media (max-width: 359px) {
   .pill-link {
@@ -1594,6 +1726,19 @@ body[data-focus-dock] main {
   color: var(--color-zinc-500);
   letter-spacing: 0.01em;
 }
+/* Today's motivation line: big, ink-coloured, with an accent bar so it stands apart from the cards. */
+.motto-hero {
+  margin: 0;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  border-left: 4px solid var(--accent);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-zinc-50);
+  text-wrap: balance;
+}
 .habit-tile {
   position: relative;
   display: flex;
@@ -1606,7 +1751,7 @@ body[data-focus-dock] main {
   box-shadow: var(--shadow-soft);
   text-align: center;
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-out), background-color 0.25s;
+  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-small) var(--ease-out);
 }
 .habit-tile:active {
   transform: scale(0.96);
@@ -1624,6 +1769,27 @@ html[data-theme="dark"] [style*="--hc"] {
   --hc-ink: color-mix(in srgb, var(--hc) 85%, #fff);
   --hc-fill: var(--hc);
 }
+/* Ink on a filled colour (a done habit's disc, a selected pill, the accent): white or near-black,
+   whichever the fill's lightness calls for, so a highlighted icon always stands out. The OKLCH
+   lightness switch at 0.58 keeps every palette colour (HABIT_COLORS, ICON_COLORS, the 10 picks) at
+   4.2:1 or more in both themes, above the 3:1 WCAG asks of icons. Browsers without relative colours
+   keep the old fixed ink through the var() fallbacks. */
+@supports (color: oklch(from red l c h)) {
+  [style*="--hc"] {
+    --hc-on: oklch(from var(--hc-fill) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+  :root,
+  html[data-theme="dark"] {
+    --on-accent: oklch(from var(--accent) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+  .trait-swatch {
+    --sw-on: oklch(from var(--sw) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+  .dot-num,
+  .month-day {
+    --dot-on: oklch(from var(--dot-fill, #000) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  }
+}
 .habit-dot {
   display: inline-flex;
   align-items: center;
@@ -1634,11 +1800,11 @@ html[data-theme="dark"] [style*="--hc"] {
   color: var(--hc-ink);
   font-family: var(--font-display);
   font-weight: 700;
-  transition: background-color 0.25s, color 0.25s;
+  transition: background-color var(--dur-small) var(--ease-out), color var(--dur-small) var(--ease-out);
 }
 .habit-dot[data-on="true"] {
   background: var(--hc-fill);
-  color: var(--paper);
+  color: var(--hc-on, var(--paper));
 }
 .check-round {
   display: inline-flex;
@@ -1650,7 +1816,7 @@ html[data-theme="dark"] [style*="--hc"] {
   border-radius: 9999px;
   border: 2px solid var(--color-zinc-600);
   color: white;
-  transition: background-color 0.2s, border-color 0.2s;
+  transition: background-color var(--dur-small) var(--ease-out), border-color var(--dur-small) var(--ease-out);
 }
 .check-round[data-on="true"] {
   border-color: var(--accent);
@@ -1730,8 +1896,8 @@ html[data-theme="dark"] [style*="--hc"] {
   position: absolute;
   border-radius: 9999px;
   transform: translate(-50%, -50%);
-  animation: mood-pop 0.42s var(--ease-spring) both;
-  transition: box-shadow 0.2s;
+  animation: mood-pop var(--dur-emphasis) var(--ease-spring) both;
+  transition: box-shadow var(--dur-small) var(--ease-out);
   box-shadow: 0 4px 12px rgb(16 24 40 / 0.12);
   touch-action: manipulation;
 }
@@ -1768,7 +1934,7 @@ html[data-theme="dark"] [style*="--hc"] {
   background: color-mix(in srgb, #f5b014 14%, var(--paper));
   color: #e29a00;
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-spring);
+  transition: transform var(--dur-micro) var(--ease-spring);
 }
 .mood-trigger:active {
   transform: scale(0.9);
@@ -1791,7 +1957,7 @@ html[data-theme="dark"] [style*="--hc"] {
   }
 }
 .month-day[data-kind="done"] {
-  color: white;
+  color: var(--dot-on, white);
 }
 .month-day[data-kind="missed"] {
   background: var(--day-empty);
@@ -1811,7 +1977,7 @@ html[data-theme="dark"] [style*="--hc"] {
   color: var(--on-accent);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-spring);
+  transition: transform var(--dur-micro) var(--ease-spring);
 }
 .focus-go[data-break="true"] {
   background: var(--info);
@@ -1840,7 +2006,7 @@ html[data-theme="dark"] [style*="--hc"] {
   border-radius: 9999px;
   color: white;
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-spring), box-shadow 0.15s;
+  transition: transform var(--dur-micro) var(--ease-spring), box-shadow var(--dur-micro) var(--ease-out);
 }
 .color-swatch[data-on="true"] {
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--color-zinc-400);
@@ -1884,12 +2050,37 @@ html[data-theme="dark"] [style*="--hc"] {
   border: 1.5px solid color-mix(in srgb, var(--hc) 45%, var(--paper));
   color: var(--hc-ink);
   touch-action: manipulation;
-  transition: transform 0.15s var(--ease-spring), background-color 0.2s;
+  transition: transform var(--dur-micro) var(--ease-spring), background-color var(--dur-small) var(--ease-out);
 }
 .corner-check[data-on="true"] {
   border-color: var(--hc-fill);
   background: var(--hc-fill);
-  color: var(--paper);
+  color: var(--hc-on, var(--paper));
+}
+/* Yes / No habit not done yet: an empty tick box (faint tick). */
+.corner-check[data-tick]:not([data-on="true"]) > svg {
+  opacity: 0.35;
+}
+.corner-check[data-tick]:not([data-on="true"]):hover > svg {
+  opacity: 0.8;
+}
+.save-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  touch-action: manipulation;
+  transition: transform var(--dur-micro) var(--ease-spring);
+}
+.save-icon-btn:active {
+  transform: scale(0.9);
+}
+.save-icon-btn:disabled {
+  opacity: 0.5;
 }
 .corner-check:active {
   transform: scale(0.88);
@@ -1960,7 +2151,7 @@ html[data-theme="dark"] [style*="--hc"] {
 }
 .dot-num[data-kind="done"],
 .dot-num[data-kind="custom"] {
-  color: var(--paper);
+  color: var(--dot-on, var(--paper));
 }
 .no-scrollbar {
   scrollbar-width: none;
@@ -2041,7 +2232,47 @@ html[data-theme="dark"] .pill-nav {
 }
 .progress-pill[data-on="true"] {
   background: var(--hc-fill);
-  color: var(--paper);
+  color: var(--hc-on, var(--paper));
+}
+/* Counter value being typed: the pill turns into a small box with a tick to save. */
+.progress-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0 0.125rem 0 0.25rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hc) 14%, var(--paper));
+  box-shadow: inset 0 0 0 1.5px var(--hc-fill);
+  color: var(--hc-ink);
+}
+.progress-edit-input {
+  width: 3.25rem;
+  min-width: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--paper);
+  padding: 0.125rem 0.375rem;
+  color: var(--color-zinc-50);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+}
+.progress-edit-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: var(--hc-fill);
+  color: var(--hc-on, var(--paper));
+  touch-action: manipulation;
+}
+.progress-edit-save:disabled {
+  opacity: 0.4;
 }
 /* Done / not done toggle for a picked day (binary habits). */
 .day-toggle {
@@ -2057,7 +2288,7 @@ html[data-theme="dark"] .pill-nav {
   font-weight: 700;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: transform 0.1s;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 .day-toggle:active {
   transform: scale(0.95);
@@ -2084,7 +2315,7 @@ html[data-theme="dark"] .pill-nav {
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: 0 8px 24px rgb(16 24 40 / 0.22);
-  transition: transform 0.15s var(--ease-spring);
+  transition: transform var(--dur-micro) var(--ease-spring);
   touch-action: manipulation;
 }
 .habit-fab:active {
@@ -2114,5 +2345,684 @@ li:has(.progress-pill[aria-expanded="true"]) {
   }
   .layout-tight .layout-btn {
     width: 2rem;
+  }
+}
+
+/* ================= Settings: trait colour swatches ================= */
+.trait-swatch {
+  display: flex;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--sw);
+  color: var(--sw-on, var(--bg));
+  box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.08);
+  transition: transform var(--dur-micro) var(--ease-out);
+  touch-action: manipulation;
+}
+.trait-swatch:active {
+  transform: scale(0.9);
+}
+.trait-swatch[data-on="true"] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--sw);
+}
+/* The built-in colour sits apart from the palette with a thin ring of its own. */
+.trait-swatch[data-builtin] {
+  background: color-mix(in srgb, var(--sw) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--sw);
+  color: var(--sw);
+}
+.trait-swatch[data-builtin][data-on="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--sw),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--sw);
+}
+
+/* ================= Dials: a closed field that opens a horizontal dial ================= */
+.wheel-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline: 0.875rem 0.625rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 0.9375rem;
+  text-align: left;
+  touch-action: manipulation;
+  transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-small) var(--ease-out);
+}
+.wheel-trigger:hover {
+  border-color: var(--color-zinc-600);
+}
+.wheel-trigger[data-open="true"],
+.wheel-trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--ring-accent);
+  outline: none;
+}
+.wheel-trigger-auto {
+  width: auto;
+  min-width: 6.5rem;
+}
+.wheel-trigger-chevron {
+  color: var(--color-zinc-500);
+  transition: transform var(--dur-small) var(--ease-out);
+}
+.wheel-trigger[data-open="true"] .wheel-trigger-chevron {
+  transform: rotate(180deg);
+}
+/* The open dial floats over the page (portalled to <body>), above sheets. */
+.wheel-pop {
+  position: fixed;
+  z-index: 70;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+/* Trait colour: one dot per trait; tapping it opens the palette under the row. */
+.trait-color-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding-inline: 0.375rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  touch-action: manipulation;
+}
+.trait-color-btn[aria-expanded="true"] {
+  border-color: var(--sw);
+}
+.trait-color-dot {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: var(--sw);
+}
+
+/* Colour picker: the "any colour" swatch is a rainbow until a custom colour is chosen. */
+/* One row of colour swatches that shrinks to fit (never a second row). */
+.swatch-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 4px;
+}
+.trait-swatch[data-rainbow] {
+  background: conic-gradient(#f87171, #fbbf24, #a3e635, #2dd4bf, #60a5fa, #c084fc, #f472b6, #f87171);
+}
+
+/* ================= Laptop and desktop widths ================= */
+/* The frame holds the content plus its gutters, so the content column never gets narrower as
+   the gutter grows on big screens. */
+:root {
+  --frame-max: 64rem;
+}
+/* Laptops and desktops: the column fills the screen (minus gutters) up to 90rem of content. */
+@media (min-width: 1024px) {
+  :root {
+    --frame-max: calc(90rem + 2 * var(--shell-x));
+  }
+}
+/* New-habit button: next to the content column's bottom-right corner instead of the far screen edge. */
+@media (min-width: 1024px) {
+  .habit-fab {
+    right: max(1.5rem, calc((100vw - var(--frame-max)) / 2 + var(--shell-x) - 4.5rem));
+    bottom: calc(env(safe-area-inset-bottom) + 1.0625rem);
+  }
+}
+/* Year map scrolls sideways: fade both edges so a half-cut week reads as "more this way". */
+.year-scroll {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 0.75rem), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 0.75rem), transparent 100%);
+}
+
+/* Today: XP and level. Gold tint like coins elsewhere; the icon keeps the full gold so it reads on both themes. */
+.today-xp-chip {
+  background: color-mix(in srgb, var(--coin) 14%, var(--paper));
+  color: var(--coin);
+}
+.today-xp-fill {
+  --meter-color: var(--coin);
+  transition: width var(--dur-emphasis) var(--ease-out);
+}
+/* Streak boost chip under the numbers: x1.5 after a week streak, x2 on the first days of a month. */
+.xp-boost {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  animation: xp-boost-in var(--dur-emphasis) var(--ease-spring, var(--ease-out)) both;
+}
+.xp-boost svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+@keyframes xp-boost-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem) scale(0.92);
+  }
+}
+.xp-rules summary {
+  list-style: none;
+}
+.xp-rules summary::-webkit-details-marker {
+  display: none;
+}
+.xp-rules[open] summary {
+  color: var(--color-zinc-50);
+}
+
+/* "+N XP" pops up over the XP number after a check-in, then goes. A solid gold pill so it reads over anything. */
+.today-xp-gain {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  position: absolute;
+  left: 3.75rem;
+  top: -0.5rem;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  box-shadow: var(--shadow-soft);
+  animation: xp-gain var(--dur-long) var(--ease-out) forwards;
+}
+@keyframes xp-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+/*
+ * Today stats: streak, done and XP stay on one line at every width (Thái, 2026-12-03). The card is a
+ * size container, so icon and number sizes follow its width instead of breakpoints; the level meter
+ * fills the rest of the line on wide cards and drops to its own thin line on narrow ones.
+ */
+.today-stats {
+  container-type: inline-size;
+}
+.today-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: clamp(0.5rem, 3cqi, 1.25rem);
+  row-gap: 0.75rem;
+}
+/* The three numbers never wrap: they shrink with the card instead. */
+.today-stats-nums {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  column-gap: clamp(0.375rem, 2.5cqi, 1rem);
+  min-width: 0;
+  max-width: 100%;
+}
+.today-stat {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: clamp(0.25rem, 1.4cqi, 0.5rem);
+  min-width: 0;
+}
+.today-stat-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: clamp(1.75rem, 9.5cqi, 3rem);
+  height: clamp(1.75rem, 9.5cqi, 3rem);
+  border-radius: 9999px;
+}
+.today-stat-icon svg {
+  width: 50%;
+  height: 50%;
+}
+.today-stat-value {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 6.2cqi, 1.875rem);
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-zinc-50, currentColor);
+}
+.today-stat-unit {
+  font-size: 0.6em;
+  font-weight: 600;
+  color: var(--color-zinc-500, currentColor);
+}
+.today-stat-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: clamp(1.5rem, 8cqi, 2.5rem);
+  background: var(--line, currentColor);
+}
+.today-level {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+@container (min-width: 34rem) {
+  .today-level {
+    flex: 1 1 12rem;
+    margin-left: clamp(0.25rem, 1.5cqi, 0.75rem);
+  }
+}
+
+/* Pomodoro presets: name over "focus · break · long break". Selected = accent fill with contrasting ink. */
+.preset-chip {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.25rem;
+  border-radius: 0.875rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-zinc-300);
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+.preset-chip:active {
+  transform: scale(0.97);
+}
+.preset-chip[data-on="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.preset-chip-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  opacity: 0.8;
+}
+.preset-chip-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2em;
+  font-family: var(--font-display);
+  font-size: clamp(0.75rem, 3.4vw, 0.9375rem);
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.preset-chip-dot {
+  opacity: 0.55;
+}
+
+/* Pomodoro screen icon row (top right): run in background, always on top, full screen, minimise.
+   Plain muted icons like the window controls of a player; a toggle that is on fills with the accent
+   and switches to the contrasting ink. Disabled = this browser cannot do it. */
+.focus-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+.focus-icon > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 1.75;
+}
+.focus-icon:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-zinc-400) 12%, transparent);
+  color: var(--color-zinc-100);
+}
+.focus-icon:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.focus-icon:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.focus-icon[data-on="true"],
+.focus-icon[data-on="true"]:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.focus-icon:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@media (max-width: 359px) {
+  .focus-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+/* Pomodoro presets: two rows of two. */
+.preset-grid {
+  display: grid;
+  width: 100%;
+  max-width: 22rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.preset-grid .preset-chip {
+  min-height: 3.5rem;
+}
+.preset-grid .preset-chip-name {
+  font-size: 0.75rem;
+}
+.preset-grid .preset-chip-nums {
+  font-size: 1.0625rem;
+}
+
+/* Fine-tune dials on the Pomodoro screen: flat (no drum bend), chosen minute bold in the highlighted
+   middle slot, neighbours fading out; the unit sits outside on the right in the accent. */
+.wheel-flat {
+  perspective: none;
+  background: var(--surface);
+}
+.wheel-flat .wheel-scroller {
+  transform-style: flat;
+}
+.length-wheel .wheel-item {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.length-wheel .wheel-item[data-center] {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* Dropdown lists (time zone): drop in from the field with the shared motion tokens. */
+.tz-pop {
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-small) var(--ease-out);
+}
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tz-pop {
+    animation: none;
+  }
+}
+
+/* Date picker (components/ui/DatePicker): a month calendar dropping from its field with the shared
+   motion tokens. Selected day = accent fill with contrasting ink; today = accent ring. */
+.date-pop {
+  transform-origin: top center;
+  animation: dropdown-in var(--dur-small) var(--ease-out);
+}
+.date-pop[data-up] {
+  transform-origin: bottom center;
+}
+.date-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-200);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.date-cell:hover:not(:disabled) {
+  background: var(--bg);
+}
+.date-cell[data-today="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.date-cell[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.date-cell:disabled {
+  color: var(--color-zinc-600);
+  cursor: not-allowed;
+}
+.date-step {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+}
+.date-step:hover:not(:disabled) {
+  background: var(--bg);
+}
+.date-step:disabled {
+  opacity: 0.3;
+}
+.date-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-line);
+  color: var(--color-zinc-400);
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out);
+}
+.date-trigger-icon[data-on] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .date-pop {
+    animation: none;
+  }
+}
+
+
+/* Bottom row of a habit card, one line: − value + fills it, the tick sits on the right. No status words. */
+.habit-controls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+.habit-controls-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+.habit-controls-line > .corner-check {
+  margin-left: auto;
+}
+.habit-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The value takes whatever room is left between − and +. */
+.habit-stepper > div {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.habit-stepper .progress-pill,
+.habit-stepper .progress-edit {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ctl-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hc) 14%, var(--paper));
+  color: var(--hc-ink);
+  touch-action: manipulation;
+  transition: transform var(--dur-micro) var(--ease-spring), opacity var(--dur-small) var(--ease-out);
+}
+.ctl-step:active:not(:disabled) {
+  transform: scale(0.88);
+}
+.ctl-step:disabled {
+  opacity: 0.35;
+}
+/* Narrow tiles: smaller − and +, tighter gaps, so the whole row stays on one line. */
+.habit-controls[data-compact] .habit-controls-line,
+.habit-stepper[data-compact] {
+  gap: 0.25rem;
+}
+.habit-stepper[data-compact] .ctl-step {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.habit-stepper[data-compact] .progress-pill,
+.habit-stepper[data-compact] .progress-edit {
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+}
+/* Typing a value in a narrow tile: the box keeps the room, the "/target unit" hint steps aside. */
+.habit-stepper[data-compact] .progress-edit > span {
+  display: none;
+}
+.habit-stepper[data-compact] .progress-edit-input {
+  flex: 1 1 0;
+  width: auto;
+}
+.habit-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Phones: − and + a little smaller. */
+@media (max-width: 420px) {
+  .habit-controls-line {
+    gap: 0.375rem;
+  }
+  .habit-stepper:not([data-compact]) .ctl-step {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+/* Very narrow tiles (two-column grid on phones): everything shrinks a step so − value + and the tick still fit one line. */
+.habit-controls {
+  container-type: inline-size;
+}
+@container (max-width: 200px) {
+  .habit-controls-line,
+  .habit-stepper,
+  .habit-stepper[data-compact] {
+    gap: 0.125rem;
+  }
+  .habit-stepper .ctl-step,
+  .habit-stepper[data-compact] .ctl-step {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .habit-controls-line > .corner-check {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+  }
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    padding: 0 0.125rem;
+    font-size: 0.625rem;
+    letter-spacing: -0.01em;
+  }
+  .habit-stepper .progress-pill > svg {
+    display: none;
+  }
+}
+/* Long units ("0/8 glasses") in the tightest tiles: one step smaller, and never spill out of the pill. */
+@container (max-width: 160px) {
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    overflow: hidden;
+    padding: 0;
+    font-size: 0.5625rem;
+    letter-spacing: -0.02em;
   }
 }

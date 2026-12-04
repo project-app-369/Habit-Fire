@@ -13,7 +13,6 @@ import {
   Archive,
   Folder,
   Hash,
-  Inbox,
   ListChecks,
   ListFilter,
   Play,
@@ -27,7 +26,6 @@ import {
 import {
   CLOSED_LISTS,
   addDays,
-  badgeText,
   groupTasksByDay,
   isOpenTask,
   matchesSmartList,
@@ -44,8 +42,10 @@ import {
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { SubNav } from "@/components/SubNav";
 import { Segmented } from "@/components/ui/Segmented";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
+import { itemHue } from "@/lib/palette";
 import { Sheet } from "@/components/Sheet";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
@@ -54,10 +54,13 @@ import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
+import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
+import { peek } from "@/lib/cache";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 
 type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
@@ -70,7 +73,6 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
   tomorrow: Sunrise,
   week: CalendarRange,
   next7: CalendarDays,
-  inbox: Inbox,
   high: Flag,
   medium: Flag,
   low: Flag,
@@ -82,12 +84,13 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
 
 /** Lists shown as chips on phones; the rest live in the Lists sheet. */
 // Four everyday lists as chips; the rest live in the Lists sheet.
-const CHIP_LISTS: SmartListKey[] = ["today", "next7", "inbox", "completed"];
+const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
   const toast = useToast();
   const celebrate = useCelebrate();
+  const announce = useRewardFeedback();
   const focus = useFocus();
   const { m, fmt } = useI18n();
   const formatMinutes = m.common.duration;
@@ -104,8 +107,10 @@ export default function TasksPage() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(LIST_STORAGE) as ListKey | null;
-      if (saved) setList(saved);
+      // A link can open a list directly (/tasks?list=all); the old Inbox list now lives in All open.
+      const fromUrl = new URLSearchParams(window.location.search).get("list") as ListKey | null;
+      const saved = fromUrl ?? (localStorage.getItem(LIST_STORAGE) as ListKey | null);
+      if (saved) setList(saved === "inbox" ? "all" : saved);
     } catch {
       /* ignore */
     }
@@ -133,13 +138,20 @@ export default function TasksPage() {
     setClosed(t.tasks);
   }, []);
 
+  // Last visit's lists paint first; loadOpen() replaces them a moment later.
+  usePeek<{ tasks: Task[] }>("/api/tasks?status=inbox,today,scheduled", (r) => {
+    setOpen((cur) => cur ?? r.tasks);
+    setToday(todayLocal());
+  });
+  usePeek<{ projects: Project[] }>("/api/projects", (r) => setProjects((cur) => (cur.length ? cur : r.projects)));
+
   useEffect(() => {
     loadOpen().catch((e) => toast("error", e.message));
   }, [loadOpen, toast]);
 
   useEffect(() => {
     if (!isClosedList) return;
-    setClosed(null);
+    setClosed(peek<{ tasks: Task[] }>(`/api/tasks?status=${list}`)?.tasks ?? null);
     loadClosed(list).catch((e) => toast("error", e.message));
   }, [isClosedList, list, loadClosed, toast]);
 
@@ -182,7 +194,7 @@ export default function TasksPage() {
       toast("xp", m.toasts.taskDone(res.xpAwarded, gains, res.coinsAwarded));
       if (res.momentumMultiplier > 1) toast("xp", m.toasts.momentum(res.momentumMultiplier));
       for (const q of res.questsCompleted) toast("quest", m.toasts.questCompleteShort(questTitle(m, q)));
-      for (const b of res.badgesUnlocked) toast("achievement", m.toasts.badgeEarned(badgeText(m, b).name, 0));
+      announce(res);
       refreshAppearance();
       celebrationsFromResult(res).forEach(celebrate);
       if (t.repeatRule) toast("info", m.toasts.nextOccurrence);
@@ -464,8 +476,8 @@ function ListNav({
 
   return (
     <nav className="flex flex-col gap-4 text-sm" aria-label={m.tasks.taskLists}>
-      <ul className="flex flex-col gap-0.5">{(["today", "overdue", "tomorrow", "week", "next7", "inbox"] as const).map(smart)}</ul>
-      <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["high", "medium", "low", "planned", "all"] as const).map(smart)}</ul>
+      <ul className="flex flex-col gap-0.5">{(["today", "tomorrow", "next7", "overdue", "week"] as const).map(smart)}</ul>
+      <ul className="flex flex-col gap-0.5 border-t border-line pt-3">{(["all", "planned", "high", "medium", "low"] as const).map(smart)}</ul>
       <div className="border-t border-line pt-3">
         <p className="mb-1 px-2.5 eyebrow">{m.tasks.projects}</p>
         <ul className="flex flex-col gap-0.5">
@@ -491,7 +503,7 @@ function ListNav({
 
 function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: string; projects: Project[]; onCreated: (t: Task) => void }) {
   const toast = useToast();
-  const { m } = useI18n();
+  const { m, fmt } = useI18n();
   const formatMinutes = m.common.duration;
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState<string | null>(null);
@@ -511,7 +523,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const shownPriority = priority || defaultPriority;
   const projectId = list.startsWith("project:") ? list.slice(8) : undefined;
   const listTag = list.startsWith("tag:") ? list.slice(4) : undefined;
-  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (m.smartLists[list as SmartListKey] ?? m.smartLists.inbox));
+  const target = projects.find((p) => p.id === projectId)?.name ?? (listTag ? `#${listTag}` : (m.smartLists[list as SmartListKey] ?? m.smartLists.all));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -607,6 +619,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
               ]}
               onChange={setDay}
             />
+            <DatePicker compact highlight={!!effectiveDay && !quickDays.includes(effectiveDay)} label={m.tasks.dueDate} value={effectiveDay} today={today} clearable align="right" onChange={setDay} />
             <button
               type="button"
               onClick={() => setPriority((p) => ((p || defaultPriority) + 1) % 4)}
@@ -617,6 +630,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
               <Flag className={`h-4 w-4 ${ps.flag}`} />
             </button>
           </div>
+          {!!effectiveDay && !quickDays.includes(effectiveDay) && <p className="w-full text-[11px] text-zinc-500">{m.tasks.dueOn(fmt.weekdayDate(effectiveDay))}</p>}
           {estimate > 0 && <p className="w-full text-[11px] text-zinc-500">{m.tasks.estimateLine(estimate, formatMinutes(estimate * 25))}</p>}
           <div className="w-full">
             <TraitPicker
@@ -664,7 +678,7 @@ function TaskRow({
   const style = PRIORITY_STYLE[t.priority] ?? PRIORITY_STYLE[0]!;
 
   return (
-    <li className={`card lift flex items-center gap-1 pl-1 pr-1 ${running ? "card-active" : ""} ${done || burnt ? "opacity-60" : ""}`}>
+    <li className={`item-in card lift flex items-center gap-1 pl-1 pr-1 ${running ? "card-active" : ""} ${done || burnt ? "opacity-60" : ""}`}>
       <button
         type="button"
         onClick={done ? onUndo : burnt ? onOpen : onComplete}
@@ -678,7 +692,10 @@ function TaskRow({
         </span>
       </button>
       <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
-        <span className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}>
+        <span
+          className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}
+          style={done ? undefined : { color: itemHue(t) }}
+        >
           <ItemIcon icon={t.icon} className="text-[1rem]" />
           {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-coin text-coin" />}
           <span className="truncate">{t.title}</span>

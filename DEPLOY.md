@@ -22,6 +22,15 @@ The web app serves both the website and the API, so a beta needs two things: a P
 
 Any Node host works too (Railway, Fly.io, a VPS): `pnpm install && pnpm build`, then `pnpm --filter @habit-fire/web start` with `DATABASE_URL` set.
 
+## GitHub Pages (no server, data in the browser)
+
+`.github/workflows/pages.yml` (runs from `main`) publishes one Pages site: the landing page (`site/`) at https://project-app-369.github.io/Habit-Fire/ and this edition, built from branch `feat/minimal-github-pages`, at https://project-app-369.github.io/Habit-Fire/minimal/ (`/minmal/` redirects there). After pushing app changes, run the workflow again (Actions → Deploy site to GitHub Pages → Run workflow).
+
+- There is no database server. The same services run in the browser on [PGlite](https://pglite.dev) (Postgres in WebAssembly), and all data is one JSON document in `localStorage` (key `habitfire:data`), saved after every change. Settings → "Data on this device" downloads, loads or erases that JSON file.
+- Each browser is its own account, created on the first visit. Clearing site data erases it, so download a backup first.
+- Build it locally: `pnpm turbo run build --filter=@habit-fire/web^...` then `NEXT_PUBLIC_BASE_PATH=/Habit-Fire/minimal pnpm --filter @habit-fire/web build:pages` (output in `apps/web/out`). The script bundles the SQL migrations into `src/local/migrations.gen.ts`, so commit that file after adding a migration.
+- Pages source stays **GitHub Actions**; deploys only run from `main` (environment rule).
+
 ## 3. Mobile app
 
 1. In `apps/mobile/.env` set `EXPO_PUBLIC_API_URL=https://<your-app>.vercel.app`.

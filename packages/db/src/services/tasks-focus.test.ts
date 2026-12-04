@@ -8,6 +8,7 @@ import { createHabit, createTask, updateSettings, updateTask } from "./crud.js";
 import { recordCompletion, undoCompletion } from "./completions.js";
 import { getFocusSummary, logFocusSession } from "./focus.js";
 import { getTodayState } from "./state.js";
+import { updateSettingsSchema } from "@habit-fire/core";
 import { tasks } from "../schema.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
@@ -105,6 +106,21 @@ describe("repeating tasks", () => {
     await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
     const next = await db.query.tasks.findFirst({ where: and(eq(tasks.repeatFromId, t.id), eq(tasks.userId, userId)) });
     expect(next!.dueAt!.toISOString()).toBe(daysLater(3).toISOString());
+  });
+});
+
+describe("trait colours", () => {
+  it("starts with the built-in colours and saves the user's own per trait", async () => {
+    const userId = await newUser();
+    const user = await updateSettings(db, userId, { traitColors: { body: "#f87171", mind: "#38bdf8" } });
+    expect(user.traitColors).toEqual({ body: "#f87171", mind: "#38bdf8" });
+    expect((await updateSettings(db, userId, { traitColors: {} })).traitColors).toEqual({});
+  });
+
+  it("only takes known traits and #rrggbb colours", () => {
+    expect(updateSettingsSchema.safeParse({ traitColors: { body: "#f87171" } }).success).toBe(true);
+    expect(updateSettingsSchema.safeParse({ traitColors: { wizardry: "#f87171" } }).success).toBe(false);
+    expect(updateSettingsSchema.safeParse({ traitColors: { body: "red" } }).success).toBe(false);
   });
 });
 

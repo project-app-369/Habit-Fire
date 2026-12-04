@@ -14,6 +14,9 @@ import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 import { TimerLengths } from "./PomodoroLengths";
 import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
 import { FocusEffectFrame } from "./effects/FocusEffect";
+import { FocusMusicButton } from "./FocusMusic";
+import { CountUpSwitch } from "./CountUpSwitch";
+import { FocusLinks } from "./FocusLinks";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -390,14 +393,16 @@ function PipTimer() {
   const { timer, remaining, running } = f;
   if (!timer) return null;
   const isBreak = timer.phase !== "focus";
-  const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
+  const progress = f.progress;
   return (
     <div className="flex h-dvh items-center justify-center gap-4 bg-[color:var(--bg)] px-4">
       <TimerRing size={120} stroke={7} progress={progress} phase={timer.phase}>
         <span className={`font-mono text-2xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
       </TimerRing>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className={`text-[11px] font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{m.focus.phase[timer.phase]}</p>
+        <p className={`text-[11px] font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>
+          {timer.countUp && !isBreak ? m.countUp.phase : m.focus.phase[timer.phase]}
+        </p>
         <p className="truncate text-sm font-semibold text-zinc-200">{timer.target?.title ?? m.focus.freeFocus}</p>
         <div className="flex gap-2">
           <button
@@ -408,7 +413,7 @@ function PipTimer() {
           >
             {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 translate-x-0.5" />}
           </button>
-          <button type="button" className="btn btn-ghost h-10 w-10 rounded-full p-0" onClick={f.skip} aria-label={isBreak ? m.focus.skipBreak : m.focus.skipToBreak}>
+          <button type="button" className="btn btn-ghost h-10 w-10 rounded-full p-0" onClick={f.skip} aria-label={isBreak ? m.focus.skipBreak : timer.countUp ? m.countUp.takeBreak : m.focus.skipToBreak}>
             <SkipForward className="h-4 w-4" />
           </button>
         </div>
@@ -421,7 +426,7 @@ function PipTimer() {
 export function FocusDock() {
   const f = useFocus();
   const m = useT();
-  const PHASE_LABEL = m.focus.phase;
+  const PHASE_LABEL = f.countUp ? { ...m.focus.phase, focus: m.countUp.phase } : m.focus.phase;
   const formatMinutes = m.common.duration;
   const { timer, remaining, running, sheetOpen, setSheetOpen, fullscreen, setFullscreen } = f;
   const prefs = useFocusPrefs();
@@ -429,7 +434,7 @@ export function FocusDock() {
     if (!timer) return;
     paintTimer(ctx, w, h, {
       remaining,
-      progress: timer.plannedSec ? remaining / timer.plannedSec : 0,
+      progress: f.progress,
       phase: timer.phase,
       label: PHASE_LABEL[timer.phase],
       title: timer.target?.title ?? m.focus.freeFocus,
@@ -503,7 +508,7 @@ export function FocusDock() {
   }, [timer, pip]);
 
   if (!timer) return null;
-  const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
+  const progress = f.progress;
   const isBreak = timer.phase !== "focus";
   const ready = timer.phase === "focus" && !timer.startedAt;
   const showSheet = sheetOpen || fullscreen;
@@ -588,6 +593,7 @@ export function FocusDock() {
                   </span>
                 )}
                 <FocusToggles hasTimer>
+                  <FocusMusicButton />
                   <button
                     type="button"
                     className="focus-icon"
@@ -626,7 +632,8 @@ export function FocusDock() {
             </div>
             </FocusEffectFrame>
 
-            <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />
+            <CountUpSwitch ready={ready} />
+            {!timer.countUp && <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />}
 
             <div className="flex shrink-0 items-center gap-4">
               <button type="button" className="btn btn-ghost h-12 w-12 rounded-full p-0" onClick={f.stop} aria-label={m.focus.stop}>
@@ -644,7 +651,7 @@ export function FocusDock() {
                 type="button"
                 className="btn btn-ghost h-12 w-12 rounded-full p-0"
                 onClick={f.skip}
-                aria-label={isBreak ? m.focus.skipBreak : m.focus.skipToBreak}
+                aria-label={isBreak ? m.focus.skipBreak : timer.countUp ? m.countUp.takeBreak : m.focus.skipToBreak}
               >
                 <SkipForward className="h-5 w-5" />
               </button>
@@ -657,6 +664,7 @@ export function FocusDock() {
                 {m.focus.run(timer.cycle)} {timer.cycle > 0 && <PomodoroRow n={timer.cycle} />}
               </span>
               {f.summary && <span>{m.focus.todayLine(f.summary.pomodoros, formatMinutes(Math.round(f.summary.seconds / 60)))}</span>}
+              {!fullscreen && <FocusLinks onGo={() => setSheetOpen(false)} />}
             </div>
             {!fullscreen && <p className="-mt-2 text-center text-[11px] text-zinc-600">{m.focus.note}</p>}
             {fullscreen && <div className="-mt-5 flex-1" aria-hidden />}

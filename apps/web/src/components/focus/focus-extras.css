@@ -44,6 +44,67 @@
   }
 }
 
+/* Sound groups: an accordion, one group open at a time. The body animates its height with grid rows. */
+.music-group {
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  transition: border-color var(--dur-small) var(--ease-out), background-color var(--dur-small) var(--ease-out);
+}
+.music-group[data-open="true"] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--color-line));
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.music-group-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1rem;
+  color: var(--color-zinc-300);
+  touch-action: manipulation;
+}
+.music-group-head:hover,
+.music-group[data-open="true"] .music-group-head {
+  color: var(--color-zinc-100);
+}
+.music-group-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.music-group-chev {
+  transition: transform var(--dur-small) var(--ease-out);
+}
+.music-group[data-open="true"] .music-group-chev {
+  transform: rotate(180deg);
+}
+.music-group-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.music-group-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  padding: 0 0.5rem;
+  transition:
+    grid-template-rows var(--dur-emphasis, 0.3s) var(--ease-in-out),
+    padding var(--dur-emphasis, 0.3s) var(--ease-in-out);
+}
+.music-group[data-open="true"] .music-group-body {
+  grid-template-rows: 1fr;
+  padding-bottom: 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-group-body,
+  .music-group-chev {
+    transition: none;
+  }
+}
+
 .music-volume {
   accent-color: var(--accent);
   height: 1.25rem;

@@ -6,6 +6,7 @@ const VERSION = "__VERSION__";
 const CACHE = `habit-fire-pages-${VERSION}`;
 const BASE = new URL(self.registration.scope).pathname; // ends with "/"
 const PRECACHE = __PRECACHE__;
+const SOUNDS = "hf-sounds-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -44,6 +45,23 @@ self.addEventListener("fetch", (event) => {
       fetch(request)
         .then((res) => put(request, res))
         .catch(async () => (await caches.match(request, { ignoreSearch: true })) || (await caches.match(BASE)) || Response.error()),
+    );
+    return;
+  }
+
+  // Focus sound recordings: their own cache, kept across app updates (the files never change name).
+  if (url.pathname.startsWith(BASE + "sounds/")) {
+    event.respondWith(
+      caches.open(SOUNDS).then((c) =>
+        c.match(request, { ignoreSearch: true }).then(
+          (hit) =>
+            hit ||
+            fetch(request).then((res) => {
+              if (res.ok && res.status === 200) c.put(request, res.clone());
+              return res;
+            }),
+        ),
+      ),
     );
     return;
   }

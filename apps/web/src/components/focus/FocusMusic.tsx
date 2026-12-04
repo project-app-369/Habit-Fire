@@ -44,6 +44,7 @@ import {
   MUSIC_TRACKS,
   pickTrack,
   playMusic,
+  preloadMusic,
   setMusicAuto,
   setMusicBed,
   setMusicBedVolume,
@@ -228,6 +229,7 @@ export function FocusMusicLibrary() {
                           data-on={on}
                           data-playing={on && music.playing}
                           aria-pressed={on}
+                          onPointerEnter={() => preloadMusic(id)}
                           onClick={() => (on ? toggleMusic() : pickTrack(id, true))}
                         >
                           <TrackIcon className="h-5 w-5 shrink-0" aria-hidden />

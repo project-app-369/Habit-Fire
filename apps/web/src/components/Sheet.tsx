@@ -25,6 +25,7 @@ export function Sheet({
   variant = "dialog",
   children,
   footer,
+  layer = "z-50",
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,6 +33,8 @@ export function Sheet({
   variant?: "dialog" | "drawer";
   children: ReactNode;
   footer?: ReactNode;
+  /** Stacking class; raise it for sheets opened from the Pomodoro sheet (z-60) or full screen (z-70). */
+  layer?: string;
 }) {
   const m = useT();
   // Stay mounted while the exit animation plays; keep the last content so it doesn't blank out.
@@ -114,7 +117,7 @@ export function Sheet({
   // Portal to <body>: the animated page wrapper has a transform, which would trap `position: fixed`.
   return createPortal(
     <div
-      className={`${closing ? "sheet-overlay-out" : "animate-fade"} fixed inset-0 z-50 flex items-end bg-zinc-50/25 backdrop-blur-[2px] ${drawer ? "sm:items-stretch sm:justify-end" : "justify-center sm:items-center"}`}
+      className={`${closing ? "sheet-overlay-out" : "animate-fade"} fixed inset-0 ${layer} flex items-end bg-zinc-50/25 backdrop-blur-[2px] ${drawer ? "sm:items-stretch sm:justify-end" : "justify-center sm:items-center"}`}
       onClick={open ? onClose : undefined}
       data-no-swipe
     >

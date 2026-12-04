@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ChevronRight, Database, Languages, Palette, Timer } from "lucide-react";
+import { Archive, Bell, ChevronRight, Database, Languages, Palette, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useI18n } from "@/lib/i18n";
 import { LOCAL_DB } from "@/local/flags";
@@ -9,6 +9,7 @@ import { LOCAL_DB } from "@/local/flags";
 const SECTIONS = [
   { href: "/settings/account", key: "account", icon: Languages },
   { href: "/settings/focus", key: "focus", icon: Timer },
+  { href: "/settings/notifications", key: "notifications", icon: Bell },
   { href: "/settings/colours", key: "colours", icon: Palette },
   { href: "/settings/archived", key: "archived", icon: Archive },
   { href: "/settings/data", key: "data", icon: Database, localOnly: true },

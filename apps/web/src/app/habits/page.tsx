@@ -22,7 +22,7 @@ import { DayEditor } from "@/components/habits/DayEditor";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
 import { HABIT_COLORS, MOOD_COLORS, habitColor, habitTitleColor } from "@/lib/palette";
-import { datesBetween, dayKind, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
+import { datesBetween, dayKind, monthBlocks, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
 import { api, newKey, type CompletionResult, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { usePeek } from "@/lib/usePeek";
@@ -505,9 +505,17 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
             <span className="block line-clamp-2 text-[15px] font-semibold leading-tight max-sm:text-sm" style={{ color: habitTitleColor(h) }}>
               {h.title}
             </span>
-            <span className="flex items-center gap-1 text-xs font-semibold tabular-nums" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }}>
-              <Flame className="h-3 w-3" strokeWidth={2.6} />
-              {h.currentHabitStreak}
+            {/* Streak, % of target met and days done share the line under the name. */}
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-semibold tabular-nums">
+              <span className="flex items-center gap-1" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }} title={m.lite.streak(h.currentHabitStreak)}>
+                <Flame className="h-3 w-3" strokeWidth={2.6} />
+                {h.currentHabitStreak}
+              </span>
+              <span className="text-zinc-500" title={m.lite.targetMet(pct)} aria-label={m.lite.targetMet(pct)}>{pct}%</span>
+              <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
+                <CalendarCheck className="h-3 w-3" strokeWidth={2.4} />
+                {n}
+              </span>
             </span>
           </span>
         </button>
@@ -515,7 +523,7 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
 
       <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
-      {/* Bottom row: % and days done, then the status and the controls. Picking a day swaps in its editor. */}
+      {/* Bottom row: the status and the controls. Picking a day swaps in its editor. */}
       {picked ? (
         <div className="flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           <DayEditor
@@ -538,15 +546,6 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
           onCheck={onCheck}
           onChange={onChange}
           compact={compact}
-          lead={
-            <span className="habit-lead">
-              <span className="text-zinc-500">{pct}%</span>
-              <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
-                <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-                {n}
-              </span>
-            </span>
-          }
         />
       )}
     </section>
@@ -703,26 +702,29 @@ function DotMap({
     );
   }
 
-  // Year: week columns, Monday at the top.
-  const first = addDays(range.from, -((new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7));
-  const cols: string[][] = [];
-  for (let c = first; c <= range.to; c = addDays(c, 7)) cols.push(Array.from({ length: 7 }, (_, r) => addDays(c, r)));
-  // Longer than a calendar year (a custom range): a row of year labels.
+  // Year / custom range: each month is its own block of week columns (Monday on top), so a month
+  // shows exactly its own days: 28, 29, 30 or 31 dots. Longer than a calendar year: a row of year labels.
+  const months = monthBlocks(range.from, range.to);
   const multiYear = range.from.slice(0, 4) !== range.to.slice(0, 4);
   return (
     <div ref={scroller} className="year-scroll no-scrollbar -mx-1 overflow-x-auto px-1" data-no-swipe>
-      <div className="flex w-max gap-[3px]">
-        {cols.map((week, i) => {
-          const monthStart = week.find((d) => d.endsWith("-01") && d >= range.from && d <= range.to);
-          // The year over the first column, each January and each July, so a scrolled window always shows one.
-          const yearStart = multiYear && (i === 0 ? range.from.slice(0, 4) : monthStart && /-0[17]-01$/.test(monthStart) ? monthStart.slice(0, 4) : null);
+      <div className="flex w-max gap-2">
+        {months.map((mo, i) => {
+          // The year over the first month, each January and each July, so a scrolled window always shows one.
+          const yearStart = multiYear && (i === 0 || /-0[17]$/.test(mo.month)) ? mo.month.slice(0, 4) : null;
           return (
-            <div key={week[0]} className="flex flex-col gap-[3px]">
+            <div key={mo.month} className="flex flex-col gap-[3px]">
               {multiYear && (
                 <span className="h-3 w-0 overflow-visible whitespace-nowrap font-display text-[10px] font-bold leading-none text-zinc-300">{yearStart || ""}</span>
               )}
-              <span className="h-3.5 whitespace-nowrap text-[9px] font-semibold leading-none text-zinc-500">{monthStart ? fmt.monthTiny(monthStart) : i === 0 ? "" : ""}</span>
-              {week.map((d) => (d < range.from || d > range.to ? <span key={d} className="dot-sm" /> : dot(d, "dot-sm")))}
+              <span className="h-3.5 w-0 overflow-visible whitespace-nowrap text-[9px] font-semibold leading-none text-zinc-500">{fmt.monthTiny(`${mo.month}-01`)}</span>
+              <div className="flex gap-[3px]">
+                {mo.cols.map((week, j) => (
+                  <div key={j} className="flex flex-col gap-[3px]">
+                    {week.map((d, r) => (d ? dot(d, "dot-sm") : <span key={r} className="dot-sm" />))}
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })}

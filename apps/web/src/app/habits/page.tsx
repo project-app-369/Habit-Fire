@@ -23,7 +23,8 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
 import { HABIT_COLORS, MOOD_COLORS, habitColor, habitTitleColor } from "@/lib/palette";
 import { datesBetween, dayKind, monthBlocks, periodRange, shiftAnchor, type DayKind, type Period } from "@/lib/history";
-import { api, newKey, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
+import { api, newKey, type CompletionResult, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
+import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 
@@ -59,6 +60,7 @@ const MONDAY_FIRST = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export default function HabitsPage() {
   const { m, fmt } = useI18n();
   const toast = useToast();
+  const announce = useRewardFeedback();
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [history, setHistory] = useState<Record<number, HistoryData>>({});
   const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -189,7 +191,7 @@ export default function HabitsPage() {
     setBusy(item.id);
     navigator.vibrate?.(8);
     try {
-      await tickHabit(item, item.done, item.progressValue);
+      announce(await tickHabit(item, item.done, item.progressValue), today ?? undefined);
       await refresh();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -203,7 +205,8 @@ export default function HabitsPage() {
     if (busy) return;
     setBusy(id);
     try {
-      await api(`/api/habits/${id}/progress`, { body: change });
+      const res = await api<{ completion: CompletionResult | null }>(`/api/habits/${id}/progress`, { body: change });
+      announce(res.completion, today ?? undefined);
       await refresh();
     } catch (err) {
       toast("error", (err as Error).message);

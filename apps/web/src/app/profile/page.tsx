@@ -12,10 +12,12 @@ import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
 import { SyncCard } from "@/components/settings/SyncCard";
+import { BadgeWall } from "@/components/rewards/BadgeWall";
+import { XpRulesCard } from "@/components/rewards/XpRulesCard";
 
 /**
  * Profile, focus edition: who you are (name, picture, sign-in and sync), a handful of lifetime numbers
- * and the trait radar. No levels, coins or badges.
+ * the trait radar, the badges and how XP is earned. No coins.
  */
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -68,6 +70,8 @@ export default function ProfilePage() {
       </section>
 
       <TraitRadarCard />
+      <BadgeWall badges={data.badges} />
+      <XpRulesCard minimumVersion />
     </AppShell>
   );
 }

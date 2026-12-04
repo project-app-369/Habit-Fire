@@ -12,12 +12,13 @@ import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { prefersReducedMotion } from "./motion";
 import { habitColor, habitTitleColor, itemHue } from "@/lib/palette";
-import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
+import { api, newKey, type CompletionResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
 import { keepOrder } from "@/lib/stableOrder";
+import { useChapterMetCelebration, useRewardFeedback } from "./celebrate/useRewardFeedback";
 
 /**
  * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
@@ -32,6 +33,7 @@ export function TodayHub() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
+  const announce = useRewardFeedback();
   const { m, fmt } = useI18n();
   const quote = useDailyQuote(state?.today);
   const lastStage = useRef<LoopStage | null>(null);
@@ -79,12 +81,18 @@ export function TodayHub() {
     };
   }, [load]);
 
+  // A chapter whose criteria are all met (also when it happened off this screen) gets its confetti once.
+  useChapterMetCelebration(state?.loop.chapter);
+
   async function run(item: QueueItem, action: () => Promise<unknown>) {
     if (busyId) return;
     setBusyId(item.id);
     if (!prefersReducedMotion()) navigator.vibrate?.(8);
     try {
-      await action();
+      const res = await action();
+      // Badges, a chapter whose criteria are now met, the day's streak boost: the completion result says.
+      const done = (res && typeof res === "object" && "completion" in res ? (res as { completion: unknown }).completion : res) as CompletionResult | null;
+      announce(done && typeof done === "object" && "xpAwarded" in done ? done : null, state?.today);
       await load();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -207,6 +215,12 @@ export function TodayHub() {
             </div>
           </div>
         </div>
+        {state.xpBoost && (
+          <p className="xp-boost" title={state.xpBoost.kind === "week" ? m.rewards.boostWeekHint(state.xpBoost.days) : m.rewards.boostMonthHint(state.xpBoost.days)}>
+            <Zap strokeWidth={2.6} />
+            {state.xpBoost.kind === "week" ? m.rewards.boostWeek : m.rewards.boostMonth}
+          </p>
+        )}
       </section>
       {/* Today's line, set large so it reads at a glance. */}
       <blockquote className="motto-hero">{quote}</blockquote>

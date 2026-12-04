@@ -3,6 +3,7 @@ import { and, arrayOverlaps, asc, count, desc, eq, gt, gte, lt, lte, sql } from 
 import {
   ACCELERATION_WINDOW_DAYS,
   CHAPTER_REWARD_COINS,
+  CHAPTER_REWARD_XP,
   LOOP_STAGES,
   SLIP_GAP_DAYS,
   TRAIT_KEYS,
@@ -379,12 +380,16 @@ export async function completeChapter(db: Db, userId: string, id: string, review
       .set({ status: "completed", completedOn: today, review, endLevels: levelsOf(statuses) })
       .where(eq(chapters.id, id))
       .returning();
-    ({ profile } = await applyRewards(tx, profile, { xp: 0, coins: CHAPTER_REWARD_COINS }));
+    const startLevel = profile.level;
+    ({ profile } = await applyRewards(tx, profile, { xp: CHAPTER_REWARD_XP, coins: CHAPTER_REWARD_COINS }));
     const unlocked = await unlockBadges(tx, profile, now);
     return {
       chapter: chapterView(row!, current, today, evaluated.criteria),
       coins: CHAPTER_REWARD_COINS,
-      badgesUnlocked: unlocked.unlocked.map((b) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph })),
+      xp: CHAPTER_REWARD_XP,
+      leveledUp: unlocked.profile.level > startLevel,
+      level: unlocked.profile.level,
+      badgesUnlocked: unlocked.unlocked.map((b) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, rewardXp: b.rewardXp, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph })),
     };
   });
 }

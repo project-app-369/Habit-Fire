@@ -11,6 +11,7 @@ import {
   splitTraitXp,
   type Effort,
   type RecordCompletionInput,
+  type XpBoost,
   type RepeatRule,
   type TraitXp,
 } from "@habit-fire/core";
@@ -28,8 +29,9 @@ import {
 } from "./day.js";
 import { applyQuestProgress } from "./quests.js";
 import { applyRewards, applyTraitXp, unlockBadges, type TraitGain } from "./progression.js";
-import { activeChapter, chapterCurrent, detectComeback, loadStatuses } from "./journey.js";
-import { chapterProgress, type ChapterGoalKind, type QuestMetric } from "@habit-fire/core";
+import { activeChapter, chapterCurrent, detectComeback, evaluateChapter, loadStatuses } from "./journey.js";
+import { currentXpBoost } from "./xpBoost.js";
+import { chapterProgress, criteriaProgress, type ChapterGoalKind, type QuestMetric } from "@habit-fire/core";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -130,6 +132,8 @@ export interface CompletionResult {
   coinsAwarded: number;
   momentumMultiplier: number;
   rhythmMultiplier: number;
+  /** Week or month streak boost that applied to this completion (see core xpRules.ts), or null. */
+  streakBoost: XpBoost | null;
   leveledUp: boolean;
   level: number;
   /** XP each linked trait received, with level-ups and evolutions. */
@@ -137,7 +141,7 @@ export interface CompletionResult {
   /** Coins from trait level-ups and evolutions (on top of coinsAwarded). */
   traitCoins: number;
   questsCompleted: { id: string; title: string; questType: string; metric: QuestMetric; targetCount: number; rewardXp: number; rewardCoins: number }[];
-  badgesUnlocked: { key: string; name: string; rewardCoins: number; trait: string | null; rank: number; glyph: string }[];
+  badgesUnlocked: { key: string; name: string; rewardCoins: number; rewardXp: number; trait: string | null; rank: number; glyph: string }[];
   /** Set when this completion is a return after a slip (first completion of the day only). */
   comeback: { daysAway: number; count: number } | null;
   /** Set when this completion reached the active chapter's goal. */
@@ -158,6 +162,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
       coinsAwarded: previous.coinsAwarded,
       momentumMultiplier: 1,
       rhythmMultiplier: previous.multiplierApplied,
+      streakBoost: null,
       leveledUp: false,
       level: profile.level,
       traitGains: [],
@@ -203,23 +208,28 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   const returned = await detectComeback(tx, profile, today, counts.completedCount);
   profile = returned.profile;
   const chapter = await activeChapter(tx, user.id);
-  const goalMet = async () =>
-    chapter
-      ? chapterProgress({
-          goalKind: chapter.goalKind as ChapterGoalKind,
-          goalTarget: chapter.goalTarget,
-          baseline: chapter.baseline,
-          current: await chapterCurrent(tx, chapter, await loadStatuses(tx, user.id, today)),
-        }).met
-      : false;
+  // A criteria chapter is met when every criterion is (sticky, see evaluateChapter); the others by their single metric.
+  const goalMet = async () => {
+    const ch = chapter ? await activeChapter(tx, user.id) : null; // fresh row: sticky metOn from the first evaluation counts
+    if (!ch) return false;
+    if (ch.goalKind === "criteria") return criteriaProgress((await evaluateChapter(tx, user, ch, today)).criteria).met;
+    return chapterProgress({
+      goalKind: ch.goalKind as ChapterGoalKind,
+      goalTarget: ch.goalTarget,
+      baseline: ch.baseline,
+      current: await chapterCurrent(tx, ch, await loadStatuses(tx, user.id, today)),
+    }).met;
+  };
   const goalMetBefore = await goalMet();
   const ratioAfter = counts.dueCount > 0 ? (counts.completedCount + 1) / counts.dueCount : 1;
 
+  const boost = await currentXpBoost(tx, profile, today);
   const reward = calculateCompletionReward({
     effort: entity.effort,
     dailyCompletionRatio: ratioAfter,
     recentCompletionsInWindow: Number(recent?.n ?? 0),
     isMinimum: input.isMinimum,
+    streakMultiplier: boost?.multiplier,
   });
   const traitXp = splitTraitXp(reward.xpAwarded, entity.traits);
   const traits = Object.keys(traitXp);
@@ -235,7 +245,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     idempotencyKey: input.idempotencyKey,
     xpAwarded: reward.xpAwarded,
     coinsAwarded: reward.coinsAwarded,
-    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier * reward.minimumMultiplier,
+    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier * reward.minimumMultiplier * reward.streakMultiplier,
     isMinimum: input.isMinimum,
     createdAt: now,
   });
@@ -247,7 +257,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
 
   const startLevel = profile.level;
   const trait = await applyTraitXp(tx, user.id, today, traitXp, now);
-  ({ profile } = await applyRewards(tx, profile, { xp: reward.xpAwarded, coins: reward.coinsAwarded + trait.coins }));
+  ({ profile } = await applyRewards(tx, profile, { xp: reward.xpAwarded + trait.badgeXp, coins: reward.coinsAwarded + trait.coins }));
 
   const finishedQuests = await applyQuestProgress(
     tx,
@@ -266,13 +276,14 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   profile = unlocked.profile;
   const reachedGoal = chapter && !goalMetBefore && (await goalMet()) ? { id: chapter.id, title: chapter.title } : null;
 
-  const badgeOut = (b: (typeof unlocked.unlocked)[number]) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph });
+  const badgeOut = (b: (typeof unlocked.unlocked)[number]) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, rewardXp: b.rewardXp, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph });
   return {
     duplicate: false,
     xpAwarded: reward.xpAwarded,
     coinsAwarded: reward.coinsAwarded,
     momentumMultiplier: reward.momentumMultiplier,
     rhythmMultiplier: reward.rhythmMultiplier,
+    streakBoost: boost,
     leveledUp: profile.level > startLevel,
     level: profile.level,
     traitGains: trait.gains,

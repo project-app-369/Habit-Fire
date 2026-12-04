@@ -502,9 +502,17 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
             <span className="block line-clamp-2 text-[15px] font-semibold leading-tight max-sm:text-sm" style={{ color: habitTitleColor(h) }}>
               {h.title}
             </span>
-            <span className="flex items-center gap-1 text-xs font-semibold tabular-nums" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }}>
-              <Flame className="h-3 w-3" strokeWidth={2.6} />
-              {h.currentHabitStreak}
+            {/* Streak, % of target met and days done share the line under the name. */}
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-semibold tabular-nums">
+              <span className="flex items-center gap-1" style={{ color: h.currentHabitStreak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }} title={m.lite.streak(h.currentHabitStreak)}>
+                <Flame className="h-3 w-3" strokeWidth={2.6} />
+                {h.currentHabitStreak}
+              </span>
+              <span className="text-zinc-500" title={m.lite.targetMet(pct)} aria-label={m.lite.targetMet(pct)}>{pct}%</span>
+              <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
+                <CalendarCheck className="h-3 w-3" strokeWidth={2.4} />
+                {n}
+              </span>
             </span>
           </span>
         </button>
@@ -512,7 +520,7 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
 
       <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
-      {/* Bottom row: % and days done, then the status and the controls. Picking a day swaps in its editor. */}
+      {/* Bottom row: the status and the controls. Picking a day swaps in its editor. */}
       {picked ? (
         <div className="flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           <DayEditor
@@ -535,15 +543,6 @@ function HabitCard({ habit: h, createdOn, done, item, busy, range, period, today
           onCheck={onCheck}
           onChange={onChange}
           compact={compact}
-          lead={
-            <span className="habit-lead">
-              <span className="text-zinc-500">{pct}%</span>
-              <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.lite.daysDone(n)} aria-label={m.lite.daysDone(n)}>
-                <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-                {n}
-              </span>
-            </span>
-          }
         />
       )}
     </section>

@@ -3016,3 +3016,13 @@ li:has(.progress-pill[aria-expanded="true"]) {
     display: none;
   }
 }
+/* Long units ("0/8 glasses") in the tightest tiles: one step smaller, and never spill out of the pill. */
+@container (max-width: 160px) {
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    overflow: hidden;
+    padding: 0;
+    font-size: 0.5625rem;
+    letter-spacing: -0.02em;
+  }
+}

@@ -1165,7 +1165,7 @@ export const vi: Messages = {
     volume: "Âm lượng",
     auto: "Tự phát khi tập trung",
     autoNote: "Bật cùng mỗi phiên tập trung, nhỏ dần khi nghỉ, tạm dừng hoặc dừng.",
-    generated: "Mọi âm thanh được tạo ngay trên máy khi phát: không tải về, không dùng nhạc có bản quyền.",
+    generated: "Thiên nhiên và Không gian là bản ghi âm thật, stereo (CC0, Freesound), tải về ở lần phát đầu. Tiếng ồn và Nhạc nền được tạo ngay trên máy khi phát.",
     filter: "Nhóm âm thanh",
     groupCount: (n: number) => `${n} âm thanh`,
     playingIn: "Đang phát",

@@ -92,6 +92,8 @@ function writeServiceWorker() {
     .filter((f) => f !== "sw.js" && f !== ".nojekyll" && !f.startsWith("about/"))
     // PGlite's own copies emitted by the bundler are never fetched (public/pglite is used instead).
     .filter((f) => !/^_next\/static\/media\/pglite\./.test(f))
+    // Focus sound recordings (~12 MB) are cached the first time each one plays, not on install.
+    .filter((f) => !f.startsWith("sounds/"))
     .map((f) => (f === "index.html" ? "" : f.endsWith("/index.html") ? f.slice(0, -"index.html".length) : f));
   const hash = createHash("sha256");
   for (const f of siteFiles().sort()) if (f !== "sw.js") hash.update(f).update(readFileSync(join(web, "out", f)));

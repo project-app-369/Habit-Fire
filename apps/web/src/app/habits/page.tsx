@@ -306,6 +306,12 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
                   <Flame className="h-3 w-3" strokeWidth={2.6} />
                   {streak}
                 </span>
+                {/* % of target met and days done sit next to the streak, not on the bottom row. */}
+                <span className="text-zinc-500" title={`${m.habits.statRate} · ${m.habits.doneOfDue(n, due)}`}>{pct}%</span>
+                <span className="flex items-center gap-0.5" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
+                  <CalendarCheck className="h-3 w-3" strokeWidth={2.4} />
+                  {n}
+                </span>
                 {!compact && (
                   <>
                     <span className="font-medium text-zinc-500">{frequencyLabel(m, h.frequencyRule)}</span>
@@ -325,7 +331,7 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
 
         <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
-        {/* Bottom row: % and days done, then the status and the controls. Picking a day swaps in its editor. */}
+        {/* Bottom row: the status and the controls. Picking a day swaps in its editor. */}
         {!h.isArchived && !picked ? (
           <div className="mt-auto">
             <HabitControls
@@ -338,15 +344,6 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
               onTick={onCheck}
               onDelta={onDelta}
               onSet={onSet}
-              lead={
-                <span className="habit-lead">
-                  <span className="text-zinc-500" title={`${m.habits.statRate} · ${m.habits.doneOfDue(n, due)}`}>{pct}%</span>
-                  <span className="flex items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
-                    <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    {n}
-                  </span>
-                </span>
-              }
             />
           </div>
         ) : (
@@ -365,15 +362,8 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
             />
           ) : (
             <span className="flex min-w-0 items-center gap-2 text-zinc-500">
-              <span title={m.habits.statRate}>{pct}%</span>
-              {!compact && <span className="truncate font-medium">{m.habits.doneOfDue(n, due)}</span>}
+              <span className="truncate font-medium">{m.habits.doneOfDue(n, due)}</span>
               {!compact && best > 1 && <span className="truncate font-medium">· {m.habits.statBest} {best}</span>}
-            </span>
-          )}
-          {!picked && (
-            <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
-              <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-              {n}
             </span>
           )}
         </div>

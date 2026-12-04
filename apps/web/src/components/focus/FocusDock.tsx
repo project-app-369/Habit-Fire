@@ -16,6 +16,7 @@ import { TimerLengths } from "./PomodoroLengths";
 import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
 import { FocusEffectFrame } from "./effects/FocusEffect";
 import { FocusMusicButton } from "./FocusMusic";
+import { RoundDots } from "./RoundDots";
 import { CountUpSwitch } from "./CountUpSwitch";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
@@ -470,7 +471,8 @@ export function FocusDock() {
     return () => window.removeEventListener("hf:pip", onPip);
   }, []);
   // The Focus tab draws the timer itself (full screen still comes from here).
-  const onFocusTab = usePathname() === "/focus";
+  // Static (Pages) builds use trailing slashes: "/focus/".
+  const onFocusTab = usePathname().replace(/\/$/, "") === "/focus";
 
   useEffect(() => {
     if (!timer) return;
@@ -537,6 +539,7 @@ export function FocusDock() {
                 <span className={`block font-mono text-lg font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-100"}`}>{clock(remaining)}</span>
                 <span className="block truncate text-[11px] text-zinc-500">
                   {PHASE_LABEL[timer.phase]}
+                  {f.round && !f.round.complete ? ` · ${f.round.n}/${f.round.of}` : ""}
                   {timer.target ? ` · ${timer.target.title}` : ""}
                 </span>
               </span>
@@ -633,6 +636,7 @@ export function FocusDock() {
             </div>
             </FocusEffectFrame>
 
+            <RoundDots className="-mt-2" />
             <CountUpSwitch ready={ready} />
             {!timer.countUp && <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />}
 

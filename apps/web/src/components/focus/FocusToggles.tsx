@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { BellRing, PictureInPicture2 } from "lucide-react";
 import { focusSupport, requestPip, setFocusPrefs, useFocusPrefs } from "@/lib/focusPrefs";
 import { useT } from "@/lib/i18n";
+import { NOTIFY_PERM_EVENT as PERM_EVENT, askNotifyPermission } from "@/lib/notify";
 
-/** Fired after the notification permission prompt is answered, so the note under the timer can follow it. */
-const PERM_EVENT = "hf:notify-perm";
 
 /**
  * The Pomodoro screen's icon row, top right: "Run in the background" (bell) and "Always on top of
@@ -38,9 +37,7 @@ export function FocusToggles({ hasTimer = false, className = "", children }: { h
           const on = !prefs.background;
           setFocusPrefs({ background: on });
           // Ask now, while the user is pressing something: browsers ignore requests made later on their own.
-          if (on && typeof Notification !== "undefined" && Notification.permission === "default") {
-            void Notification.requestPermission().then(() => window.dispatchEvent(new Event(PERM_EVENT)));
-          }
+          if (on) void askNotifyPermission();
         }}
       >
         <BellRing aria-hidden />

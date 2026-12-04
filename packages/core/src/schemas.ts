@@ -179,6 +179,8 @@ export const updateSettingsSchema = z
     displayName: z.string().trim().min(1).max(60),
     timezone: z.string().max(64),
     dayResetHour: z.number().int().min(0).max(23),
+    focusShortMinutes: z.number().int().min(1).max(60),
+    focusLongMinutes: z.number().int().min(1).max(120),
     minimalistMode: z.boolean(),
   })
   .partial();

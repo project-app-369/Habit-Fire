@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { createDbClient, type Db } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { getUserForToken, loginUser, registerUser } from "./auth.js";
-import { createHabit, createTask, updateHabit } from "./crud.js";
+import { createHabit, createTask, updateHabit, updateSettings } from "./crud.js";
 import { recordCompletion, recordHabitProgress, undoCompletion } from "./completions.js";
 import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
@@ -555,4 +555,18 @@ describe("Codex journey", () => {
     expect(saved.document.chapter.stage).toBe("recovery");
     expect(saved.version).toBe(1);
   });
+});
+
+describe("Codex requirement sync",()=>{
+ it("keeps counter and Pomodoro progress and targets separate when switching",async()=>{
+ const {user}=await newUser();const h=await habitAtT0(user.id,{title:"Independent counts",frequencyRule:"daily",trackingType:"counter",targetValue:8,unit:"glasses",effort:"easy",traits:[],timeBucket:"anytime"});
+ await recordHabitProgress(db,user.id,h.id,5,T0);
+ await updateHabit(db,user.id,h.id,{trackingType:"pomodoro",targetValue:3});
+ let q=(await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!;expect(q.progressValue).toBe(0);expect(q.targetValue).toBe(3);
+ await recordHabitProgress(db,user.id,h.id,1,T0);
+ const counter=await updateHabit(db,user.id,h.id,{trackingType:"counter"});expect(counter.targetValue).toBe(8);
+ q=(await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!;expect(q.progressValue).toBe(5);
+ await updateHabit(db,user.id,h.id,{trackingType:"pomodoro"});q=(await getTodayState(db,user.id,T0)).queue.find(q=>q.id===h.id)!;expect(q.progressValue).toBe(1);expect(q.targetValue).toBe(3);
+ });
+ it("persists exact account break lengths and rejects invalid time zones",async()=>{const {user}=await newUser();const saved=await updateSettings(db,user.id,{focusShortMinutes:7,focusLongMinutes:23});expect(saved.focusShortMinutes).toBe(7);expect((await getProfile(db,user.id,T0)).user.focusLongMinutes).toBe(23);await expect(updateSettings(db,user.id,{timezone:"Not/AZone"})).rejects.toMatchObject({code:"bad_request"});});
 });

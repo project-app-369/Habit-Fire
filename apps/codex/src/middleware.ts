@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/offline"];
+const PUBLIC_PATHS = ["/profile", "/login", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/offline"];
 
 /** Sends visitors without a session cookie to the login page. The API checks sessions itself. */
 export function middleware(req: NextRequest) {
@@ -10,7 +10,7 @@ export function middleware(req: NextRequest) {
   }
   if (!req.cookies.get("ascend_session")) {
     const url = req.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = "/profile";
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

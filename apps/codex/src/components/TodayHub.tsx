@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { effortBaseXp } from "@habit-fire/core";
 import { useTraitCatalog } from "./traits/TraitCatalog";
 import { PageLoadState } from "./ui/PageLoadState";
 import {
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { DailyReflection } from "./DailyReflection";
 import { AppShell } from "./AppShell";
+import { DailyInspiration } from "./journey/DailyInspiration";
 import { JourneyPrompt } from "./journey/JourneyPrompt";
 import { AscendHomeHero } from "./ascend/AscendHomeHero";
 import { ItemIcon } from "./ui/IconPicker";
@@ -252,7 +254,7 @@ export function TodayHub() {
           "grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start"
         }
       >
-        {<AscendHomeHero state={state} />}
+        <div className="lg:col-start-1 lg:row-start-1"><AscendHomeHero state={state} /><DailyInspiration /></div>
 
         {(traitCards.length > 0 || state.quests.length > 0) && (
           <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
@@ -566,7 +568,7 @@ function QueueRow({
         type="button"
         onClick={() => onToggle(item)}
         disabled={busy}
-        className="flex min-w-0 flex-1 basis-0 items-center gap-3 text-left"
+        className="icon-btn shrink-0"
         aria-label={`${tx(item.done ? "Undo completion" : measured ? "Log progress" : item.kind === "task" ? "Complete task" : "Check in today")}: ${item.title}`}
       >
         <span
@@ -578,6 +580,9 @@ function QueueRow({
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
         </span>
+      </button>
+      <Link className="min-w-0 flex-1" href={item.kind === "habit" ? `/habits?habit=${item.id}` : `/tasks?task=${item.id}${item.done ? "&status=completed" : ""}`}>
+
         {<ItemIcon icon={item.icon} className="text-xl" />}
         <span className="min-w-0">
           <span
@@ -588,7 +593,7 @@ function QueueRow({
             )}
             {item.title}
           </span>
-          <span className="meta flex flex-wrap items-center gap-x-1.5">
+          <span className="meta sync-row-meta">
             {<TraitChips traits={item.traits} size={12} />}
             {item.kind === "habit" && item.habitStreak > 0 && (
               <span>
@@ -597,9 +602,9 @@ function QueueRow({
               </span>
             )}
 
-            {item.done && item.xpAwarded != null && true && (
+            {(
               <span>
-                · +{item.xpAwarded}
+                · +{item.xpAwarded ?? effortBaseXp(item.effort as import("@habit-fire/core").Effort)}
                 <LocaleText text={" XP"} />
               </span>
             )}
@@ -615,7 +620,7 @@ function QueueRow({
             </span>
           )}
         </span>
-      </button>
+      </Link>
 
       <div
         className={`flex shrink-0 items-center gap-1.5 ${measured && !item.done ? "w-full justify-end" : ""}`}

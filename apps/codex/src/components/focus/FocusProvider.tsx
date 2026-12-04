@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
+import { getFocusPrefs, resolveFocusMinutes, setFocusPrefs, useFocusPrefs } from "@/lib/focus-prefs";
 import { remainingSeconds as remainingOf } from "@/lib/focus-clock";
 import { isTimerSnapshot } from "@/lib/focus-storage";
 export type FocusTarget = {
@@ -145,6 +146,8 @@ function notify(title: string, body: string) {
 export function FocusProvider({ children }: { children: ReactNode }) {
   const { t: tx, localeTag } = useLocale();
   const pathname = usePathname();
+  const prefs = useFocusPrefs();
+  const prefsRef = useRef(prefs); prefsRef.current=prefs;
   const signedOut = pathname.startsWith("/login");
   const toast = useToast();
   const [timer, setTimer] = useState<TimerState | null>(null);
@@ -155,6 +158,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     setTimer(next);
   }, []);
   const [restored, setRestored] = useState(false);
+  useEffect(()=>{const clear=()=>{commitTimer(null);setSheetOpen(false);writeStorage(STORAGE_KEY,null);};window.addEventListener("ascend:auth-required",clear);return()=>window.removeEventListener("ascend:auth-required",clear);},[commitTimer]);
   const [now, setNow] = useState(() => Date.now());
   const [summary, setSummary] = useState<FocusSummary | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -182,6 +186,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [signedOut]);
   useEffect(refreshSummary, [refreshSummary]);
+  useEffect(()=>{if(signedOut)return;let active=true;api<{user:{focusShortMinutes:number;focusLongMinutes:number}}>("/api/profile").then(({user})=>{if(active)setFocusPrefs({short:user.focusShortMinutes,long:user.focusLongMinutes});}).catch(()=>{});return()=>{active=false;};},[signedOut]);
   const running = !!timer?.endsAt;
   useEffect(() => {
     if (!running) return;
@@ -236,7 +241,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         if (timerRef.current !== t) return;
         const cycle = t.cycle + 1;
         const long = cycle % LONG_BREAK_EVERY === 0;
-        const breakSec = (long ? LONG_BREAK_MINUTES : SHORT_BREAK_MINUTES) * 60;
+        const breakSec = (long ? prefsRef.current.long : prefsRef.current.short) * 60;
         notify(
           "Pomodoro done",
           long ? "Great run! Take a long break." : "Take a short break.",
@@ -277,12 +282,12 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     });
   }, [now, timer, finishBlock]);
   const start = useCallback(
-    (target: FocusTarget, minutes = 25) => {
+    (target: FocusTarget, minutes?: number) => {
       if (timerRef.current) {
         setSheetOpen(true);
         return;
       }
-      const sec = Math.round(minutes * 60);
+      const sec = Math.round(resolveFocusMinutes(getFocusPrefs(),target?.kind,minutes) * 60);
       const at = Date.now();
       commitTimer({
         target,
@@ -335,7 +340,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       const ran = timer.startedAt
         ? timer.plannedSec - remainingOf(timer, Date.now())
         : 0;
-      const breakSec = SHORT_BREAK_MINUTES * 60;
+      const breakSec = prefsRef.current.short * 60;
       const at = Date.now();
       commitTimer({
         ...timer,
@@ -360,7 +365,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const setMinutes = useCallback(
     (minutes: number) => {
       const timer = timerRef.current;
-      if (!Number.isFinite(minutes) || minutes < 5 || minutes > 120) return;
+      if (!Number.isFinite(minutes) || minutes < 1 || minutes > 120) return;
       const sec = Math.round(minutes * 60);
       if (timer && !timer.endsAt && timer.phase === "focus" && !timer.startedAt)
         commitTimer({
@@ -372,6 +377,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     },
     [commitTimer],
   );
+  useEffect(()=>{const hide=()=>{if(document.hidden&&!prefsRef.current.background)pause();};document.addEventListener("visibilitychange",hide);return()=>document.removeEventListener("visibilitychange",hide);},[pause]);
   useTaskReminders(signedOut, toast);
   const value = useMemo<FocusApi>(
     () => ({

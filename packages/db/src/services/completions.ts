@@ -343,20 +343,23 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
     if (!habit) throw new ServiceError("not_found", "Habit not found");
     if (habit.trackingType === "binary") throw new ServiceError("bad_request", "Binary habits are completed directly");
 
+    const isPomodoro = habit.trackingType === "pomodoro";
+    const amountColumn = isPomodoro ? habitDayProgress.pomodoros : habitDayProgress.value;
     const [row] = await tx
       .insert(habitDayProgress)
-      .values({ habitId, logicalDate: today, value: Math.max(0, delta), updatedAt: now })
+      .values({ habitId, logicalDate: today, ...(isPomodoro ? {pomodoros:Math.max(0,delta)} : {value:Math.max(0,delta)}), updatedAt: now })
       .onConflictDoUpdate({
         target: [habitDayProgress.habitId, habitDayProgress.logicalDate],
-        set: { value: sql`greatest(${habitDayProgress.value} + ${delta}, 0)`, updatedAt: now },
+        set: { [isPomodoro ? "pomodoros" : "value"]: sql`greatest(${amountColumn} + ${delta}, 0)`, updatedAt: now },
       })
       .returning();
     const done = await tx.query.completionLogs.findFirst({
       where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
     });
-    if (done && row!.value < habit.targetValue)
+    const value = isPomodoro ? row!.pomodoros : row!.value;
+    if (done && value < habit.targetValue)
       await undoCompletionInTransaction(tx, userId, "habit", habitId, now);
-    return { value: row!.value, target: habit.targetValue, shouldComplete: !done && row!.value >= habit.targetValue, today };
+    return { value, target: habit.targetValue, shouldComplete: !done && value >= habit.targetValue, today };
   });
 
   let completion: CompletionResult | null = null;

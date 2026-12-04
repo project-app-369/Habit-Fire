@@ -44,6 +44,8 @@ export const users = pgTable("users", {
   displayName: text("display_name").notNull(),
   timezone: text("timezone").notNull().default("UTC"),
   dayResetHour: integer("day_reset_hour").notNull().default(4),
+  focusShortMinutes: integer("codex_focus_short_minutes").notNull().default(5),
+  focusLongMinutes: integer("codex_focus_long_minutes").notNull().default(20),
   minimalistMode: boolean("minimalist_mode").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -112,6 +114,8 @@ export const habits = pgTable(
     frequencyRule: text("frequency_rule").notNull().default("daily"),
     trackingType: text("tracking_type").notNull().default("binary"),
     targetValue: integer("target_value").notNull().default(1),
+    counterTarget: integer("codex_counter_target").notNull().default(1),
+    pomodoroTarget: integer("codex_pomodoro_target").notNull().default(1),
     unit: text("unit"),
     /** Smaller fallback target ("minimum version") that still keeps the streak for half reward. */
     minimumValue: integer("minimum_value"),
@@ -139,6 +143,7 @@ export const habitDayProgress = pgTable(
       .references(() => habits.id, { onDelete: "cascade" }),
     logicalDate: date("logical_date").notNull(),
     value: integer("value").notNull().default(0),
+    pomodoros: integer("codex_pomodoros").notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.habitId, t.logicalDate] })],

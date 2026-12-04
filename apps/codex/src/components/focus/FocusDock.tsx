@@ -1,7 +1,7 @@
 "use client";
 import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
-import { memo, useEffect } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   ChevronDown,
   Coffee,
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { formatMinutes } from "@habit-fire/core";
 import { useFocus, useFocusClock, type FocusPhase } from "./FocusProvider";
+import { FocusLengthControls } from "./FocusPreferences";
+import { FocusToggles } from "./FocusToggles";
 import { Sheet } from "../Sheet";
 import {
   WheelPicker,
@@ -85,6 +87,7 @@ export function TimerRing({
 export const FocusDock = memo(function FocusDock() {
   const { t: tx, localeTag } = useLocale();
   const f = useFocus();
+  const [optionsContainer,setOptionsContainer]=useState<HTMLDivElement|null>(null);
   const remaining = useFocusClock();
   const { timer, running, sheetOpen, setSheetOpen } = f;
   useEffect(() => {
@@ -107,6 +110,7 @@ export const FocusDock = memo(function FocusDock() {
   const ready = timer.phase === "focus" && !timer.startedAt;
   return (
     <>
+      <FocusToggles container={optionsContainer} />
       {!sheetOpen && (
         <div className="focus-mini-dock animate-rise fixed inset-x-3 bottom-[calc(var(--nav-h)+0.25rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80">
           <div className="card flex items-center gap-3 px-3 py-2 shadow-2xl shadow-black/60">
@@ -209,19 +213,8 @@ export const FocusDock = memo(function FocusDock() {
               </span>
             </TimerRing>
 
-            {ready && (
-              <WheelPicker
-                orientation="horizontal"
-                ariaLabel={tx("Focus length")}
-                unit={tx("min")}
-                className="w-full max-w-xs"
-                value={Math.round(timer.plannedSec / 60)}
-                options={numberOptions(
-                  numberRange(5, 120, 5, [Math.round(timer.plannedSec / 60)]),
-                )}
-                onChange={(m) => f.setMinutes(m)}
-              />
-            )}
+            <FocusLengthControls onFocusLength={f.setMinutes} />
+            <div ref={setOptionsContainer} />
 
             <div className="flex items-center gap-4">
               <button

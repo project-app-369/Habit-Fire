@@ -1,17 +1,19 @@
 "use client";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
+import { useFocusPrefs, resolveFocusMinutes } from "@/lib/focus-prefs";
 import { Pause, Play, Target } from "lucide-react";
 import type { Task } from "@/lib/api";
 import { useFocus, useFocusClock } from "../focus/FocusProvider";
 export function FocusQuest({ tasks }: { tasks: Task[] }) {
   const { t: tx, localeTag } = useLocale();
   const focus = useFocus();
+  const prefs=useFocusPrefs();
   const remaining = useFocusClock();
   const next =
     tasks.find((t) => t.status === "today" && t.isMit) ??
     tasks.find((t) => t.status === "today") ??
     tasks.find((t) => t.status !== "completed" && t.status !== "extinguished");
-  const seconds = focus.timer ? remaining : (next?.pomodoroMinutes ?? 25) * 60;
+  const seconds = focus.timer ? remaining : resolveFocusMinutes(prefs,"task",next?.pomodoroMinutes) * 60;
   if (!next && !focus.timer) return null;
   return (
     <section className="card ascend-focus-quest">

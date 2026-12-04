@@ -145,3 +145,7 @@ test("pause snapshots remain fixed and fractional seconds do not expire early", 
   assert.equal(remainingSeconds({ endsAt: 1001, remainingSec: 0 }, 1000), 1);
   assert.equal(remainingSeconds({ endsAt: 1001, remainingSec: 0 }, 1001), 0);
 });
+
+test("focus preferences validate precise lengths and recover from obsolete values",()=>{const {normalizeFocusPrefs}=load("focus-prefs.ts",{require});const p=normalizeFocusPrefs({mode:"fine",focus:37,short:7,long:23,background:false});assert.equal(p.focus,37);assert.equal(p.short,7);assert.equal(p.long,23);assert.equal(p.background,false);const invalid=normalizeFocusPrefs({focus:NaN,short:-1,long:1000});assert.equal(invalid.focus,25);assert.equal(invalid.short,5);assert.equal(invalid.long,20);});
+
+test("focus previews match global defaults and explicit item lengths",()=>{const {normalizeFocusPrefs,resolveFocusMinutes}=load("focus-prefs.ts",{require});const p=normalizeFocusPrefs({mode:"fine",focus:37});assert.equal(resolveFocusMinutes(p,"task",25),37);assert.equal(resolveFocusMinutes(p,"task",5),5);assert.equal(resolveFocusMinutes(p,"habit",25),25);assert.equal(resolveFocusMinutes(p,undefined),37);});

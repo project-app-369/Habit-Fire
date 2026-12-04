@@ -817,6 +817,7 @@ export function HabitLibrary({
                   <HabitTile
                     key={h.id}
                     habit={h}
+                    awardedXp={item?.xpAwarded}
                     layout={layout}
                     from={rangeFrom}
                     to={rangeTo}

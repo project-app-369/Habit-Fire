@@ -66,6 +66,7 @@ export function AscendHomeHero({ state }: { state: TodayState }) {
           <Sparkles size={16} /> {state.day.completedCount}/{state.day.dueCount}{" "}
           <LocaleText text={"h\u00F4m nay"} />
         </span>
+        <span>{state.profile.totalXp} XP</span>
       </div>
       {next ? (
         <button

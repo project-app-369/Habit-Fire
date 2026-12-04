@@ -38,6 +38,8 @@ interface FormState {
   trackingType: (typeof TRACKING)[number] | "duration";
   unit: string;
   targetValue: number;
+  counterTarget:number;
+  pomodoroTarget:number;
   effort: Effort;
   traits: TraitKey[];
   timeBucket: (typeof BUCKETS)[number];
@@ -52,6 +54,8 @@ const EMPTY: FormState = {
   trackingType: "binary",
   unit: "",
   targetValue: 1,
+  counterTarget:1,
+  pomodoroTarget:1,
   effort: "medium",
   traits: [],
   timeBucket: "anytime",
@@ -66,6 +70,8 @@ function toForm(h: Habit): FormState {
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: h.trackingType as FormState["trackingType"],
     targetValue: h.targetValue,
+    counterTarget:h.counterTarget,
+    pomodoroTarget:h.pomodoroTarget,
     unit: h.unit ?? "",
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
@@ -120,7 +126,7 @@ export default function HabitsPage() {
       trackingType: form.trackingType,
       targetValue:
         form.trackingType === "binary" ? 1 : Number(form.targetValue),
-      unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
+      unit: form.unit.trim() || null,
       minimumValue: null,
       effort: form.effort,
       traits: form.traits,
@@ -295,13 +301,9 @@ export default function HabitsPage() {
                   setForm({
                     ...form,
                     trackingType: v,
-                    // Give each measured type a sensible starting target on the dial.
-                    targetValue:
-                      v === "duration" && form.targetValue < 5
-                        ? 30
-                        : v !== "duration" && form.trackingType !== "binary"
-                          ? 1
-                          : form.targetValue,
+                    counterTarget: form.trackingType !== "pomodoro" && form.trackingType !== "binary" ? form.targetValue : form.counterTarget,
+                    pomodoroTarget: form.trackingType === "pomodoro" ? form.targetValue : form.pomodoroTarget,
+                    targetValue: v === "pomodoro" ? form.pomodoroTarget : v === "binary" ? 1 : form.counterTarget,
                   })
                 }
               />

@@ -37,6 +37,7 @@ import {
 import {
   CLOSED_LISTS,
   SMART_LISTS,
+  effortBaseXp,
   addDays,
   formatMinutes,
   groupTasksByDay,
@@ -111,10 +112,9 @@ const LIST_ICON: Partial<
 /** Lists shown as chips on phones; the rest live in the Lists sheet. */
 const CHIP_LISTS: SmartListKey[] = [
   "today",
-  "overdue",
   "tomorrow",
   "next7",
-  "inbox",
+  "overdue",
   "high",
   "all",
   "completed",
@@ -151,11 +151,13 @@ export default function TasksPage() {
   activeList.current = list;
   const [listsOpen, setListsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(()=>{const query=new URLSearchParams(window.location.search);const id=query.get("task");if(id){setSelectedId(id);if(query.get("status")==="completed")setList("completed");}},[]);
   const [today, setToday] = useState(todayLocal);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
   useEffect(() => {
     try {
+      if(new URLSearchParams(window.location.search).has("task"))return;
       const saved = localStorage.getItem(LIST_STORAGE) as ListKey | null;
       if (saved) setList(saved);
     } catch {
@@ -1019,6 +1021,7 @@ function QuickAdd({
               ]}
               onChange={setDay}
             />
+            <input type="date" className="quick-date-picker" aria-label={tx("Choose due date")} value={effectiveDay} onChange={e=>setDay(e.target.value)} />
             <button
               type="button"
               onClick={() =>
@@ -1114,6 +1117,7 @@ const TaskRow = memo(function TaskRow({
             done={t.completedPomodoros}
             estimate={t.estimatedPomodoros}
           />
+          <span className="whitespace-nowrap">+{effortBaseXp(t.effort as import("@habit-fire/core").Effort)} XP</span>
           {dueDay && (
             <span className={overdue ? "font-semibold text-red-400" : ""}>
               {tx(relativeDayLabel(dueDay, today))}

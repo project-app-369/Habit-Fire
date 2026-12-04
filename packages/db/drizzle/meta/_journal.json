@@ -64,6 +64,13 @@
       "when": 1796700000000,
       "tag": "0008_custom_traits",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796800000000,
+      "tag": "0009_codex_requirement_sync",
+      "breakpoints": true
     }
   ]
 }

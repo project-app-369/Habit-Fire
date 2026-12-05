@@ -517,7 +517,7 @@ function DotMap({
     return () => ro.disconnect();
   }, [period, range.from]);
 
-  const dot = (d: string, extra = "") => {
+  const dot = (d: string, extra = "", label?: string) => {
     const k = kindOf(d);
     const custom = k !== "done" && k !== "missed" && k !== "off";
     return (
@@ -531,7 +531,9 @@ function DotMap({
         style={k === "done" ? { background: color } : custom ? { background: k } : undefined}
         onClick={() => onPick(picked === d ? null : d)}
         aria-label={fmt.weekdayDate(d)}
-      />
+      >
+        {label}
+      </button>
     );
   };
 
@@ -542,11 +544,11 @@ function DotMap({
   if (period === "month") {
     const lead = (new Date(`${range.from}T00:00:00Z`).getUTCDay() + 6) % 7;
     return (
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="month-cal grid grid-cols-7 gap-[3px] min-[400px]:gap-1 sm:gap-1.5">
         {Array.from({ length: lead }, (_, i) => (
           <span key={`l${i}`} />
         ))}
-        {datesBetween(range.from, range.to).map((d) => dot(d, "dot-md"))}
+        {datesBetween(range.from, range.to).map((d) => dot(d, "dot-num", String(Number(d.slice(8)))))}
       </div>
     );
   }

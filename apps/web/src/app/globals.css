@@ -2082,6 +2082,133 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .progress-edit-save:disabled {
   opacity: 0.4;
 }
+/* Bottom row of a habit card, one line: − value + fills it, the tick sits on the right. No status words. */
+.habit-controls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+.habit-controls-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+.habit-controls-line > .corner-check {
+  margin-left: auto;
+}
+.habit-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The value takes whatever room is left between − and +. */
+.habit-stepper > div {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.habit-stepper .progress-pill,
+.habit-stepper .progress-edit {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ctl-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hc) 14%, var(--surface));
+  color: var(--hc-ink);
+  touch-action: manipulation;
+  transition: transform var(--dur-micro) var(--ease-spring), opacity var(--dur-small) var(--ease-out);
+}
+.ctl-step:active:not(:disabled) {
+  transform: scale(0.88);
+}
+.ctl-step:disabled {
+  opacity: 0.35;
+}
+/* Narrow tiles: smaller − and +, tighter gaps, so the whole row stays on one line. */
+.habit-controls[data-compact] .habit-controls-line,
+.habit-stepper[data-compact] {
+  gap: 0.25rem;
+}
+.habit-stepper[data-compact] .ctl-step {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.habit-stepper[data-compact] .progress-pill,
+.habit-stepper[data-compact] .progress-edit {
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+}
+/* Typing a value in a narrow tile: the box keeps the room, the "/target unit" hint steps aside. */
+.habit-stepper[data-compact] .progress-edit > span {
+  display: none;
+}
+.habit-stepper[data-compact] .progress-edit-input {
+  flex: 1 1 0;
+  width: auto;
+}
+.habit-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Phones: − and + a little smaller. */
+@media (max-width: 420px) {
+  .habit-controls-line {
+    gap: 0.375rem;
+  }
+  .habit-stepper:not([data-compact]) .ctl-step {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+/* Very narrow tiles (two-column grid on phones): everything shrinks a step so − value + and the tick still fit one line. */
+.habit-controls {
+  container-type: inline-size;
+}
+@container (max-width: 200px) {
+  .habit-controls-line,
+  .habit-stepper,
+  .habit-stepper[data-compact] {
+    gap: 0.125rem;
+  }
+  .habit-stepper .ctl-step,
+  .habit-stepper[data-compact] .ctl-step {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .habit-controls-line > .corner-check {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+  }
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    padding: 0 0.125rem;
+    font-size: 0.625rem;
+    letter-spacing: -0.01em;
+  }
+  .habit-stepper .progress-pill > svg {
+    display: none;
+  }
+}
+
 /* One row of colour swatches that shrinks to fit (never a second row). */
 .swatch-row {
   display: grid;
@@ -2100,6 +2227,84 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .today-xp-chip {
   background: color-mix(in srgb, var(--coin) 16%, transparent);
   color: var(--coin);
+}
+.today-xp-fill {
+  --meter-color: var(--coin);
+  transition: width var(--dur-emphasis) var(--ease-out);
+}
+/* Streak boost chip under the numbers: x1.5 after a week streak, x2 on the first days of a month. */
+.xp-boost {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  animation: xp-boost-in var(--dur-emphasis) var(--ease-spring, var(--ease-out)) both;
+}
+.xp-boost svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+@keyframes xp-boost-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem) scale(0.92);
+  }
+}
+.xp-rules summary {
+  list-style: none;
+}
+.xp-rules summary::-webkit-details-marker {
+  display: none;
+}
+.xp-rules[open] summary {
+  color: var(--color-zinc-50);
+}
+
+/* "+N XP" pops up over the XP number after a check-in, then goes. A solid gold pill so it reads over anything. */
+.today-xp-gain {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  position: absolute;
+  left: 3.75rem;
+  top: -0.5rem;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  box-shadow: var(--shadow-soft);
+  animation: xp-gain var(--dur-long) var(--ease-out) forwards;
+}
+@keyframes xp-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
 }
 
 /*
@@ -2404,3 +2609,13 @@ li:has(.progress-pill[aria-expanded="true"]) {
   }
 }
 
+/* Long units ("0/8 glasses") in the tightest tiles: one step smaller, and never spill out of the pill. */
+@container (max-width: 160px) {
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    overflow: hidden;
+    padding: 0;
+    font-size: 0.5625rem;
+    letter-spacing: -0.02em;
+  }
+}

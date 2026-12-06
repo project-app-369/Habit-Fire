@@ -55,7 +55,7 @@ try {
     & git worktree add --detach $originalRoot origin/codex/original-journey
     if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the original checkout.' }
   }
-  foreach ($relative in @('node_modules','apps/codex/node_modules')) {
+  foreach ($relative in @('node_modules','apps/codex/node_modules','packages/core/node_modules','packages/db/node_modules','packages/motion/node_modules')) {
     $target = Join-Path $projectRoot $relative
     $link = Join-Path $originalRoot $relative
     if (!(Test-Path -LiteralPath $target)) { throw "Install workspace dependencies first: $relative" }

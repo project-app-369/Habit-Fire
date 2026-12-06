@@ -1,4 +1,6 @@
 import { TraitCatalogProvider } from "@/components/traits/TraitCatalog";
+import { ResourceCacheProvider } from "@/components/ResourceCacheProvider";
+import { createHash } from "node:crypto";
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -45,11 +47,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale =
-    (await cookies()).get("ascend_locale")?.value === "en" ? "en" : "vi";
+  const cookieStore = await cookies();
+  const locale = cookieStore.get("ascend_locale")?.value === "en" ? "en" : "vi";
+  const token = cookieStore.get("ascend_session")?.value;
+  const scope = token ? createHash("sha256").update(token).digest("hex").slice(0, 24) : null;
   return (
     <html lang={locale} className="codex2" suppressHydrationWarning>
       <head>
+        <link rel="preload" href="/ascend/fonts/be-vietnam-pro-400-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {locale === "vi" && <link rel="preload" href="/ascend/fonts/be-vietnam-pro-400-vietnamese.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />}
         {/* Paint the dominant-trait colours from the last visit before React loads, so the
             app never flashes the default purple and then glides to the real accent. */}
         <script
@@ -59,13 +65,13 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen antialiased">
-        <LocaleProvider initialLocale={locale}>
+        <ResourceCacheProvider scope={scope}><LocaleProvider initialLocale={locale}>
           <TraitCatalogProvider><ToastProvider>
             <CelebrationProvider>
               <FocusProvider>{children}</FocusProvider>
             </CelebrationProvider>
           </ToastProvider></TraitCatalogProvider>
-        </LocaleProvider>
+        </LocaleProvider></ResourceCacheProvider>
         <ServiceWorker />
         <RemotionInteractions />
       </body>

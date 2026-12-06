@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -10,7 +11,10 @@ import { Sheet } from "@/components/Sheet";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
-import { EMPTY, HabitForm, frequencyLabel } from "@/components/habits/HabitForm";
+import { EMPTY, frequencyLabel } from "@/components/habits/habitFormModel";
+const loadHabitForm = () => import("@/components/habits/HabitForm");
+const HabitForm = dynamic(() => loadHabitForm().then((m) => m.HabitForm), { ssr: false });
+import { preloadIdle } from "@/lib/idle";
 import { HabitControls } from "@/components/habits/HabitControls";
 import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
 import { HABITS_PAGE_DAYS, useHabits } from "@/components/habits/useHabits";
@@ -18,7 +22,7 @@ import { localDay } from "@/components/tasks/taskUi";
 import { DotMap } from "@/components/habits/DotMap";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type Period } from "@/lib/history";
 import { isMeasured, type DayChange } from "@/lib/habitActions";
-import { DayEditor } from "@/components/habits/DayEditor";
+const DayEditor = dynamic(() => import("@/components/habits/DayEditor").then((m) => m.DayEditor), { ssr: false });
 import type { Habit } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -53,6 +57,7 @@ function readView(): { layout: Layout; period: Period } {
  * The round button at the bottom right adds a habit.
  */
 export default function HabitsPage() {
+  useEffect(() => preloadIdle(loadHabitForm), []);
   const { habits, today, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, load } = useHabits(HISTORY_DAYS);
   const { m, fmt } = useI18n();
   const [creating, setCreating] = useState(false);

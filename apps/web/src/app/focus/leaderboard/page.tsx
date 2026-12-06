@@ -138,7 +138,7 @@ export default function LeaderboardPage() {
                 </span>
                 {r.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.avatarUrl} alt="" className="lb-avatar" referrerPolicy="no-referrer" />
+                  <img loading="lazy" decoding="async" src={r.avatarUrl} alt="" className="lb-avatar" referrerPolicy="no-referrer" />
                 ) : (
                   <span className="lb-avatar" aria-hidden>
                     {(r.name.trim()[0] ?? "?").toUpperCase()}

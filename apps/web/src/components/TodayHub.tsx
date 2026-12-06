@@ -180,7 +180,9 @@ export function TodayHub() {
     return (
       <AppShell>
         <div className="skeleton h-40" />
-        <div className="skeleton h-64" />
+        <div className="skeleton h-16" />
+        <div className="skeleton h-24" />
+        <div className="skeleton h-24" />
       </AppShell>
     );
   }

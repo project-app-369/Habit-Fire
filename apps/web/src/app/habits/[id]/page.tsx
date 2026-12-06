@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +9,8 @@ import { Archive, ArchiveRestore, ChevronLeft, Pencil, Play, Timer, Trash2 } fro
 import { AppShell } from "@/components/AppShell";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
-import { HabitForm, frequencyLabel, toForm } from "@/components/habits/HabitForm";
+import { frequencyLabel, toForm } from "@/components/habits/habitFormModel";
+const HabitForm = dynamic(() => import("@/components/habits/HabitForm").then((m) => m.HabitForm), { ssr: false });
 import { CheckButton, StreakBadge } from "@/components/habits/HabitViews";
 import { HabitStats } from "@/components/habits/HabitStats";
 import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";

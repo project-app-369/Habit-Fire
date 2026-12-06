@@ -29,21 +29,23 @@ export function NotificationsCard() {
   }, []);
 
   const granted = perm === "granted";
-  const status = perm === null ? "" : perm === "granted" ? t.granted : perm === "denied" ? t.denied : perm === "unsupported" ? t.unsupported : t.default;
+  // Only a blocked or unsupported device gets a line: there is no button there to explain the state.
+  const problem = perm === "denied" ? t.denied : perm === "unsupported" ? t.unsupported : "";
 
   return (
     <>
       <section className="card flex flex-col gap-3 p-4">
-        <p className="text-xs leading-snug text-zinc-500">{t.intro}</p>
         <div className="flex items-center gap-3">
           <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${granted ? "bg-accent/15 text-accent" : "bg-white/[0.06] text-zinc-400"}`}>
             {granted ? <BellRing className="h-[1.125rem] w-[1.125rem]" /> : <BellOff className="h-[1.125rem] w-[1.125rem]" />}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm font-semibold text-zinc-100">{t.permission}</span>
-            <span className={`text-xs leading-snug ${perm === "denied" ? "text-amber-500" : "text-zinc-500"}`} aria-live="polite">
-              {status}
-            </span>
+            {problem && (
+              <span className={`text-xs leading-snug ${perm === "denied" ? "text-amber-500" : "text-zinc-500"}`} aria-live="polite">
+                {problem}
+              </span>
+            )}
           </span>
         </div>
         {perm === "default" && (
@@ -58,8 +60,8 @@ export function NotificationsCard() {
         )}
       </section>
       <section className="card flex flex-col gap-3 p-4">
-        <Switch on={prefs.notifyTimer} onChange={(on) => setFocusPrefs({ notifyTimer: on })} label={t.timer} note={t.timerNote} />
-        <Switch on={prefs.notifyTasks} onChange={(on) => setFocusPrefs({ notifyTasks: on })} label={t.tasks} note={t.tasksNote} />
+        <Switch on={prefs.notifyTimer} onChange={(on) => setFocusPrefs({ notifyTimer: on })} label={t.timer} />
+        <Switch on={prefs.notifyTasks} onChange={(on) => setFocusPrefs({ notifyTasks: on })} label={t.tasks} />
       </section>
     </>
   );

@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { createDbClient, type Db } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { getUserForToken, loginUser, registerUser } from "./auth.js";
-import { createHabit, createTask, habitHistory, updateHabit } from "./crud.js";
+import { createHabit, createTask, habitHistory, listHabits, updateHabit } from "./crud.js";
 import { recordCompletion, recordHabitProgress, undoCompletion } from "./completions.js";
 import { getProfile, getTodayState } from "./state.js";
 import { getActivity } from "./activity.js";
@@ -38,11 +38,11 @@ async function habitAtT0(userId: string, input: Parameters<typeof createHabit>[2
   return dated!;
 }
 
-function complete(userId: string, entityType: "habit" | "task", entityId: string, now = T0, extra: Partial<{ isMinimum: boolean; idempotencyKey: string }> = {}) {
+function complete(userId: string, entityType: "habit" | "task", entityId: string, now = T0, extra: Partial<{ idempotencyKey: string }> = {}) {
   return recordCompletion(
     db,
     userId,
-    { entityType, entityId, idempotencyKey: extra.idempotencyKey ?? randomUUID(), isMinimum: extra.isMinimum ?? false },
+    { entityType, entityId, idempotencyKey: extra.idempotencyKey ?? randomUUID() },
     now,
   );
 }
@@ -129,7 +129,7 @@ describe("completion loop", () => {
   });
 
   it("auto-completes counter habits at the target", async () => {
-    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, minimumValue: 4, effort: "easy", traits: ["body"], timeBucket: "anytime" });
+    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, effort: "easy", traits: ["body"], timeBucket: "anytime" });
     const a = await recordHabitProgress(db, userId, h.id, 5, T0);
     expect(a.completion).toBeNull();
     const b = await recordHabitProgress(db, userId, h.id, 3, hoursLater(1));
@@ -139,11 +139,28 @@ describe("completion loop", () => {
     expect(c.completion).toBeNull();
   });
 
-  it("gives half reward for the minimum version", async () => {
-    const h = await habitAtT0(userId, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, minimumValue: 10, effort: "intense", traits: ["discipline"], timeBucket: "morning" });
-    const res = await complete(userId, "habit", h.id, T0, { isMinimum: true });
-    // only item → complete day x1.5, minimum x0.5 → 100 * 1.5 * 0.5 = 75
-    expect(res.xpAwarded).toBe(75);
+  it("sets a typed counter value and undoes the day when it drops under the target", async () => {
+    const h = await habitAtT0(userId, { title: "Run", frequencyRule: "daily", trackingType: "counter", targetValue: 5, unit: "km", effort: "medium", traits: ["body"], timeBucket: "anytime" });
+    expect(h.unit).toBe("km");
+    const a = await recordHabitProgress(db, userId, h.id, { value: 6 }, T0);
+    expect(a.value).toBe(6);
+    expect(a.completion?.xpAwarded).toBeGreaterThan(0);
+    const b = await recordHabitProgress(db, userId, h.id, { value: 3 }, hoursLater(1));
+    expect(b.undone).toBe(true);
+    expect((await habitHistory(db, userId, 1, hoursLater(1))).done[h.id]).toBeUndefined();
+    const c = await recordHabitProgress(db, userId, h.id, { delta: 2 }, hoursLater(2));
+    expect(c.value).toBe(5);
+    expect(c.completion).not.toBeNull();
+    const list = await listHabits(db, userId, { now: hoursLater(2) });
+    expect(list.find((x) => x.id === h.id)?.todayValue).toBe(5);
+  });
+
+  it("completes a pomodoro habit once its pomodoro count is reached", async () => {
+    const h = await habitAtT0(userId, { title: "Focus", frequencyRule: "daily", trackingType: "pomodoro", targetValue: 2, pomodoroMinutes: 30, effort: "hard", traits: ["discipline"], timeBucket: "morning" });
+    expect((await recordHabitProgress(db, userId, h.id, 1, T0)).completion).toBeNull();
+    const done = await recordHabitProgress(db, userId, h.id, 1, hoursLater(1));
+    expect(done.value).toBe(2);
+    expect(done.completion?.xpAwarded).toBeGreaterThan(0);
   });
 });
 
@@ -269,19 +286,19 @@ describe("shop", () => {
 describe("activity", () => {
   it("sums focus minutes per day and computes period streaks", async () => {
     const { user } = await newUser();
-    const deep = await habitAtT0(user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "duration", targetValue: 50, minimumValue: 10, effort: "hard", traits: ["discipline"], timeBucket: "morning" });
+    const deep = await habitAtT0(user.id, { title: "Deep work", frequencyRule: "daily", trackingType: "pomodoro", targetValue: 3, pomodoroMinutes: 5, effort: "hard", traits: ["discipline"], timeBucket: "morning" });
     const read = await habitAtT0(user.id, { title: "Read", frequencyRule: "daily", trackingType: "binary", targetValue: 1, effort: "easy", traits: ["intellect"], timeBucket: "evening" });
 
-    // Fri 11-27: 20 min; Sat 11-28: 55 min (auto-completes); Sun 11-29: read only.
-    await recordHabitProgress(db, user.id, deep.id, 20, T0);
-    await recordHabitProgress(db, user.id, deep.id, 55, daysLater(1));
+    // 5-minute pomodoros. Fri 11-27: 4 (20 min, auto-completes); Sat 11-28: 11 (55 min); Sun 11-29: read only.
+    await recordHabitProgress(db, user.id, deep.id, 4, T0);
+    await recordHabitProgress(db, user.id, deep.id, 11, daysLater(1));
     await complete(user.id, "habit", read.id, daysLater(2));
 
     const a = await getActivity(db, user.id, daysLater(2));
     const byDate = new Map(a.days.map((d) => [d.date, d]));
     expect(a.today).toBe("2026-11-29");
     expect(a.from <= "2025-12-01").toBe(true);
-    expect(byDate.get("2026-11-27")).toMatchObject({ focusMinutes: 20, level: 2, completedCount: 0 });
+    expect(byDate.get("2026-11-27")).toMatchObject({ focusMinutes: 20, completedCount: 1 });
     expect(byDate.get("2026-11-28")).toMatchObject({ focusMinutes: 55, level: 3, completedCount: 1 });
     expect(byDate.get("2026-11-29")).toMatchObject({ focusMinutes: 0, level: 0, habitIds: [read.id] });
     // Week of Mon 11-23 has 3 active days → meets the default weekly goal of 3.

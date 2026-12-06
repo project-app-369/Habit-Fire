@@ -38,7 +38,6 @@ async function habitAt(userId: string, input: Partial<Parameters<typeof createHa
     frequencyRule: "daily",
     trackingType: "binary",
     targetValue: 1,
-    minimumValue: null,
     effort: "medium",
     traits: ["intellect"],
     timeBucket: "anytime",
@@ -49,7 +48,7 @@ async function habitAt(userId: string, input: Partial<Parameters<typeof createHa
 }
 
 const complete = (userId: string, habitId: string, now: Date) =>
-  recordCompletion(db, userId, { entityType: "habit", entityId: habitId, idempotencyKey: randomUUID(), isMinimum: false }, now);
+  recordCompletion(db, userId, { entityType: "habit", entityId: habitId, idempotencyKey: randomUUID() }, now);
 
 beforeAll(async () => {
   db = createDbClient(url, { max: 5 });
@@ -82,7 +81,7 @@ describe("growth loop", () => {
 
   it("only moves forward: a slip offers a comeback but keeps the stage", async () => {
     const userId = await newUser();
-    const h = await habitAt(userId, { minimumValue: null });
+    const h = await habitAt(userId);
     await createInspiration(db, userId, { kind: "quote", text: "Keep going.", author: null, imageUrl: null, traits: [] });
     await createChapter(db, userId, { title: "Steady", identity: "", why: "", focusTraits: [], goalKind: "completions", goalTrait: null, goalTarget: 99, dueOn: null }, daysLater(-14));
     for (let d = -14; d < -6; d++) await complete(userId, h.id, daysLater(d));
@@ -111,7 +110,7 @@ describe("growth loop", () => {
 
   it("detects a slip and counts the comeback once", async () => {
     const userId = await newUser();
-    const h = await habitAt(userId, { minimumValue: null });
+    const h = await habitAt(userId);
     await complete(userId, h.id, daysLater(-5));
     const state = await getTodayState(db, userId, T0);
     expect(state.loop.slip.slipped).toBe(true);

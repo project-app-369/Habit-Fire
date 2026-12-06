@@ -31,7 +31,7 @@ function mulberry32(seed: number) {
 
 /**
  * Back-fills `days` of past activity for the demo user so the streak pages have something to show:
- * completions with trait XP, focus minutes on duration habits, settled daily records, matching profile
+ * completions with trait XP, pomodoros on pomodoro habits, settled daily records, matching profile
  * streaks, and trait progress (tiers and badges). Each trait drifts on its own over the months so the
  * Traits screen shows real month-over-month changes: some traits rise lately, others fade.
  * Skips users who already have history before today.
@@ -80,15 +80,16 @@ export async function seedDemoHistory(db: Db, userId: string, days = 240, now = 
       const chance = age <= 60 ? 0.6 * (1 + lean * (age <= 30 ? 0.5 : -0.35)) : mood + 0.1 + lean * (elapsed - 0.5) * 0.5;
       if (skipDay || rand() > chance) continue;
       let value: number | null = null;
-      if (h.trackingType === "duration") {
-        // Focus minutes: mostly 20–90, sometimes a long session, lighter on weekends.
-        const base = 15 + Math.round(rand() * 75 * mood) + (rand() > 0.85 ? 60 : 0);
-        value = Math.max(5, Math.round((weekend ? base * 0.5 : base) / 5) * 5);
+      if (h.trackingType === "pomodoro") {
+        // Pomodoros: usually the target, sometimes one short or one extra, fewer on weekends.
+        const base = h.targetValue + (rand() > 0.7 ? 1 : 0) - (rand() > 0.6 ? 1 : 0);
+        value = Math.max(1, weekend ? Math.ceil(base / 2) : base);
       } else if (h.trackingType === "counter") {
         value = Math.round(h.targetValue * (0.5 + rand() * 0.7));
       }
-      if (value !== null) progress.push({ habitId: h.id, logicalDate: d, value, updatedAt: createdAt });
-      if (value !== null && value < h.targetValue && rand() > 0.4) continue;
+      if (value !== null) progress.push({ habitId: h.id, logicalDate: d, [h.trackingType === "pomodoro" ? "pomodoros" : "value"]: value, updatedAt: createdAt });
+      // A counter or pomodoro day counts only once it reaches the target.
+      if (value !== null && value < h.targetValue) continue;
       const xp = 10 + Math.round(rand() * 20);
       totalXp += xp;
       completed += 1;

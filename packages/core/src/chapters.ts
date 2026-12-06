@@ -16,7 +16,7 @@ import { diffDays } from "./calendar.js";
 export type CriterionKind =
   | "setup" // the four setup answers written
   | "habits" // active habits
-  | "tiny_habits" // habits under two minutes (easy effort, a minimum version, or ≤2 min)
+  | "tiny_habits" // small habits (easy effort or a single pomodoro)
   | "active_days" // days with a check-in since the chapter started
   | "streak" // best current habit streak
   | "task_rate" // % of the chapter's tasks completed
@@ -281,9 +281,9 @@ export function quickReturns(activeDates: readonly string[]): number {
   return n;
 }
 
-/** A habit counts as tiny when it is easy, has a minimum version, or takes two minutes or less. */
-export function isTinyHabit(h: { effort: string; minimumValue: number | null; trackingType: string; targetValue: number }): boolean {
-  return h.effort === "easy" || h.minimumValue != null || (h.trackingType === "duration" && h.targetValue <= 2);
+/** A habit counts as tiny when it is easy or takes a single pomodoro. */
+export function isTinyHabit(h: { effort: string; trackingType: string; targetValue: number }): boolean {
+  return h.effort === "easy" || (h.trackingType === "pomodoro" && h.targetValue <= 1);
 }
 
 // ---------------------------------------------------------------- your reason

@@ -1,3 +1,4 @@
+import { progressColumn } from "./progressValue.js";
 import { and, count, eq, gte, sql } from "drizzle-orm";
 import {
   addDays,
@@ -10,6 +11,7 @@ import {
   splitTraitXp,
   type Effort,
   type RecordCompletionInput,
+  type XpBoost,
   type RepeatRule,
   type TraitXp,
 } from "@habit-fire/core";
@@ -27,8 +29,9 @@ import {
 } from "./day.js";
 import { applyQuestProgress } from "./quests.js";
 import { applyRewards, applyTraitXp, unlockBadges, type TraitGain } from "./progression.js";
-import { activeChapter, chapterCurrent, detectComeback, loadStatuses } from "./journey.js";
-import { chapterProgress, type ChapterGoalKind, type QuestMetric } from "@habit-fire/core";
+import { activeChapter, chapterCurrent, detectComeback, evaluateChapter, loadStatuses } from "./journey.js";
+import { currentXpBoost } from "./xpBoost.js";
+import { chapterProgress, criteriaProgress, type ChapterGoalKind, type QuestMetric } from "@habit-fire/core";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -38,7 +41,6 @@ interface Entity {
   effort: Effort;
   traits: string[];
   isMit: boolean;
-  minimumValue: number | null;
 }
 
 async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", id: string) {
@@ -53,7 +55,6 @@ async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", 
         effort: h.effort as Effort,
         traits: h.traits,
         isMit: false,
-        minimumValue: h.minimumValue,
       } satisfies Entity,
       habit: h,
     };
@@ -67,7 +68,6 @@ async function loadEntity(tx: Tx, userId: string, entityType: "habit" | "task", 
       effort: t.effort as Effort,
       traits: t.traits,
       isMit: t.isMit,
-      minimumValue: null,
     } satisfies Entity,
     task: t,
   };
@@ -129,6 +129,8 @@ export interface CompletionResult {
   coinsAwarded: number;
   momentumMultiplier: number;
   rhythmMultiplier: number;
+  /** Week or month streak boost that applied to this completion (see core xpRules.ts), or null. */
+  streakBoost: XpBoost | null;
   leveledUp: boolean;
   level: number;
   /** XP each linked trait received, with level-ups and evolutions. */
@@ -136,7 +138,7 @@ export interface CompletionResult {
   /** Coins from trait level-ups and evolutions (on top of coinsAwarded). */
   traitCoins: number;
   questsCompleted: { id: string; title: string; questType: string; metric: QuestMetric; targetCount: number; rewardXp: number; rewardCoins: number }[];
-  badgesUnlocked: { key: string; name: string; rewardCoins: number; trait: string | null; rank: number; glyph: string }[];
+  badgesUnlocked: { key: string; name: string; rewardCoins: number; rewardXp: number; trait: string | null; rank: number; glyph: string }[];
   /** Set when this completion is a return after a slip (first completion of the day only). */
   comeback: { daysAway: number; count: number } | null;
   /** Set when this completion reached the active chapter's goal. */
@@ -157,6 +159,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
       coinsAwarded: previous.coinsAwarded,
       momentumMultiplier: 1,
       rhythmMultiplier: previous.multiplierApplied,
+      streakBoost: null,
       leveledUp: false,
       level: profile.level,
       traitGains: [],
@@ -202,23 +205,27 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   const returned = await detectComeback(tx, profile, today, counts.completedCount);
   profile = returned.profile;
   const chapter = await activeChapter(tx, user.id);
-  const goalMet = async () =>
-    chapter
-      ? chapterProgress({
-          goalKind: chapter.goalKind as ChapterGoalKind,
-          goalTarget: chapter.goalTarget,
-          baseline: chapter.baseline,
-          current: await chapterCurrent(tx, chapter, await loadStatuses(tx, user.id, today)),
-        }).met
-      : false;
+  // A criteria chapter is met when every criterion is (sticky, see evaluateChapter); the others by their single metric.
+  const goalMet = async () => {
+    const ch = chapter ? await activeChapter(tx, user.id) : null; // fresh row: sticky metOn from the first evaluation counts
+    if (!ch) return false;
+    if (ch.goalKind === "criteria") return criteriaProgress((await evaluateChapter(tx, user, ch, today)).criteria).met;
+    return chapterProgress({
+      goalKind: ch.goalKind as ChapterGoalKind,
+      goalTarget: ch.goalTarget,
+      baseline: ch.baseline,
+      current: await chapterCurrent(tx, ch, await loadStatuses(tx, user.id, today)),
+    }).met;
+  };
   const goalMetBefore = await goalMet();
   const ratioAfter = counts.dueCount > 0 ? (counts.completedCount + 1) / counts.dueCount : 1;
 
+  const boost = await currentXpBoost(tx, profile, today);
   const reward = calculateCompletionReward({
     effort: entity.effort,
     dailyCompletionRatio: ratioAfter,
     recentCompletionsInWindow: Number(recent?.n ?? 0),
-    isMinimum: input.isMinimum,
+    streakMultiplier: boost?.multiplier,
   });
   const traitXp = splitTraitXp(reward.xpAwarded, entity.traits);
   const traits = Object.keys(traitXp);
@@ -234,8 +241,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
     idempotencyKey: input.idempotencyKey,
     xpAwarded: reward.xpAwarded,
     coinsAwarded: reward.coinsAwarded,
-    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier * reward.minimumMultiplier,
-    isMinimum: input.isMinimum,
+    multiplierApplied: reward.rhythmMultiplier * reward.momentumMultiplier * reward.streakMultiplier,
     createdAt: now,
   });
 
@@ -246,7 +252,7 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
 
   const startLevel = profile.level;
   const trait = await applyTraitXp(tx, user.id, today, traitXp, now);
-  ({ profile } = await applyRewards(tx, profile, { xp: reward.xpAwarded, coins: reward.coinsAwarded + trait.coins }));
+  ({ profile } = await applyRewards(tx, profile, { xp: reward.xpAwarded + trait.badgeXp, coins: reward.coinsAwarded + trait.coins }));
 
   const finishedQuests = await applyQuestProgress(
     tx,
@@ -265,13 +271,14 @@ async function completeInTx(tx: Tx, user: UserRow, input: RecordCompletionInput,
   profile = unlocked.profile;
   const reachedGoal = chapter && !goalMetBefore && (await goalMet()) ? { id: chapter.id, title: chapter.title } : null;
 
-  const badgeOut = (b: (typeof unlocked.unlocked)[number]) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph });
+  const badgeOut = (b: (typeof unlocked.unlocked)[number]) => ({ key: b.key, name: b.name, rewardCoins: b.rewardCoins, rewardXp: b.rewardXp, trait: b.trait ?? null, rank: b.rank, glyph: b.glyph });
   return {
     duplicate: false,
     xpAwarded: reward.xpAwarded,
     coinsAwarded: reward.coinsAwarded,
     momentumMultiplier: reward.momentumMultiplier,
     rhythmMultiplier: reward.rhythmMultiplier,
+    streakBoost: boost,
     leveledUp: profile.level > startLevel,
     level: profile.level,
     traitGains: trait.gains,
@@ -352,12 +359,21 @@ export async function undoCompletion(db: Db, userId: string, entityType: "habit"
 }
 
 /**
- * Adds to a counter/duration habit's value for today. Reaching the target completes the habit
- * automatically (full reward).
+ * Changes a counter or pomodoro habit's value for today: adds `delta`, or sets `value` outright
+ * (typed in). Reaching the target completes the habit (full reward); a pomodoro habit counts
+ * blocks, so its target is the number of pomodoros. Dropping back under the target undoes
+ * today's completion, so streaks and stats only count days that really reached it.
  */
-export async function recordHabitProgress(db: Db, userId: string, habitId: string, delta: number, now = new Date()) {
+export async function recordHabitProgress(
+  db: Db,
+  userId: string,
+  habitId: string,
+  change: number | { delta?: number; value?: number },
+  now = new Date(),
+) {
+  const { delta, value: absolute } = typeof change === "number" ? { delta: change, value: undefined } : change;
   await ensureDayReady(db, userId, now);
-  const { value, target, shouldComplete, today } = await db.transaction(async (tx) => {
+  const { value, target, shouldComplete, shouldUndo, today } = await db.transaction(async (tx) => {
     const user = await loadUser(tx, userId);
     const today = logicalToday(user, now);
     await lockProfile(tx, userId);
@@ -365,18 +381,31 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
     if (!habit) throw new ServiceError("not_found", "Habit not found");
     if (habit.trackingType === "binary") throw new ServiceError("bad_request", "Binary habits are completed directly");
 
+    // Counter count and pomodoros done are separate columns: each mode only touches its own.
+    const col = progressColumn(habit.trackingType);
+    const start = absolute ?? Math.max(0, delta ?? 0);
     const [row] = await tx
       .insert(habitDayProgress)
-      .values({ habitId, logicalDate: today, value: Math.max(0, delta), updatedAt: now })
+      .values({ habitId, logicalDate: today, [col]: start, updatedAt: now })
       .onConflictDoUpdate({
         target: [habitDayProgress.habitId, habitDayProgress.logicalDate],
-        set: { value: sql`greatest(${habitDayProgress.value} + ${delta}, 0)`, updatedAt: now },
+        set: {
+          [col]: absolute !== undefined ? absolute : sql`greatest(${habitDayProgress[col]} + ${delta ?? 0}, 0)`,
+          updatedAt: now,
+        },
       })
       .returning();
     const done = await tx.query.completionLogs.findFirst({
       where: and(eq(completionLogs.entityType, "habit"), eq(completionLogs.entityId, habitId), eq(completionLogs.logicalDate, today)),
     });
-    return { value: row!.value, target: habit.targetValue, shouldComplete: !done && row!.value >= habit.targetValue, today };
+    const v = row![col];
+    return {
+      value: v,
+      target: habit.targetValue,
+      shouldComplete: !done && v >= habit.targetValue,
+      shouldUndo: !!done && v < habit.targetValue,
+      today,
+    };
   });
 
   let completion: CompletionResult | null = null;
@@ -384,11 +413,13 @@ export async function recordHabitProgress(db: Db, userId: string, habitId: strin
     completion = await recordCompletion(
       db,
       userId,
-      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today), isMinimum: false },
+      { entityType: "habit", entityId: habitId, idempotencyKey: progressKey(habitId, today) },
       now,
     );
+  } else if (shouldUndo) {
+    await undoCompletion(db, userId, "habit", habitId, now);
   }
-  return { value, target, completion };
+  return { value, target, completion, undone: shouldUndo };
 }
 
 /** Deterministic UUID-shaped key so an auto-completion from progress can only happen once per day. */

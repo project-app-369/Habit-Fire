@@ -48,7 +48,7 @@ export async function getAppearance(db: Db, userId: string, now = new Date()) {
     loadTraitRows(db, userId),
     db.query.playerProfiles.findFirst({ where: eq(playerProfiles.userId, userId) }),
   ]);
-  return { ...computeAppearance(days, lifetimeXp(rows), today), pattern: profile?.activePattern ?? "plain" };
+  return { ...computeAppearance(days, lifetimeXp(rows), today), pattern: profile?.activePattern ?? "plain", traitColors: user.traitColors ?? {} };
 }
 
 /**

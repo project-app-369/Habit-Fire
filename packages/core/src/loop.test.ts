@@ -31,7 +31,8 @@ describe("accelerationSuggestion", () => {
   const base = { trackingType: "counter" as const, targetValue: 20, effort: "medium" as const, dueDays: 21, fullDays: 18, leveledUpOn: null, today: "2026-11-29" };
   it("raises a measured target by about 25%", () => {
     expect(accelerationSuggestion(base)).toMatchObject({ kind: "target", from: 20, to: 25 });
-    expect(accelerationSuggestion({ ...base, targetValue: 60, trackingType: "duration" })).toMatchObject({ to: 75 });
+    expect(accelerationSuggestion({ ...base, targetValue: 60, trackingType: "counter" })).toMatchObject({ to: 75 });
+    expect(accelerationSuggestion({ ...base, targetValue: 4, trackingType: "pomodoro" })).toMatchObject({ to: 5 });
     expect(accelerationSuggestion({ ...base, targetValue: 2 })).toMatchObject({ to: 3 });
   });
   it("moves binary habits up one effort step", () => {
@@ -47,10 +48,10 @@ describe("accelerationSuggestion", () => {
 
 describe("nextSmallStep", () => {
   const item = (id: string, over: object = {}) => ({ id, kind: "habit" as const, title: id, traits: [], done: false, effort: "medium" as const, ...over });
-  it("prefers focus traits, then the minimum version, then lower effort", () => {
-    const q = [item("a", { effort: "easy" }), item("b", { traits: ["discipline"], effort: "hard" }), item("c", { traits: ["discipline"], minimumValue: 5, effort: "hard" })];
+  it("prefers focus traits, then lower effort", () => {
+    const q = [item("a", { effort: "easy" }), item("b", { traits: ["discipline"], effort: "hard" }), item("c", { traits: ["discipline"], effort: "medium" })];
     expect(nextSmallStep(q, ["discipline"])?.id).toBe("c");
-    expect(nextSmallStep(q, [])?.id).toBe("c");
+    expect(nextSmallStep(q, [])?.id).toBe("a");
     expect(nextSmallStep([item("x", { done: true })], [])).toBeNull();
   });
 });

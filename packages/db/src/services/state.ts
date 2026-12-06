@@ -1,3 +1,4 @@
+import { dayValue } from "./progressValue.js";
 import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
 import {
   BADGES,
@@ -18,6 +19,7 @@ import { loadTraitActivity, loadTraitRows, playerStats, traitStatuses } from "./
 import { toPublicUser } from "./auth.js";
 import { loopSummary, recordOpen } from "./journey.js";
 import { nextSmallStep, isTraitKey } from "@habit-fire/core";
+import { currentXpBoost } from "./xpBoost.js";
 
 const COMBO_WINDOW_MS = 60 * 60 * 1000;
 
@@ -59,17 +61,18 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   const profile = await recordOpen(db, ready.profile, today);
 
   const [habitList, todayTasks, logs, progress, inboxCount, quests, recent, traits, loop] = await Promise.all([
-    db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt)] }),
+    db.query.habits.findMany({ where: and(eq(habits.userId, userId), eq(habits.isArchived, false)), orderBy: [asc(habits.createdAt), asc(habits.id)] }),
     db.query.tasks.findMany({
       where: and(
         eq(tasks.userId, userId),
         sql`(${tasks.status} = 'today' or (${tasks.status} = 'completed' and ${tasks.completedOn} = ${today}))`,
       ),
-      orderBy: [desc(tasks.isMit), asc(tasks.createdAt)],
+      // Ties on created_at (rows made together) fall back to id, so an update never reshuffles them.
+      orderBy: [desc(tasks.isMit), asc(tasks.createdAt), asc(tasks.id)],
     }),
     db.query.completionLogs.findMany({ where: and(eq(completionLogs.userId, userId), eq(completionLogs.logicalDate, today)) }),
     db
-      .select({ habitId: habitDayProgress.habitId, value: habitDayProgress.value })
+      .select({ habitId: habitDayProgress.habitId, value: dayValue })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), eq(habitDayProgress.logicalDate, today))),
@@ -103,7 +106,8 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         timeBucket: h.timeBucket,
         trackingType: h.trackingType,
         targetValue: h.targetValue,
-        minimumValue: h.minimumValue,
+        // The unit is kept while a habit is in another mode, but only a counter shows it.
+        unit: h.trackingType === "counter" ? h.unit : null,
         progressValue: progressByHabit.get(h.id) ?? 0,
         habitStreak: h.currentHabitStreak,
         pomodoroMinutes: h.pomodoroMinutes,
@@ -111,7 +115,6 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         completedPomodoros: 0,
         isMit: false,
         done: Boolean(log),
-        minimumDone: log?.isMinimum ?? false,
         xpAwarded: log?.xpAwarded ?? null,
       };
     }),
@@ -128,7 +131,7 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         timeBucket: "anytime",
         trackingType: "binary",
         targetValue: 1,
-        minimumValue: null,
+        unit: null as string | null,
         progressValue: 0,
         habitStreak: 0,
         pomodoroMinutes: t.pomodoroMinutes,
@@ -137,7 +140,6 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         isMit: t.isMit,
         dueAt: t.dueAt,
         done: t.status === "completed",
-        minimumDone: false,
         xpAwarded: log?.xpAwarded ?? null,
       };
     }),
@@ -149,11 +151,14 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
   );
   const rhythm = calculateDayRhythm(counts.ratio);
   const momentumCount = Number(recent[0]?.n ?? 0);
+  const xpBoost = await currentXpBoost(db, profile, today);
   return {
     user: toPublicUser(user),
     today,
     day: { ...rhythm, ratio: counts.ratio, dueCount: counts.dueCount, completedCount: counts.completedCount },
     profile: publicProfile(profile),
+    /** Week / month streak boost on today's XP (x1.5 / x2), or null. */
+    xpBoost,
     traits,
     // A day that already has a completion keeps the streak alive; show it optimistically.
     streakIncludingToday: profile.currentStreak + (counts.completedCount > 0 ? 1 : 0),
@@ -213,6 +218,7 @@ export async function getProfile(db: Db, userId: string, now = new Date()) {
       name: a.name,
       description: a.description,
       rewardCoins: a.rewardCoins,
+      rewardXp: a.rewardXp,
       glyph: a.glyph,
       rank: a.rank,
       trait: a.trait ?? null,

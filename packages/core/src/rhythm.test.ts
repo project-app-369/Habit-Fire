@@ -11,14 +11,12 @@ describe("rewards", () => {
     expect(calculateDayRhythm(1).rhythm).toBe("complete");
   });
 
-  it("applies momentum and the minimum version", () => {
+  it("applies momentum", () => {
     expect(calculateMomentum(0)).toBe(1);
     expect(calculateMomentum(2)).toBe(1.25);
     expect(calculateMomentum(4)).toBe(1.5);
     const full = calculateCompletionReward({ effort: "hard", dailyCompletionRatio: 0.75, recentCompletionsInWindow: 2 });
     expect(full.xpAwarded).toBe(Math.round(50 * 1.25 * 1.25));
-    const minimum = calculateCompletionReward({ effort: "hard", dailyCompletionRatio: 0.75, recentCompletionsInWindow: 2, isMinimum: true });
-    expect(minimum.xpAwarded).toBe(Math.round(50 * 1.25 * 1.25 * 0.5));
   });
 
   it("calculates the personal level curve", () => {

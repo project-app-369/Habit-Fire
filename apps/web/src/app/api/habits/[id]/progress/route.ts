@@ -5,6 +5,6 @@ import { idParam, parseBody, requireUser, route, type IdParams } from "@/server/
 
 export const POST = route<IdParams>(async (req, ctx) => {
   const user = await requireUser();
-  const { delta } = await parseBody(req, habitProgressSchema);
-  return recordHabitProgress(getDb(), user.id, await idParam(ctx), delta);
+  const change = await parseBody(req, habitProgressSchema);
+  return recordHabitProgress(getDb(), user.id, await idParam(ctx), change);
 });

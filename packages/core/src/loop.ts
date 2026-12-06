@@ -140,14 +140,14 @@ export interface AccelerationSuggestion {
 
 /** Round a raised target to a friendly step for its size. */
 function friendlyStep(value: number, trackingType: HabitTrackingType): number {
-  if (trackingType === "duration") return value >= 30 ? 5 : 1;
+  if (trackingType === "pomodoro") return 1;
   return value >= 40 ? 5 : 1;
 }
 
 /**
  * Suggest raising a habit's challenge once it has been done at full target on
- * at least 80% of its due days in the last 21 days. Counter and duration
- * habits get a target about 25% higher; binary habits move up one effort step.
+ * at least 80% of its due days in the last 21 days. Counter and pomodoro
+ * habits get a target about 25% higher (pomodoros at most 24); binary habits move up one effort step.
  * Nothing is suggested within a window of the last level-up, or at the top.
  */
 export function accelerationSuggestion(h: AccelerationInput): AccelerationSuggestion | null {
@@ -162,6 +162,7 @@ export function accelerationSuggestion(h: AccelerationInput): AccelerationSugges
   }
   const step = friendlyStep(h.targetValue, h.trackingType);
   const raised = Math.max(h.targetValue + step, Math.round((h.targetValue * 1.25) / step) * step);
+  if (h.trackingType === "pomodoro" && raised > 24) return null;
   return { kind: "target", from: h.targetValue, to: raised, ratio };
 }
 
@@ -173,22 +174,19 @@ export interface StepCandidate {
   title: string;
   traits: readonly TraitKey[];
   done: boolean;
-  /** Smaller fallback target, when the item has one. */
-  minimumValue?: number | null;
   effort: Effort;
 }
 
 /**
  * Pick the one item to suggest as "the next small step": not done yet, trains
- * a focus trait if possible, and as light as possible (minimum version first,
- * then lower effort). Ties keep queue order.
+ * a focus trait if possible, and as light as possible (lowest effort). Ties keep queue order.
  */
 export function nextSmallStep<T extends StepCandidate>(queue: readonly T[], focusTraits: readonly TraitKey[]): T | null {
   const open = queue.filter((q) => !q.done);
   if (open.length === 0) return null;
   const focus = new Set(focusTraits);
   const score = (q: T) =>
-    (q.traits.some((t) => focus.has(t)) ? 0 : 100) + (q.minimumValue ? 0 : 10) + EFFORTS.indexOf(q.effort);
+    (q.traits.some((t) => focus.has(t)) ? 0 : 100) + EFFORTS.indexOf(q.effort);
   return open.reduce((best, q) => (score(q) < score(best) ? q : best));
 }
 

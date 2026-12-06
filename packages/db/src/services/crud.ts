@@ -9,19 +9,32 @@ import type {
   UpdateSettingsInput,
 } from "@habit-fire/core";
 import type { Db } from "../client.js";
-import { completionLogs, habits, projects, tasks, users } from "../schema.js";
+import { completionLogs, habitDayProgress, habits, projects, tasks, users } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { isValidTimeZone, toPublicUser } from "./auth.js";
 import { loadUser, logicalToday } from "./day.js";
+import { dayValue, rememberTargets } from "./progressValue.js";
 
 // ---------- Habits ----------
 
-export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean } = {}) {
+/** The user's habits, each with `todayValue`: today's counter count, or pomodoros done for a pomodoro habit (0 for binary). */
+export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean; now?: Date } = {}) {
+  const user = await loadUser(db, userId);
+  const today = logicalToday(user, opts.now ?? new Date());
   const rows = await db.query.habits.findMany({
     where: opts.includeArchived ? eq(habits.userId, userId) : and(eq(habits.userId, userId), eq(habits.isArchived, false)),
     orderBy: [asc(habits.createdAt)],
   });
-  return rows;
+  const ids = rows.map((r) => r.id);
+  const progress = ids.length
+    ? await db
+        .select({ id: habitDayProgress.habitId, value: dayValue })
+        .from(habitDayProgress)
+        .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
+        .where(and(inArray(habitDayProgress.habitId, ids), eq(habitDayProgress.logicalDate, today)))
+    : [];
+  const byId = new Map(progress.map((p) => [p.id, p.value]));
+  return rows.map((r) => ({ ...r, todayValue: byId.get(r.id) ?? 0 }));
 }
 
 export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros" | "customTraits"> &
@@ -30,16 +43,21 @@ export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimate
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   const [row] = await db
     .insert(habits)
-    .values({ ...input, icon: input.icon ?? null, minimumValue: input.minimumValue ?? null, userId })
+    .values({ ...rememberTargets(input, input.trackingType), icon: input.icon ?? null, unit: input.unit ?? null, userId })
     .returning();
   return row!;
 }
 
 export async function updateHabit(db: Db, userId: string, id: string, input: UpdateHabitInput) {
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
+  // A new target is also kept as that mode's own target (counter / pomodoro), see rememberTargets.
+  let mode: string | undefined = input.trackingType;
+  if (input.targetValue !== undefined && !mode) {
+    mode = (await db.query.habits.findFirst({ where: and(eq(habits.id, id), eq(habits.userId, userId)), columns: { trackingType: true } }))?.trackingType;
+  }
   const [row] = await db
     .update(habits)
-    .set(input)
+    .set(rememberTargets(input, mode))
     .where(and(eq(habits.id, id), eq(habits.userId, userId)))
     .returning();
   if (!row) throw new ServiceError("not_found", "Habit not found");
@@ -48,7 +66,7 @@ export async function updateHabit(db: Db, userId: string, id: string, input: Upd
 
 /**
  * Days each habit was completed in the last `days` logical days (today included), for the
- * week and month views on the Habits screen. Dates are "YYYY-MM-DD", oldest first.
+ * week and month views on the Habits screen, plus each day's counter value. Dates are "YYYY-MM-DD", oldest first.
  */
 export async function habitHistory(db: Db, userId: string, days: number, now = new Date()) {
   const user = await loadUser(db, userId);
@@ -61,7 +79,15 @@ export async function habitHistory(db: Db, userId: string, days: number, now = n
     .orderBy(asc(completionLogs.logicalDate));
   const done: Record<string, string[]> = {};
   for (const r of rows) (done[r.id] ??= []).push(r.date);
-  return { today, from, done };
+  // Counter values / pomodoros done per day, so past days can be shown and edited.
+  const progress = await db
+    .select({ id: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: dayValue })
+    .from(habitDayProgress)
+    .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
+    .where(and(eq(habits.userId, userId), gte(habitDayProgress.logicalDate, from)));
+  const values: Record<string, Record<string, number>> = {};
+  for (const p of progress) if (p.value > 0) (values[p.id] ??= {})[p.date] = p.value;
+  return { today, from, done, values };
 }
 
 export async function deleteHabit(db: Db, userId: string, id: string) {

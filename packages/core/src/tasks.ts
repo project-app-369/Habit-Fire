@@ -15,10 +15,43 @@ export const REPEAT_LABELS: Record<RepeatRule, string> = {
 };
 
 export const DEFAULT_POMODORO_MINUTES = 25;
-export const SHORT_BREAK_MINUTES = 5;
-export const LONG_BREAK_MINUTES = 15;
+/** Break after each finished pomodoro unless the user picked another length (users.break_minutes). */
+export const DEFAULT_BREAK_MINUTES = 5;
+export const SHORT_BREAK_MINUTES = DEFAULT_BREAK_MINUTES;
+export const MIN_BREAK_MINUTES = 1;
+export const MAX_BREAK_MINUTES = 30;
+/** Long break after every 4th pomodoro unless the user picked another length (users.long_break_minutes). */
+export const DEFAULT_LONG_BREAK_MINUTES = 20;
+export const LONG_BREAK_MINUTES = DEFAULT_LONG_BREAK_MINUTES;
+export const MIN_LONG_BREAK_MINUTES = 5;
+export const MAX_LONG_BREAK_MINUTES = 60;
 /** A long break follows every Nth finished pomodoro. */
 export const LONG_BREAK_EVERY = 4;
+
+/** Length of the break that follows pomodoro number `cycle` (1-based): every 4th is the long break. */
+export function breakMinutesAfter(
+  cycle: number,
+  breakMinutes: number = DEFAULT_BREAK_MINUTES,
+  longBreakMinutes: number = DEFAULT_LONG_BREAK_MINUTES,
+): { long: boolean; minutes: number } {
+  const long = cycle > 0 && cycle % LONG_BREAK_EVERY === 0;
+  return { long, minutes: long ? longBreakMinutes : breakMinutes };
+}
+
+/** Longest count-up (Reverse Pomodoro) session; it ends by itself here, matching the log limit. */
+export const COUNT_UP_MAX_SEC = 4 * 3600;
+/** Count-up earns one minute of break per this many minutes of focus (Flowtime 5:1). */
+export const COUNT_UP_BREAK_RATIO = 5;
+
+/**
+ * Break earned by a count-up session: a fifth of the focus time, at least one minute and at most
+ * the long break (25 min of focus → 5 min, 50 → 10).
+ */
+export function countUpBreakMinutes(focusSec: number, longBreakMinutes: number = DEFAULT_LONG_BREAK_MINUTES): { long: boolean; minutes: number } {
+  const earned = Math.max(1, Math.round(focusSec / 60 / COUNT_UP_BREAK_RATIO));
+  const minutes = Math.min(earned, Math.max(1, longBreakMinutes));
+  return { long: minutes >= longBreakMinutes, minutes };
+}
 
 export interface Subtask {
   id: string;

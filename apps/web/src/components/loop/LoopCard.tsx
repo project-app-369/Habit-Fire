@@ -26,7 +26,7 @@ export function LoopCard({
   loop: LoopData;
   queue: QueueItem[];
   busy: boolean;
-  onComplete: (item: QueueItem, minimum?: boolean) => void;
+  onComplete: (item: QueueItem) => void;
   onChanged: () => void;
 }) {
   const m = useT();
@@ -105,11 +105,6 @@ export function LoopCard({
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-1.5">
-                  {step.kind === "habit" && step.minimumValue != null && (
-                    <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(step, true)}>
-                      {m.today.minimum}
-                    </button>
-                  )}
                   {(step.kind === "task" || step.trackingType === "binary") && (
                     <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" disabled={busy} onClick={() => onComplete(step)}>
                       {m.common.done}
@@ -129,13 +124,14 @@ export function LoopCard({
         )}
       </div>
       {loop.inspiration && stage !== "inspiration" && (
-        <p className="flex gap-2 border-t border-line pt-3 text-xs text-zinc-400">
-          <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
-          <span>
+        // The chapter's saved line, set large so it reads at a glance on Today.
+        <blockquote className="flex gap-2.5 border-t border-line pt-3">
+          <Quote className="mt-1 h-5 w-5 shrink-0 text-accent" />
+          <span className="font-display text-lg font-semibold leading-snug text-zinc-100 [text-wrap:balance] sm:text-xl">
             {loop.inspiration.text}
-            {loop.inspiration.author && <span className="text-zinc-500"> · {loop.inspiration.author}</span>}
+            {loop.inspiration.author && <span className="block pt-1 font-sans text-sm font-normal text-zinc-500">{loop.inspiration.author}</span>}
           </span>
-        </p>
+        </blockquote>
       )}
     </section>
   );
@@ -151,7 +147,7 @@ function Prompt({ title, children, action }: { title: string; children: React.Re
   );
 }
 
-/** Missed a beat (at any stage). Offer the minimum version now, or plan the return for tomorrow. */
+/** Missed a beat (at any stage). Offer to do it now, or plan the return for tomorrow. */
 function Comeback({
   loop,
   queue,
@@ -162,7 +158,7 @@ function Comeback({
   loop: LoopData;
   queue: QueueItem[];
   busy: boolean;
-  onComplete: (item: QueueItem, minimum?: boolean) => void;
+  onComplete: (item: QueueItem) => void;
   onChanged: () => void;
 }) {
   const toast = useToast();
@@ -188,7 +184,6 @@ function Comeback({
       <ul className="flex flex-col gap-2">
         {loop.slip.habits.map((h) => {
           const item = queue.find((q) => q.kind === "habit" && q.id === h.id);
-          const unit = h.trackingType === "duration" ? ` ${m.common.min}` : "";
           return (
             <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 text-sm text-zinc-200">
@@ -210,9 +205,9 @@ function Comeback({
                     type="button"
                     className="btn btn-primary px-3 py-1.5 text-xs"
                     disabled={busy}
-                    onClick={() => onComplete(item, h.minimumValue != null)}
+                    onClick={() => onComplete(item)}
                   >
-                    {h.minimumValue != null ? m.loopCard.minimumValue(`${h.minimumValue}${unit}`) : m.loopCard.doItNow}
+                    {m.loopCard.doItNow}
                   </button>
                 )}
               </span>
@@ -250,7 +245,7 @@ export function LevelUpCards({ items, onChanged }: { items: LoopData["accelerati
         <ChevronsUp className="h-3.5 w-3.5" /> {m.loopCard.readyForMore}
       </h2>
       {items.slice(0, 2).map((a) => {
-        const unit = a.trackingType === "duration" ? ` ${m.common.min}` : "";
+        const unit = a.trackingType === "pomodoro" ? " ×" : "";
         const change = a.kind === "target" ? `${a.from}${unit} → ${a.to}${unit}` : `${effortLabel(m, String(a.from))} → ${effortLabel(m, String(a.to))}`;
         return (
           <div key={a.habitId} className="flex flex-col gap-2">

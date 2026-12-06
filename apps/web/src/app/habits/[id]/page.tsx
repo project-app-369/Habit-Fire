@@ -11,6 +11,8 @@ import { TraitChips } from "@/components/traits/TraitPicker";
 import { HabitForm, frequencyLabel, toForm } from "@/components/habits/HabitForm";
 import { CheckButton, StreakBadge } from "@/components/habits/HabitViews";
 import { HabitStats } from "@/components/habits/HabitStats";
+import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
+import { isMeasured, targetText } from "@/lib/habitActions";
 import { useHabits } from "@/components/habits/useHabits";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { useToast } from "@/components/Toasts";
@@ -22,7 +24,7 @@ import { localDay } from "@/components/tasks/taskUi";
 export default function HabitDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { habits, history, today, doneOf, doneToday, streakOf, toggle, busy, load } = useHabits(1500);
+  const { habits, history, today, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, load } = useHabits(1500);
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState<string | null>(null);
   const focus = useFocus();
@@ -76,7 +78,7 @@ export default function HabitDetailPage() {
 
   return (
     <AppShell>
-      <BackLink />
+      <BackLink archived={h.isArchived} />
 
       {editing ? (
         <HabitForm
@@ -93,7 +95,7 @@ export default function HabitDetailPage() {
           <div className="flex items-center gap-3">
             <ItemIcon icon={h.icon} className={`text-3xl ${h.isArchived ? "opacity-40 grayscale" : ""}`} />
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-lg font-semibold leading-snug">{h.title}</h2>
+              <h2 className="font-display text-lg font-semibold leading-snug" style={{ color: habitHue(h) }}>{h.title}</h2>
             </div>
             <StreakBadge n={streakOf(h)} />
             {!h.isArchived && (
@@ -103,11 +105,26 @@ export default function HabitDetailPage() {
           <p className="meta -mt-1 flex flex-wrap items-center gap-x-1.5">
             <TraitChips traits={h.traits} customTraits={h.customTraits} size={12} />
             {frequencyLabel(m, h.frequencyRule)} · {m.buckets[h.timeBucket as keyof typeof m.buckets] ?? h.timeBucket} · {effortLabel(m, h.effort)}
-            {h.trackingType !== "binary" && ` · ${h.targetValue}${h.trackingType === "duration" ? ` ${m.common.min}` : "×"}`}
+            · {m.trackingShort[h.trackingType as keyof typeof m.trackingShort] ?? h.trackingType}
+            {isMeasured(h) && ` · ${targetText(m, h)}`}
           </p>
+          {isMeasured(h) && !h.isArchived && (
+            <div className="flex items-center gap-2">
+              <ProgressPill
+                habit={h}
+                color={habitHue(h)}
+                value={valueOf(h)}
+                done={doneToday(h.id)}
+                busy={busy === h.id}
+                onDelta={(delta) => change(h, { delta })}
+                onSet={(value) => change(h, { value })}
+              />
+              <span className="text-xs text-zinc-500">{doneToday(h.id) ? m.habits.reached : m.habits.left(Math.max(0, h.targetValue - valueOf(h)))}</span>
+            </div>
+          )}
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {!h.isArchived && (
+          <div className={`grid gap-2 ${!h.isArchived && h.trackingType === "pomodoro" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+            {!h.isArchived && h.trackingType === "pomodoro" && (
               <button
                 type="button"
                 className="btn btn-ghost justify-center"
@@ -140,6 +157,15 @@ export default function HabitDetailPage() {
         today={today}
         start={[localDay(h.createdAt), ...done].sort()[0]!}
         earliest={history?.from ?? today}
+        color={habitHue(h)}
+        day={{
+          habit: h,
+          createdOn: localDay(h.createdAt),
+          archived: h.isArchived,
+          busy: busy === h.id,
+          valueOn: (date) => valueOn(h, date),
+          onChange: (date, c) => void setDay(h, date, c),
+        }}
       />
 
       <section className="card flex flex-col gap-2 p-4">
@@ -164,11 +190,12 @@ export default function HabitDetailPage() {
   );
 }
 
-function BackLink() {
+/** Back to where the habit is listed: the Habits tab, or Settings for an archived one. */
+function BackLink({ archived = false }: { archived?: boolean }) {
   const { m } = useI18n();
   return (
-    <Link href="/habits" className="-mt-1 flex w-fit items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200">
-      <ChevronLeft className="h-4 w-4" /> {m.habits.back}
+    <Link href={archived ? "/settings/archived" : "/habits"} className="-mt-1 flex w-fit items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200">
+      <ChevronLeft className="h-4 w-4" /> {archived ? m.nav.settings : m.habits.back}
     </Link>
   );
 }

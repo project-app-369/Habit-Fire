@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import { effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
-import { Check, Flag, Flame, Minus, Play, Plus, Shield, Star, Timer, TrendingUp, Zap } from "lucide-react";
+import { Check, ChevronDown, Flag, Flame, Minus, Play, Plus, Shield, Star, Timer, TrendingUp, Zap } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { ItemIcon } from "./ui/IconPicker";
 import { EmptyState } from "./ui/EmptyState";
@@ -23,6 +23,7 @@ import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem
 import { usePeek } from "@/lib/usePeek";
 import { keepOrder } from "@/lib/stableOrder";
 import { useI18n, useT } from "@/lib/i18n";
+import { useDailyQuote } from "@/lib/quote";
 import { itemHue, traitColor } from "@/lib/palette";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
@@ -34,6 +35,16 @@ export function TodayHub() {
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
   const { m, locale } = useI18n();
+  const quote = useDailyQuote(state?.today);
+  // Training and quests start folded on phones so the page opens calm; wide screens have room and start open.
+  const [traitsOpen, setTraitsOpen] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      setTraitsOpen(true);
+      setQuestsOpen(true);
+    }
+  }, []);
   const mRef = useRef(m);
   mRef.current = m;
   const playCelebration = useCelebrate();
@@ -198,8 +209,8 @@ export function TodayHub() {
   return (
     <AppShell>
       {/* Phones: hero, traits and quests, then the queue. Wide screens: hero and queue on the left, traits and quests beside them. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1">
             <section className="card relative overflow-hidden p-4 sm:p-5">
               <OrbitDecoration weights={weights} className="absolute -right-14 -top-14 h-44 w-44" />
               <div className="relative flex flex-col gap-4">
@@ -286,24 +297,26 @@ export function TodayHub() {
                 )}
               </div>
             </section>
+          <blockquote className="motto-hero">{quote}</blockquote>
           {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
           <LoopCard loop={state.loop} queue={state.queue} busy={busyId !== null} onComplete={toggle} onChanged={load} />
           <LevelUpCards items={state.loop.accelerations} onChanged={load} />
         </div>
 
         {(traitCards.length > 0 || state.quests.length > 0) && (
-          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <div className="flex flex-col gap-5 lg:col-start-2 lg:row-span-3 lg:row-start-1">
             {traitCards.length > 0 && (
-              <section className="card flex flex-col gap-3 p-4">
+              <section className="card flex flex-col p-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="eyebrow">
+                  <button type="button" className="eyebrow fold-toggle" aria-expanded={traitsOpen} onClick={() => setTraitsOpen((v) => !v)}>
                     <TrendingUp className="h-3.5 w-3.5" /> {m.today.trainingToday}
-                  </h2>
+                    <ChevronDown className="fold-chevron h-3.5 w-3.5" data-open={traitsOpen} />
+                  </button>
                   <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
                     {m.today.allTraits}
                   </Link>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+                <div className="fold" data-open={traitsOpen}><div className="fold-inner"><div className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-1">
                   {traitCards.map((t) => {
                     const def = getTrait(t.key)!;
                     const e = todayTraits.get(t.key)!;
@@ -333,15 +346,17 @@ export function TodayHub() {
                       </div>
                     );
                   })}
-                </div>
+                </div></div></div>
               </section>
             )}
 
             {state.quests.length > 0 && (
-              <section className="card flex flex-col gap-3 p-4">
-                <h2 className="eyebrow">
+              <section className="card flex flex-col p-4">
+                <button type="button" className="eyebrow fold-toggle" aria-expanded={questsOpen} onClick={() => setQuestsOpen((v) => !v)}>
                   <Flag className="h-3.5 w-3.5" /> {m.today.quests}
-                </h2>
+                  <ChevronDown className="fold-chevron h-3.5 w-3.5" data-open={questsOpen} />
+                </button>
+                <div className="fold" data-open={questsOpen}><div className="fold-inner"><div className="flex flex-col gap-3 pt-4">
                 {state.quests.map((q) => {
                   const color = q.trait && getTrait(q.trait) ? traitColor(q.trait) : undefined;
                   return (
@@ -387,12 +402,13 @@ export function TodayHub() {
                     </div>
                   );
                 })}
+                </div></div></div>
               </section>
             )}
           </div>
         )}
 
-        <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-2">
           {state.queue.length === 0 && (
             <EmptyState glyph="calendar" title={m.today.nothingPlanned}>
               {m.today.nothingPlannedBody}
@@ -400,7 +416,7 @@ export function TodayHub() {
           )}
 
           {/* Time-of-day groups sit side by side on wide screens instead of leaving half rows empty. */}
-          <div className={`grid items-start gap-x-4 gap-y-5`}>
+          <div className={`grid items-start gap-x-4 gap-y-7`}>
             {habitsByBucket.map((bucket) => (
               <section key={bucket.key} className="stagger flex flex-col gap-2">
                 <h2 className="eyebrow">{bucket.label}</h2>

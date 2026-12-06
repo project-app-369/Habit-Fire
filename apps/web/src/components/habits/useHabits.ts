@@ -5,14 +5,21 @@ import { addDays, isHabitDueOn } from "@habit-fire/core";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { api, type Habit } from "@/lib/api";
-import { changeProgress, tickHabit } from "@/lib/habitActions";
-import { useT } from "@/lib/i18n";
+import { usePeek } from "@/lib/usePeek";
+import { changeProgress, setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
+import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
+import { useI18n } from "@/lib/i18n";
 
 interface History {
   today: string;
   from: string;
   done: Record<string, string[]>;
+  /** Counter value / pomodoros done per habit and day (days with 0 left out). */
+  values?: Record<string, Record<string, number>>;
 }
+
+/** History the Habits tab loads (this year and last); also warmed into the cache when the app opens. */
+export const HABITS_PAGE_DAYS = 800;
 
 /** Habits plus the days each was done, and a check toggle that completes or undoes today. */
 export function useHabits(historyDays = 120) {
@@ -20,7 +27,8 @@ export function useHabits(historyDays = 120) {
   const [history, setHistory] = useState<History | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const toast = useToast();
-  const m = useT();
+  const announce = useRewardFeedback();
+  const { m, fmt } = useI18n();
 
   const load = useCallback(async () => {
     const [h, hist] = await Promise.all([
@@ -30,6 +38,10 @@ export function useHabits(historyDays = 120) {
     setHabits(h.habits);
     setHistory(hist);
   }, [historyDays]);
+
+  // Last visit's habits and history paint first; load() replaces them a moment later.
+  usePeek<{ habits: Habit[] }>("/api/habits?archived=1", (r) => setHabits((cur) => cur ?? r.habits));
+  usePeek<History>(`/api/habits/history?days=${historyDays}`, (r) => setHistory((cur) => cur ?? r));
 
   useEffect(() => {
     load().catch((e: Error) => toast("error", e.message));
@@ -78,6 +90,7 @@ export function useHabits(historyDays = 120) {
       try {
         const res = await tickHabit(h, doneToday(h.id), h.todayValue ?? 0);
         if (res?.xpAwarded) toast("info", m.habits.checkedXp(h.title, res.xpAwarded));
+        announce(res);
         await load();
       } catch (err) {
         toast("error", (err as Error).message);
@@ -85,7 +98,7 @@ export function useHabits(historyDays = 120) {
         setBusy(null);
       }
     },
-    [busy, history, doneToday, load, toast, m],
+    [busy, history, doneToday, load, toast, m, announce],
   );
 
   /** Steps (delta) or sets (value) today's counter value / pomodoros done. */
@@ -96,6 +109,7 @@ export function useHabits(historyDays = 120) {
       try {
         const res = await changeProgress(h, c);
         if (res.completion?.xpAwarded) toast("info", m.habits.checkedXp(h.title, res.completion.xpAwarded));
+        announce(res.completion);
         await load();
       } catch (err) {
         toast("error", (err as Error).message);
@@ -103,10 +117,33 @@ export function useHabits(historyDays = 120) {
         setBusy(null);
       }
     },
-    [busy, load, toast, m],
+    [busy, load, toast, m, announce],
   );
 
   const valueOf = useCallback((h: Habit) => h.todayValue ?? 0, []);
+  /** The counter value / pomodoros done on any loaded day. */
+  const valueOn = useCallback(
+    (h: Habit, date: string) => (history && date === history.today ? (h.todayValue ?? 0) : (history?.values?.[h.id]?.[date] ?? 0)),
+    [history],
+  );
 
-  return { habits, history, today: history?.today ?? "", load, doneOf, doneToday, streakOf, toggle, change, valueOf, busy, setHabits };
+  /** Edits one day, today or earlier: done (binary) or the day's value (counter / pomodoro). */
+  const setDay = useCallback(
+    async (h: Habit, date: string, c: DayChange) => {
+      if (busy) return;
+      setBusy(h.id);
+      try {
+        const res = await setHabitDay(h, date, c);
+        toast("info", res.xp > 0 ? m.habits.checkedXp(h.title, res.xp) : m.habits.dayChanged(fmt.dayMonth(date)));
+        await load();
+      } catch (err) {
+        toast("error", (err as Error).message);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [busy, load, toast, m, fmt],
+  );
+
+  return { habits, history, today: history?.today ?? "", load, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, setHabits };
 }

@@ -1,14 +1,35 @@
 "use client";
 
-import { useState } from "react";
-import { addDays, isHabitDueOn, weekStartOf, weekdayOf, type WeekdayKey } from "@habit-fire/core";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { useState, type CSSProperties } from "react";
+import { addDays, isHabitDueOn, weekStartOf } from "@habit-fire/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Segmented } from "@/components/ui/Segmented";
-import { DayDot, MonthGrid } from "@/components/habits/HabitViews";
+import { DayEditor } from "@/components/habits/DayEditor";
+import { DotMap } from "@/components/habits/DotMap";
+import { dayKind } from "@/lib/history";
+import type { DayChange, HabitLike } from "@/lib/habitActions";
 import { useI18n } from "@/lib/i18n";
 
 type Period = "week" | "month" | "year" | "custom";
-const MONDAY_FIRST: readonly WeekdayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+const PRESETS = [
+  { key: "m3", days: 91 },
+  { key: "y1", days: 365 },
+  { key: "y2", days: 730 },
+  { key: "all", days: 0 },
+] as const;
+
+/** What the stats need to let a tapped day be changed. */
+export interface DayEditing {
+  habit: HabitLike;
+  /** First day that can be changed: the day the habit was created. */
+  createdOn: string;
+  archived?: boolean;
+  busy?: boolean;
+  valueOn: (date: string) => number;
+  onChange: (date: string, change: DayChange) => void;
+}
 
 /** Done / due counts and the longest run of due days done in [from, to], clipped to [start, today]. */
 export function periodStats(rule: string, done: Set<string>, from: string, to: string, start: string, today: string) {
@@ -30,17 +51,38 @@ export function periodStats(rule: string, done: Set<string>, from: string, to: s
 }
 
 /**
- * Per-habit statistics: week, month and year, each with done / due days, rate and the best run.
- * The year is drawn as dots, one row per month, so a whole year fits a phone without scrolling.
+ * Per-habit statistics: week, month, year and a custom range, each with done / due days, rate
+ * and the best run. Year and custom range are drawn like the Habits page (and Minimalism): week
+ * columns, Monday on top, that scroll sideways and open at today; a custom range may span
+ * several years. `color` is the habit's own colour for done days. With `day`, tapping today or
+ * a past day lets it be changed.
  */
-export function HabitStats({ rule, done, today, start, earliest }: { rule: string; done: Set<string>; today: string; start: string; earliest: string }) {
+export function HabitStats({
+  rule,
+  done,
+  today,
+  start,
+  earliest,
+  color,
+  day,
+}: {
+  rule: string;
+  done: Set<string>;
+  today: string;
+  start: string;
+  earliest: string;
+  color: string;
+  day?: DayEditing;
+}) {
   const { m, fmt } = useI18n();
   const [period, setPeriod] = useState<Period>("month");
   const [week, setWeek] = useState(() => weekStartOf(today));
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [year, setYear] = useState(() => Number(today.slice(0, 4)));
   const floor = start > earliest ? start : earliest;
-  const [custom, setCustom] = useState(() => ({ from: addDays(today, -89) < floor ? floor : addDays(today, -89), to: today }));
+  // A custom range may start before the habit did (those days count as not tracked), up to ten years back.
+  const oldest = `${Number(today.slice(0, 4)) - 10}-01-01`;
+  const [custom, setCustom] = useState(() => ({ from: addDays(today, -90), to: today }));
 
   let from: string;
   let to: string;
@@ -83,9 +125,9 @@ export function HabitStats({ rule, done, today, start, earliest }: { rule: strin
   const s = periodStats(rule, done, from, to, start, today);
 
   return (
-    <section className="card flex flex-col gap-3 p-4">
+    <section className="card flex flex-col gap-3 p-4" style={{ "--hc": color } as CSSProperties}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="eyebrow">{m.habits.stats}</h2>
+        <h2 className="eyebrow shrink-0 whitespace-nowrap">{m.habits.stats}</h2>
         <Segmented
           size="sm"
           className="sm:w-96"
@@ -102,29 +144,28 @@ export function HabitStats({ rule, done, today, start, earliest }: { rule: strin
       </div>
 
       {period === "custom" ? (
+        <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={m.habits.custom}>
+          {PRESETS.map((p) => {
+            // "All" starts at the habit's first day.
+            const f = p.days ? addDays(today, -(p.days - 1)) : floor;
+            return (
+              <button key={p.key} type="button" className="chip-soft px-3" data-on={custom.from === f && custom.to === today} onClick={() => setCustom({ from: f, to: today })}>
+                {m.habits.presets[p.key]}
+              </button>
+            );
+          })}
+        </div>
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="meta">{m.habits.from}</span>
-            <input
-              type="date"
-              className="input min-w-0"
-              value={custom.from}
-              min={floor}
-              max={custom.to}
-              onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value < floor ? floor : e.target.value })}
-            />
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
+            <DatePicker label={m.habits.from} value={custom.from} min={oldest} max={custom.to} today={today} onChange={(d) => setCustom({ ...custom, from: d })} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="meta">{m.habits.to}</span>
-            <input
-              type="date"
-              className="input min-w-0"
-              value={custom.to}
-              min={custom.from}
-              max={today}
-              onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value > today ? today : e.target.value })}
-            />
-          </label>
+            <DatePicker label={m.habits.to} value={custom.to} min={custom.from} max={today} today={today} align="right" onChange={(d) => setCustom({ ...custom, to: d })} />
+          </div>
+        </div>
         </div>
       ) : (
       <div className="flex items-center justify-between gap-2">
@@ -144,15 +185,17 @@ export function HabitStats({ rule, done, today, start, earliest }: { rule: strin
         <Stat label={m.habits.statBest} value={String(s.best)} />
       </div>
 
-      {period === "week" && <WeekRow rule={rule} done={done} today={today} start={start} week={week} />}
-      {period === "month" && (
-        <div className="mx-auto flex w-full max-w-sm flex-col gap-1">
-          <WeekdayHeader />
-          <MonthGrid rule={rule} done={done} today={today} month={month} />
-        </div>
-      )}
-      {period === "year" && <YearDots rule={rule} done={done} today={today} start={start} year={year} />}
-      {period === "custom" && <CustomRange rule={rule} done={done} today={today} start={start} from={from} to={to} />}
+      <PeriodMap
+        key={`${period}:${from}`}
+        period={period === "custom" ? "year" : period}
+        from={from}
+        to={to}
+        rule={rule}
+        done={done}
+        today={today}
+        start={start}
+        day={day}
+      />
     </section>
   );
 }
@@ -166,132 +209,73 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function WeekdayHeader() {
-  const { m } = useI18n();
-  return (
-    <div className="grid grid-cols-7 gap-1">
-      {MONDAY_FIRST.map((w) => (
-        <span key={w} className="text-center text-[10px] leading-tight text-zinc-500">
-          {m.weekdays.tiny[w]}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Seven large day cells for one Monday-first week. */
-function WeekRow({ rule, done, today, start, week }: { rule: string; done: Set<string>; today: string; start: string; week: string }) {
-  const { m, fmt } = useI18n();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  return (
-    <div className="mx-auto grid w-full max-w-sm grid-cols-7 gap-1.5">
-      {days.map((d) => (
-        <div key={d} className="flex flex-col items-center gap-1">
-          <span className={`text-[10px] leading-tight ${d === today ? "font-semibold text-zinc-200" : "text-zinc-500"}`}>{m.weekdays.tiny[weekdayOf(d)]}</span>
-          <DayDot
-            date={d}
-            rule={rule}
-            done={done}
-            today={today}
-            before={d < start}
-            square
-            label={String(Number(d.slice(8)))}
-            title={`${fmt.weekdayDate(d)}${done.has(d) ? ` · ${m.habits.doneMark}` : ""}`}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** A year as dots: one row per month, one dot per day, with the month's done count on the right. */
-function YearDots({
+/**
+ * The period's days, the same maps as the Habits page: week dots with the day's number, a
+ * month of short numbered cells, and week columns for a year or any custom range (several
+ * years scroll sideways as one map). Tapping a day shows it and, for today or an earlier day,
+ * lets it be changed; otherwise a small legend shows.
+ */
+function PeriodMap({
+  period,
+  from,
+  to,
   rule,
   done,
   today,
   start,
-  year,
-  from,
-  to,
+  day,
 }: {
+  period: "week" | "month" | "year";
+  from: string;
+  to: string;
   rule: string;
   done: Set<string>;
   today: string;
   start: string;
-  year: number;
-  /** Optional clip: days outside [from, to] are drawn faint and not counted. */
-  from?: string;
-  to?: string;
+  day?: DayEditing;
 }) {
   const { m, fmt } = useI18n();
-  const inRange = (d: string) => (!from || d >= from) && (!to || d <= to);
-  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).filter(
-    (mo) => (!from || `${mo}-31` >= from) && (!to || `${mo}-01` <= to),
-  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const kindOf = (d: string) => dayKind({ createdOn: start, frequencyRule: rule }, done, d, today);
+  const label = period === "year" && from.slice(0, 4) === to.slice(0, 4) && from.endsWith("-01-01") ? m.habits.yearDots(Number(from.slice(0, 4))) : m.habits.rangeDots(fmt.longDate(from), fmt.longDate(to));
   return (
-    <div className="flex flex-col gap-1.5" role="img" aria-label={m.habits.yearDots(year)}>
-      {(from || to) && <span className="font-display text-xs font-semibold text-zinc-300">{year}</span>}
-      {months.map((mo) => {
-        const first = `${mo}-01`;
-        const len = Number(addDays(addDays(`${mo}-28`, 7).slice(0, 7) + "-01", -1).slice(8));
-        const count = Array.from({ length: len }, (_, i) => `${mo}-${String(i + 1).padStart(2, "0")}`).filter((d) => done.has(d) && inRange(d)).length;
-        return (
-          <div key={mo} className="flex items-center gap-2">
-            <span className="w-8 shrink-0 text-[10px] leading-tight text-zinc-500">{fmt.monthTiny(first)}</span>
-            <div className="year-dots min-w-0 flex-1">
-              {Array.from({ length: len }, (_, i) => {
-                const d = `${mo}-${String(i + 1).padStart(2, "0")}`;
-                const isDone = done.has(d) && inRange(d);
-                const future = d > today;
-                const before = d < start || !inRange(d);
-                const tone = isDone ? "bg-accent" : future || before ? "bg-white/[0.04]" : isHabitDueOn(rule, d) ? "bg-white/[0.14]" : "bg-white/[0.06]";
-                return (
-                  <span
-                    key={d}
-                    title={`${fmt.weekdayDate(d)}${isDone ? ` · ${m.habits.doneMark}` : ""}`}
-                    className={`aspect-square w-full rounded-full ${tone} ${d === today ? "ring-1 ring-accent ring-offset-1 ring-offset-[var(--surface)]" : ""}`}
-                  />
-                );
-              })}
-            </div>
-            <span className="w-6 shrink-0 text-right text-[10px] font-semibold tabular-nums leading-tight text-zinc-400">{count || ""}</span>
-          </div>
-        );
-      })}
+    <div className={`flex min-w-0 flex-col gap-2 ${period === "year" ? "" : "mx-auto w-full max-w-md"}`} role="group" aria-label={label}>
+      <DotMap period={period} range={{ from, to }} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} numbered />
+      <div className="flex min-h-7 items-center gap-3 text-xs tabular-nums">
+        {picked && day ? (
+          <DayEditor
+            habit={day.habit}
+            date={picked}
+            kind={kindOf(picked)}
+            value={day.valueOn(picked)}
+            today={today}
+            createdOn={day.createdOn}
+            archived={day.archived}
+            busy={day.busy}
+            onChange={(c) => day.onChange(picked, c)}
+          />
+        ) : picked ? (
+          <span className="truncate font-medium text-zinc-400">
+            <span className="capitalize">{fmt.weekdayDate(picked)}</span> · {kindOf(picked) === "done" ? m.habits.dayDone : kindOf(picked) === "missed" ? m.habits.dayMissed : m.habits.dayOff}
+          </span>
+        ) : (
+          <>
+            <Legend kind="done" label={m.habits.dayDone} />
+            <Legend kind="missed" label={m.habits.dayMissed} />
+            <Legend kind="off" label={m.habits.dayOff} />
+            {day && <span className="ml-auto truncate text-zinc-500 max-sm:hidden">{m.habits.editHint}</span>}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-/**
- * A custom range. Up to a year: one small month calendar per month, side by side. Longer than a
- * year: the same day dots as the year view, one block per calendar year, clipped to the range.
- */
-function CustomRange({ rule, done, today, start, from, to }: { rule: string; done: Set<string>; today: string; start: string; from: string; to: string }) {
-  const { fmt } = useI18n();
-  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
-  if (days > 366) {
-    const years: number[] = [];
-    for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) years.push(y);
-    return (
-      <div className="flex flex-col gap-4">
-        {years.map((y) => (
-          <YearDots key={y} rule={rule} done={done} today={today} start={start} year={y} from={from} to={to} />
-        ))}
-      </div>
-    );
-  }
-  const months: string[] = [];
-  for (let mo = from.slice(0, 7); mo <= to.slice(0, 7); mo = addDays(`${mo}-28`, 7).slice(0, 7)) months.push(mo);
-  const clipped = new Set([...done].filter((d) => d >= from && d <= to));
+function Legend({ kind, label }: { kind: "done" | "missed" | "off"; label: string }) {
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
-      {months.map((mo) => (
-        <div key={mo} className="flex min-w-0 flex-col gap-1">
-          <span className="text-[11px] font-semibold capitalize text-zinc-300">{fmt.monthYear(`${mo}-01`)}</span>
-          <WeekdayHeader />
-          <MonthGrid rule={rule} done={clipped} today={today} month={mo} compact before={(d) => d < from || d > to || d < start} />
-        </div>
-      ))}
-    </div>
+    <span className="flex shrink-0 items-center gap-1.5 text-zinc-500">
+      <span className="dot dot-sm" data-kind={kind} style={kind === "done" ? { background: "var(--hc-fill)" } : undefined} aria-hidden />
+      {label}
+    </span>
   );
 }

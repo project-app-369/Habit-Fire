@@ -16,7 +16,7 @@ The first version wrapped a habit and task tracker in a fantasy RPG: a flame com
 | **Looking back was impossible.** | There was no way to see whether a part of your life was improving or fading month over month. The data existed in the completion log but no screen asked the question. |
 | **The theme was loud.** | Ember gradients, glows, flickering flames and fire-named everything (sparks, stoke, inferno, rekindle) dominated the UI and made the app feel like a game you had to play, not a tool you use daily. |
 
-What was kept: the logical-day engine, daily streak with shields and rest days, effort-based XP with day and momentum multipliers, the minimum-version fallback (was "stoke"), quests, the focus timer, idempotent server-side rewards, and the no-cron lazy day settlement.
+What was kept: the logical-day engine, daily streak with shields and rest days, effort-based XP with day and momentum multipliers, quests, the focus timer, idempotent server-side rewards, and the no-cron lazy day settlement.
 
 ## 2. The new model
 
@@ -42,8 +42,7 @@ Each trait has its own colour and line icon. The list lives in `packages/core/sr
 1. A completion earns base XP from its **effort**: Easy 10, Medium 25, Hard 50, Intense 100.
 2. The **day rhythm** multiplies it: Started x1, Steady (40%+) x1.1, Strong (70%+) x1.25, Complete day (100%) x1.5.
 3. **Momentum** (several completions within 60 minutes) multiplies by x1.25 or x1.5.
-4. The **minimum version** of a habit pays half and keeps the streak.
-5. The result goes to the overall personal level, and is **split across the item's traits**: one trait gets 100%, two get 70% each, three get 55% each. Training several things at once is worth a little more in total, without being a loophole.
+4. The result goes to the overall personal level, and is **split across the item's traits**: one trait gets 100%, two get 70% each, three get 55% each. Training several things at once is worth a little more in total, without being a loophole.
 
 ### Trait levels
 
@@ -102,22 +101,21 @@ Code: `computeAppearance` in `packages/core/src/insights.ts`, `components/Appear
 
 ## 3. The growth loop
 
-Consistency and discipline can be dull, so the app also needs moments of reward. Habit Fire frames progress as a loop that repeats once per chapter:
+Consistency and discipline can be dull, so the app also needs moments of reward. Habit Fire frames progress as a loop of seven stages, walked once per chapter and never backwards:
 
-**Inspiration → Aspiration → Motivation → Discipline → Resilience → Persistence → Acceleration → Goal achieved → (next chapter)**
+**Aspiration → Inspiration → Motivation → Discipline → Persistence → Resilience → Achievement → (next chapter)**
 
-| Stage | In the app |
-| --- | --- |
-| Inspiration | The inspiration wall on Journey: quotes, image links and role models. One rotates onto Today each day. |
-| Aspiration | A chapter: "I am becoming…", 1–3 focus traits, one measurable goal (trait level, evolution tier or completions) and an optional deadline. |
-| Motivation | Today's loop card repeats why the chapter matters and offers one small next step, picked from open items that train a focus trait, lightest first. |
-| Discipline | Tasks, habit schedule and focus sessions, unchanged. |
-| Resilience | After 3+ quiet days or a broken streak, Today shows a comeback card: do the minimum version now, or plan the return for tomorrow. |
-| Persistence | Journey shows what has added up: active days, completions, best streak, comebacks, minimum days, chapters and 12 weeks of active days. Each trait on Traits lists its evidence: actions, active days, returns after a week away, and the latest actions by name. |
-| Acceleration | A habit done in full on 80% of due days for three weeks gets a one-tap level-up (target about +25%, or one effort step up). |
-| Goal achieved | The chapter clip plays, a short review closes it (what went well, what was hard, what carries over), 150 coins and chapter badges are paid, and trait levels at the start and end are kept. |
+| Stage | Reached when | In the app |
+| --- | --- | --- |
+| Aspiration | No chapter yet | A chapter: "I am becoming…", 1–3 focus traits, one measurable goal (trait level, evolution tier, completions or criteria) and an optional deadline. Five prefilled chapters, then your own from chapter 6. |
+| Inspiration | A chapter exists but has no saved inspiration | The inspiration wall on Journey: keep the day's quote or write your own; one rotates onto Today. |
+| Motivation | Fewer than 7 active days in the chapter | Today's loop card repeats your reason and offers one small next step, picked from open items that train a focus trait, lightest first. |
+| Discipline | 7 active days | Tasks, habit schedule and focus sessions. |
+| Persistence | 21 active days | Journey shows what has added up: active days, completions, streaks, comebacks, chapters and weeks of active days; each trait on Traits lists its evidence. |
+| Resilience | A comeback inside the chapter (an active day after a gap of more than 2 days), or 42 active days | After a slip Today shows a comeback card (do it now, or plan the return). Acceleration lives here too: a habit done in full on 80% of due days for three weeks gets a one-tap level-up (about +25%, or one effort step). |
+| Achievement | The chapter goal is met | The chapter clip plays, a short review closes it (what went well, what was hard, what carries over), 150 coins and chapter badges are paid, and trait levels at the start and end are kept. |
 
-The stage is derived from today's data in a fixed order (goal met, no chapter, slip, day not started, items left, level-up ready, long streak), so it is always current and never needs a job to update it. A slip anywhere sends the user to Resilience, not back to the start.
+The stage is built only from counts that never shrink inside a chapter (chapter exists, inspirations, active days, comebacks, goal met), so the marker only moves forward. A slip never sends the user back: it shows as a comeback on Today.
 
 ### Calm days, bright milestones
 
@@ -133,7 +131,6 @@ Code: `packages/core/src/loop.ts` (rules), `packages/db/src/services/journey.ts`
 | Difficulty tier (spark, ember, flame, inferno) | Effort (easy, medium, hard, intense) |
 | Attribute (vitality, focus, craft, mind) | Traits (up to three per item) |
 | Combo | Momentum |
-| Stoke | Minimum version |
 | Sparks | Coins |
 | Achievements | Badges |
 | Weekly boss | Weekly challenge |

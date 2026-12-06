@@ -38,10 +38,27 @@ export async function tickHabit(h: HabitLike, done: boolean, value: number): Pro
     const res = await api<ProgressResult>(`/api/habits/${h.id}/progress`, { body: { value: Math.max(value, h.targetValue) } });
     return res.completion as CompletionResult | null;
   }
-  return api<CompletionResult>("/api/completions", { body: { entityType: "habit", entityId: h.id, idempotencyKey: newKey(), isMinimum: false } });
+  return api<CompletionResult>("/api/completions", { body: { entityType: "habit", entityId: h.id, idempotencyKey: newKey() } });
 }
 
 /** Adds to (delta) or sets (value) today's counter value / pomodoros done. */
 export function changeProgress(h: HabitLike, change: { delta: number } | { value: number }) {
   return api<ProgressResult>(`/api/habits/${h.id}/progress`, { body: change });
+}
+
+/** A change to one day: done (binary habits) or the day's value (counter / pomodoro). */
+export type DayChange = { done: boolean } | { value: number };
+
+export interface DayResult {
+  date: string;
+  value: number;
+  done: boolean;
+  xp: number;
+  coins: number;
+  streak: number;
+}
+
+/** Sets one day of a habit, today or a past day (the server refuses future days). */
+export function setHabitDay(h: Pick<HabitLike, "id">, date: string, change: DayChange) {
+  return api<DayResult>(`/api/habits/${h.id}/day`, { body: { date, ...change } });
 }

@@ -155,10 +155,7 @@ export function FocusEffectPicker() {
   const progress = usePreviewProgress(!reduced);
   return (
     <section className="card flex flex-col gap-3 p-4">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="text-sm font-semibold text-zinc-100">{m.focusFx.title}</h3>
-        <p className="text-xs leading-snug text-zinc-500">{m.focusFx.hint}</p>
-      </div>
+      <h3 className="text-sm font-semibold text-zinc-100">{m.focusFx.title}</h3>
       <div role="radiogroup" aria-label={m.focusFx.title} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {FOCUS_EFFECTS.map((k) => {
           const on = k === kind;
@@ -183,9 +180,6 @@ export function FocusEffectPicker() {
           );
         })}
       </div>
-      <p className="min-h-[2.5em] text-xs leading-snug text-zinc-400" aria-live="polite">
-        {reduced ? m.focusFx.reduced : m.focusFx.hints[kind]}
-      </p>
     </section>
   );
 }

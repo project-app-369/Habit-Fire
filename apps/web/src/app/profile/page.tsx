@@ -71,7 +71,7 @@ export default function ProfilePage() {
 
       <TraitRadarCard />
       <BadgeWall badges={data.badges} />
-      <XpRulesCard minimumVersion />
+      <XpRulesCard />
     </AppShell>
   );
 }

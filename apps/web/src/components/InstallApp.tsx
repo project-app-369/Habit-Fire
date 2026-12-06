@@ -48,7 +48,8 @@ export function InstallApp() {
   return (
     <section className="card item-in flex flex-col gap-2 p-4">
       <h2 className="eyebrow">{m.profile.installApp}</h2>
-      <p className="text-[11px] text-zinc-500">{mode === "ios" ? m.profile.installIos : m.profile.installHint}</p>
+      {/* iPhone has no install button, so these steps are the control. */}
+      {mode === "ios" && <p className="text-[11px] text-zinc-500">{m.profile.installIos}</p>}
       {mode === "prompt" ? (
         <button
           type="button"

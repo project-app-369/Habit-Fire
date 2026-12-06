@@ -14,12 +14,9 @@ export function AutoFocusCard() {
   const t = m.focus.auto;
   return (
     <section className="card flex flex-col gap-3 p-4">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="eyebrow">{t.title}</h3>
-        <p className="text-xs leading-snug text-zinc-500">{t.hint}</p>
-      </div>
-      <Switch on={prefs.autoBreak} onChange={(on) => setFocusPrefs({ autoBreak: on })} label={t.breakLabel} note={t.breakNote} />
-      <Switch on={prefs.autoNext} onChange={(on) => setFocusPrefs({ autoNext: on })} label={t.nextLabel} note={t.nextNote} />
+      <h3 className="eyebrow">{t.title}</h3>
+      <Switch on={prefs.autoBreak} onChange={(on) => setFocusPrefs({ autoBreak: on })} label={t.breakLabel} />
+      <Switch on={prefs.autoNext} onChange={(on) => setFocusPrefs({ autoNext: on })} label={t.nextLabel} />
     </section>
   );
 }

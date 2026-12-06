@@ -77,7 +77,6 @@ export function PomodoroModeCard() {
           { value: "fine", label: m.focus.modes.fine },
         ]}
       />
-      <p className="text-xs leading-snug text-zinc-500">{prefs.mode === "preset" ? m.focus.modeHints.preset : m.focus.modeHints.fine}</p>
     </section>
   );
 }

@@ -7,7 +7,7 @@ import { ChevronRight, Flag, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProfileIdentity } from "@/components/ProfileIdentity";
 import { AccountSyncCard } from "@/components/AccountSyncCard";
-import { TraitEmblem } from "@/components/art/TraitIcon";
+import { TraitsOverview } from "@/components/traits/TraitsOverview";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
 import { XpRulesCard } from "@/components/rewards/XpRulesCard";
 import { ProfileSilhouette } from "@/components/art/Decoration";
@@ -19,7 +19,6 @@ import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { DayHistory } from "@/components/DayHistory";
 import { useI18n } from "@/lib/i18n";
-import { traitColor } from "@/lib/palette";
 
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -81,35 +80,19 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="card flex flex-col gap-3 p-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="eyebrow">{m.profile.traits}</h2>
-            <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
-              {m.profile.trends}
-            </Link>
-          </div>
-          <ul className="grid grid-cols-4 gap-x-2 gap-y-3">
-            {data.traits.map((t) => (
-              <li key={t.key} className="flex flex-col items-center gap-1 text-center">
-                <TraitEmblem trait={t.key} tier={t.tier} size={52} locked={t.xp === 0} />
-                <span className="text-[11px] font-medium" style={{ color: traitColor(t.key) }}>{traitShort(m, t.key)}</span>
-                <span className="-mt-1 text-[10px] text-zinc-500">
-                  {m.common.lv(t.level)} · {tierName(m, t.tier)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="card grid grid-cols-2 content-start gap-3 p-4 text-sm">
-          <h2 className="col-span-2 eyebrow">{m.profile.lifetime}</h2>
-          <Metric label={m.profile.metrics.habitCompletions} value={stats.totalHabitCompletions} />
-          <Metric label={m.profile.metrics.tasksCompleted} value={stats.totalTasksCompleted} />
-          <Metric label={m.profile.metrics.completeDays} value={stats.completeDays} />
-          <Metric label={m.profile.metrics.questsCompleted} value={stats.questsCompleted} />
-          <Metric label={m.profile.metrics.traitsDeveloped} value={stats.traitsDeveloped} />
-          <Metric label={m.profile.metrics.highestTier} value={stats.highestTier} suffix={tierName(m, stats.highestTier)} />
-        </div>
+      <section id="traits" className="flex scroll-mt-24 flex-col gap-3">
+        <h2 className="eyebrow">{m.profile.traits}</h2>
+        <TraitsOverview />
+      </section>
+
+      <section className="card grid grid-cols-2 gap-x-3 gap-y-4 p-4 text-sm sm:grid-cols-3">
+        <h2 className="col-span-full eyebrow">{m.profile.lifetime}</h2>
+        <Metric label={m.profile.metrics.habitCompletions} value={stats.totalHabitCompletions} />
+        <Metric label={m.profile.metrics.tasksCompleted} value={stats.totalTasksCompleted} />
+        <Metric label={m.profile.metrics.completeDays} value={stats.completeDays} />
+        <Metric label={m.profile.metrics.questsCompleted} value={stats.questsCompleted} />
+        <Metric label={m.profile.metrics.traitsDeveloped} value={stats.traitsDeveloped} />
+        <Metric label={m.profile.metrics.highestTier} value={stats.highestTier} suffix={tierName(m, stats.highestTier)} />
       </section>
 
       <section className="card flex flex-col gap-3 p-4">

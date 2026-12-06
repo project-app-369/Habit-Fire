@@ -76,6 +76,7 @@ export const en = {
     lightTheme: "Light theme",
     darkTheme: "Dark theme",
     /** Bottom tab bar on phones: about 55px per label at 340px wide. */
+    focus: "Focus",
     short: {
       today: "Today",
       habits: "Habits",
@@ -84,6 +85,7 @@ export const en = {
       streaks: "Streaks",
       profile: "Profile",
       journey: "Journey",
+      focus: "Focus",
     },
   },
 

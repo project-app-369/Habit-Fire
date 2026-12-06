@@ -69,6 +69,7 @@ export const vi: Messages = {
     openProfile: "Mở hồ sơ",
     lightTheme: "Giao diện sáng",
     darkTheme: "Giao diện tối",
+    focus: "Tập trung",
     short: {
       today: "Hôm nay",
       habits: "Thói quen",
@@ -77,6 +78,7 @@ export const vi: Messages = {
       streaks: "Chuỗi",
       profile: "Hồ sơ",
       journey: "Hành trình",
+      focus: "Tập trung",
     },
   },
 

@@ -467,11 +467,7 @@ body::before {
     height: 2.125rem;
   }
 }
-/* Very narrow phones: on pages with their own header action, the Pomodoro button steps aside (the timer still opens from items and Tasks). */
 @media (max-width: 379px) {
-  .shell-actions:has(> .shell-action:not(.shell-icon)) > .focus-entry {
-    display: none;
-  }
   /* With the Settings gear in the bar too, the coin count also steps aside there (Today and every other tab still show it). */
   .shell-actions:has(> .shell-action:not(.shell-icon)) > .shell-coins {
     display: none;
@@ -821,11 +817,13 @@ body[data-focus-dock] main {
   transform: translateY(-1px) scale(1.08);
 }
 .side-link-active,
-.side-link-active:hover {
+.side-link-active:hover,
+.side-link[data-live="true"] {
   color: var(--accent);
   background: transparent;
 }
-.side-link-active .side-icon {
+.side-link-active .side-icon,
+.side-link[data-live="true"] .side-icon {
   transform: scale(1.08);
 }
 .side-kbd {

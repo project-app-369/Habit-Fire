@@ -8,6 +8,7 @@ import { CoinIcon } from "@/components/art/Coin";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { api, type ShopData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useT } from "@/lib/i18n";
 
 type Item = ShopData["items"][number];
@@ -20,6 +21,7 @@ export default function ShopPage() {
   const toast = useToast();
   const m = useT();
 
+  usePeek<ShopData>("/api/shop", setShop);
   useEffect(() => {
     api<ShopData>("/api/shop")
       .then(setShop)
@@ -49,7 +51,6 @@ export default function ShopPage() {
         )
       }
     >
-      <p className="text-sm text-zinc-400">{m.shop.intro}</p>
       {!shop ? (
         <div className="skeleton h-48" />
       ) : (

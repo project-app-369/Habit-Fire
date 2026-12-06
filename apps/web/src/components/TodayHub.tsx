@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
-import { Check, Flame, Play, Plus, Smile, Timer } from "lucide-react";
+import { Check, Flame, Play, Plus, Smile, Timer, Zap } from "lucide-react";
 import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
 import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
@@ -11,16 +11,20 @@ import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { prefersReducedMotion } from "./motion";
-import { habitColor } from "@/lib/palette";
-import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
+import { habitColor, habitTitleColor, itemHue } from "@/lib/palette";
+import { api, newKey, type CompletionResult, type QueueItem, type TodayState } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
+import { keepOrder } from "@/lib/stableOrder";
+import { useChapterMetCelebration, useRewardFeedback } from "./celebrate/useRewardFeedback";
 
 /**
  * Today, focus edition: how many days you kept going, today's habits as colour tiles, today's
- * tasks, where you are on the Journey, and a one-tap mood check-in. Few words; icons, numbers
- * and colour do the talking.
+ * tasks, where you are on the Journey, your XP and level, and a one-tap mood check-in. Few words;
+ * icons, numbers and colour do the talking. XP is paid by the server on every completion
+ * (services/completions.ts), the same rules as the full edition.
  */
 export function TodayHub() {
   const [state, setState] = useState<TodayState | null>(null);
@@ -29,9 +33,15 @@ export function TodayHub() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
   const toast = useToast();
+  const announce = useRewardFeedback();
   const { m, fmt } = useI18n();
   const quote = useDailyQuote(state?.today);
   const lastStage = useRef<LoopStage | null>(null);
+  const lastXp = useRef<number | null>(null);
+  /** XP earned by the last check-in, shown briefly as a "+N" rising off the XP number. */
+  const [xpGain, setXpGain] = useState<{ n: number; key: number } | null>(null);
+  /** Order the habits and tasks were first shown in: a tick changes an item's look, never its place. */
+  const order = useRef(new Map<string, number>());
 
   const load = useCallback(async () => {
     try {
@@ -40,11 +50,22 @@ export function TodayHub() {
       const stage = next.loop.stage as LoopStage;
       if (lastStage.current && stageIndex(stage) > stageIndex(lastStage.current)) toast("achievement", m.lite.journey.reached(stageName(m, stage)));
       lastStage.current = stage;
-      setState(next);
+      const xp = next.profile.totalXp;
+      if (lastXp.current != null && xp > lastXp.current) setXpGain({ n: xp - lastXp.current, key: Date.now() });
+      lastXp.current = xp;
+      setState({ ...next, queue: keepOrder(order.current, next.queue) });
     } catch (err) {
       toast("error", (err as Error).message);
     }
   }, [toast, m]);
+
+  // Paint last visit's state straight away; load() below swaps in the fresh one.
+  usePeek<TodayState>("/api/state", (cached) => {
+    setState((cur) => cur ?? { ...cached, queue: keepOrder(order.current, cached.queue) });
+    lastStage.current ??= cached.loop.stage as LoopStage;
+    lastXp.current ??= cached.profile.totalXp;
+  });
+  usePeek<{ mood: number | null }>("/api/mood", (r) => setMood((cur) => cur ?? r.mood));
 
   useEffect(() => {
     void load();
@@ -60,12 +81,18 @@ export function TodayHub() {
     };
   }, [load]);
 
+  // A chapter whose criteria are all met (also when it happened off this screen) gets its confetti once.
+  useChapterMetCelebration(state?.loop.chapter);
+
   async function run(item: QueueItem, action: () => Promise<unknown>) {
     if (busyId) return;
     setBusyId(item.id);
     if (!prefersReducedMotion()) navigator.vibrate?.(8);
     try {
-      await action();
+      const res = await action();
+      // Badges, a chapter whose criteria are now met, the day's streak boost: the completion result says.
+      const done = (res && typeof res === "object" && "completion" in res ? (res as { completion: unknown }).completion : res) as CompletionResult | null;
+      announce(done && typeof done === "object" && "xpAwarded" in done ? done : null, state?.today);
       await load();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -120,7 +147,9 @@ export function TodayHub() {
     return (
       <AppShell actions={moodButton}>
         <div className="skeleton h-28" />
-        <div className="skeleton h-64" />
+        <div className="skeleton h-16" />
+        <div className="skeleton h-40" />
+        <div className="skeleton h-40" />
       </AppShell>
     );
   }
@@ -128,70 +157,112 @@ export function TodayHub() {
   const habits = state.queue.filter((q) => q.kind === "habit");
   const tasks = state.queue.filter((q) => q.kind === "task");
   const doneCount = state.queue.filter((q) => q.done).length;
+  const lvl = state.profile.level;
 
   return (
     <AppShell title={<span className="capitalize">{fmt.weekdayDate(state.today)}</span>} actions={moodButton}>
-      <section className="card flex items-center gap-4 p-4 sm:p-5">
-        <div className="flex items-center gap-2" title={m.lite.keptGoing}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#fff1e6] text-[#ff8a3d]">
-            <Flame className="h-6 w-6" strokeWidth={2.4} />
-          </span>
-          <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">{state.streakIncludingToday}</span>
-        </div>
-        <div className="h-10 w-px bg-line" aria-hidden />
-        <div className="flex items-center gap-2" title={m.lite.doneToday(doneCount, state.queue.length)}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-accent">
-            <Check className="h-6 w-6" strokeWidth={2.6} />
-          </span>
-          <span className="font-display text-3xl font-bold tabular-nums text-zinc-50">
-            {doneCount}
-            <span className="text-lg font-semibold text-zinc-500">/{state.queue.length}</span>
-          </span>
-        </div>
-        <p className="motto ml-auto hidden max-w-[16rem] text-right sm:block">{quote}</p>
-      </section>
-      <p className="motto -mt-1 px-1 sm:hidden">{quote}</p>
-
-      <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-          {habits.map((item) => (
-            <HabitTile key={item.id} item={item} busy={busyId === item.id} onTap={tapHabit} />
-          ))}
-          <Link href="/habits" className="habit-tile justify-center text-zinc-500" aria-label={m.lite.newHabit} title={m.lite.newHabit}>
-            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border-2 border-dashed border-zinc-700">
-              <Plus className="h-6 w-6" />
+      <section className="card today-stats p-4 sm:p-5">
+        {/* Streak, done and XP always share one line, from 340px phones to desktop; sizes follow the card width. */}
+        <div className="today-stats-row">
+          <div className="today-stats-nums">
+          <div className="today-stat" title={m.lite.keptGoing}>
+            <span className="today-stat-icon bg-[color-mix(in_srgb,#ff8a3d_14%,var(--paper))] text-[#ff8a3d]">
+              <Flame strokeWidth={2.4} />
             </span>
-            {habits.length === 0 && <span className="text-xs font-medium">{m.lite.newHabit}</span>}
-          </Link>
+            <span className="today-stat-value">{state.streakIncludingToday}</span>
+          </div>
+          <div className="today-stat-sep" aria-hidden />
+          <div className="today-stat" title={m.lite.doneToday(doneCount, state.queue.length)}>
+            <span className="today-stat-icon bg-[color-mix(in_srgb,var(--accent)_12%,var(--paper))] text-accent">
+              <Check strokeWidth={2.6} />
+            </span>
+            <span className="today-stat-value">
+              {doneCount}
+              <span className="today-stat-unit">/{state.queue.length}</span>
+            </span>
+          </div>
+          <div className="today-stat-sep" aria-hidden />
+          <div className="today-stat relative" title={m.lite.xpTotal}>
+            <span className="today-stat-icon today-xp-chip">
+              <Zap strokeWidth={2.4} />
+            </span>
+            <span className="today-stat-value">
+              {fmt.number(state.profile.totalXp)}
+              <span className="today-stat-unit ml-[0.2em]">XP</span>
+            </span>
+            {xpGain && (
+              <span key={xpGain.key} className="today-xp-gain" aria-live="polite" onAnimationEnd={() => setXpGain(null)}>
+                {m.common.plusXp(xpGain.n)}
+              </span>
+            )}
+          </div>
+          </div>
+          {/* Level meter: the rest of the line on wide cards, its own thin line under the numbers on phones. */}
+          <div className="today-level" title={m.lite.xpLevel(lvl.currentLevelXp, lvl.nextLevelXp)}>
+            <div className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
+              <span className="font-semibold text-zinc-200">{m.common.level(lvl.level)}</span>
+              <span className="truncate tabular-nums">
+                {fmt.number(lvl.currentLevelXp)} / {fmt.number(lvl.nextLevelXp)}
+              </span>
+            </div>
+            <div
+              className="meter mt-1.5"
+              role="progressbar"
+              aria-label={m.common.level(lvl.level)}
+              aria-valuemin={0}
+              aria-valuemax={lvl.nextLevelXp}
+              aria-valuenow={lvl.currentLevelXp}
+            >
+              <div className="meter-fill today-xp-fill" style={{ width: `${Math.round(lvl.progress * 100)}%` }} />
+            </div>
+          </div>
         </div>
-      </section>
-
-      {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
-      <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
-
-      <section className="card flex flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
-        {tasks.map((item) => (
-          <TaskRow key={item.id} item={item} busy={busyId === item.id} onToggle={toggle} />
-        ))}
-        <form onSubmit={quickAdd} className="flex items-center gap-3 px-2 py-1.5">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center text-zinc-500">
-            <Plus className="h-5 w-5" />
-          </span>
-          <input
-            className="min-h-10 w-full bg-transparent text-[1rem] text-zinc-100 outline-none placeholder:text-zinc-500 sm:text-sm"
-            placeholder={m.lite.addTask}
-            aria-label={m.lite.addTask}
-            value={quickTitle}
-            onChange={(e) => setQuickTitle(e.target.value)}
-            maxLength={200}
-          />
-        </form>
-        {state.inboxCount > 0 && (
-          <Link href="/tasks" className="px-3 pb-1 text-xs text-zinc-500 hover:text-zinc-300">
-            {m.today.inboxWaiting(state.inboxCount)}
-          </Link>
+        {state.xpBoost && (
+          <p className="xp-boost" title={state.xpBoost.kind === "week" ? m.rewards.boostWeekHint(state.xpBoost.days) : m.rewards.boostMonthHint(state.xpBoost.days)}>
+            <Zap strokeWidth={2.6} />
+            {state.xpBoost.kind === "week" ? m.rewards.boostWeek : m.rewards.boostMonth}
+          </p>
         )}
       </section>
+      {/* Today's line, set large so it reads at a glance. */}
+      <blockquote className="motto-hero">{quote}</blockquote>
+
+      {habits.length > 0 && (
+        <section className="flex flex-col gap-2.5" aria-label={m.lite.habits}>
+          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+            {habits.map((item) => (
+              <HabitTile key={item.id} item={item} busy={busyId === item.id} onTap={tapHabit} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Laptops and up: journey and tasks side by side so the row uses the full width. */}
+      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+          {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
+          <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
+        </div>
+
+        <section className="card flex min-w-0 flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
+          {tasks.map((item) => (
+            <TaskRow key={item.id} item={item} busy={busyId === item.id} onToggle={toggle} />
+          ))}
+          <form onSubmit={quickAdd} className="flex items-center gap-3 px-2 py-1.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-zinc-500">
+              <Plus className="h-5 w-5" />
+            </span>
+            <input
+              className="min-h-10 w-full bg-transparent text-[1rem] text-zinc-100 outline-none placeholder:text-zinc-500 sm:text-sm"
+              placeholder={m.lite.addTask}
+              aria-label={m.lite.addTask}
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              maxLength={200}
+            />
+          </form>
+        </section>
+      </div>
 
       <MoodCheckIn open={moodOpen} current={mood} quote={quote} onPick={pickMood} onClose={() => setMoodOpen(false)} />
     </AppShell>
@@ -217,7 +288,7 @@ export function HabitDot({
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       <span className="habit-dot h-full w-full" data-on={on} style={{ fontSize: icon ? size * 0.46 : size * 0.4 }}>
-        {icon ? <ItemIcon icon={icon} /> : Array.from(title.trim())[0]?.toLocaleUpperCase()}
+        {icon ? <ItemIcon icon={icon} tone="currentColor" /> : Array.from(title.trim())[0]?.toLocaleUpperCase()}
       </span>
       {progress !== undefined && !on && (
         <svg className="pointer-events-none absolute -rotate-90" style={{ inset: -5 }} width={size + 10} height={size + 10} aria-hidden>
@@ -230,7 +301,7 @@ export function HabitDot({
             strokeWidth={3}
             strokeLinecap="round"
             strokeDasharray={`${c * Math.min(1, progress)} ${c}`}
-            style={{ transition: "stroke-dasharray 0.4s var(--ease-out)" }}
+            style={{ transition: "stroke-dasharray var(--dur-emphasis) var(--ease-out)" }}
           />
         </svg>
       )}
@@ -245,7 +316,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
   return (
     <button
       type="button"
-      className="habit-tile"
+      className="item-in habit-tile"
       data-done={item.done}
       disabled={busy}
       onClick={() => onTap(item)}
@@ -254,7 +325,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
       aria-label={item.done ? m.today.undoItem(item.title) : m.today.completeItem(item.title)}
     >
       <HabitDot icon={item.icon} title={item.title} on={item.done} progress={measured ? item.progressValue / item.targetValue : undefined} />
-      <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-zinc-100">{item.title}</span>
+      <span className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight" style={{ color: habitTitleColor(item) }}>{item.title}</span>
       <span className="flex h-4 items-center gap-1 text-[11px] font-semibold tabular-nums" style={{ color: "var(--hc-ink)" }}>
         {measured && !item.done ? (
           `${item.progressValue}/${item.targetValue}${item.trackingType === "pomodoro" ? " ×" : item.unit ? ` ${item.unit}` : ""}`
@@ -274,7 +345,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
   const { m } = useI18n();
   const running = focus.timer?.target?.id === item.id;
   return (
-    <div className={`flex items-center gap-3 rounded-xl px-2 py-1.5 ${item.done ? "opacity-55" : ""}`}>
+    <div className={`item-in flex items-center gap-3 rounded-xl px-2 py-1.5 ${item.done ? "opacity-55" : ""}`}>
       <button
         type="button"
         className="check-round"
@@ -285,7 +356,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
       >
         {item.done && <Check className="h-3.5 w-3.5" strokeWidth={3.2} />}
       </button>
-      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`}>
+      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
         {item.icon && <ItemIcon icon={item.icon} className="mr-1.5" />}
         {item.title}
       </span>

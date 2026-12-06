@@ -1,9 +1,15 @@
 "use client";
 
+import type { KeyboardEvent } from "react";
 import { TRAITS, radarPoints, traitName } from "@habit-fire/core";
 import { useT } from "@/lib/i18n";
 import { TraitIcon } from "../art/TraitIcon";
 import { traitColor } from "@/lib/palette";
+
+/** Icon size, and how far the icon centres sit outside the outer ring. */
+const ICON = 24;
+const ICON_GAP = 26;
+const EDGE = 4;
 
 /** One shape on the radar. Values are 0..1 per trait, in TRAITS order. */
 export interface RadarSeries {
@@ -51,19 +57,26 @@ export function TraitRadar({
       ...(current ? [{ key: "current", values: current, main: true }] : []),
     ];
   const main = shapes.find((s) => s.main);
-  const pad = 32;
-  const inner = size - pad * 2;
+  // Icons ride on a circle just inside the box; the rings are drawn ICON_GAP inside that circle, so
+  // every icon clears the outer ring by the same distance and none is clipped by the viewBox.
+  const iconR = size / 2 - EDGE - ICON / 2;
+  const inner = (iconR - ICON_GAP) * 2;
+  const pad = (size - inner) / 2;
   const shift = (pts: [number, number][]) => pts.map(([x, y]) => `${x + pad},${y + pad}`).join(" ");
   const rings = [0.25, 0.5, 0.75, 1];
   const axis = radarPoints(TRAITS.map(() => 1), inner, 0);
-  const labels = radarPoints(TRAITS.map(() => 1.2), inner, 0);
+  const c = size / 2;
+  const labels = TRAITS.map((_, i): [number, number] => {
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / TRAITS.length;
+    return [c + Math.cos(a) * iconR, c + Math.sin(a) * iconR];
+  });
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="h-auto w-full max-w-[360px]" role="img" aria-label={m.traitsPage.profileLabel}>
       {rings.map((r) => (
-        <polygon key={r} points={shift(radarPoints(TRAITS.map(() => r), inner, 0))} fill="none" stroke="#fff" strokeOpacity={r === 1 ? 0.14 : 0.07} />
+        <polygon key={r} points={shift(radarPoints(TRAITS.map(() => r), inner, 0))} fill="none" style={{ stroke: "rgb(var(--ink))" }} strokeOpacity={r === 1 ? 0.14 : 0.07} />
       ))}
       {axis.map(([x, y], i) => (
-        <line key={i} x1={size / 2} y1={size / 2} x2={x + pad} y2={y + pad} stroke="#fff" strokeOpacity={0.07} />
+        <line key={i} x1={size / 2} y1={size / 2} x2={x + pad} y2={y + pad} style={{ stroke: "rgb(var(--ink))" }} strokeOpacity={0.07} />
       ))}
       {shapes
         .filter((s) => !s.main)
@@ -98,17 +111,37 @@ export function TraitRadar({
       )}
       {labels.map(([x, y], i) => {
         const t = TRAITS[i]!;
+        const name = traitName(m, t.key);
+        const pick = () => onSelect?.(t.key);
         return (
           <g
             key={t.key}
-            transform={`translate(${x + pad - 10} ${y + pad - 10})`}
-            onClick={onSelect ? () => onSelect(t.key) : undefined}
-            className={onSelect ? "cursor-pointer" : undefined}
+            transform={`translate(${x} ${y})`}
+            {...(onSelect
+              ? {
+                  role: "button",
+                  tabIndex: 0,
+                  "aria-label": m.traitsPage.openStats(name),
+                  onClick: pick,
+                  onKeyDown: (e: KeyboardEvent) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      pick();
+                    }
+                  },
+                }
+              : {})}
+            className={onSelect ? "radar-icon" : undefined}
             opacity={highlight && highlight !== t.key ? 0.5 : 1}
           >
-            <title>{traitName(m, t.key)}</title>
-            <rect width={20} height={20} fill="transparent" />
-            <TraitIcon trait={t.key} size={20} />
+            <title>{name}</title>
+            {/* 44px touch target around the 24px icon; neighbours are ~100px apart, so they never overlap. */}
+            <circle r={22} className="radar-hit" />
+            <g className="radar-icon-art">
+              <g transform={`translate(${-ICON / 2} ${-ICON / 2})`}>
+                <TraitIcon trait={t.key} size={ICON} />
+              </g>
+            </g>
           </g>
         );
       })}

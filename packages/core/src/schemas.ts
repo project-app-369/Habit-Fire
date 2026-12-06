@@ -171,6 +171,9 @@ export const updateTaskSchema = z
   .partial();
 
 /** One finished (or stopped early) focus block, optionally tied to a habit or task. */
+export const FOCUS_MODES = ["pomodoro", "countup"] as const;
+export type FocusMode = (typeof FOCUS_MODES)[number];
+
 export const logFocusSchema = z
   .object({
     entityType: z.enum(["habit", "task"]).optional(),
@@ -179,6 +182,8 @@ export const logFocusSchema = z
     durationSec: z.number().int().min(1).max(4 * 3600),
     completed: z.boolean(),
     startedAt: z.string().datetime().optional(),
+    /** "countup" = open-ended session (Reverse Pomodoro); default "pomodoro". */
+    mode: z.enum(FOCUS_MODES).optional(),
   })
   .refine((f) => (f.entityType == null) === (f.entityId == null), {
     message: "entityType and entityId go together",
@@ -243,6 +248,16 @@ export const updateSettingsSchema = z
     breakMinutes: z.number().int().min(MIN_BREAK_MINUTES).max(MAX_BREAK_MINUTES),
     /** Long break after every 4th pomodoro, in minutes (default 20). */
     longBreakMinutes: z.number().int().min(MIN_LONG_BREAK_MINUTES).max(MAX_LONG_BREAK_MINUTES),
+    /** Own colour per trait as #rrggbb; the whole map is replaced, a trait left out goes back to its built-in colour. */
+    traitColors: z.record(z.enum(TRAIT_KEYS), z.string().regex(/^#[0-9a-f]{6}$/i)),
+    /** Profile picture: an https link or a small data: image (resized on the device); null = initials. */
+    avatarUrl: z
+      .string()
+      .max(150_000)
+      .regex(/^(https:\/\/\S+|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/)
+      .nullable(),
+    /** Lists this account's focus time on the leaderboard. */
+    onLeaderboard: z.boolean(),
   })
   .partial();
 

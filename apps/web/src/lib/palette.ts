@@ -1,4 +1,5 @@
 import { HABIT_COLORS, getTrait } from "@habit-fire/core";
+import { parseFlatIcon } from "@/components/ui/flatIcons";
 
 export { HABIT_COLORS };
 
@@ -45,9 +46,15 @@ export function traitColor(key: string | null | undefined): string {
 }
 
 
-/** A habit's colour: the one the user picked, else a stable palette pick from its id. */
-export function habitColor(h: { id: string; color?: string | null }): string {
+/**
+ * A habit's one colour, used for its name, its icon, its dots and marks: the one the user picked,
+ * else (habits from before there was one choice) its flat icon's colour, else a stable palette
+ * pick from its id.
+ */
+export function habitColor(h: { id: string; color?: string | null; icon?: string | null }): string {
   if (h.color) return h.color;
+  const flat = parseFlatIcon(h.icon ?? null);
+  if (flat && flat.colorIndex > 0 && flat.colorIndex < 11) return flat.color;
   let n = 0;
   for (let i = 0; i < h.id.length; i++) n = (n * 31 + h.id.charCodeAt(i)) >>> 0;
   return HABIT_COLORS[n % HABIT_COLORS.length]!;
@@ -65,4 +72,42 @@ export const EMPTY_DAY = "var(--day-empty)";
  */
 export function themedColor(hex: string): string {
   return `light-dark(color-mix(in srgb, ${hex} 55%, #000), ${hex})`;
+}
+
+/**
+ * The colour an item's title is written in, so the name matches its icon: the flat icon's colour,
+ * else its first trait's colour (the tint behind emoji and letter icons). Undefined when the item
+ * has neither, and the title keeps the normal text colour.
+ */
+export function itemHue(item: { icon?: string | null; traits?: readonly string[] | null }): string | undefined {
+  const flat = parseFlatIcon(item.icon ?? null);
+  if (flat) return themedColor(flat.color);
+  const first = item.traits?.[0];
+  return first && getTrait(first) ? traitColor(first) : undefined;
+}
+
+/** Built-in trait colours (dark, light), the same values as --t-<key> in globals.css. Shown as the "built-in" swatch in Settings. */
+export const TRAIT_BUILTIN: Record<string, readonly [dark: string, light: string]> = {
+  body: ["#4ade80", "#166534"],
+  mind: ["#60a5fa", "#1d4ed8"],
+  intellect: ["#a78bfa", "#6d28d9"],
+  creativity: ["#e879f9", "#a21caf"],
+  connection: ["#fb7185", "#be123c"],
+  discipline: ["#fb923c", "#9a3412"],
+  healthy: ["#2dd4bf", "#115e59"],
+  career: ["#facc15", "#854d0e"],
+};
+
+/** A trait's built-in colour for the current theme, ignoring the user's own pick. */
+export function builtInTraitColor(key: string): string {
+  const pair = TRAIT_BUILTIN[key];
+  return pair ? `light-dark(${pair[1]}, ${pair[0]})` : "var(--t-neutral)";
+}
+
+/**
+ * A habit title's colour: the habit's one colour (set as --hc on the row, see habitColor) in the
+ * theme-tuned shade used for text, the same shade its icon is drawn in.
+ */
+export function habitTitleColor(_h?: { icon?: string | null }): string {
+  return "var(--hc-ink)";
 }

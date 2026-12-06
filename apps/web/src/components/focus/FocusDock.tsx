@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-import { Check, ChevronDown, ChevronsUpDown, Coffee, Maximize2, Minimize2, Pause, PictureInPicture2, Play, SkipForward, Square, Sun, Timer } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Coffee, Maximize2, Minimize2, Pause, Play, SkipForward, Square, Sun, Timer } from "lucide-react";
 import { PomodoroIcon, PomodoroRow } from "@/components/ui/PomodoroIcon";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { MAX_BREAK_MINUTES, MAX_LONG_BREAK_MINUTES, MIN_BREAK_MINUTES, MIN_LONG_BREAK_MINUTES } from "@habit-fire/core";
@@ -11,6 +11,13 @@ import { api, type Habit, type Task } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useFocus, type FocusPhase, type FocusTarget } from "./FocusProvider";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
+import { TimerLengths } from "./PomodoroLengths";
+import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
+import { FocusEffectFrame } from "./effects/FocusEffect";
+import { FocusMusicButton } from "./FocusMusic";
+import { RoundDots } from "./RoundDots";
+import { CountUpSwitch } from "./CountUpSwitch";
 
 export const FOCUS_LENGTHS = [15, 25, 30, 45, 50, 60, 90];
 /** Break lengths offered in the timer and in Settings. */
@@ -55,7 +62,7 @@ export function TimerRing({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - Math.min(1, Math.max(0, progress)))}
-          style={{ transition: "stroke-dashoffset 0.3s linear" }}
+          style={{ transition: "stroke-dashoffset var(--dur-base) linear" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
@@ -108,13 +115,25 @@ function useWakeLock(on: boolean) {
   return held;
 }
 
-/** Floating always-on-top timer window (Document Picture-in-Picture, Chrome / Edge desktop). */
-function usePipWindow() {
+/**
+ * Floating always-on-top timer window. Chrome / Edge on desktop get a real mini window (Document
+ * Picture-in-Picture) with the app's own controls; other browsers that can float a video (Safari,
+ * Chrome on Android) get the timer drawn on a canvas and played as a Picture-in-Picture video.
+ */
+function usePipWindow(paint: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
   const [win, setWin] = useState<Window | null>(null);
-  const supported = !!docPip();
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    const s = focusSupport();
+    setSupported(s.docPip || s.videoPip);
+  }, []);
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
+
   async function open() {
     const dp = docPip();
-    if (!dp) return;
+    if (!dp) return openVideo();
     if (dp.window) return setWin(dp.window);
     const w = await dp.requestWindow({ width: 300, height: 190 });
     // Same styles, theme and fonts as the app.
@@ -140,9 +159,43 @@ function usePipWindow() {
     w.addEventListener("pagehide", () => setWin(null));
     setWin(w);
   }
+
+  async function openVideo() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 270;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || typeof canvas.captureStream !== "function") return;
+    paintRef.current(ctx, canvas.width, canvas.height);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.srcObject = canvas.captureStream(4);
+    // Off screen but in the page: some browsers only float videos that are attached.
+    v.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    document.body.appendChild(v);
+    (v as HTMLVideoElement & { _canvas?: HTMLCanvasElement })._canvas = canvas;
+    try {
+      await v.play();
+      await v.requestPictureInPicture();
+      v.addEventListener("leavepictureinpicture", () => {
+        v.remove();
+        setVideo((cur) => (cur === v ? null : cur));
+      });
+      setVideo(v);
+    } catch {
+      v.remove();
+    }
+  }
+
   function close() {
     win?.close();
     setWin(null);
+    if (video) {
+      if (document.pictureInPictureElement === video) void document.exitPictureInPicture().catch(() => {});
+      video.remove();
+      setVideo(null);
+    }
   }
   // Follow theme changes in the main window.
   useEffect(() => {
@@ -154,7 +207,55 @@ function usePipWindow() {
     obs.observe(document.documentElement, { attributes: true });
     return () => obs.disconnect();
   }, [win]);
-  return { win, supported, open, close };
+  /** Redraws the video frame; called whenever the time on screen changes. */
+  const redraw = () => {
+    const canvas = (video as (HTMLVideoElement & { _canvas?: HTMLCanvasElement }) | null)?._canvas;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) paintRef.current(ctx, canvas.width, canvas.height);
+  };
+  return { win, open: !!win || !!video, supported, openWindow: open, close, redraw };
+}
+
+/** Draws the timer for the video Picture-in-Picture: ring, time, phase and what it is for. */
+function paintTimer(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  t: { remaining: number; progress: number; phase: FocusPhase; label: string; title: string; dark: boolean },
+) {
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue("--accent").trim() || "#ff8a3d";
+  const info = css.getPropertyValue("--color-info").trim() || "#1fb8b0";
+  const tone = t.phase === "focus" ? accent : info;
+  ctx.fillStyle = t.dark ? "#101114" : "#f6f7f9";
+  ctx.fillRect(0, 0, w, h);
+  const r = h * 0.36;
+  const cx = h * 0.5;
+  const cy = h * 0.5;
+  ctx.lineWidth = h * 0.05;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = t.dark ? "#26282e" : "#e7e9ee";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = tone;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, t.progress)));
+  ctx.stroke();
+  ctx.fillStyle = t.dark ? "#fafafa" : "#18181b";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${Math.round(h * 0.16)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.fillText(clock(t.remaining), cx, cy);
+  ctx.textAlign = "left";
+  ctx.fillStyle = tone;
+  ctx.font = `700 ${Math.round(h * 0.075)}px system-ui, sans-serif`;
+  ctx.fillText(t.label.toUpperCase(), h * 1.02, h * 0.4);
+  ctx.fillStyle = t.dark ? "#d4d4d8" : "#3f3f46";
+  ctx.font = `600 ${Math.round(h * 0.085)}px system-ui, sans-serif`;
+  let title = t.title;
+  while (title.length > 1 && ctx.measureText(title).width > w - h * 1.08) title = title.slice(0, -2) + "…";
+  ctx.fillText(title, h * 1.02, h * 0.58);
 }
 
 type Choice = { target: NonNullable<FocusTarget>; icon: string | null; minutes: number; meta: string };
@@ -293,14 +394,16 @@ function PipTimer() {
   const { timer, remaining, running } = f;
   if (!timer) return null;
   const isBreak = timer.phase !== "focus";
-  const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
+  const progress = f.progress;
   return (
     <div className="flex h-dvh items-center justify-center gap-4 bg-[color:var(--bg)] px-4">
       <TimerRing size={120} stroke={7} progress={progress} phase={timer.phase}>
         <span className={`font-mono text-2xl font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-50"}`}>{clock(remaining)}</span>
       </TimerRing>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className={`text-[11px] font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>{m.focus.phase[timer.phase]}</p>
+        <p className={`text-[11px] font-semibold uppercase tracking-wider ${isBreak ? "text-info" : "text-accent"}`}>
+          {timer.countUp && !isBreak ? m.countUp.phase : m.focus.phase[timer.phase]}
+        </p>
         <p className="truncate text-sm font-semibold text-zinc-200">{timer.target?.title ?? m.focus.freeFocus}</p>
         <div className="flex gap-2">
           <button
@@ -311,7 +414,7 @@ function PipTimer() {
           >
             {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 translate-x-0.5" />}
           </button>
-          <button type="button" className="btn btn-ghost h-10 w-10 rounded-full p-0" onClick={f.skip} aria-label={isBreak ? m.focus.skipBreak : m.focus.skipToBreak}>
+          <button type="button" className="btn btn-ghost h-10 w-10 rounded-full p-0" onClick={f.skip} aria-label={isBreak ? m.focus.skipBreak : timer.countUp ? m.countUp.takeBreak : m.focus.skipToBreak}>
             <SkipForward className="h-4 w-4" />
           </button>
         </div>
@@ -324,13 +427,52 @@ function PipTimer() {
 export function FocusDock() {
   const f = useFocus();
   const m = useT();
-  const PHASE_LABEL = m.focus.phase;
+  const PHASE_LABEL = f.countUp ? { ...m.focus.phase, focus: m.countUp.phase } : m.focus.phase;
   const formatMinutes = m.common.duration;
   const { timer, remaining, running, sheetOpen, setSheetOpen, fullscreen, setFullscreen } = f;
-  const pip = usePipWindow();
-  const awake = useWakeLock(fullscreen && !!timer);
+  const prefs = useFocusPrefs();
+  const pip = usePipWindow((ctx, w, h) => {
+    if (!timer) return;
+    paintTimer(ctx, w, h, {
+      remaining,
+      progress: f.progress,
+      phase: timer.phase,
+      label: PHASE_LABEL[timer.phase],
+      title: timer.target?.title ?? m.focus.freeFocus,
+      dark: (document.documentElement.dataset.theme ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark",
+    });
+  });
+  // Background mode on a phone: keep the screen on while a block runs, or the system freezes the page.
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  const awake = useWakeLock((fullscreen && !!timer) || (prefs.background && coarse && running));
+  // Video Picture-in-Picture shows a drawn frame: redraw it whenever the time changes.
+  useEffect(() => {
+    if (pip.open && !pip.win) pip.redraw();
+  });
+  // "Keep on top of other windows": the floating timer opens by itself when a block starts
+  // (the press on Start counts as the user's go-ahead, which browsers require for a new window).
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (running && !wasRunning.current && prefs.onTop && pip.supported && !pip.open) void pip.openWindow().catch(() => {});
+    wasRunning.current = running;
+  }, [running, prefs.onTop, pip]);
+  // The "on top" toggle on the Pomodoro screen opens or closes the floating timer right away.
+  const pipRef = useRef(pip);
+  pipRef.current = pip;
+  useEffect(() => {
+    const onPip = (e: Event) => {
+      const p = pipRef.current;
+      if ((e as CustomEvent<boolean>).detail) {
+        if (p.supported && !p.open) void p.openWindow().catch(() => {});
+      } else if (p.open) p.close();
+    };
+    window.addEventListener("hf:pip", onPip);
+    return () => window.removeEventListener("hf:pip", onPip);
+  }, []);
   // The Focus tab draws the timer itself (full screen still comes from here).
-  const onFocusTab = usePathname() === "/focus";
+  // Static (Pages) builds use trailing slashes: "/focus/".
+  const onFocusTab = usePathname().replace(/\/$/, "") === "/focus";
 
   useEffect(() => {
     if (!timer) return;
@@ -365,29 +507,17 @@ export function FocusDock() {
 
   // Closing the timer closes the floating window too.
   useEffect(() => {
-    if (!timer && pip.win) pip.close();
-  }, [timer, pip.win]);
+    if (!timer && pip.open) pip.close();
+  }, [timer, pip]);
 
   if (!timer) return null;
-  const progress = timer.plannedSec ? remaining / timer.plannedSec : 0;
+  const progress = f.progress;
   const isBreak = timer.phase !== "focus";
   const ready = timer.phase === "focus" && !timer.startedAt;
   const showSheet = fullscreen || (sheetOpen && !onFocusTab);
   // Smaller ring while the length and break pickers are on screen.
   const ring = fullscreen ? (ready ? "min(64vw, 30dvh, 20rem)" : isBreak ? "min(72vw, 46dvh, 24rem)" : "min(78vw, 56dvh, 26rem)") : null;
 
-  const pipButton = pip.supported && (
-    <button
-      type="button"
-      className="icon-btn"
-      onClick={() => (pip.win ? pip.close() : void pip.open())}
-      aria-label={pip.win ? m.focus.pipClose : m.focus.pip}
-      aria-pressed={!!pip.win}
-      title={pip.win ? m.focus.pipClose : m.focus.pip}
-    >
-      <PictureInPicture2 className={`h-5 w-5 ${pip.win ? "text-accent" : ""}`} />
-    </button>
-  );
 
   return (
     <>
@@ -409,6 +539,7 @@ export function FocusDock() {
                 <span className={`block font-mono text-lg font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-100"}`}>{clock(remaining)}</span>
                 <span className="block truncate text-[11px] text-zinc-500">
                   {PHASE_LABEL[timer.phase]}
+                  {f.round && !f.round.complete ? ` · ${f.round.n}/${f.round.of}` : ""}
                   {timer.target ? ` · ${timer.target.title}` : ""}
                 </span>
               </span>
@@ -465,21 +596,23 @@ export function FocusDock() {
                     <Sun className="h-3.5 w-3.5" aria-hidden /> {m.focus.screenOn}
                   </span>
                 )}
-                {pipButton}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => setFullscreen(!fullscreen)}
-                  aria-label={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
-                  title={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
-                >
-                  {fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
-                </button>
-                {!fullscreen && (
-                  <button type="button" className="icon-btn" onClick={() => setSheetOpen(false)} aria-label={m.focus.minimise} title={m.focus.keepRunning}>
-                    <ChevronDown className="h-5 w-5" />
+                <FocusToggles hasTimer>
+                  <FocusMusicButton />
+                  <button
+                    type="button"
+                    className="focus-icon"
+                    onClick={() => setFullscreen(!fullscreen)}
+                    aria-label={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
+                    title={fullscreen ? m.focus.exitFullscreen : m.focus.fullscreen}
+                  >
+                    {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
                   </button>
-                )}
+                  {!fullscreen && (
+                    <button type="button" className="focus-icon" onClick={() => setSheetOpen(false)} aria-label={m.focus.minimise} title={`${m.focus.minimise}: ${m.focus.keepRunning}`}>
+                      <ChevronDown aria-hidden />
+                    </button>
+                  )}
+                </FocusToggles>
               </div>
             </div>
 
@@ -492,7 +625,8 @@ export function FocusDock() {
               </p>
             )}
 
-            <div className="shrink-0" style={ring ? { width: ring, height: ring } : undefined}>
+            <FocusEffectFrame className="shrink-0" running={running} progress={progress} phase={timer.phase}>
+            <div style={ring ? { width: ring, height: ring } : undefined}>
               <FluidRing fluid={!!ring} progress={progress} phase={timer.phase}>
                 <span className={`font-mono font-bold tabular-nums ${fullscreen ? "text-[clamp(3rem,14vmin,6.5rem)]" : "text-5xl"} ${isBreak ? "text-info" : "text-zinc-50"}`}>
                   {clock(remaining)}
@@ -500,52 +634,11 @@ export function FocusDock() {
                 <span className="mt-1 text-xs text-zinc-500">{running ? m.focus.running : ready ? m.focus.ready : m.focus.paused}</span>
               </FluidRing>
             </div>
+            </FocusEffectFrame>
 
-            {ready && (
-              <WheelPicker
-                orientation="horizontal"
-                ariaLabel={m.focus.length}
-                unit={m.common.min}
-                className="w-full max-w-xs"
-                value={Math.round(timer.plannedSec / 60)}
-                options={numberOptions(numberRange(5, 120, 5, [Math.round(timer.plannedSec / 60)]))}
-                onChange={(m) => f.setMinutes(m)}
-              />
-            )}
-
-            {(ready || timer.phase === "short") && (
-              <div className="flex w-full max-w-xs flex-col items-center gap-1">
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                  <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {m.focus.breakLength}
-                </span>
-                <WheelPicker
-                  orientation="horizontal"
-                  ariaLabel={m.focus.breakLength}
-                  unit={m.common.min}
-                  className="w-full"
-                  value={f.breakMinutes}
-                  options={BREAK_OPTIONS}
-                  onChange={(v) => f.setBreakMinutes(v)}
-                />
-              </div>
-            )}
-
-            {(ready || timer.phase === "long") && (
-              <div className="flex w-full max-w-xs flex-col items-center gap-1">
-                <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
-                  <Coffee className="h-3.5 w-3.5 text-info" aria-hidden /> {m.focus.longBreakLength}
-                </span>
-                <WheelPicker
-                  orientation="horizontal"
-                  ariaLabel={m.focus.longBreakLength}
-                  unit={m.common.min}
-                  className="w-full"
-                  value={f.longBreakMinutes}
-                  options={LONG_BREAK_OPTIONS}
-                  onChange={(v) => f.setLongBreakMinutes(v)}
-                />
-              </div>
-            )}
+            <RoundDots className="-mt-2" />
+            <CountUpSwitch ready={ready} />
+            {!timer.countUp && <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />}
 
             <div className="flex shrink-0 items-center gap-4">
               <button type="button" className="btn btn-ghost h-12 w-12 rounded-full p-0" onClick={f.stop} aria-label={m.focus.stop}>
@@ -563,11 +656,13 @@ export function FocusDock() {
                 type="button"
                 className="btn btn-ghost h-12 w-12 rounded-full p-0"
                 onClick={f.skip}
-                aria-label={isBreak ? m.focus.skipBreak : m.focus.skipToBreak}
+                aria-label={isBreak ? m.focus.skipBreak : timer.countUp ? m.countUp.takeBreak : m.focus.skipToBreak}
               >
                 <SkipForward className="h-5 w-5" />
               </button>
             </div>
+
+            <FocusNotifyNote />
 
             <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line pt-4 text-xs text-zinc-500">
               <span className="inline-flex items-center gap-1">
@@ -575,7 +670,6 @@ export function FocusDock() {
               </span>
               {f.summary && <span>{m.focus.todayLine(f.summary.pomodoros, formatMinutes(Math.round(f.summary.seconds / 60)))}</span>}
             </div>
-            {!fullscreen && <p className="-mt-2 text-center text-[11px] text-zinc-600">{m.focus.note}</p>}
             {fullscreen && <div className="-mt-5 flex-1" aria-hidden />}
           </div>
         </div>
@@ -611,7 +705,7 @@ function FluidRing({ fluid, progress, phase, children }: { fluid: boolean; progr
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - Math.min(1, Math.max(0, progress)))}
-          style={{ transition: "stroke-dashoffset 0.3s linear" }}
+          style={{ transition: "stroke-dashoffset var(--dur-base) linear" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>

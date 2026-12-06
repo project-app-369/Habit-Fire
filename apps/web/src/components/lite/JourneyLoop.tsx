@@ -38,7 +38,7 @@ export function StageDots({ stage, missed = false }: { stage: LoopStage; missed?
     <span className="relative flex flex-1 items-center justify-between" aria-hidden>
       <span className="absolute inset-x-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-line" />
       <span
-        className="absolute left-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accent transition-[width] duration-700"
+        className="absolute left-1 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accent transition-[width] duration-[var(--dur-long)]"
         style={{ width: `calc((100% - 0.5rem) * ${current / (n - 1)})` }}
       />
       {LOOP_STAGES.map((s, i) => (
@@ -112,7 +112,6 @@ export function TodayJourney({ loop, quote, onChanged }: { loop: LoopData; quote
   const j = m.lite.journey;
   const stage = loop.stage as LoopStage;
   const name = stageName(m, stage);
-  const hint = loop.comebackNow ? j.missed : liteMilestone(m, loop.milestone) ?? j.stageHint[stage];
   const ch = loop.chapter;
 
   return (
@@ -124,7 +123,6 @@ export function TodayJourney({ loop, quote, onChanged }: { loop: LoopData; quote
           <ChevronRight className="h-4 w-4 text-zinc-500" />
         </span>
       </Link>
-      <p className={`-mt-1 text-xs ${loop.comebackNow ? "font-medium text-accent" : "text-zinc-500"}`}>{hint}</p>
 
       {stage === "aspiration" && (
         <Link href="/journey?new=1" className="btn btn-primary self-start px-3 py-1.5 text-xs">

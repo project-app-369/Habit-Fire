@@ -9,10 +9,11 @@ import { refreshCustomTraits, resolveTraits, useCustomTraits } from "@/lib/custo
 import { themedColor, traitColor } from "@/lib/palette";
 import { useToast } from "../Toasts";
 import { TraitIcon } from "../art/TraitIcon";
-import { FLAT_ICONS, ICON_COLORS } from "../ui/flatIcons";
+import { FLAT_ICONS } from "../ui/flatIcons";
+import { ColorPicker, TOP_COLORS } from "../ui/ColorPicker";
 
 /** Colours a custom type can take: the chromatic flat-icon colours (no white or grey). */
-const CUSTOM_COLORS = ICON_COLORS.slice(1, -1);
+const CUSTOM_COLORS = TOP_COLORS;
 
 /**
  * Pick the trait types a habit or task trains: the eight base traits, the user's own types,
@@ -247,19 +248,7 @@ function CustomTraitPanel({
 
       <div className="flex flex-col gap-1">
         <span className="meta">{m.traitPicker.color}</span>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={m.traitPicker.color}>
-          {CUSTOM_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={color === c}
-              aria-label={c}
-              onClick={() => setColor(c)}
-              className={`h-7 w-7 rounded-full border-2 transition-transform ${color === c ? "scale-110 border-zinc-200" : "border-transparent"}`}
-              style={{ background: themedColor(c) }}
-            />
-          ))}
-        </div>
+        <ColorPicker label={m.traitPicker.color} value={color} onChange={setColor} />
       </div>
 
       <div className="flex flex-col gap-1">
@@ -280,7 +269,6 @@ function CustomTraitPanel({
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-zinc-500">{m.traitPicker.baseHint}</span>
       </div>
 
       <div className="flex items-center gap-2">

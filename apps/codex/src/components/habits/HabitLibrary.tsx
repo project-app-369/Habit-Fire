@@ -1,6 +1,7 @@
 "use client";
 
 import { HabitTile } from "./HabitTile";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { DotHeatmap, type DotValue } from "@/components/streaks/DotHeatmap";
 import {
   useCallback,
@@ -191,29 +192,33 @@ export function HabitLibrary({
   const activeRange = useRef({ from: rangeFrom, to: rangeTo });
   activeRange.current = { from: rangeFrom, to: rangeTo };
 
+  // Bootstrap the user's effective day once. Changing the calendar range only
+  // needs history, not another complete Today snapshot.
   useEffect(() => {
+    let active = true;
+    api<TodayState>("/api/state").then(next => {
+      if (!active) return;
+      setState(next);
+      setAnchor(previous => previous || next.today);
+      setFrom(previous => previous || addDays(next.today, -29));
+      setTo(previous => previous || next.today);
+    }).catch(e => {
+      if (active) { setError(e.message); setLoading(false); }
+    });
+    return () => { active = false; };
+  }, [revision]);
+
+  useEffect(() => {
+    if (!rangeFrom) { if (anchor) setLoading(false); return; }
     let active = true;
     const request = ++requestVersion.current;
     setLoading(true);
     setError("");
-    const query = rangeFrom ? `?from=${rangeFrom}&to=${rangeTo}` : "";
-    if (anchor && !rangeFrom) {
-      setLoading(false);
-      return;
-    }
-    Promise.all([
-      api<History>(`/api/habits/history${query}`),
-      api<TodayState>("/api/state"),
-    ])
-      .then(([data, next]) => {
+    const query = `?from=${rangeFrom}&to=${rangeTo}`;
+    api<History>(`/api/habits/history${query}`)
+      .then(data => {
         if (!active || request !== requestVersion.current) return;
         setHistory(data);
-        setState(next);
-        if (!anchor) {
-          setAnchor(data.today);
-          setFrom(addDays(data.today, -29));
-          setTo(data.today);
-        }
       })
       .catch((e) => {
         if (active) {
@@ -781,9 +786,7 @@ export function HabitLibrary({
         </div>
       )}
       {loading || habits === null ? (
-        <p role="status" className="meta">
-          {t("Loading…")}
-        </p>
+        <LoadingSkeleton variant="habits" layout={layout} period={period} />
       ) : (
         valid &&
         !error && (

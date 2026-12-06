@@ -59,7 +59,27 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(
+// Share concurrent reads only. Never retain completed responses or reuse a read
+// across a write (including authentication changes).
+const inFlightReads = new Map<string, Promise<unknown>>();
+export function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const method = (init.method ?? (init.body === undefined ? "GET" : "POST")).toUpperCase();
+  const read = method === "GET";
+  const existing = read ? inFlightReads.get(path) : undefined;
+  if (existing) return existing as Promise<T>;
+  if (!read) inFlightReads.clear();
+  const pending = request<T>(path, { ...init, method }).finally(() => {
+    if (!read) inFlightReads.clear();
+    else if (inFlightReads.get(path) === pending) inFlightReads.delete(path);
+  });
+  if (read) inFlightReads.set(path, pending);
+  return pending;
+}
+
+async function request<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<T> {

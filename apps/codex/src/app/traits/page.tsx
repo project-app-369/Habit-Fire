@@ -106,7 +106,7 @@ export default function TraitsPage() {
   if (!data || !radar) {
     return (
       <AppShell>
-        <PageLoadState error={loadError} />
+        <PageLoadState error={loadError} variant="traits" />
       </AppShell>
     );
   }

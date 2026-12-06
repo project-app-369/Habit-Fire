@@ -22,6 +22,7 @@ import { useToast } from "@/components/Toasts";
 import { api, newKey, type QueueItem, type TodayState } from "@/lib/api";
 import { useFocusPrefs } from "@/lib/focus-prefs";
 import { reconcileRows } from "@/lib/collections";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 
 export function ProductivityToday() {
   const prefs=useFocusPrefs();
@@ -206,11 +207,7 @@ export function ProductivityToday() {
           </button>
         )}
         {!state && !error && (
-          <div
-            className="skeleton h-40"
-            role="status"
-            aria-label={vi ? "Đang tải" : "Loading"}
-          />
+          <LoadingSkeleton variant="rows" />
         )}
         {state && (
           <div className="p-today-columns">

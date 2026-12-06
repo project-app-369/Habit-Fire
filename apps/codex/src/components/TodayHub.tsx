@@ -214,7 +214,7 @@ export function TodayHub() {
   if (!state) {
     return (
       <AppShell>
-        <PageLoadState error={loadError} />
+        <PageLoadState error={loadError} variant="today" />
       </AppShell>
     );
   }

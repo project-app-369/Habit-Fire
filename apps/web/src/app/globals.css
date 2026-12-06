@@ -2082,6 +2082,133 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .progress-edit-save:disabled {
   opacity: 0.4;
 }
+/* Bottom row of a habit card, one line: − value + fills it, the tick sits on the right. No status words. */
+.habit-controls {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+.habit-controls-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+}
+.habit-controls-line > .corner-check {
+  margin-left: auto;
+}
+.habit-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The value takes whatever room is left between − and +. */
+.habit-stepper > div {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.habit-stepper .progress-pill,
+.habit-stepper .progress-edit {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ctl-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--hc) 14%, var(--surface));
+  color: var(--hc-ink);
+  touch-action: manipulation;
+  transition: transform var(--dur-micro) var(--ease-spring), opacity var(--dur-small) var(--ease-out);
+}
+.ctl-step:active:not(:disabled) {
+  transform: scale(0.88);
+}
+.ctl-step:disabled {
+  opacity: 0.35;
+}
+/* Narrow tiles: smaller − and +, tighter gaps, so the whole row stays on one line. */
+.habit-controls[data-compact] .habit-controls-line,
+.habit-stepper[data-compact] {
+  gap: 0.25rem;
+}
+.habit-stepper[data-compact] .ctl-step {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.habit-stepper[data-compact] .progress-pill,
+.habit-stepper[data-compact] .progress-edit {
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+}
+/* Typing a value in a narrow tile: the box keeps the room, the "/target unit" hint steps aside. */
+.habit-stepper[data-compact] .progress-edit > span {
+  display: none;
+}
+.habit-stepper[data-compact] .progress-edit-input {
+  flex: 1 1 0;
+  width: auto;
+}
+.habit-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Phones: − and + a little smaller. */
+@media (max-width: 420px) {
+  .habit-controls-line {
+    gap: 0.375rem;
+  }
+  .habit-stepper:not([data-compact]) .ctl-step {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+/* Very narrow tiles (two-column grid on phones): everything shrinks a step so − value + and the tick still fit one line. */
+.habit-controls {
+  container-type: inline-size;
+}
+@container (max-width: 200px) {
+  .habit-controls-line,
+  .habit-stepper,
+  .habit-stepper[data-compact] {
+    gap: 0.125rem;
+  }
+  .habit-stepper .ctl-step,
+  .habit-stepper[data-compact] .ctl-step {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .habit-controls-line > .corner-check {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+  }
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    padding: 0 0.125rem;
+    font-size: 0.625rem;
+    letter-spacing: -0.01em;
+  }
+  .habit-stepper .progress-pill > svg {
+    display: none;
+  }
+}
+
 /* One row of colour swatches that shrinks to fit (never a second row). */
 .swatch-row {
   display: grid;
@@ -2100,6 +2227,84 @@ li:has(.progress-pill[aria-expanded="true"]) {
 .today-xp-chip {
   background: color-mix(in srgb, var(--coin) 16%, transparent);
   color: var(--coin);
+}
+.today-xp-fill {
+  --meter-color: var(--coin);
+  transition: width var(--dur-emphasis) var(--ease-out);
+}
+/* Streak boost chip under the numbers: x1.5 after a week streak, x2 on the first days of a month. */
+.xp-boost {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  animation: xp-boost-in var(--dur-emphasis) var(--ease-spring, var(--ease-out)) both;
+}
+.xp-boost svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+@keyframes xp-boost-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem) scale(0.92);
+  }
+}
+.xp-rules summary {
+  list-style: none;
+}
+.xp-rules summary::-webkit-details-marker {
+  display: none;
+}
+.xp-rules[open] summary {
+  color: var(--color-zinc-50);
+}
+
+/* "+N XP" pops up over the XP number after a check-in, then goes. A solid gold pill so it reads over anything. */
+.today-xp-gain {
+  --xp-on: oklch(from var(--coin) clamp(0.13, (0.58 - l) * 1000, 1) 0 0);
+  position: absolute;
+  left: 3.75rem;
+  top: -0.5rem;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--coin);
+  color: var(--xp-on, var(--paper));
+  box-shadow: var(--shadow-soft);
+  animation: xp-gain var(--dur-long) var(--ease-out) forwards;
+}
+@keyframes xp-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
 }
 
 /*
@@ -2220,42 +2425,91 @@ li:has(.progress-pill[aria-expanded="true"]) {
   opacity: 0.55;
 }
 
-/* Pomodoro screen toggles ("Run in background", "Always on top"): a pill that fills with the accent
-   when on, ink switching to the contrasting colour. Disabled = this browser cannot do it. */
-.focus-toggle {
+/* Pomodoro screen icon row (top right): run in background, always on top, full screen, minimise.
+   Plain muted icons like the window controls of a player; a toggle that is on fills with the accent
+   and switches to the contrasting ink. Disabled = this browser cannot do it. */
+.focus-icon {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 0.375rem;
-  min-height: 2.25rem;
-  padding: 0 0.875rem;
-  border-radius: 9999px;
-  border: 1px solid var(--color-line);
-  background: var(--surface);
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
   color: var(--color-zinc-400);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
   touch-action: manipulation;
   transition:
     background-color var(--dur-small) var(--ease-out),
-    border-color var(--dur-small) var(--ease-out),
     color var(--dur-small) var(--ease-out),
     transform var(--dur-micro) var(--ease-out);
 }
-.focus-toggle:hover:not(:disabled) {
-  color: var(--color-zinc-200);
+.focus-icon > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 1.75;
 }
-.focus-toggle:active:not(:disabled) {
-  transform: scale(0.97);
+.focus-icon:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-zinc-400) 12%, transparent);
+  color: var(--color-zinc-100);
 }
-.focus-toggle[data-on="true"] {
+.focus-icon:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.focus-icon:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.focus-icon[data-on="true"],
+.focus-icon[data-on="true"]:hover {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--on-accent);
 }
-.focus-toggle:disabled {
-  opacity: 0.45;
+.focus-icon:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
+}
+@media (max-width: 359px) {
+  .focus-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+/* Pomodoro presets: two rows of two. */
+.preset-grid {
+  display: grid;
+  width: 100%;
+  max-width: 22rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.preset-grid .preset-chip {
+  min-height: 3.5rem;
+}
+.preset-grid .preset-chip-name {
+  font-size: 0.75rem;
+}
+.preset-grid .preset-chip-nums {
+  font-size: 1.0625rem;
+}
+
+/* Fine-tune dials on the Pomodoro screen: flat (no drum bend), chosen minute bold in the highlighted
+   middle slot, neighbours fading out; the unit sits outside on the right in the accent. */
+.wheel-flat {
+  perspective: none;
+  background: var(--surface);
+}
+.wheel-flat .wheel-scroller {
+  transform-style: flat;
+}
+.length-wheel .wheel-item {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.length-wheel .wheel-item[data-center] {
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 /* Dropdown lists (time zone): drop in from the field with the shared motion tokens. */
@@ -2355,54 +2609,13 @@ li:has(.progress-pill[aria-expanded="true"]) {
   }
 }
 
-/* Fine-tune sliders on the Pomodoro screen: the filled part of the track is the accent. */
-.length-slider {
-  width: 100%;
-  height: 1.75rem;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-  touch-action: pan-y;
-}
-.length-slider::-webkit-slider-runnable-track {
-  height: 0.375rem;
-  border-radius: 9999px;
-  background: linear-gradient(to right, var(--accent) var(--pct, 0%), var(--color-line) var(--pct, 0%));
-}
-.length-slider::-moz-range-track {
-  height: 0.375rem;
-  border-radius: 9999px;
-  background: var(--color-line);
-}
-.length-slider::-moz-range-progress {
-  height: 0.375rem;
-  border-radius: 9999px;
-  background: var(--accent);
-}
-.length-slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: -0.4375rem;
-  border-radius: 9999px;
-  background: var(--surface);
-  border: 2px solid var(--accent);
-  box-shadow: var(--shadow-soft);
-  transition: transform var(--dur-micro) var(--ease-out);
-}
-.length-slider::-moz-range-thumb {
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 9999px;
-  background: var(--surface);
-  border: 2px solid var(--accent);
-}
-.length-slider:active::-webkit-slider-thumb {
-  transform: scale(1.15);
-}
-.length-slider:focus-visible {
-  outline: none;
-}
-.length-slider:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+/* Long units ("0/8 glasses") in the tightest tiles: one step smaller, and never spill out of the pill. */
+@container (max-width: 160px) {
+  .habit-stepper .progress-pill,
+  .habit-stepper[data-compact] .progress-pill {
+    overflow: hidden;
+    padding: 0;
+    font-size: 0.5625rem;
+    letter-spacing: -0.02em;
+  }
 }

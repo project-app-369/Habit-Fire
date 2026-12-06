@@ -15,12 +15,12 @@ export function RemotionInteractions() {
         .then(({ spring }) => {
           frames = Array.from({ length: 19 }, (_, frame) => ({
             scale: String(
-              0.97 +
-                0.03 *
+              0.985 +
+                0.015 *
                   spring({
                     frame,
                     fps: 60,
-                    config: { damping: 24, stiffness: 280 },
+                    config: { damping: 28, stiffness: 320 },
                     durationInFrames: 18,
                   }),
             ),
@@ -55,7 +55,7 @@ export function RemotionInteractions() {
           return;
         running.get(target)?.cancel();
         const animation = target.animate(frames, {
-          duration: 240,
+          duration: 200,
           easing: "linear",
         });
         running.set(target, animation);

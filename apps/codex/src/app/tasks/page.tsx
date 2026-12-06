@@ -498,18 +498,7 @@ export default function TasksPage() {
           t.pomodoroMinutes,
         );
   return (
-    <AppShell
-      actions={
-        <ShellAction
-          label="Lists"
-          className="md:hidden tasks-list-action"
-          onClick={() => setListsOpen(true)}
-        >
-          <ListFilter />
-          <span className="hidden sm:inline">{tx("Lists")}</span>
-        </ShellAction>
-      }
-    >
+    <AppShell>
       <div
         data-tasks-render-revision={
           process.env.NODE_ENV === "development" && instrumentationReady.current
@@ -525,6 +514,7 @@ export default function TasksPage() {
         <div className="flex min-w-0 flex-col gap-4">
           {/* Phone: the main smart lists as two equal rows of chips (no sideways scrolling); the full set is in the Lists sheet. */}
           <div className="flex flex-col gap-2 md:hidden">
+            <div className="tasks-mobile-toolbar">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
               <p className="text-xs text-zinc-500">
                 <LocaleText text={"Showing "} />
@@ -535,6 +525,10 @@ export default function TasksPage() {
                 </span>
               </p>
             )}
+              <ShellAction label="Lists" className="tasks-list-action" onClick={() => setListsOpen(true)}>
+                <ListFilter /><span>{tx("Lists")}</span>
+              </ShellAction>
+            </div>
             <SubNav
               label={tx("Task lists")}
               items={CHIP_LISTS.map((k) => {
@@ -1123,12 +1117,12 @@ const TaskRow = memo(function TaskRow({
           )}
           <span className="truncate">{t.title}</span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+        <span className="task-row-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
           <PomodoroDots
             done={t.completedPomodoros}
             estimate={t.estimatedPomodoros}
           />
-          <span className="whitespace-nowrap">+{effortBaseXp(t.effort as import("@habit-fire/core").Effort)} XP</span>
+          <span className="task-row-xp whitespace-nowrap">+{effortBaseXp(t.effort as import("@habit-fire/core").Effort)} XP</span>
           {dueDay && (
             <span className={overdue ? "font-semibold text-red-400" : ""}>
               {relativeDayLabel(dueDay, today)}

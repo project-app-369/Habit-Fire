@@ -788,7 +788,7 @@ export function HabitLibrary({
         valid &&
         !error && (
           <>
-            <p className="meta">
+            <p className="meta secondary-guidance">
               {t("Tap a habit for details. Check-ins apply to today.")}
             </p>
             {!visible.length && (

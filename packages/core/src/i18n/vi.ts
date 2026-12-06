@@ -958,6 +958,8 @@ export const vi: Messages = {
     linkHabit: "Liên kết một thói quen",
     toStart: (trait) => `để bắt đầu rèn ${trait}.`,
     profileLabel: "Hồ sơ phẩm chất",
+    openStats: (name) => `Xem thống kê ${name}`,
+    xpTotal: (n) => `Tổng ${n} XP`,
   },
 
   streaks: {

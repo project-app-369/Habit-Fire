@@ -971,6 +971,8 @@ export const en = {
     linkHabit: "Link a habit",
     toStart: (trait: string) => `to start training ${trait}.`,
     profileLabel: "Trait profile",
+    openStats: (name: string) => `Open ${name} statistics`,
+    xpTotal: (n: number) => `${n} XP in total`,
   },
 
   streaks: {

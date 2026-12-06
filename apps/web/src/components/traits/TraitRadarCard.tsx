@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TraitRadar, COMPARE_STYLES, type RadarSeries } from "./TraitRadar";
 import { MonthChips, MonthLegend, RadarLegend, TraitDeltas } from "./MonthCompare";
 import { TrendBadge } from "./TrendBadge";
+import { TraitStatsSheet } from "./TraitStatsSheet";
 import { Segmented } from "@/components/ui/Segmented";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitOverview } from "@/lib/api";
@@ -32,6 +33,7 @@ export function TraitRadarCard() {
   const [mode, setMode] = useState<RadarMode>("months");
   const [picked, setPicked] = useState<string[] | null>(null);
   const [period, setPeriod] = useState<Period>("3m");
+  const [statsFor, setStatsFor] = useState<string | null>(null);
   const toast = useToast();
   const { m, fmt } = useI18n();
 
@@ -114,7 +116,7 @@ export function TraitRadarCard() {
         </>
       ) : (
         <>
-          <TraitRadar series={radar} />
+          <TraitRadar series={radar} highlight={statsFor} onSelect={setStatsFor} />
           {mode === "months" && <MonthLegend selected={selected} current={currentMonth} />}
           {mode === "period" && (
             <RadarLegend
@@ -162,6 +164,7 @@ export function TraitRadarCard() {
           )}
         </>
       )}
+      <TraitStatsSheet trait={data.traits.find((t) => t.key === statsFor) ?? null} onClose={() => setStatsFor(null)} />
     </section>
   );
 }

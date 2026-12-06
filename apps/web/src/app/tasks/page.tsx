@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlarmClock,
@@ -56,7 +57,9 @@ import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
-import { TaskDetail } from "@/components/tasks/TaskDetail";
+const loadTaskDetail = () => import("@/components/tasks/TaskDetail");
+const TaskDetail = dynamic(() => loadTaskDetail().then((m) => m.TaskDetail), { ssr: false });
+import { preloadIdle } from "@/lib/idle";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
 import { peek } from "@/lib/cache";
@@ -82,11 +85,12 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
   extinguished: Archive,
 };
 
-/** Lists shown as chips on phones; the rest live in the Lists sheet. */
-const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue", "high", "all", "completed"];
+/** Lists shown as chips on phones (one calm row); the rest live in the Lists sheet. */
+const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
+  useEffect(() => preloadIdle(loadTaskDetail), []);
   const toast = useToast();
   const celebrate = useCelebrate();
   const announce = useRewardFeedback();
@@ -325,7 +329,7 @@ export default function TasksPage() {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Phone: the main smart lists as two equal rows of chips (no sideways scrolling); the full set is in the Lists sheet. */}
+          {/* Phone: the main smart lists as one row of chips (no sideways scrolling); the full set is in the Lists sheet. */}
           <div className="flex flex-col gap-2 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
               <p className="text-xs text-zinc-500">

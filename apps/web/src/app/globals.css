@@ -1495,6 +1495,21 @@ body[data-focus-dock] main {
   transform-origin: bottom;
   animation: bar-rise var(--dur-emphasis) var(--ease-out) both;
 }
+/* Trait radar icons: a 44px round touch target; the icon eases up on hover and presses in on tap. */
+.radar-icon { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.radar-hit { fill: transparent; stroke: transparent; stroke-width: 2; transition: stroke var(--dur-small) var(--ease-out), fill var(--dur-small) var(--ease-out); }
+.radar-icon-art { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-small) var(--ease-out); }
+.radar-icon:focus-visible .radar-hit { stroke: var(--accent); }
+@media (hover: hover) {
+  .radar-icon:hover .radar-hit { fill: rgb(var(--ink) / 0.06); }
+  .radar-icon:hover .radar-icon-art { transform: scale(1.12); }
+}
+.radar-icon:active .radar-icon-art { transform: scale(0.92); transition-duration: 90ms; }
+@media (prefers-reduced-motion: reduce) {
+  .radar-hit, .radar-icon-art { transition: none; }
+  .radar-icon:hover .radar-icon-art, .radar-icon:active .radar-icon-art { transform: none; }
+}
+
 .radar-shape {
   transition: all var(--dur-emphasis) var(--ease-out);
 }
@@ -2618,4 +2633,39 @@ li:has(.progress-pill[aria-expanded="true"]) {
     font-size: 0.5625rem;
     letter-spacing: -0.02em;
   }
+}
+
+/* Motivation line: large, high-contrast, with a thick accent bar so it is the first thing read. */
+.motto-hero {
+  margin: 0;
+  padding: 0.25rem 0 0.25rem 1.125rem;
+  border-left: 5px solid var(--accent);
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.25rem + 2.4vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-zinc-50);
+  text-wrap: balance;
+  animation: motto-in var(--dur-emphasis) var(--ease-out) both;
+}
+@keyframes motto-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+/* Foldable card sections: the height animates through grid rows, no measuring. */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-base) var(--ease-out), opacity var(--dur-small) var(--ease-out);
+}
+.fold[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.fold-inner { min-height: 0; overflow: hidden; }
+.fold-toggle { display: flex; flex: 1; align-items: center; gap: 0.375rem; text-align: left; cursor: pointer; }
+.fold-chevron { margin-left: auto; transition: transform var(--dur-base) var(--ease-out); }
+.fold-chevron[data-open="true"] { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .motto-hero { animation: none; }
+  .fold, .fold-chevron { transition: none; }
 }

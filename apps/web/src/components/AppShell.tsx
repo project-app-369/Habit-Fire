@@ -328,7 +328,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
 
         <main
           key={pathname}
-          className="page-enter stagger flex flex-1 flex-col gap-4 sm:gap-5"
+          className="page-enter stagger flex flex-1 flex-col gap-6 sm:gap-8"
           style={{ ["--dir" as string]: dir }}
           onTouchStart={swipe.onTouchStart}
           onTouchEnd={swipe.onTouchEnd}

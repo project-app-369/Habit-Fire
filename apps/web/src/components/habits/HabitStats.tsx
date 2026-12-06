@@ -1,11 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useState, type CSSProperties } from "react";
 import { addDays, isHabitDueOn, weekStartOf } from "@habit-fire/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Segmented } from "@/components/ui/Segmented";
-import { DayEditor } from "@/components/habits/DayEditor";
+const DayEditor = dynamic(() => import("@/components/habits/DayEditor").then((m) => m.DayEditor), { ssr: false });
 import { DotMap } from "@/components/habits/DotMap";
 import { dayKind } from "@/lib/history";
 import type { DayChange, HabitLike } from "@/lib/habitActions";

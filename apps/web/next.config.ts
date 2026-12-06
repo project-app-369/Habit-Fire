@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["postgres"],
   // The dev badge sits on top of the mobile tab bar; build errors still show as an overlay.
   devIndicators: false,
+  // Large, rarely changing public files: let the browser keep them for a week and reuse them while it revalidates.
+  async headers() {
+    const longLived = [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }];
+    return [
+      { source: "/sounds/:path*", headers: longLived },
+      { source: "/icon.svg", headers: longLived },
+    ];
+  },
 };
 
 export default nextConfig;

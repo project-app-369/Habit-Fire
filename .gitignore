@@ -23,3 +23,7 @@ Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Static Pages build (apps/web build:pages) and the PGlite copy it makes
+apps/web/out/
+apps/web/public/pglite/

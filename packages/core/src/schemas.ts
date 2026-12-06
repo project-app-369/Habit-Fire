@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidFrequencyRule } from "./calendar.js";
-import { REPEAT_RULES } from "./tasks.js";
+import { MAX_BREAK_MINUTES, MAX_LONG_BREAK_MINUTES, MIN_BREAK_MINUTES, MIN_LONG_BREAK_MINUTES, REPEAT_RULES } from "./tasks.js";
 import { MAX_TRAITS_PER_ITEM, TRAIT_KEYS } from "./traits.js";
 import { LOCALES } from "./i18n/index.js";
 import { CRITERION_KINDS, MAX_CRITERIA, clampTarget, type CriterionKind } from "./chapters.js";
@@ -62,8 +62,6 @@ const habitFields = {
   trackingType: habitTrackingTypeSchema,
   targetValue: z.number().int().positive().max(100_000),
   unit: habitUnitSchema,
-  /** Smaller fallback target ("minimum version") that still keeps the streak. */
-  minimumValue: z.number().int().positive().max(100_000).nullable(),
   effort: effortSchema,
   traits: traitListSchema,
   customTraits: customTraitListSchema,
@@ -86,7 +84,6 @@ export const createHabitSchema = z
     trackingType: habitFields.trackingType.default("binary"),
     targetValue: habitFields.targetValue.default(1),
     unit: habitFields.unit.optional(),
-    minimumValue: habitFields.minimumValue.optional(),
     effort: habitFields.effort.default("medium"),
     traits: habitFields.traits.default([]),
     customTraits: habitFields.customTraits.default([]),
@@ -94,10 +91,6 @@ export const createHabitSchema = z
     pomodoroMinutes: habitFields.pomodoroMinutes.default(25),
     estimatedPomodoros: habitFields.estimatedPomodoros.default(0),
     notes: habitFields.notes.optional(),
-  })
-  .refine((h) => h.minimumValue == null || h.minimumValue < h.targetValue || h.trackingType === "binary", {
-    message: "The minimum must be smaller than the target",
-    path: ["minimumValue"],
   })
   .refine((h) => h.trackingType !== "pomodoro" || h.targetValue <= 24, {
     message: "At most 24 pomodoros a day",
@@ -168,6 +161,9 @@ export const updateTaskSchema = z
   .partial();
 
 /** One finished (or stopped early) focus block, optionally tied to a habit or task. */
+export const FOCUS_MODES = ["pomodoro", "countup"] as const;
+export type FocusMode = (typeof FOCUS_MODES)[number];
+
 export const logFocusSchema = z
   .object({
     entityType: z.enum(["habit", "task"]).optional(),
@@ -176,6 +172,8 @@ export const logFocusSchema = z
     durationSec: z.number().int().min(1).max(4 * 3600),
     completed: z.boolean(),
     startedAt: z.string().datetime().optional(),
+    /** "countup" = open-ended session (Reverse Pomodoro); default "pomodoro". */
+    mode: z.enum(FOCUS_MODES).optional(),
   })
   .refine((f) => (f.entityType == null) === (f.entityId == null), {
     message: "entityType and entityId go together",
@@ -194,7 +192,6 @@ export const recordCompletionSchema = z.object({
   entityType: z.enum(["habit", "task"]),
   entityId: z.string().uuid(),
   idempotencyKey: z.string().uuid(),
-  isMinimum: z.boolean().default(false),
   occurredAt: z.string().datetime().optional(),
 });
 
@@ -205,6 +202,16 @@ export const habitProgressSchema = z
     value: z.number().int().min(0).max(100_000).optional(),
   })
   .refine((p) => (p.delta === undefined) !== (p.value === undefined), { message: "Send either delta or value" });
+
+/** One day of a habit, today or earlier: done (binary) and/or the day's value (counter / pomodoro). */
+export const habitDaySchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    done: z.boolean().optional(),
+    value: z.number().int().min(0).max(100_000).optional(),
+  })
+  .refine((p) => p.done !== undefined || p.value !== undefined, { message: "Send done or value" });
+export type HabitDayInput = z.infer<typeof habitDaySchema>;
 
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -224,8 +231,21 @@ export const updateSettingsSchema = z
     displayName: z.string().trim().min(1).max(60),
     timezone: z.string().max(64),
     dayResetHour: z.number().int().min(0).max(23),
-    minimalistMode: z.boolean(),
     locale: z.enum(LOCALES).nullable(),
+    /** Pomodoro break length in minutes (default 5). */
+    breakMinutes: z.number().int().min(MIN_BREAK_MINUTES).max(MAX_BREAK_MINUTES),
+    /** Long break after every 4th pomodoro, in minutes (default 20). */
+    longBreakMinutes: z.number().int().min(MIN_LONG_BREAK_MINUTES).max(MAX_LONG_BREAK_MINUTES),
+    /** Own colour per trait as #rrggbb; the whole map is replaced, a trait left out goes back to its built-in colour. */
+    traitColors: z.record(z.enum(TRAIT_KEYS), z.string().regex(/^#[0-9a-f]{6}$/i)),
+    /** Profile picture: an https link or a small data: image (resized on the device); null = initials. */
+    avatarUrl: z
+      .string()
+      .max(150_000)
+      .regex(/^(https:\/\/\S+|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/)
+      .nullable(),
+    /** Lists this account's focus time on the leaderboard. */
+    onLeaderboard: z.boolean(),
   })
   .partial();
 

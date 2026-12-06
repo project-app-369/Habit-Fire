@@ -46,8 +46,12 @@ export type PublicUser = {
   displayName: string;
   timezone: string;
   dayResetHour: number;
-  minimalistMode: boolean;
   locale: string | null;
+  breakMinutes: number;
+  longBreakMinutes: number;
+  traitColors: Record<string, string>;
+  avatarUrl: string | null;
+  onLeaderboard: boolean;
 };
 
 export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
@@ -57,8 +61,12 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
     displayName: u.displayName,
     timezone: u.timezone,
     dayResetHour: u.dayResetHour,
-    minimalistMode: u.minimalistMode,
     locale: u.locale,
+    breakMinutes: u.breakMinutes,
+    longBreakMinutes: u.longBreakMinutes,
+    traitColors: u.traitColors ?? {},
+    avatarUrl: u.avatarUrl ?? null,
+    onLeaderboard: u.onLeaderboard ?? false,
   };
 }
 

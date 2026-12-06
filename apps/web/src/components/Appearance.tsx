@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
-import { patternSvg } from "@habit-fire/core";
+import { TRAIT_KEYS, patternSvg } from "@habit-fire/core";
 import { api, type AppearanceData } from "@/lib/api";
 import { THEME_COLOR, THEME_EVENT, currentTheme } from "@/lib/theme";
+import { themedColor } from "@/lib/palette";
 
 const CACHE_KEY = "hf.appearance";
 export const APPEARANCE_REFRESH_EVENT = "hf:appearance-refresh";
 /** Fired when the coin balance (sent with the appearance) changes. */
 export const COINS_EVENT = "hf:coins";
 
-type Look = Pick<AppearanceData, "stops" | "accent" | "intensity" | "pattern">;
+type Look = Pick<AppearanceData, "stops" | "accent" | "intensity" | "pattern"> & { traitColors?: Record<string, string> };
 let last: Look | null = null;
 let coins: number | null = null;
 /** Latest known coin balance, or null before the first load. */
@@ -22,12 +23,27 @@ export function refreshAppearance() {
 }
 
 /**
+ * The user's own trait colours (Settings) replace the built-in --t-<key> variables on <html>, so
+ * every icon, chip, chart and title drawn in a trait's colour follows the choice. A trait without
+ * a pick drops the override and falls back to the theme's built-in shade.
+ */
+export function applyTraitColors(colors: Record<string, string> | undefined) {
+  const root = document.documentElement.style;
+  for (const key of TRAIT_KEYS) {
+    const hex = colors?.[key];
+    if (hex) root.setProperty(`--t-${key}`, themedColor(hex));
+    else root.removeProperty(`--t-${key}`);
+  }
+}
+
+/**
  * Writes the user's trait colours into CSS variables. The variables are registered with
  * @property in globals.css, so the background and accent glide over a few seconds when
  * the dominant traits shift instead of snapping.
  */
 export function applyAppearance(a: Look) {
   last = a;
+  applyTraitColors(a.traitColors);
   const root = document.documentElement.style;
   const stops = a.stops.length > 0 ? a.stops : [];
   const pick = (i: number) => stops[i] ?? stops[0];

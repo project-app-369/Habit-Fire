@@ -1,4 +1,5 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { ease } from "../easing";
+import { interpolate, useCurrentFrame } from "remotion";
 import { Confetti, Rings } from "../parts/Burst";
 import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
@@ -58,7 +59,7 @@ function Check({ color }: { color: string }) {
   const frame = useCurrentFrame();
   return (
     <svg width={140} height={140} viewBox="0 0 24 24" style={{ position: "absolute", left: "50%", top: "42%", marginLeft: -70, marginTop: -70 }} aria-hidden>
-      <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={interpolate(frame, [20, 32], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) })} />
+      <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={interpolate(frame, [20, 32], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease("out") })} />
     </svg>
   );
 }

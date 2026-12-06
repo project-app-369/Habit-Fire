@@ -1,4 +1,5 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { ease } from "../easing";
+import { interpolate, useCurrentFrame } from "remotion";
 import { C, DISPLAY_FONT, BODY_FONT } from "../theme";
 
 /** Headline that rises in with a little overshoot, plus an optional sub line. Flat, no glow. */
@@ -16,7 +17,7 @@ export function Title({ text, sub, start = 8, color = C.text, size = 60 }: { tex
           lineHeight: 1.25,
           color,
           opacity: interpolate(frame - start, [0, 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-          translate: `0 ${interpolate(frame - start, [0, 12], [36, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) })}px`,
+          translate: `0 ${interpolate(frame - start, [0, 12], [36, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease("spring") })}px`,
         }}
       >
         {text}

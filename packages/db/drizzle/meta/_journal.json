@@ -85,6 +85,48 @@
       "when": 1796800000000,
       "tag": "0011_break_minutes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0012_drop_minimum_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0013_long_break_minutes",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0014_trait_colors",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0015_avatar_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797250000000,
+      "tag": "0016_split_pomodoro_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0017_focus_history_leaderboard",
+      "breakpoints": true
     }
   ]
 }

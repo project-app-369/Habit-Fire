@@ -1,3 +1,4 @@
+import { progressColumn, rowValue } from "./progressValue.js";
 import { and, asc, count, desc, eq, lte } from "drizzle-orm";
 import { addDays, calculateCompletionReward, calculateDayRhythm, isHabitDueOn, resolveLogicalDate, splitTraitXp, type Effort, type TraitXp } from "@habit-fire/core";
 import type { Db, Executor, Tx } from "../client.js";
@@ -52,15 +53,15 @@ export async function setHabitDay(db: Db, userId: string, habitId: string, date:
     let shouldBeDone: boolean;
     if (measured) {
       const row = await tx.query.habitDayProgress.findFirst({ where: and(eq(habitDayProgress.habitId, habitId), eq(habitDayProgress.logicalDate, date)) });
-      const current = row?.value ?? 0;
+      const col = progressColumn(habit.trackingType);
+      const current = rowValue(habit.trackingType, row);
       value =
         change.value !== undefined ? change.value : change.done ? Math.max(current, habit.targetValue) : Math.min(current, Math.max(0, habit.targetValue - 1));
       await tx
         .insert(habitDayProgress)
-        .values({ habitId, logicalDate: date, value, updatedAt: now })
-        .onConflictDoUpdate({ target: [habitDayProgress.habitId, habitDayProgress.logicalDate], set: { value, updatedAt: now } });
-      const floor = log?.isMinimum ? (habit.minimumValue ?? habit.targetValue) : habit.targetValue;
-      shouldBeDone = value >= floor;
+        .values({ habitId, logicalDate: date, [col]: value, updatedAt: now })
+        .onConflictDoUpdate({ target: [habitDayProgress.habitId, habitDayProgress.logicalDate], set: { [col]: value, updatedAt: now } });
+      shouldBeDone = value >= habit.targetValue;
     } else {
       shouldBeDone = !!change.done;
     }
@@ -70,7 +71,7 @@ export async function setHabitDay(db: Db, userId: string, habitId: string, date:
     if (shouldBeDone && !log) {
       const counts = await pastDayCounts(tx, user, date);
       const ratioAfter = counts.dueCount > 0 ? (counts.completedCount + 1) / counts.dueCount : 1;
-      const reward = calculateCompletionReward({ effort: habit.effort as Effort, dailyCompletionRatio: Math.min(1, ratioAfter), recentCompletionsInWindow: 0, isMinimum: false });
+      const reward = calculateCompletionReward({ effort: habit.effort as Effort, dailyCompletionRatio: Math.min(1, ratioAfter), recentCompletionsInWindow: 0 });
       const traitXp = splitTraitXp(reward.xpAwarded, habit.traits);
       await tx.insert(completionLogs).values({
         userId,
@@ -83,8 +84,7 @@ export async function setHabitDay(db: Db, userId: string, habitId: string, date:
         idempotencyKey: crypto.randomUUID(),
         xpAwarded: reward.xpAwarded,
         coinsAwarded: reward.coinsAwarded,
-        multiplierApplied: reward.rhythmMultiplier * reward.minimumMultiplier,
-        isMinimum: false,
+        multiplierApplied: reward.rhythmMultiplier,
         // Back-filled rows sit on their own day, so they never count toward today's combo window.
         createdAt: new Date(`${date}T12:00:00Z`),
       });
@@ -116,13 +116,13 @@ async function setToday(db: Db, user: UserRow, habit: typeof habits.$inferSelect
   let value = 0;
   if (habit.trackingType !== "binary") {
     const row = await db.query.habitDayProgress.findFirst({ where: and(eq(habitDayProgress.habitId, habit.id), eq(habitDayProgress.logicalDate, today)) });
-    const current = row?.value ?? 0;
+    const current = rowValue(habit.trackingType, row);
     const next = change.value !== undefined ? change.value : change.done ? Math.max(current, habit.targetValue) : Math.min(current, Math.max(0, habit.targetValue - 1));
     const res = await recordHabitProgress(db, user.id, habit.id, { value: next }, now);
     completion = res.completion;
     value = res.value;
   } else if (change.done && !doneNow) {
-    completion = await recordCompletion(db, user.id, { entityType: "habit", entityId: habit.id, idempotencyKey: crypto.randomUUID(), isMinimum: false }, now);
+    completion = await recordCompletion(db, user.id, { entityType: "habit", entityId: habit.id, idempotencyKey: crypto.randomUUID() }, now);
   } else if (!change.done && doneNow) {
     const res = await undoCompletion(db, user.id, "habit", habit.id, now);
     removed = res.xpRemoved;

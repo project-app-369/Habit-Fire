@@ -13,10 +13,11 @@ import { completionLogs, habitDayProgress, habits, projects, tasks, users } from
 import { ServiceError } from "./errors.js";
 import { isValidTimeZone, toPublicUser } from "./auth.js";
 import { loadUser, logicalToday } from "./day.js";
+import { dayValue, rememberTargets } from "./progressValue.js";
 
 // ---------- Habits ----------
 
-/** The user's habits, each with `todayValue`: today's counter value or pomodoros done (0 for binary). */
+/** The user's habits, each with `todayValue`: today's counter count, or pomodoros done for a pomodoro habit (0 for binary). */
 export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean; now?: Date } = {}) {
   const user = await loadUser(db, userId);
   const today = logicalToday(user, opts.now ?? new Date());
@@ -27,8 +28,9 @@ export async function listHabits(db: Db, userId: string, opts: { includeArchived
   const ids = rows.map((r) => r.id);
   const progress = ids.length
     ? await db
-        .select({ id: habitDayProgress.habitId, value: habitDayProgress.value })
+        .select({ id: habitDayProgress.habitId, value: dayValue })
         .from(habitDayProgress)
+        .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
         .where(and(inArray(habitDayProgress.habitId, ids), eq(habitDayProgress.logicalDate, today)))
     : [];
   const byId = new Map(progress.map((p) => [p.id, p.value]));
@@ -41,16 +43,21 @@ export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimate
 export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   const [row] = await db
     .insert(habits)
-    .values({ ...input, icon: input.icon ?? null, unit: input.unit ?? null, minimumValue: input.minimumValue ?? null, userId })
+    .values({ ...rememberTargets(input, input.trackingType), icon: input.icon ?? null, unit: input.unit ?? null, userId })
     .returning();
   return row!;
 }
 
 export async function updateHabit(db: Db, userId: string, id: string, input: UpdateHabitInput) {
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
+  // A new target is also kept as that mode's own target (counter / pomodoro), see rememberTargets.
+  let mode: string | undefined = input.trackingType;
+  if (input.targetValue !== undefined && !mode) {
+    mode = (await db.query.habits.findFirst({ where: and(eq(habits.id, id), eq(habits.userId, userId)), columns: { trackingType: true } }))?.trackingType;
+  }
   const [row] = await db
     .update(habits)
-    .set(input)
+    .set(rememberTargets(input, mode))
     .where(and(eq(habits.id, id), eq(habits.userId, userId)))
     .returning();
   if (!row) throw new ServiceError("not_found", "Habit not found");
@@ -74,7 +81,7 @@ export async function habitHistory(db: Db, userId: string, days: number, now = n
   for (const r of rows) (done[r.id] ??= []).push(r.date);
   // Counter values / pomodoros done per day, so past days can be shown and edited.
   const progress = await db
-    .select({ id: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: habitDayProgress.value })
+    .select({ id: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: dayValue })
     .from(habitDayProgress)
     .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
     .where(and(eq(habits.userId, userId), gte(habitDayProgress.logicalDate, from)));

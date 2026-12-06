@@ -56,7 +56,7 @@ export default function TodayScreen() {
     flash(`${m.common.plusXp(res.xpAwarded)} · ${m.common.plusCoins(res.coinsAwarded)}${extras.length ? `  ·  ${extras.join(" · ")}` : ""}`);
   }
 
-  async function toggle(item: QueueItem, minimum = false) {
+  async function toggle(item: QueueItem) {
     if (busy) return;
     setBusy(item.id);
     try {
@@ -66,7 +66,7 @@ export default function TodayScreen() {
       } else {
         celebrate(
           await api<CompletionResult>("/api/completions", {
-            body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey(), isMinimum: minimum },
+            body: { entityType: item.kind, entityId: item.id, idempotencyKey: newKey() },
           }),
         );
       }
@@ -265,7 +265,7 @@ function Row({
 }: {
   item: QueueItem;
   busy: boolean;
-  onToggle: (i: QueueItem, minimum?: boolean) => void;
+  onToggle: (i: QueueItem) => void;
   onProgress: (i: QueueItem, d: number) => void;
 }) {
   const measured = item.kind === "habit" && item.trackingType !== "binary";
@@ -301,7 +301,7 @@ function Row({
           </Pressable>
         </View>
       )}
-      {!item.done && (
+      {!item.done && (item.kind === "task" || item.trackingType === "pomodoro") && (
         <Pressable
           style={styles.small}
           accessibilityLabel={running ? m.today.openTimer : m.today.startFocusOn(item.title)}
@@ -311,11 +311,6 @@ function Row({
           }}
         >
           <Text style={{ color: running ? colors.accent : colors.muted }}>{running ? "⏱" : "▶"}</Text>
-        </Pressable>
-      )}
-      {item.kind === "habit" && item.minimumValue != null && !item.done && (
-        <Pressable style={styles.small} onPress={() => onToggle(item, true)} disabled={busy}>
-          <Text style={[styles.meta, { color: colors.coin }]}>{m.mobile.min}</Text>
         </Pressable>
       )}
     </View>
@@ -360,7 +355,7 @@ function LoopCard({
 }: {
   state: TodayState;
   busy: boolean;
-  onComplete: (item: QueueItem, minimum?: boolean) => void;
+  onComplete: (item: QueueItem) => void;
   onChanged: () => void;
 }) {
   const loop = state.loop;
@@ -424,9 +419,9 @@ function LoopCard({
                       },
                     ]}
                     disabled={busy}
-                    onPress={() => onComplete(item, h.minimumValue != null)}
+                    onPress={() => onComplete(item)}
                   >
-                    <Text style={{ color: colors.bg, fontWeight: "700" }}>{h.minimumValue != null ? m.today.minimum : m.mobile.doIt}</Text>
+                    <Text style={{ color: colors.bg, fontWeight: "700" }}>{m.mobile.doIt}</Text>
                   </Pressable>
                 )}
               </View>

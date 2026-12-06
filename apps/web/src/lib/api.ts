@@ -5,6 +5,8 @@ import type {
   getJourney,
   getTraitOverview,
   getFocusSummary,
+  getFocusHistory,
+  getLeaderboard,
   logFocusSession,
   getProfile,
   getShop,
@@ -16,6 +18,7 @@ import type {
   tasks,
   customTraits,
 } from "@habit-fire/db";
+import { clearCache, remember, scheduleRefresh, setFetcher } from "./cache";
 
 /** Shape of a value after a JSON round-trip (Dates become strings). */
 type Jsonify<T> = T extends Date
@@ -48,6 +51,10 @@ export type LoopData = TodayState["loop"];
 export type ChapterData = NonNullable<JourneyData["chapter"]>;
 export type InspirationData = JourneyData["inspirations"][number];
 export type ChapterCompleteResult = Jsonify<Awaited<ReturnType<typeof completeChapter>>>;
+export type FocusHistory = Jsonify<Awaited<ReturnType<typeof getFocusHistory>>>;
+export type FocusHistorySession = FocusHistory["sessions"][number];
+export type Leaderboard = Jsonify<Awaited<ReturnType<typeof getLeaderboard>>>;
+export type LeaderboardEntry = Leaderboard["entries"][number];
 export type FocusLogResult = Jsonify<Awaited<ReturnType<typeof logFocusSession>>>;
 
 export class ApiError extends Error {
@@ -60,23 +67,49 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** GETs already on the wire: a second caller for the same path shares the first request. */
+const inflight = new Map<string, Promise<unknown>>();
+
+export function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = init.method ?? (init.body === undefined ? "GET" : "POST");
+  if (method !== "GET") {
+    // A read that started before this change could answer with the old state: later reads go out fresh.
+    inflight.clear();
+    return request<T>(path, method, init.body);
+  }
+  const pending = inflight.get(path);
+  if (pending) return pending as Promise<T>;
+  const p = request<T>(path, method, undefined).finally(() => {
+    if (inflight.get(path) === p) inflight.delete(path);
+  });
+  inflight.set(path, p);
+  return p;
+}
+
+async function request<T>(path: string, method: string, body: unknown): Promise<T> {
+  const startedAt = Date.now();
   const res = await fetch(path, {
-    method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-    headers: init.body === undefined ? undefined : { "content-type": "application/json" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "same-origin",
     cache: "no-store",
   });
   const data = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string } };
   if (!res.ok) {
+    if (res.status === 401) clearCache();
     if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
       window.location.href = "/login";
     }
     throw new ApiError(res.status, data.error?.code ?? "error", data.error?.message ?? res.statusText);
   }
+  if (path.startsWith("/api/auth/")) clearCache();
+  else if (method === "GET") remember(path, data, startedAt);
+  else scheduleRefresh();
   return data as T;
 }
+
+setFetcher((path) => api(path));
 
 export function newKey(): string {
   return crypto.randomUUID();

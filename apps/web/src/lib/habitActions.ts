@@ -38,7 +38,7 @@ export async function tickHabit(h: HabitLike, done: boolean, value: number): Pro
     const res = await api<ProgressResult>(`/api/habits/${h.id}/progress`, { body: { value: Math.max(value, h.targetValue) } });
     return res.completion as CompletionResult | null;
   }
-  return api<CompletionResult>("/api/completions", { body: { entityType: "habit", entityId: h.id, idempotencyKey: newKey(), isMinimum: false } });
+  return api<CompletionResult>("/api/completions", { body: { entityType: "habit", entityId: h.id, idempotencyKey: newKey() } });
 }
 
 /** Adds to (delta) or sets (value) today's counter value / pomodoros done. */

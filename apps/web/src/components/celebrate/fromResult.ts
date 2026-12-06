@@ -21,7 +21,6 @@ export function celebrationsFromResult(res: CompletionResult): Celebration[] {
 /** Everyday progress worth a line of text, not a clip. */
 export function quietNotes(m: Messages, res: CompletionResult): string[] {
   const notes = res.traitGains.filter((g) => g.leveledUp && !g.evolvedTo).map((g) => m.toasts.traitLevel(traitName(m, g.trait), g.level));
-  if (res.chapterGoalReached) notes.push(m.toasts.chapterGoal(res.chapterGoalReached.title));
   return notes;
 }
 

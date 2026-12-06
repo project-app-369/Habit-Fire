@@ -2,6 +2,7 @@
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import { TRAITS, radarPoints, type TraitDef } from "@habit-fire/core";
 import { TraitIcon } from "../art/TraitIcon";
+import type { CSSProperties } from "react";
 /** Icons share the exact spoke angle; their centres sit outside the outer ring. */
 export function TraitRadar({
   current,
@@ -61,7 +62,7 @@ export function TraitRadar({
         <polygon
           points={polygon(previous)}
           fill="none"
-          stroke="#d4d4d8"
+          stroke="var(--radar-previous, currentColor)"
           strokeOpacity={0.85}
           strokeDasharray="4 4"
           strokeWidth={1.5}
@@ -94,6 +95,7 @@ export function TraitRadar({
           <g
             key={trait.key}
             data-trait-axis={trait.key}
+            style={{ "--radar-trait": trait.color } as CSSProperties}
             transform={`translate(${lx} ${ly})`}
             role={onSelect ? "button" : undefined}
             tabIndex={onSelect ? 0 : undefined}

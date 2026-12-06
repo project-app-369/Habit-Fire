@@ -3,11 +3,13 @@ import { useLocale } from "../i18n/LocaleProvider";
 import { FOCUS_PRESETS, setFocusPrefs, useFocusPrefs } from "@/lib/focus-prefs";
 import { api } from "@/lib/api";
 import { useToast } from "../Toasts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export function FocusModeSettings() {
+    const [ready,setReady]=useState(false);
+    useEffect(()=>setReady(true),[]);
     const p = useFocusPrefs(), { t } = useLocale();
     return <section className="card sync-focus-settings"><h2>{t("Focus timer")}</h2><div className="seg" role="group" aria-label={t("Pomodoro mode")}>
-    {(["preset", "fine"] as const).map(mode => <button type="button" className={`seg-btn ${p.mode === mode ? "seg-on" : ""}`} key={mode} aria-pressed={p.mode === mode} onClick={() => { if (mode === "preset") {
+    {(["preset", "fine"] as const).map(mode => <button type="button" disabled={!ready} className={`seg-btn ${p.mode === mode ? "seg-on" : ""}`} key={mode} aria-pressed={p.mode === mode} onClick={() => { if (mode === "preset") {
         const [focus, short, long] = FOCUS_PRESETS.find(v => v[0] === p.focus) ?? FOCUS_PRESETS[1];
         setFocusPrefs({ mode, focus, short, long });
     }

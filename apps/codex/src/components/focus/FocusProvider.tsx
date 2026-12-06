@@ -50,6 +50,7 @@ export interface TimerState {
   cycle: number;
 }
 interface FocusApi {
+  ready: boolean;
   timer: TimerState | null;
   running: boolean;
   summary: FocusSummary | null;
@@ -381,6 +382,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   useTaskReminders(signedOut, toast);
   const value = useMemo<FocusApi>(
     () => ({
+      ready: restored && !signedOut,
       timer,
       running,
       summary,
@@ -394,6 +396,8 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       setMinutes,
     }),
     [
+      restored,
+      signedOut,
       timer,
       running,
       summary,

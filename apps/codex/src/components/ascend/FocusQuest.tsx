@@ -48,6 +48,7 @@ export function FocusQuest({ tasks }: { tasks: Task[] }) {
       </div>
       <button
         className="btn btn-primary w-full"
+        disabled={!focus.ready}
         onClick={() => {
           if (focus.timer) focus.running ? focus.pause() : focus.resume();
           else if (next)

@@ -152,6 +152,7 @@ export function ProductivityToday() {
           </div>
           <button
             className="p-focus-start"
+            disabled={!focus.ready}
             onClick={() =>
               focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25)
             }

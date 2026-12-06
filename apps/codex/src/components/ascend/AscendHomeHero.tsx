@@ -71,6 +71,7 @@ export function AscendHomeHero({ state }: { state: TodayState }) {
       {next ? (
         <button
           className="btn btn-primary ascend-start"
+          disabled={!focus.ready}
           onClick={() =>
             focus.timer
               ? focus.setSheetOpen(true)

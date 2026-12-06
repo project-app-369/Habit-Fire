@@ -26,6 +26,7 @@ import { useI18n } from "@/lib/i18n";
 import { Sheet } from "@/components/Sheet";
 import { useFocus } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { TimeWheel, WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField } from "@/components/ui/IconPicker";
 import { TraitPicker } from "@/components/traits/TraitPicker";
@@ -254,14 +255,7 @@ export function TaskDetail({
           <Row icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label={m.tasks.due}>
             <div className="flex flex-wrap items-center justify-end gap-1.5">
               {dueDay && <span className={`text-xs ${overdue ? "font-semibold text-red-400" : "text-zinc-400"}`}>{relativeDay(m, fmt, dueDay, today)}</span>}
-              <input
-                type="date"
-                lang={fmt.tag}
-                className="input w-auto py-1"
-                value={dueDay}
-                onChange={(e) => setDue(e.target.value || null)}
-                aria-label={m.tasks.dueDate}
-              />
+              <DatePicker className="w-[11.5rem]" label={m.tasks.dueDate} value={dueDay} today={today} clearable align="right" onChange={(d) => setDue(d || null)} />
             </div>
           </Row>
           {dueDay && (
@@ -326,18 +320,12 @@ export function TaskDetail({
             />
             {reminderKey === "custom" && t.reminderAt && (
               <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-                <input
-                  type="date"
-                  lang={fmt.tag}
-                  className="input w-auto py-1"
+                <DatePicker
+                  className="w-[11.5rem]"
+                  label={m.tasks.reminderDate}
                   value={localDay(t.reminderAt)}
-                  onChange={(e) =>
-                    e.target.value &&
-                    patch({
-                      reminderAt: dayToIso(e.target.value, localTime(t.reminderAt!)),
-                    })
-                  }
-                  aria-label={m.tasks.reminderDate}
+                  today={today}
+                  onChange={(d) => d && patch({ reminderAt: dayToIso(d, localTime(t.reminderAt!)) })}
                 />
                 <TimeWheel
                   value={localTime(t.reminderAt)}

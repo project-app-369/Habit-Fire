@@ -10,5 +10,5 @@ export const C = {
 } as const;
 
 /** Display face (Lexend). In the web app it comes from next/font's CSS variable. */
-export const DISPLAY_FONT = 'var(--font-display-face, "Lexend"), ui-sans-serif, system-ui, sans-serif';
-export const BODY_FONT = 'var(--font-body, "Be Vietnam Pro"), ui-sans-serif, system-ui, sans-serif';
+export const DISPLAY_FONT = 'var(--font-digits-display, "Lexend"), var(--font-display-face, "Lexend"), ui-sans-serif, system-ui, sans-serif';
+export const BODY_FONT = 'var(--font-digits-body, "Be Vietnam Pro"), var(--font-body, "Be Vietnam Pro"), ui-sans-serif, system-ui, sans-serif';

@@ -56,7 +56,7 @@ export default function ShopPage() {
             <section key={category} className="flex flex-col gap-2">
               <h2 className="eyebrow">{section.title}</h2>
               {section.hint && <p className="-mt-1 text-xs text-zinc-500">{section.hint}</p>}
-              <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {items.map((item) => (
                   <ShopCard key={item.key} item={item} coins={shop.coins} shields={shop.streakShields} busy={busy === item.key} onAct={act} />
                 ))}

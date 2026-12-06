@@ -8,6 +8,7 @@ import {
   Bird,
   BookOpen,
   Brain,
+  ChevronDown,
   CloudLightning,
   CloudRain,
   Coffee,
@@ -43,6 +44,7 @@ import {
   MUSIC_TRACKS,
   pickTrack,
   playMusic,
+  preloadMusic,
   setMusicAuto,
   setMusicBed,
   setMusicBedVolume,
@@ -51,8 +53,8 @@ import {
   stopMusic,
   toggleMusic,
   useFocusMusic,
+  type MusicGroup,
   type MusicTrack,
-  type MusicView,
 } from "@/lib/focusMusic";
 import { useT } from "@/lib/i18n";
 import "./focus-extras.css";
@@ -151,12 +153,24 @@ function VolumeSlider({ value, onChange, label }: { value: number; onChange: (v:
   );
 }
 
-/** The library: a group filter, tracks by group, a background noise layer, volume and "play while focusing". */
+/** The group that holds a track, so the library can open on the sound that is playing. */
+const groupOf = (id: MusicTrack): MusicGroup => MUSIC_TRACKS.find((x) => x.id === id)?.group ?? MUSIC_GROUPS[0]!;
+
+/**
+ * The library: groups as an accordion (opening one closes the other), a background noise layer,
+ * volume and "play while focusing". The open group is saved in the existing `view` field; "all"
+ * (the old filter value, or every group closed) opens on the playing track's group next time.
+ */
 export function FocusMusicLibrary() {
   const m = useT();
   const t = m.focusMusic;
   const music = useFocusMusic();
-  const groups = music.view === "all" ? MUSIC_GROUPS : MUSIC_GROUPS.filter((g) => g === music.view);
+  const [open, setOpen] = useState<MusicGroup | null>(() => (music.view !== "all" ? music.view : groupOf(music.track)));
+  const toggle = (g: MusicGroup) => {
+    const next = open === g ? null : g;
+    setOpen(next);
+    setMusicView(next ?? "all");
+  };
   const bedOn = !!music.bed && music.bed !== music.track;
   return (
     <div className="flex flex-col gap-4">
@@ -181,44 +195,58 @@ export function FocusMusicLibrary() {
         </div>
       </div>
 
-      <Segmented<MusicView>
-        size="sm"
-        ariaLabel={t.filter}
-        value={music.view}
-        onChange={setMusicView}
-        maxPerRow={3}
-        maxPerRowWide={5}
-        options={[{ value: "all", label: t.all }, ...MUSIC_GROUPS.map((g) => ({ value: g, label: t.groups[g] }))]}
-      />
-
-      {groups.map((g) => (
-        <div key={g} className="flex flex-col gap-2">
-          {music.view === "all" && <p className="eyebrow">{t.groups[g]}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            {MUSIC_TRACKS.filter((x) => x.group === g).map(({ id }) => {
-              const Icon = ICONS[id];
-              const on = music.track === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className="music-track"
-                  data-on={on}
-                  data-playing={on && music.playing}
-                  aria-pressed={on}
-                  onClick={() => (on ? toggleMusic() : pickTrack(id, true))}
-                >
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                  <span className="min-w-0 text-left">
-                    <span className="block truncate text-sm font-semibold">{t.tracks[id]?.name}</span>
-                    <span className="block truncate text-[11px] leading-tight opacity-75">{t.tracks[id]?.note}</span>
+      <div className="flex flex-col gap-2" role="group" aria-label={t.filter}>
+        {MUSIC_GROUPS.map((g) => {
+          const tracks = MUSIC_TRACKS.filter((x) => x.group === g);
+          const isOpen = open === g;
+          const holdsTrack = groupOf(music.track) === g;
+          const Icon = ICONS[holdsTrack ? music.track : tracks[0]!.id];
+          const panel = `music-group-${g}`;
+          return (
+            <div key={g} className="music-group" data-open={isOpen}>
+              <button type="button" className="music-group-head" aria-expanded={isOpen} aria-controls={panel} onClick={() => toggle(g)}>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-sm font-semibold">{t.groups[g]}</span>
+                  <span className="block truncate text-[11px] leading-tight opacity-70">
+                    {!holdsTrack ? t.groupCount(tracks.length) : music.playing ? `${t.playingIn}: ${t.tracks[music.track]?.name}` : t.tracks[music.track]?.name}
                   </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+                </span>
+                {holdsTrack && music.playing && <span className="music-group-dot" aria-hidden />}
+                <ChevronDown className="music-group-chev h-4 w-4 shrink-0" aria-hidden />
+              </button>
+              <div id={panel} className="music-group-body" inert={!isOpen}>
+                <div className="min-h-0 overflow-hidden">
+                  <div className="grid grid-cols-2 gap-2 px-1 pb-1 pt-2">
+                    {tracks.map(({ id }) => {
+                      const TrackIcon = ICONS[id];
+                      const on = music.track === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className="music-track"
+                          data-on={on}
+                          data-playing={on && music.playing}
+                          aria-pressed={on}
+                          onPointerEnter={() => preloadMusic(id)}
+                          onClick={() => (on ? toggleMusic() : pickTrack(id, true))}
+                        >
+                          <TrackIcon className="h-5 w-5 shrink-0" aria-hidden />
+                          <span className="min-w-0 text-left">
+                            <span className="block truncate text-sm font-semibold">{t.tracks[id]?.name}</span>
+                            <span className="block truncate text-[11px] leading-tight opacity-75">{t.tracks[id]?.note}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <div className="flex items-center gap-2">

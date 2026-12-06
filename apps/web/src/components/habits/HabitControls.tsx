@@ -7,11 +7,10 @@ import { isMeasured, type HabitLike } from "@/lib/habitActions";
 import { useI18n } from "@/lib/i18n";
 
 /**
- * The bottom row of a habit: status on the left, the controls on the right.
- * Yes / No: a tick. Counter / Pomodoro: − value + and a tick that fills the day to its target.
+ * The bottom row of a habit card: one line, no status words (the tick and the value already say it).
+ * Yes / No: the tick alone, on the right. Counter / Pomodoro: − value + fills the line, then a tick that fills the day to its target.
  * Tapping the value still opens the number box (counter) or the Pomodoro panel.
- * `compact` (narrow tiles) splits it in two lines: status + tick, then − value +.
- * `lead` sits at the start of the line (the card's % and days-done), so the whole bottom row is one strip.
+ * `compact` (narrow tiles) only makes − and + smaller. `lead` sits at the start of the line.
  */
 export function HabitControls({
   habit,
@@ -40,13 +39,6 @@ export function HabitControls({
 }) {
   const { m } = useI18n();
   const measured = isMeasured(habit);
-  const status = !measured
-    ? done
-      ? m.habits.dayDone
-      : m.habits.statusOpen
-    : done
-      ? m.habits.reached
-      : m.habits.left(Math.max(0, habit.targetValue - value));
   const tickLabel = done ? m.habits.uncheck(habit.title) : m.habits.check(habit.title);
 
   const tick = (
@@ -85,13 +77,9 @@ export function HabitControls({
     <div className="habit-controls" data-compact={compact || undefined} style={{ "--hc": color } as CSSProperties}>
       <div className="habit-controls-line">
         {lead}
-        <span className="habit-status" data-on={done} data-lead={lead ? true : undefined} data-measured={measured || undefined}>
-          {status}
-        </span>
-        {!compact && stepper}
+        {stepper}
         {tick}
       </div>
-      {compact && stepper}
     </div>
   );
 }

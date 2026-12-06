@@ -43,16 +43,20 @@ export function calculateCompletionReward(params: {
   effort: Effort;
   dailyCompletionRatio: number;
   recentCompletionsInWindow: number;
+  /** Streak boost for the day (see xpRules.ts), 1 when none. */
+  streakMultiplier?: number;
 }): CompletionReward {
   const baseXp = effortBaseXp(params.effort);
   const baseCoins = EFFORT_BASE_COINS[params.effort] ?? EFFORT_BASE_COINS.medium;
   const rhythm = calculateDayRhythm(params.dailyCompletionRatio);
   const momentumMultiplier = calculateMomentum(params.recentCompletionsInWindow);
+  const streakMultiplier = params.streakMultiplier && params.streakMultiplier > 1 ? params.streakMultiplier : 1;
   return {
     baseXp,
     rhythmMultiplier: rhythm.xpMultiplier,
     momentumMultiplier,
-    xpAwarded: Math.round(baseXp * rhythm.xpMultiplier * momentumMultiplier),
+    streakMultiplier,
+    xpAwarded: Math.round(baseXp * rhythm.xpMultiplier * momentumMultiplier * streakMultiplier),
     coinsAwarded: Math.max(1, Math.round(baseCoins * (1 + rhythm.coinBonusRate))),
   };
 }

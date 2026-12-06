@@ -3,8 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Focus music library: every sound is generated live with the Web Audio API (noise, filters and
- * oscillators), so there are no audio files to download and nothing under anyone's copyright.
+ * Focus music library. Nature and places are real stereo field recordings (CC0, see
+ * public/sounds/focus/CREDITS.md), fetched the first time they play and looped with random
+ * crossfades so they never repeat the same way. Noise and music are generated live with the Web
+ * Audio API, spread across the stereo field. The generated versions of the recorded sounds stay
+ * as a stand-in while a file loads or when it cannot be fetched (offline before first use).
  * One engine for the whole app; the choice of track, the volume and "play while focusing" are kept
  * per device in localStorage (like the other timer options).
  */
@@ -208,6 +211,15 @@ function pan(c: BaseAudioContext, value: number): AudioNode {
   return p;
 }
 
+/** A few fixed stereo positions to send notes and drops to, so each event lands somewhere else. */
+function spread(c: BaseAudioContext, out: AudioNode, width: number, n = 5): AudioNode[] {
+  return Array.from({ length: n }, (_, i) => {
+    const p = pan(c, n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * width);
+    p.connect(out);
+    return p;
+  });
+}
+
 /** Slow wobble of an AudioParam around its value: depth either side, `hz` cycles per second. */
 function lfo(c: BaseAudioContext, param: AudioParam, hz: number, depth: number): OscillatorNode {
   const o = c.createOscillator();
@@ -356,11 +368,12 @@ function rain(c: BaseAudioContext, out: AudioNode, heavy: boolean) {
   const b = bed(c, out, "white", "bandpass", 3200, heavy ? 0.09 : 0.06, 0.5);
   const drops = gain(c, 1);
   drops.connect(out);
+  const sides = spread(c, drops, 0.9, 7);
   const stop = events(c, (at) => {
-    tick(c, drops, at, 1800 + Math.random() * 5000, 0.04 + Math.random() * 0.12, 0.02 + Math.random() * 0.04);
+    tick(c, pick(sides), at, 1800 + Math.random() * 5000, 0.04 + Math.random() * 0.12, 0.02 + Math.random() * 0.04);
     return heavy ? 0.008 + Math.random() * 0.05 : 0.015 + Math.random() * 0.09;
   });
-  return { nodes: [a.src, b.src, drops, lp] as AudioNode[], stop };
+  return { nodes: [a.src, b.src, drops, lp, ...sides] as AudioNode[], stop };
 }
 
 function binaural(c: BaseAudioContext, out: AudioNode, base: number, diff: number) {
@@ -437,12 +450,13 @@ const BUILD: Record<MusicTrack, Build> = {
     const flick = lfo(c, a.g.gain, 0.37, 0.15);
     const pops = gain(c, 1);
     pops.connect(out);
+    const sides = spread(c, pops, 0.5);
     const stop = events(c, (at) => {
-      tick(c, pops, at, 1500 + Math.random() * 3500, 0.05 + Math.random() * 0.25, 0.004 + Math.random() * 0.02);
+      tick(c, pick(sides), at, 1500 + Math.random() * 3500, 0.05 + Math.random() * 0.25, 0.004 + Math.random() * 0.02);
       // Crackles come in little bursts.
       return Math.random() < 0.25 ? 0.01 + Math.random() * 0.04 : 0.08 + Math.random() * 0.5;
     });
-    return { nodes: [a.src, flick, pops], stop };
+    return { nodes: [a.src, flick, pops, ...sides], stop };
   },
   wind: (c, out) => {
     const a = bed(c, out, "pink", "bandpass", 600, 0.5, 1.4);
@@ -710,11 +724,12 @@ const BUILD: Record<MusicTrack, Build> = {
       [43, 55, 59, 62, 64],
     ];
     const LEN = 8;
+    const sides = spread(c, lp, 0.7);
     let i = 0;
     const stop = events(
       c,
       (at) => {
-        for (const n of chords[i++ % chords.length]!) {
+        for (const [v, n] of chords[i++ % chords.length]!.entries()) {
           const o = c.createOscillator();
           o.type = n < 50 ? "sine" : "triangle";
           o.frequency.value = midi(n);
@@ -725,7 +740,8 @@ const BUILD: Record<MusicTrack, Build> = {
           g.gain.exponentialRampToValueAtTime(peak, at + 2.5);
           g.gain.setValueAtTime(peak, at + LEN - 0.5);
           g.gain.exponentialRampToValueAtTime(0.0001, at + LEN + 2.5);
-          o.connect(g).connect(lp);
+          // Bass in the middle, the other voices fanned out left and right.
+          o.connect(g).connect(v === 0 ? lp : sides[(v + i) % sides.length]!);
           o.start(at);
           o.stop(at + LEN + 2.6);
         }
@@ -733,7 +749,7 @@ const BUILD: Record<MusicTrack, Build> = {
       },
       0.05,
     );
-    return { nodes: [lp, wetG, dry], stop };
+    return { nodes: [lp, wetG, dry, ...sides], stop };
   },
   keys: (c, out) => {
     // Lo-fi keys: slow jazzy chords, a lazy swung arpeggio, a soft kick and a little vinyl dust.
@@ -746,6 +762,9 @@ const BUILD: Record<MusicTrack, Build> = {
     const dust = bed(c, out, "pink", "highpass", 4000, 0.012);
     const crackle = gain(c, 1);
     crackle.connect(out);
+    const dustSides = spread(c, crackle, 0.8);
+    const hat = pan(c, 0.35);
+    hat.connect(out);
     // Dm9 · G13 · Cmaj9 · Am9
     const chords = [
       [50, 53, 57, 60, 64],
@@ -753,6 +772,7 @@ const BUILD: Record<MusicTrack, Build> = {
       [48, 52, 55, 59, 62],
       [45, 52, 55, 59, 60],
     ];
+    const sides = spread(c, lp, 0.6);
     const BEAT = 60 / 70;
     const EIGHTH = BEAT / 2;
     let step = 0;
@@ -762,8 +782,8 @@ const BUILD: Record<MusicTrack, Build> = {
       const chord = chords[bar % chords.length]!;
       const swing = inBar % 2 ? EIGHTH * 0.18 : 0;
       const t = at + swing;
-      if (inBar === 0) chord.forEach((n, i) => ep(c, lp, t + i * 0.012, midi(n), i ? 0.035 : 0.06, 3.2));
-      if (inBar > 0 && Math.random() < 0.6) ep(c, lp, t, midi(pick(chord.slice(1)) + 12), rand(0.018, 0.035), 1.4);
+      if (inBar === 0) chord.forEach((n, i) => ep(c, i ? sides[i % sides.length]! : lp, t + i * 0.012, midi(n), i ? 0.035 : 0.06, 3.2));
+      if (inBar > 0 && Math.random() < 0.6) ep(c, pick(sides), t, midi(pick(chord.slice(1)) + 12), rand(0.018, 0.035), 1.4);
       if (inBar === 0 || inBar === 5) {
         // Kick: a falling sine thump.
         const o = c.createOscillator();
@@ -777,15 +797,16 @@ const BUILD: Record<MusicTrack, Build> = {
         o.stop(t + 0.32);
       }
       if (inBar === 2 || inBar === 6) burst(c, out, t, { kind: "pink", freq: 1800, q: 0.6, level: 0.05, attack: 0.004, decay: 0.12 });
-      burst(c, out, t, { type: "highpass", freq: 7000, level: inBar % 2 ? 0.012 : 0.02, decay: 0.04 });
+      // Hi-hat a little off to the right, like a small kit.
+      burst(c, hat, t, { type: "highpass", freq: 7000, level: inBar % 2 ? 0.012 : 0.02, decay: 0.04 });
       step++;
       return EIGHTH;
     }, 0.1);
     const pops = events(c, (at) => {
-      tick(c, crackle, at, rand(1500, 5000), rand(0.01, 0.035), 0.003);
+      tick(c, pick(dustSides), at, rand(1500, 5000), rand(0.01, 0.035), 0.003);
       return rand(0.05, 0.6);
     });
-    return { nodes: [lp, dry, wetG, dust.src, crackle], stop: () => (music(), pops()) };
+    return { nodes: [lp, dry, wetG, dust.src, crackle, hat, ...sides, ...dustSides], stop: () => (music(), pops()) };
   },
   chimes: (c, out) => {
     const wet = reverb(c);
@@ -799,15 +820,18 @@ const BUILD: Record<MusicTrack, Build> = {
     const dg = gain(c, 0.04);
     drone.connect(dg).connect(out);
     drone.start();
+    // Low notes lean left, high notes right, like a row of chimes in front of you.
+    const sides = spread(c, bus, 0.75, 6);
     const scale = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81];
     let prev = 4;
     const stop = events(c, (at) => {
       // A gentle walk over the pentatonic scale.
       prev = Math.min(scale.length - 1, Math.max(0, prev + Math.round((Math.random() - 0.5) * 4)));
-      bell(c, bus, at, midi(scale[prev]!), 0.08 + Math.random() * 0.06, 2.5 + Math.random() * 1.5);
+      const side = Math.min(sides.length - 1, Math.max(0, Math.round((prev / (scale.length - 1)) * (sides.length - 1) + rand(-1, 1))));
+      bell(c, sides[side]!, at, midi(scale[prev]!), 0.08 + Math.random() * 0.06, 2.5 + Math.random() * 1.5);
       return 0.6 + Math.random() * 1.6;
     });
-    return { nodes: [bus, wetG, drone], stop };
+    return { nodes: [bus, wetG, drone, ...sides], stop };
   },
   drone: (c, out) => {
     // Deep, slowly breathing drone: detuned low saws through a filter that opens and closes.
@@ -817,23 +841,29 @@ const BUILD: Record<MusicTrack, Build> = {
     const wetG = gain(c, 0.6);
     lp.connect(dry).connect(out);
     lp.connect(wet).connect(wetG).connect(out);
-    const oscs = [
-      [33, "sawtooth", 0.05, -6],
-      [33, "sawtooth", 0.05, 7],
-      [40, "sawtooth", 0.03, 3],
-      [45, "sine", 0.06, 0],
-    ].map(([n, type, lvl, det]) => {
+    // The two detuned saws sit left and right, so their slow beating moves across the head.
+    const parts = [
+      [33, "sawtooth", 0.05, -6, -0.7],
+      [33, "sawtooth", 0.05, 7, 0.7],
+      [40, "sawtooth", 0.03, 3, -0.3],
+      [45, "sine", 0.06, 0, 0.3],
+    ].map(([n, type, lvl, det, side]) => {
       const o = c.createOscillator();
       o.type = type as OscillatorType;
       o.frequency.value = midi(n as number);
       o.detune.value = det as number;
+      const f = filter(c, "lowpass", 320, 2);
       const g = gain(c, lvl as number);
-      o.connect(g).connect(lp);
+      const p = pan(c, side as number);
+      o.connect(g).connect(f).connect(p).connect(lp);
       o.start();
-      return o;
+      // Each side's filter breathes at its own pace.
+      const l = lfo(c, f.frequency, rand(0.035, 0.06), 160);
+      return [o, f, p, l];
     });
-    const l1 = lfo(c, lp.frequency, 0.045, 160);
-    return { nodes: [...oscs, l1, lp, dry, wetG] };
+    lp.frequency.value = 2000;
+    lp.Q.value = 0.7;
+    return { nodes: [...parts.flat(), lp, dry, wetG] };
   },
   // 14 Hz difference between the ears (beta waves, linked with alert focus); needs headphones.
   binaural: (c, out) => binaural(c, out, 200, 14),
@@ -859,14 +889,169 @@ const TRIM: Partial<Record<MusicTrack, number>> = {
   drone: 3,
 };
 
+const db = (v: number) => Math.pow(10, v / 20);
+
+// ------------------------------------------------------------------ recordings
+
+/** Sounds played from a real recording in public/sounds/focus/<id>.mp3. */
+export const RECORDED_TRACKS: readonly MusicTrack[] = [
+  "rain", "storm", "waves", "stream", "fire", "wind", "forest", "night",
+  "cafe", "library", "keyboard", "train", "cabin", "fan",
+];
+const SOUND_BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/sounds/focus/`;
+/**
+ * The files are loudness-normalised to the same level; this brings them in line with the
+ * generated sounds (measured in the browser), plus a per-file correction in dB.
+ */
+const REC_GAIN = 1.1;
+const REC_TRIM: Partial<Record<MusicTrack, number>> = {};
+/** Seconds of recording each pass plays before crossfading into another spot of the file. */
+const PASS: Partial<Record<MusicTrack, [number, number]>> = { storm: [24, 40], keyboard: [10, 18], cafe: [16, 28] };
+const XFADE = 3;
+const loading = new Map<MusicTrack, Promise<AudioBuffer | null>>();
+const decoded = new Map<MusicTrack, AudioBuffer>();
+const isRecorded = (t: MusicTrack) => RECORDED_TRACKS.includes(t);
+
+/** Fetches and decodes a recording once; null (and a retry next time) when it cannot. */
+function recording(c: BaseAudioContext, track: MusicTrack): Promise<AudioBuffer | null> {
+  let p = loading.get(track);
+  if (!p) {
+    p = fetch(`${SOUND_BASE}${track}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((data) => c.decodeAudioData(data))
+      .then((buf) => {
+        decoded.set(track, buf);
+        return buf;
+      })
+      .catch(() => {
+        loading.delete(track);
+        return null;
+      });
+    loading.set(track, p);
+  }
+  return p;
+}
+
+/** Fetches a recording ahead of time (on hover or when the library opens), without playing it. */
+export function preloadMusic(track: MusicTrack) {
+  const a = isRecorded(track) && !decoded.has(track) ? audio() : null;
+  if (a) void recording(a.ctx, track);
+}
+
+/** Equal-power fade curves (the passes are different moments, so they add up as uncorrelated). */
+const CURVE_IN = Float32Array.from({ length: 64 }, (_, i) => Math.sin((i / 63) * (Math.PI / 2)));
+const CURVE_OUT = Float32Array.from({ length: 64 }, (_, i) => Math.cos((i / 63) * (Math.PI / 2)));
+
+/**
+ * Endless playback of a recording: passes of 14-26 s from random spots of the file, each one
+ * crossfading into the next and half of them with left and right swapped, so the loop has no
+ * seam and never comes round the same way. Sources go into `nodes` while they sound.
+ */
+function texture(c: BaseAudioContext, out: AudioNode, buf: AudioBuffer, track: MusicTrack, nodes: AudioNode[]): Stop {
+  const [lo, hi] = PASS[track] ?? [14, 26];
+  const fade = Math.min(XFADE, buf.duration / 6);
+  let next = c.currentTime + 0.02;
+  let first = true;
+  const pass = (at: number) => {
+    const len = Math.max(fade * 1.5, Math.min(rand(lo, hi), buf.duration - fade - 0.4));
+    const off = rand(0.1, Math.max(0.1, buf.duration - len - fade - 0.1));
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const g = c.createGain();
+    const parts: AudioNode[] = [src, g];
+    if (buf.numberOfChannels === 2 && Math.random() < 0.5) {
+      const split = c.createChannelSplitter(2);
+      const merge = c.createChannelMerger(2);
+      src.connect(split);
+      split.connect(merge, 0, 1);
+      split.connect(merge, 1, 0);
+      merge.connect(g);
+      parts.push(split, merge);
+    } else src.connect(g);
+    g.connect(out);
+    if (first) g.gain.setValueAtTime(1, at);
+    else g.gain.setValueCurveAtTime(CURVE_IN, at, fade);
+    g.gain.setValueCurveAtTime(CURVE_OUT, at + len, fade);
+    src.start(at, off, len + fade + 0.05);
+    nodes.push(src);
+    src.onended = () => {
+      for (const n of parts) n.disconnect();
+      const i = nodes.indexOf(src);
+      if (i >= 0) nodes.splice(i, 1);
+    };
+    first = false;
+    return len;
+  };
+  return every(500, () => {
+    while (next < c.currentTime + 2) next += pass(next);
+  });
+}
+
+/** The generated version of a track, on its own level trim. */
+function synth(c: BaseAudioContext, out: AudioNode, track: MusicTrack) {
+  const trim = gain(c, db(TRIM[track] ?? 0));
+  trim.connect(out);
+  const built = BUILD[track](c, trim);
+  return { nodes: [trim, ...built.nodes], stop: built.stop };
+}
+
+/**
+ * A recorded track: the recording when it is decoded, otherwise the generated version at once,
+ * crossfading into the recording as soon as it arrives.
+ */
+function recorded(c: BaseAudioContext, out: AudioNode, track: MusicTrack): { nodes: AudioNode[]; stop?: Stop } {
+  const nodes: AudioNode[] = [];
+  const level = gain(c, REC_GAIN * db(REC_TRIM[track] ?? 0));
+  level.connect(out);
+  nodes.push(level);
+  const ready = decoded.get(track);
+  if (ready) return { nodes, stop: texture(c, level, ready, track, nodes) };
+
+  let stopRec: Stop | undefined;
+  let done = false;
+  const stand = gain(c, 1);
+  stand.connect(out);
+  const s = synth(c, stand, track);
+  nodes.push(stand, ...s.nodes);
+  void recording(c, track).then((buf) => {
+    if (!buf || done) return;
+    // Equal-power crossfade from the stand-in to the recording (exponential ramps would leave a hole).
+    const t = c.currentTime + 0.02;
+    const peak = REC_GAIN * db(REC_TRIM[track] ?? 0);
+    level.gain.setValueCurveAtTime(CURVE_IN.map((v) => v * peak), t, 2.5);
+    stopRec = texture(c, level, buf, track, nodes);
+    stand.gain.setValueCurveAtTime(CURVE_OUT, t, 2.5);
+    setTimeout(() => {
+      s.stop?.();
+      for (const n of [stand, ...s.nodes]) {
+        try {
+          if ("stop" in n && typeof (n as AudioScheduledSourceNode).stop === "function") (n as AudioScheduledSourceNode).stop();
+        } catch {
+          /* already stopped */
+        }
+        n.disconnect();
+        const i = nodes.indexOf(n);
+        if (i >= 0) nodes.splice(i, 1);
+      }
+    }, 2700);
+  });
+  return {
+    nodes,
+    stop: () => {
+      done = true;
+      s.stop?.();
+      stopRec?.();
+    },
+  };
+}
+
 /** Builds a track on its own bus that fades in; the returned stop fades it out and frees it. */
 function startOn(c: AudioContext, dest: AudioNode, track: MusicTrack): Stop {
   const bus = c.createGain();
   bus.gain.setValueAtTime(0.0001, c.currentTime);
   bus.gain.exponentialRampToValueAtTime(1, c.currentTime + FADE);
-  const trim = gain(c, Math.pow(10, (TRIM[track] ?? 0) / 20));
-  bus.connect(trim).connect(dest);
-  const built = BUILD[track](c, bus);
+  bus.connect(dest);
+  const built = isRecorded(track) ? recorded(c, bus, track) : synth(c, bus, track);
   return () => {
     built.stop?.();
     const t = c.currentTime;
@@ -874,7 +1059,7 @@ function startOn(c: AudioContext, dest: AudioNode, track: MusicTrack): Stop {
     bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), t);
     bus.gain.exponentialRampToValueAtTime(0.0001, t + FADE);
     setTimeout(() => {
-      for (const n of built.nodes) {
+      for (const n of [...built.nodes]) {
         try {
           if ("stop" in n && typeof (n as AudioScheduledSourceNode).stop === "function") (n as AudioScheduledSourceNode).stop();
         } catch {
@@ -883,7 +1068,6 @@ function startOn(c: AudioContext, dest: AudioNode, track: MusicTrack): Stop {
         n.disconnect();
       }
       bus.disconnect();
-      trim.disconnect();
     }, FADE * 1000 + 100);
   };
 }

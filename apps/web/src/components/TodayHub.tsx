@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
-import { badgeText, effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
+import { effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
 import { Check, Flag, Flame, Minus, Play, Plus, Shield, Star, Timer, TrendingUp, Zap } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { ItemIcon } from "./ui/IconPicker";
@@ -13,6 +13,7 @@ import { TraitChips } from "./traits/TraitPicker";
 import { refreshAppearance } from "./Appearance";
 import { useToast } from "./Toasts";
 import { useCelebrate } from "./celebrate/CelebrationProvider";
+import { useChapterMetCelebration, useRewardFeedback } from "./celebrate/useRewardFeedback";
 import { celebrationsFromResult, celebrationsFromStateChange, quietNotes } from "./celebrate/fromResult";
 import { LevelUpCards, LoopCard } from "./loop/LoopCard";
 import { ReasonCard } from "./chapters/ReasonCard";
@@ -36,6 +37,9 @@ export function TodayHub() {
   const mRef = useRef(m);
   mRef.current = m;
   const playCelebration = useCelebrate();
+  const announce = useRewardFeedback();
+  // A chapter whose criteria are all met (also from changes made off this screen) gets confetti once.
+  useChapterMetCelebration(state?.loop.chapter);
   const stateRef = useRef<TodayState | null>(null);
   // Set while a completion is in flight so the following reload can spot a complete day or streak milestone.
   const watchChange = useRef(false);
@@ -95,7 +99,8 @@ export function TodayHub() {
     if (res.momentumMultiplier > 1) toast("xp", res.momentumMultiplier >= 1.5 ? m.toasts.momentum150 : m.toasts.momentum125);
     for (const g of res.traitGains) if (g.gated && g.xp > 0) toast("info", m.toasts.atGate(traitName(m, g.trait)));
     for (const q of res.questsCompleted) toast("quest", m.toasts.questComplete(questTitle(m, q), q.rewardXp, q.rewardCoins));
-    for (const b of res.badgesUnlocked) toast("achievement", m.toasts.badgeEarned(badgeText(m, b).name, b.rewardCoins));
+    // Badges with their XP, a chapter whose criteria are now all met (confetti), the day's streak boost.
+    announce(res, stateRef.current?.today);
     for (const note of quietNotes(m, res)) toast("info", note);
     milestoneDay.current = res.badgesUnlocked.some((b) => b.key.startsWith("complete_"));
     celebrationsFromResult(res).forEach(playCelebration);
@@ -247,6 +252,12 @@ export function TodayHub() {
                     </div>
                   </div>
                 </div>
+                {state.xpBoost && (
+                  <p className="xp-boost" title={state.xpBoost.kind === "week" ? m.rewards.boostWeekHint(state.xpBoost.days) : m.rewards.boostMonthHint(state.xpBoost.days)}>
+                    <Zap strokeWidth={2.6} />
+                    {state.xpBoost.kind === "week" ? m.rewards.boostWeek : m.rewards.boostMonth}
+                  </p>
+                )}
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
                     <span className="flex min-w-0 items-center gap-2">

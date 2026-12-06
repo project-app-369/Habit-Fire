@@ -75,7 +75,7 @@ describe("catalog & badges", () => {
   });
 
   it("unlocks only new badges", () => {
-    const stats = { level: 5, longestStreak: 8, totalTasksCompleted: 1, totalHabitCompletions: 0, completeDays: 0, questsCompleted: 0, traitsDeveloped: 3, highestTier: 1, chaptersCompleted: 0, comebacks: 0 };
+    const stats = { level: 5, totalXp: 0, longestStreak: 8, totalTasksCompleted: 1, totalHabitCompletions: 0, completeDays: 0, questsCompleted: 0, traitsDeveloped: 3, highestTier: 1, chaptersCompleted: 0, comebacks: 0 };
     const keys = findNewBadges(stats, ["first_step"]).map((a) => a.key);
     expect(keys).toEqual(["streak_7", "level_5", "balanced_3"]);
   });
@@ -122,9 +122,6 @@ describe("schemas", () => {
     expect(createHabitSchema.parse({ title: "Read", icon: " 📚 " }).icon).toBe("📚");
     expect(createHabitSchema.parse({ title: "Read", icon: "" }).icon).toBeNull();
     expect(createHabitSchema.safeParse({ title: "Read", icon: "x".repeat(17) }).success).toBe(false);
-    expect(
-      createHabitSchema.safeParse({ title: "Run", trackingType: "counter", targetValue: 30, minimumValue: 40 }).success,
-    ).toBe(false);
     expect(createHabitSchema.parse({ title: "Water", trackingType: "counter", targetValue: 8, unit: " glasses " }).unit).toBe("glasses");
     expect(createHabitSchema.parse({ title: "Water", unit: "" }).unit).toBeNull();
     expect(createHabitSchema.safeParse({ title: "Read", trackingType: "duration" }).success).toBe(false);

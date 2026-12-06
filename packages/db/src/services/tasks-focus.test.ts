@@ -8,6 +8,8 @@ import { createHabit, createTask, updateSettings, updateTask } from "./crud.js";
 import { recordCompletion, undoCompletion } from "./completions.js";
 import { getFocusSummary, logFocusSession } from "./focus.js";
 import { getTodayState } from "./state.js";
+import { getAppearance } from "./traits.js";
+import { updateSettingsSchema } from "@habit-fire/core";
 import { tasks } from "../schema.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgresql://habitfire:habitfire@localhost:5432/habit_fire_test";
@@ -85,7 +87,7 @@ describe("repeating tasks", () => {
       },
       T0,
     );
-    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
+    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID() }, T0);
 
     const next = await db.query.tasks.findFirst({ where: eq(tasks.repeatFromId, t.id) });
     expect(next).toBeDefined();
@@ -102,9 +104,26 @@ describe("repeating tasks", () => {
     const userId = await newUser();
     // T0 is a Friday, so the next weekday is Monday.
     const t = await createTask(db, userId, { ...base, title: "Standup", status: "today", dueAt: T0.toISOString(), repeatRule: "weekdays" }, T0);
-    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID(), isMinimum: false }, T0);
+    await recordCompletion(db, userId, { entityType: "task", entityId: t.id, idempotencyKey: randomUUID() }, T0);
     const next = await db.query.tasks.findFirst({ where: and(eq(tasks.repeatFromId, t.id), eq(tasks.userId, userId)) });
     expect(next!.dueAt!.toISOString()).toBe(daysLater(3).toISOString());
+  });
+});
+
+describe("trait colours", () => {
+  it("starts with the built-in colours and saves the user's own per trait", async () => {
+    const userId = await newUser();
+    expect((await getAppearance(db, userId, T0)).traitColors).toEqual({});
+    const user = await updateSettings(db, userId, { traitColors: { body: "#f87171", mind: "#38bdf8" } });
+    expect(user.traitColors).toEqual({ body: "#f87171", mind: "#38bdf8" });
+    expect((await getAppearance(db, userId, T0)).traitColors).toEqual({ body: "#f87171", mind: "#38bdf8" });
+    expect((await updateSettings(db, userId, { traitColors: {} })).traitColors).toEqual({});
+  });
+
+  it("only takes known traits and #rrggbb colours", () => {
+    expect(updateSettingsSchema.safeParse({ traitColors: { body: "#f87171" } }).success).toBe(true);
+    expect(updateSettingsSchema.safeParse({ traitColors: { wizardry: "#f87171" } }).success).toBe(false);
+    expect(updateSettingsSchema.safeParse({ traitColors: { body: "red" } }).success).toBe(false);
   });
 });
 
@@ -115,6 +134,8 @@ describe("focus sessions", () => {
     const user = await updateSettings(db, userId, { breakMinutes: 10 });
     expect(user.breakMinutes).toBe(10);
     expect((await getFocusSummary(db, userId, T0)).breakMinutes).toBe(10);
+    expect((await getFocusSummary(db, userId, T0)).longBreakMinutes).toBe(20);
+    expect((await updateSettings(db, userId, { longBreakMinutes: 30 })).longBreakMinutes).toBe(30);
   });
 
   it("counts full pomodoros on the task and sums focus time", async () => {
@@ -142,8 +163,7 @@ describe("focus sessions", () => {
       frequencyRule: "daily",
       trackingType: "pomodoro",
       targetValue: 1,
-      minimumValue: null,
-      effort: "medium",
+        effort: "medium",
       traits: ["intellect"],
       timeBucket: "anytime",
     });

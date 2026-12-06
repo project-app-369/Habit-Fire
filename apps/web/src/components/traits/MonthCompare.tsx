@@ -138,7 +138,7 @@ export function TraitDeltas({ title, values }: { title: string; values: Record<s
         {rows.map(({ t, a, b, trend }) => (
           <li key={t.key} className="flex min-w-0 items-center gap-1.5 text-xs" style={{ "--trait": traitColor(t.key) } as CSSProperties}>
             <TraitIcon trait={t.key} size={14} />
-            <span className="min-w-0 flex-1 truncate text-zinc-300">{traitShort(m, t.key)}</span>
+            <span className="min-w-0 flex-1 truncate" style={{ color: "var(--trait)" }}>{traitShort(m, t.key)}</span>
             <span className="shrink-0 tabular-nums text-zinc-500">
               {b}
               <span className="text-zinc-600"> → </span>

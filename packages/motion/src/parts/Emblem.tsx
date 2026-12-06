@@ -1,4 +1,5 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { ease } from "../easing";
+import { interpolate, useCurrentFrame } from "remotion";
 import { TIER_INNER, glyphPaths, tierFramePath } from "@habit-fire/core";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -25,7 +26,7 @@ export function AnimatedEmblem({
   top?: string;
 }) {
   const frame = useCurrentFrame() - start;
-  const pop = interpolate(frame, [0, 14], [0.4, 1], { ...clamp, easing: Easing.bezier(0.34, 1.56, 0.64, 1) });
+  const pop = interpolate(frame, [0, 14], [0.4, 1], { ...clamp, easing: ease("spring") });
   const morph = fromTier == null ? 1 : interpolate(frame, [14, 30], [0, 1], clamp);
   const draw = interpolate(frame, [6, 26], [1, 0], clamp);
   return (

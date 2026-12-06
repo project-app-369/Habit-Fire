@@ -22,7 +22,8 @@ export interface CompletionReward {
   baseXp: number;
   rhythmMultiplier: number;
   momentumMultiplier: number;
-  minimumMultiplier: number;
+  /** Week / month streak boost, 1 when none. */
+  streakMultiplier: number;
   xpAwarded: number;
   coinsAwarded: number;
 }

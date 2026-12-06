@@ -174,22 +174,19 @@ export interface StepCandidate {
   title: string;
   traits: readonly TraitKey[];
   done: boolean;
-  /** Smaller fallback target, when the item has one. */
-  minimumValue?: number | null;
   effort: Effort;
 }
 
 /**
  * Pick the one item to suggest as "the next small step": not done yet, trains
- * a focus trait if possible, and as light as possible (minimum version first,
- * then lower effort). Ties keep queue order.
+ * a focus trait if possible, and as light as possible (lowest effort). Ties keep queue order.
  */
 export function nextSmallStep<T extends StepCandidate>(queue: readonly T[], focusTraits: readonly TraitKey[]): T | null {
   const open = queue.filter((q) => !q.done);
   if (open.length === 0) return null;
   const focus = new Set(focusTraits);
   const score = (q: T) =>
-    (q.traits.some((t) => focus.has(t)) ? 0 : 100) + (q.minimumValue ? 0 : 10) + EFFORTS.indexOf(q.effort);
+    (q.traits.some((t) => focus.has(t)) ? 0 : 100) + EFFORTS.indexOf(q.effort);
   return open.reduce((best, q) => (score(q) < score(best) ? q : best));
 }
 

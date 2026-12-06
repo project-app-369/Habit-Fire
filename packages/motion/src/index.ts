@@ -13,3 +13,5 @@ export { Promo, type PromoProps } from "./compositions/Promo";
 export { C as motionColors } from "./theme";
 
 export { CELEBRATION, STREAK_MILESTONES } from "./constants";
+export { DURATION, EASE, cssEase, msToFrames } from "./tokens";
+export { ease } from "./easing";

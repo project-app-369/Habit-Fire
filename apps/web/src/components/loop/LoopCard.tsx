@@ -124,13 +124,14 @@ export function LoopCard({
         )}
       </div>
       {loop.inspiration && stage !== "inspiration" && (
-        <p className="flex gap-2 border-t border-line pt-3 text-xs text-zinc-400">
-          <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
-          <span>
+        // The chapter's saved line, set large so it reads at a glance on Today.
+        <blockquote className="flex gap-2.5 border-t border-line pt-3">
+          <Quote className="mt-1 h-5 w-5 shrink-0 text-accent" />
+          <span className="font-display text-lg font-semibold leading-snug text-zinc-100 [text-wrap:balance] sm:text-xl">
             {loop.inspiration.text}
-            {loop.inspiration.author && <span className="text-zinc-500"> · {loop.inspiration.author}</span>}
+            {loop.inspiration.author && <span className="block pt-1 font-sans text-sm font-normal text-zinc-500">{loop.inspiration.author}</span>}
           </span>
-        </p>
+        </blockquote>
       )}
     </section>
   );

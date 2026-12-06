@@ -55,16 +55,18 @@ describe("editing past habit days", () => {
     expect(a.xp).toBeGreaterThan(0);
     const again = await setHabitDay(db, userId, h.id, "2026-11-25", { done: true }, T0);
     expect(again.xp).toBe(0);
-    expect(await xpOf(userId)).toBe(start + a.xp);
+    // Badges unlocked by the first fill (First step) pay their XP once and keep it, like their coins.
+    const badgeXp = (await xpOf(userId)) - start - a.xp;
+    expect(badgeXp).toBeGreaterThanOrEqual(0);
 
     for (let i = 0; i < 3; i++) {
       await setHabitDay(db, userId, h.id, "2026-11-25", { done: false }, T0);
       await setHabitDay(db, userId, h.id, "2026-11-25", { done: true }, T0);
     }
-    expect(await xpOf(userId)).toBe(start + a.xp);
+    expect(await xpOf(userId)).toBe(start + a.xp + badgeXp);
     const off = await setHabitDay(db, userId, h.id, "2026-11-25", { done: false }, T0);
     expect(off.xp).toBe(-a.xp);
-    expect(await xpOf(userId)).toBe(start);
+    expect(await xpOf(userId)).toBe(start + badgeXp);
     expect((await habitHistory(db, userId, 30, T0)).done[h.id]).toBeUndefined();
   });
 

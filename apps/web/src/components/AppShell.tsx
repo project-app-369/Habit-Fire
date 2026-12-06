@@ -47,6 +47,9 @@ const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
   "/profile": { title: "profile", tab: null },
   "/shop": { title: "rewards", tab: null },
   "/settings": { title: "settings", tab: null },
+  // Focus history and the leaderboard sit with Streaks (focus time lives there too).
+  "/focus/history": { title: "streaks", tab: "/streaks" },
+  "/focus/leaderboard": { title: "streaks", tab: "/streaks" },
 };
 
 /** Sub-pages of Settings (/settings/account…) share Settings' title. */
@@ -236,7 +239,7 @@ function SidebarTraits() {
  * labels from 1024px) and the top bar keeps only the title and actions.
  * The title always comes from the tab itself so every tab reads the same way.
  */
-export function AppShell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+export function AppShell({ children, actions, title: titleOverride }: { children: ReactNode; actions?: ReactNode; title?: ReactNode }) {
   const pathname = usePathname();
   const dir = useDirection(pathname);
   const side = useIndicator("side", pathname);
@@ -246,7 +249,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   const user = useAccountLocaleSync();
   const m = useT();
   const titleKey = subOf(pathname)?.title ?? NAV[tabIndex(pathname)]?.key;
-  const title = titleKey ? m.nav[titleKey] : "Habit Fire";
+  const title = titleOverride ?? (titleKey ? m.nav[titleKey] : "Habit Fire");
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
@@ -304,7 +307,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               <div className="min-w-0">
                 <p className="truncate text-[11px] font-medium uppercase leading-tight tracking-wider text-zinc-500">Habit Fire</p>
                 <h1
-                  key={title}
+                  key={typeof title === "string" ? title : pathname}
                   className="animate-title font-display mt-0.5 truncate text-lg font-bold leading-snug text-zinc-50 min-[380px]:text-xl sm:text-2xl"
                   style={{ ["--dir" as string]: dir }}
                 >
@@ -318,7 +321,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               <FocusHeaderButton />
               <ThemeToggle />
               <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
+              <ProfileAvatar name={user?.displayName} url={user?.avatarUrl} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -361,7 +364,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 active ? "text-accent" : "text-zinc-500"
               }`}
             >
-              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
+              <Icon className={`h-5 w-5 transition-transform duration-[var(--dur-base)] ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
               {label}
             </Link>
           );
@@ -397,7 +400,7 @@ function SettingsLink({ active, label }: { active: boolean; label: string }) {
 }
 
 /** The account's picture in the top bar. It is the way into Profile (and sign out lives there). */
-function ProfileAvatar({ name, active, label }: { name?: string; active: boolean; label: string }) {
+function ProfileAvatar({ name, url, active, label }: { name?: string; url?: string | null; active: boolean; label: string }) {
   const text = initials(name);
   return (
     <Link
@@ -408,7 +411,12 @@ function ProfileAvatar({ name, active, label }: { name?: string; active: boolean
       aria-label={name ? `${label}: ${name}` : label}
       title={name ?? label}
     >
-      {text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />}
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data: URL or an account picture, not a site asset
+        <img src={url} alt="" className="h-full w-full rounded-full object-cover" referrerPolicy="no-referrer" />
+      ) : (
+        text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />
+      )}
     </Link>
   );
 }

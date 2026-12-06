@@ -14,6 +14,7 @@ import { TraitRadar, COMPARE_STYLES, type RadarSeries } from "@/components/trait
 import { MonthChips, MonthLegend, RadarLegend, TraitDeltas } from "@/components/traits/MonthCompare";
 import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
+import { TraitStatsSheet } from "@/components/traits/TraitStatsSheet";
 import { useToast } from "@/components/Toasts";
 import { usePeek } from "@/lib/usePeek";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
@@ -38,6 +39,7 @@ export default function TraitsPage() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const [period, setPeriod] = useState<Period>("3m");
   const [open, setOpen] = useState<string | null>(null);
+  const [statsFor, setStatsFor] = useState<string | null>(null);
   const toast = useToast();
   const { m, fmt } = useI18n();
 
@@ -155,7 +157,7 @@ export default function TraitsPage() {
               </div>
               <TrendBadge trend={data.overall} />
             </div>
-            <TraitRadar series={radar} highlight={open} onSelect={(k) => setOpen(k)} />
+            <TraitRadar series={radar} highlight={statsFor ?? open} onSelect={setStatsFor} />
             {mode === "months" && <MonthLegend selected={selected} current={currentMonth} />}
             {mode === "period" && (
               <RadarLegend
@@ -237,6 +239,7 @@ export default function TraitsPage() {
           </section>
         </div>
       )}
+      <TraitStatsSheet trait={data.traits.find((t) => t.key === statsFor) ?? null} onClose={() => setStatsFor(null)} />
     </AppShell>
   );
 }

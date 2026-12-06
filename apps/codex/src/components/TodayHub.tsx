@@ -27,6 +27,7 @@ import { JourneyPrompt } from "./journey/JourneyPrompt";
 import { AscendHomeHero } from "./ascend/AscendHomeHero";
 import { ItemIcon } from "./ui/IconPicker";
 import { EmptyState } from "./ui/EmptyState";
+import { PageLoadState } from "./ui/PageLoadState";
 import { OrbitDecoration } from "./art/Decoration";
 import { CoinIcon } from "./art/Coin";
 import { TraitIcon } from "./art/TraitIcon";
@@ -76,6 +77,7 @@ export function TodayHub() {
     }[]
   >([]);
   const [quickTitle, setQuickTitle] = useState("");
+  const [loadError, setLoadError] = useState("");
   const toast = useToast();
   const playCelebration = useCelebrate();
   const stateRef = useRef<TodayState | null>(null);
@@ -92,7 +94,9 @@ export function TodayHub() {
       }
       stateRef.current = next;
       setState(next);
+      setLoadError("");
     } catch (err) {
+      setLoadError((err as Error).message);
       toast("error", (err as Error).message);
     }
   }, [toast, playCelebration]);
@@ -206,8 +210,7 @@ export function TodayHub() {
   if (!state) {
     return (
       <AppShell>
-        <div className="skeleton h-40" />
-        <div className="skeleton h-64" />
+        <PageLoadState error={loadError} variant="today" />
       </AppShell>
     );
   }

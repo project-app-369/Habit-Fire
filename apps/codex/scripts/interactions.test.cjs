@@ -21,6 +21,64 @@ function load(name, context = {}) {
 const { reconcileRows } = load("collections.ts");
 const { remainingSeconds } = load("focus-clock.ts");
 
+function controlledApi() {
+  const calls = [];
+  const { api } = load("api.ts", {
+    require: () => ({ publishRewardBalance() {} }),
+    fetch: (path, init) => new Promise((resolve, reject) => calls.push({
+      path, method: init.method, reject,
+      resolve: value => resolve({ ok: true, json: async () => value }),
+    })),
+  });
+  return { api, calls };
+}
+test("concurrent GETs share a request but completed reads are always fresh", async () => {
+  const { api, calls } = controlledApi();
+  const first = api("/api/profile"), second = api("/api/profile");
+  assert.equal(calls.length, 1);
+  assert.equal(first, second);
+  calls[0].resolve({ count: 1 });
+  await first;
+  const next = api("/api/profile");
+  assert.equal(calls.length, 2);
+  calls[1].resolve({ count: 2 });
+  assert.equal((await next).count, 2);
+});
+test("a failed shared read is evicted so retry can recover", async () => {
+  const { api, calls } = controlledApi();
+  const first = api("/api/state"), second = api("/api/state");
+  const settled = Promise.allSettled([first, second]);
+  calls[0].reject(Error("offline"));
+  assert.ok((await settled).every(result => result.status === "rejected"));
+  const retry = api("/api/state");
+  assert.equal(calls.length, 2);
+  calls[1].resolve({ ready: true });
+  assert.equal((await retry).ready, true);
+});
+test("writes invalidate pending reads; an older read cannot evict a newer one", async () => {
+  const { api, calls } = controlledApi();
+  const old = api("/api/state");
+  const write = api("/api/tasks", { body: { title: "new" } });
+  calls[1].resolve({ saved: true });
+  await write;
+  const fresh = api("/api/state");
+  assert.equal(calls.length, 3);
+  calls[0].resolve({ old: true });
+  await old;
+  assert.equal(api("/api/state"), fresh);
+  calls[2].resolve({ old: false });
+  assert.equal((await fresh).old, false);
+});
+test("mutations are never coalesced", async () => {
+  const { api, calls } = controlledApi();
+  const first = api("/api/tasks", { body: { title: "first" } });
+  const second = api("/api/tasks", { body: { title: "second" } });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].method, "POST");
+  calls.forEach(call => call.resolve({ saved: true }));
+  await Promise.all([first, second]);
+});
+
 test("reward balances reject malformed or non-finite amounts", () => {
   const { isRewardBalance } = load("reward-events.ts");
   assert.equal(isRewardBalance({ coins: 10, totalXp: 25 }), true);

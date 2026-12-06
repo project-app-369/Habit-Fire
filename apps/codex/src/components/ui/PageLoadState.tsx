@@ -1,12 +1,13 @@
 "use client";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { RotateCcw } from "lucide-react";
+import { LoadingSkeleton } from "./LoadingSkeleton";
 
-export function PageLoadState({ error }: { error?: string }) {
+export function PageLoadState({ error, variant }: { error?: string; variant?: "traits" | "journey" | "overview" | "today" }) {
   const { localeTag, t } = useLocale();
   if (!error)
     return (
-      <div className="skeleton h-48" role="status" aria-label={t("Loading…")} />
+      <LoadingSkeleton variant={variant} />
     );
   return (
     <div className="card flex flex-col items-start gap-3 p-5" role="alert">

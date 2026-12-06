@@ -35,6 +35,10 @@ export function DotHeatmap({
   onSelect?: (date: string) => void;
 }) {
   const { t, localeTag } = useLocale();
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(localeTag, {
+    year: "numeric", month: "long", day: "numeric", weekday: "short",
+  }), [localeTag]);
+  const weekdayFormatter = useMemo(() => new Intl.DateTimeFormat(localeTag, { weekday: "narrow" }), [localeTag]);
   const weeks = useMemo(() => dotWeeks(from, to), [from, to]);
   const view = dotView(from, to);
   const horizontal = scroll && view === "year";
@@ -51,7 +55,7 @@ export function DotHeatmap({
   useEffect(() => setSelected(null), [from, to]);
   const max = Math.max(1, ...Array.from(values.values(), (v) => v.value));
   const dateLabel = (date: string) =>
-    `${new Date(`${date}T12:00:00Z`).toLocaleDateString(localeTag, { year: "numeric", month: "long", day: "numeric", weekday: "short" })}: ${values.get(date)?.detail ?? `${values.get(date)?.value ?? 0} ${t("check-ins")}`}`;
+    `${dateFormatter.format(new Date(`${date}T12:00:00Z`))}: ${values.get(date)?.detail ?? `${values.get(date)?.value ?? 0} ${t("check-ins")}`}`;
   // A full year fits on one row from tablet width up; phones split it into two rows.
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -78,6 +82,7 @@ export function DotHeatmap({
         />
       );
     const entry = values.get(date);
+    const accessibleDate = dateLabel(date);
     const level =
       entry?.level ??
       (entry?.value
@@ -96,8 +101,8 @@ export function DotHeatmap({
             ? 0
             : -1
         }
-        title={dateLabel(date)}
-        aria-label={dateLabel(date)}
+        title={accessibleDate}
+        aria-label={accessibleDate}
         aria-pressed={selected === date}
         disabled={date > today}
         onKeyDown={(e) => {
@@ -127,9 +132,7 @@ export function DotHeatmap({
         {view !== "year" && (
           <span aria-hidden>
             {view === "week"
-              ? new Date(`${date}T12:00:00Z`).toLocaleDateString(localeTag, {
-                  weekday: "narrow",
-                })
+              ? weekdayFormatter.format(new Date(`${date}T12:00:00Z`))
               : Number(date.slice(-2))}
           </span>
         )}

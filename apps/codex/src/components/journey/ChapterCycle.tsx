@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { JOURNEY_STAGES, type JourneyStage } from "@habit-fire/core";
 import { useLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
+import { useNearViewport } from "../useNearViewport";
 const Arc = dynamic(() => import("./ChapterArcPlayer"), { ssr: false });
 export function ChapterCycle({
   number,
@@ -22,6 +23,7 @@ export function ChapterCycle({
   const current = JOURNEY_STAGES.findIndex((s) => s.key === stage);
   const progress = achieved ? 1 : current / 7;
   const [motion, setMotion] = useState(false);
+  const { ref, near } = useNearViewport<HTMLElement>();
   useEffect(() => {
     const q = matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setMotion(!q.matches);
@@ -31,6 +33,7 @@ export function ChapterCycle({
   }, []);
   return (
     <section
+      ref={ref}
       className="chapter-cycle card"
       aria-label={`${vi ? "Vòng phát triển · Chương" : "Development cycle · Chapter"} ${number}`}
     >
@@ -48,7 +51,7 @@ export function ChapterCycle({
             stroke="var(--line)"
             strokeWidth="2"
           />
-          {!motion && (
+          {(!motion || !near) && (
             <circle
               cx="180"
               cy="165"
@@ -62,7 +65,7 @@ export function ChapterCycle({
             />
           )}
         </svg>
-        {motion && (
+        {motion && near && (
           <div className="chapter-cycle-arc" aria-hidden="true">
             <Arc key={`${number}-${stage}`} progress={progress} />
           </div>

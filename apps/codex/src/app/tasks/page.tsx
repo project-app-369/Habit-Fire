@@ -1,4 +1,6 @@
 "use client";
+import dynamic from "next/dynamic";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { PomodoroIcon } from "@/components/focus/PomodoroIcon";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
 import {
@@ -65,7 +67,10 @@ import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
-import { TaskDetail } from "@/components/tasks/TaskDetail";
+const TaskDetail = dynamic(() => import("@/components/tasks/TaskDetail").then(m => m.TaskDetail), {
+  ssr: false,
+  loading: () => <div className="loading-detail-status" role="status"><LocaleText text="Loading…" /></div>,
+});
 import {
   PRIORITY_STYLE,
   PomodoroDots,
@@ -601,11 +606,7 @@ export default function TasksPage() {
           )}
 
           {(isClosedList ? closed : open) === null ? (
-            <div className="flex flex-col gap-2">
-              <div className="skeleton h-14" />
-              <div className="skeleton h-14" />
-              <div className="skeleton h-14" />
-            </div>
+            <LoadingSkeleton variant="rows" />
           ) : groups.length === 0 ? (
             <EmptyState
               glyph={isClosedList ? "scroll" : "check"}
@@ -689,7 +690,7 @@ export default function TasksPage() {
         {nav}
       </Sheet>
 
-      <TaskDetail
+      {selected && <TaskDetail
         task={selected}
         pending={selected ? pending.has(selected.id) : false}
         saveError={selected ? saveErrors[selected.id] : undefined}
@@ -707,7 +708,7 @@ export default function TasksPage() {
         onRekindle={(task) => {
           void withTaskLock(task, () => rekindle(task));
         }}
-      />
+      />}
     </AppShell>
   );
 }

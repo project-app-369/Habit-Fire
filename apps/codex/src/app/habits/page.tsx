@@ -17,6 +17,7 @@ import {
 } from "@habit-fire/core";
 import { AppShell, ShellAction } from "@/components/AppShell";
 import { HabitLibrary } from "@/components/habits/HabitLibrary";
+import { PageLoadState } from "@/components/ui/PageLoadState";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
@@ -89,6 +90,7 @@ export default function HabitsPage() {
   const [form, setForm] = useState<FormState>(EMPTY);
 
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const toast = useToast();
   const load = useCallback(async () => {
     const res = await api<{
@@ -104,7 +106,7 @@ export default function HabitsPage() {
     );
   }, []);
   useEffect(() => {
-    load().catch((e) => toast("error", e.message));
+    load().catch((e) => { setLoadError(e.message); toast("error", e.message); });
   }, [load, toast]);
   // Focus on a duration habit adds minutes; refresh so streaks and progress stay current.
   useEffect(() => {
@@ -410,7 +412,7 @@ export default function HabitsPage() {
         </form>
       )}
 
-      <HabitLibrary
+      {habits === null && loadError ? <PageLoadState error={loadError} /> : <HabitLibrary
         habits={habits}
         editing={!!editing}
         refresh={load}
@@ -420,7 +422,7 @@ export default function HabitsPage() {
         }}
         onArchive={setArchived}
         onRemove={remove}
-      />
+      />}
     </AppShell>
   );
 }

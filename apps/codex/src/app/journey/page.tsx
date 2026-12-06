@@ -1,4 +1,5 @@
 "use client";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { useTraitCatalog } from "@/components/traits/TraitCatalog";
 import { LocaleText, useLocale } from "@/components/i18n/LocaleProvider";
@@ -81,7 +82,7 @@ export default function JourneyPage() {
             </button>
           </p>
         ) : (
-          <div className="skeleton h-72" />
+          <LoadingSkeleton variant="journey" />
         )}
       </AppShell>
     );

@@ -75,5 +75,5 @@ export function FocusNotifyNote() {
     return () => window.removeEventListener(PERM_EVENT, read);
   }, [prefs.background]);
   if (!prefs.background || perm !== "denied") return null;
-  return <p className="max-w-xs text-center text-xs text-amber-500">{m.focus.notifyOff}</p>;
+  return null;
 }

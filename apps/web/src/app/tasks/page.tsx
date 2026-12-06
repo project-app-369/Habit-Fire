@@ -361,7 +361,6 @@ export default function TasksPage() {
                     <span className={g.overdue ? "text-red-400" : "text-zinc-400"}>{g.label}</span>
                     <span className="font-normal normal-case tracking-normal text-zinc-600">
                       {g.tasks.length}
-                      {g.minutes > 0 && ` · ${formatMinutes(g.minutes)}`}
                     </span>
                   </button>
                   {!collapsed[g.key] && (
@@ -456,7 +455,6 @@ function ListNav({
         >
           <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-accent" : "text-zinc-500"}>{icon}</span>
           <span className="min-w-0 flex-1 truncate">{label}</span>
-          {!opts.noCount && s.minutes > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{formatMinutes(s.minutes)}</span>}
           {!opts.noCount && s.count > 0 && (
             <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>
           )}

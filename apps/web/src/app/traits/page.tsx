@@ -137,9 +137,7 @@ export default function TraitsPage() {
               {m.traitsPage.addHabit}
             </Link>
           }
-        >
-          {m.traitsPage.emptyBody}
-        </EmptyState>
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
           <section className="card flex flex-col items-center gap-3 p-4 lg:sticky lg:top-4">
@@ -278,8 +276,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
 
       {open && (
         <div className="animate-fade grid gap-4 border-t border-line p-3 sm:grid-cols-2 sm:p-4">
-          <p className="text-xs text-zinc-400 sm:col-span-2">{m.traits[t.key as keyof typeof m.traits]?.description}</p>
-
           <div className="flex flex-col gap-2">
             <h3 className="meta">{m.traitsPage.monthByMonth}</h3>
             <MonthBars months={t.months.slice(-CHIP_MONTHS)} color={traitColor(def.key)} />

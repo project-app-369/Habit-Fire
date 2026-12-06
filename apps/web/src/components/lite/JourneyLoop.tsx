@@ -112,7 +112,6 @@ export function TodayJourney({ loop, quote, onChanged }: { loop: LoopData; quote
   const j = m.lite.journey;
   const stage = loop.stage as LoopStage;
   const name = stageName(m, stage);
-  const hint = loop.comebackNow ? j.missed : liteMilestone(m, loop.milestone);
   const ch = loop.chapter;
 
   return (
@@ -124,7 +123,6 @@ export function TodayJourney({ loop, quote, onChanged }: { loop: LoopData; quote
           <ChevronRight className="h-4 w-4 text-zinc-500" />
         </span>
       </Link>
-      {hint && <p className={`-mt-1 text-xs ${loop.comebackNow ? "font-medium text-accent" : "text-zinc-400"}`}>{hint}</p>}
 
       {stage === "aspiration" && (
         <Link href="/journey?new=1" className="btn btn-primary self-start px-3 py-1.5 text-xs">

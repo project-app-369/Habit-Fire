@@ -259,11 +259,6 @@ export function TodayHub() {
               maxLength={200}
             />
           </form>
-          {state.inboxCount > 0 && (
-            <Link href="/tasks?list=all" className="px-3 pb-1 text-xs text-zinc-500 hover:text-zinc-300">
-              {m.today.undatedWaiting(state.inboxCount)}
-            </Link>
-          )}
         </section>
       </div>
 

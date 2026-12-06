@@ -108,7 +108,6 @@ export function TraitRadarCard() {
       {!started ? (
         <>
           <TraitRadar series={radar} />
-          <p className="mx-auto max-w-xl text-center text-xs text-zinc-500">{m.traitsPage.emptyBody}</p>
           <Link href="/habits" className="btn btn-primary">
             {m.traitsPage.addHabit}
           </Link>

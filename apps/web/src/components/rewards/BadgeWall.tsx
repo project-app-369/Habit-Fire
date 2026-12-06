@@ -35,9 +35,7 @@ export function BadgeWall({ badges }: { badges: Badge[] }) {
                 <Emblem glyph={b.glyph} tier={b.rank} color={RANK_COLORS[b.rank] ?? RANK_COLORS[0]} size={44} locked={!b.unlockedAt} />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{text.name}</span>
-                  <span className="block text-xs text-zinc-500">
-                    {SHOW_COINS ? r.badgeRewardCoins(text.description, b.rewardXp, b.rewardCoins) : r.badgeReward(text.description, b.rewardXp)}
-                  </span>
+                  <span className="block text-xs font-medium text-zinc-500">+{b.rewardXp} XP{SHOW_COINS && b.rewardCoins ? ` · +${b.rewardCoins}` : ""}</span>
                   {b.unlockedAt && <span className="block text-[11px] text-zinc-500">{fmt.dayMonth(b.unlockedAt)}</span>}
                 </span>
               </li>

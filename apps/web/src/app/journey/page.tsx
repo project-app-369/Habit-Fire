@@ -175,7 +175,7 @@ function Loop({ data, onChanged }: { data: JourneyData; onChanged: () => void })
       </div>
       {stage === "inspiration" && (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
-          <p className="motto">{quote}</p>
+          <blockquote className="motto-hero">{quote}</blockquote>
           <KeepSpark quote={quote} onSaved={onChanged} own />
         </div>
       )}

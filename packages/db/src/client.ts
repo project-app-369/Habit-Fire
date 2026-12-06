@@ -3,7 +3,7 @@ import postgres from "postgres";
 import * as schema from "./schema.js";
 
 export function createDbClient(connectionString: string, options: { max?: number } = {}) {
-  const client = postgres(connectionString, { max: options.max ?? 10, onnotice: () => {} });
+  const client = postgres(connectionString, { max: options.max ?? 10, connect_timeout: 5, onnotice: () => {} });
   const db = drizzle(client, { schema });
   return Object.assign(db, { $close: () => client.end() });
 }

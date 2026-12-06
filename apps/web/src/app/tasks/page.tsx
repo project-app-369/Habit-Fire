@@ -85,8 +85,8 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
   extinguished: Archive,
 };
 
-/** Lists shown as chips on phones; the rest live in the Lists sheet. */
-const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue", "high", "all", "completed"];
+/** Lists shown as chips on phones (one calm row); the rest live in the Lists sheet. */
+const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
@@ -329,7 +329,7 @@ export default function TasksPage() {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Phone: the main smart lists as two equal rows of chips (no sideways scrolling); the full set is in the Lists sheet. */}
+          {/* Phone: the main smart lists as one row of chips (no sideways scrolling); the full set is in the Lists sheet. */}
           <div className="flex flex-col gap-2 md:hidden">
             {!CHIP_LISTS.includes(list as SmartListKey) && (
               <p className="text-xs text-zinc-500">

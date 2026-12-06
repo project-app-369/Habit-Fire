@@ -42,13 +42,8 @@ export function TraitCatalogProvider({ children }: { children: ReactNode }) {
       setTraits(defaults);
       return;
     }
-    fetch("/api/trait-catalog", { cache: "no-store" })
-      .then(async (r) => {
-        if (r.ok) {
-          const data = await r.json();
-          if (active) setTraits(data);
-        }
-      })
+    api<TraitDef[]>("/api/trait-catalog")
+      .then(data => { if (active) setTraits(data); })
       .catch(() => {});
     return () => {
       active = false;

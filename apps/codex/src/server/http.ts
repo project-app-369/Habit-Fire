@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
 import { ServiceError, getUserForToken, type PublicUser } from "@habit-fire/db";
 import { getDb } from "./db";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { cachedResource, invalidateUserResources, serverCacheSeconds } from "./resource-cache";
+
+const requestState = new AsyncLocalStorage<{ user?: Promise<PublicUser>; userId?: string; write: boolean; invalidated?: boolean }>();
 
 export const SESSION_COOKIE = "ascend_session";
 
@@ -15,8 +19,17 @@ export async function readToken(): Promise<string | null> {
 }
 
 export async function requireUser(): Promise<PublicUser> {
-  const user = await getUserForToken(getDb(), await readToken());
-  if (!user) throw new ServiceError("unauthorized", "Please sign in");
+  const state = requestState.getStore();
+  const authenticate = async () => {
+    const user = await getUserForToken(getDb(), await readToken());
+    if (!user) throw new ServiceError("unauthorized", "Please sign in");
+    return user;
+  };
+  const user = await (state ? state.user ??= authenticate() : authenticate());
+  if (state) {
+    state.userId = user.id;
+    if (state.write && !state.invalidated) { state.invalidated = true; await invalidateUserResources(user.id); }
+  }
   return user;
 }
 
@@ -49,13 +62,20 @@ type Handler<C> = (req: Request, ctx: C) => Promise<Response | unknown>;
 /** Wraps a route handler: JSON-encodes results and maps errors to HTTP responses. */
 export function route<C = unknown>(handler: Handler<C>) {
   return async (req: Request, ctx: C): Promise<Response> => {
-    try {
-      const result = await handler(req, ctx);
+    return requestState.run({ write: !["GET", "HEAD", "OPTIONS"].includes(req.method) }, async () => { try {
+      const url = new URL(req.url);
+      const path = url.pathname + url.search;
+      const ttl = req.method === "GET" ? serverCacheSeconds(path) : 0;
+      const cached = ttl ? await cachedResource((await requireUser()).id, path, ttl, () => handler(req, ctx)) : null;
+      const result = cached ? cached.value : await handler(req, ctx);
       if (result instanceof Response) return result;
-      return NextResponse.json(result ?? { ok: true });
+      return NextResponse.json(result ?? { ok: true }, { headers: { "Cache-Control": "private, no-store", ...(cached ? { "X-Codex-Cache": cached.cache } : {}) } });
     } catch (err) {
       return errorResponse(err);
-    }
+    } finally {
+      const state = requestState.getStore();
+      if (state?.write && state.userId) await invalidateUserResources(state.userId);
+    } });
   };
 }
 

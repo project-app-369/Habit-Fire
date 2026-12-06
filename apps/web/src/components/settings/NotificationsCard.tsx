@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BellOff, BellRing, Send } from "lucide-react";
+import { useToast } from "@/components/Toasts";
 import { Switch } from "@/components/ui/Switch";
 import { setFocusPrefs, useFocusPrefs } from "@/lib/focusPrefs";
 import { NOTIFY_PERM_EVENT, askNotifyPermission, notifyPermission, showNotification, type NotifyPermission } from "@/lib/notify";
@@ -15,6 +16,7 @@ export function NotificationsCard() {
   const m = useT();
   const t = m.focus.notify;
   const prefs = useFocusPrefs();
+  const toast = useToast();
   const [perm, setPerm] = useState<NotifyPermission | null>(null);
   useEffect(() => {
     const read = () => setPerm(notifyPermission());
@@ -29,7 +31,7 @@ export function NotificationsCard() {
   }, []);
 
   const granted = perm === "granted";
-  // Only a blocked or unsupported device gets a line: there is no button there to explain the state.
+  // No line under the label. A blocked or unsupported device keeps the button; tapping it says why.
   const problem = perm === "denied" ? t.denied : perm === "unsupported" ? t.unsupported : "";
 
   return (
@@ -39,17 +41,14 @@ export function NotificationsCard() {
           <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${granted ? "bg-accent/15 text-accent" : "bg-white/[0.06] text-zinc-400"}`}>
             {granted ? <BellRing className="h-[1.125rem] w-[1.125rem]" /> : <BellOff className="h-[1.125rem] w-[1.125rem]" />}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-sm font-semibold text-zinc-100">{t.permission}</span>
-            {problem && (
-              <span className={`text-xs leading-snug ${perm === "denied" ? "text-amber-500" : "text-zinc-500"}`} aria-live="polite">
-                {problem}
-              </span>
-            )}
-          </span>
+          <span className="min-w-0 flex-1 text-sm font-semibold text-zinc-100">{t.permission}</span>
         </div>
-        {perm === "default" && (
-          <button type="button" className="btn btn-primary self-start" onClick={() => void askNotifyPermission().then(setPerm)}>
+        {(perm === "default" || problem) && (
+          <button
+            type="button"
+            className="btn btn-primary self-start"
+            onClick={() => (problem ? toast("info", problem) : void askNotifyPermission().then(setPerm))}
+          >
             <BellRing className="h-4 w-4" /> {t.allow}
           </button>
         )}

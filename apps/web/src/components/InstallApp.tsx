@@ -21,7 +21,7 @@ const standalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-/** "Install on home screen": the browser's install prompt, or the Share-sheet hint on iOS. Hidden once installed. */
+/** "Install on home screen": the browser's install prompt, or on iOS a button that explains the Share-sheet steps. Hidden once installed. */
 export function InstallApp() {
   const { m } = useI18n();
   const toast = useToast();
@@ -48,26 +48,22 @@ export function InstallApp() {
   return (
     <section className="card item-in flex flex-col gap-2 p-4">
       <h2 className="eyebrow">{m.profile.installApp}</h2>
-      {/* iPhone has no install button, so these steps are the control. */}
-      {mode === "ios" && <p className="text-[11px] text-zinc-500">{m.profile.installIos}</p>}
-      {mode === "prompt" ? (
-        <button
-          type="button"
-          className="btn btn-primary self-start px-3 py-1.5 text-xs"
-          onClick={async () => {
-            const p = deferred;
-            if (!p) return;
-            await p.prompt();
-            const { outcome } = await p.userChoice;
-            if (outcome === "accepted") setMode("hidden");
-            deferred = null;
-          }}
-        >
-          <Download className="h-4 w-4" /> {m.profile.installApp}
-        </button>
-      ) : (
-        <Share className="h-5 w-5 text-accent" aria-hidden />
-      )}
+      <button
+        type="button"
+        className="btn btn-primary self-start px-3 py-1.5 text-xs"
+        onClick={async () => {
+          // iPhone has no install prompt: the button says which Safari steps to take.
+          if (mode === "ios") return toast("info", m.profile.installIos);
+          const p = deferred;
+          if (!p) return;
+          await p.prompt();
+          const { outcome } = await p.userChoice;
+          if (outcome === "accepted") setMode("hidden");
+          deferred = null;
+        }}
+      >
+        {mode === "ios" ? <Share className="h-4 w-4" /> : <Download className="h-4 w-4" />} {m.profile.installApp}
+      </button>
     </section>
   );
 }

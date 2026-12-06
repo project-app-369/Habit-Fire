@@ -1333,7 +1333,7 @@ export const en = {
     customColor: "Any colour",
     customTraits: "Your trait types",
     customTraitsHint: "Trait types you made with the + in the trait picker. Their colour is used wherever they appear.",
-    noCustomTraits: "No trait types yet. Make one with the + when you add a habit or task.",
+    noCustomTraits: "No trait types yet",
     sections: {
       account: { title: "Language & time", hint: "Language, time zone and when a new day starts" },
       focus: { title: "Focus", hint: "Breaks, auto break and next session, running effect" },

@@ -1320,7 +1320,7 @@ export const vi: Messages = {
     customColor: "Màu tuỳ ý",
     customTraits: "Loại phẩm chất của bạn",
     customTraitsHint: "Các loại phẩm chất bạn tạo bằng dấu + khi chọn phẩm chất. Màu này dùng ở mọi nơi chúng xuất hiện.",
-    noCustomTraits: "Chưa có loại phẩm chất nào. Tạo bằng dấu + khi thêm thói quen hoặc việc.",
+    noCustomTraits: "Chưa có loại phẩm chất nào",
     sections: {
       account: { title: "Ngôn ngữ & thời gian", hint: "Ngôn ngữ, múi giờ và giờ bắt đầu ngày mới" },
       focus: { title: "Tập trung", hint: "Giờ nghỉ, tự động nghỉ và sang phiên tiếp, hiệu ứng" },

@@ -1597,6 +1597,21 @@ body[data-focus-dock] main {
   transform-origin: bottom;
   animation: bar-rise var(--dur-emphasis) var(--ease-out) both;
 }
+/* Trait radar icons: a 44px round touch target; the icon eases up on hover and presses in on tap. */
+.radar-icon { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.radar-hit { fill: transparent; stroke: transparent; stroke-width: 2; transition: stroke var(--dur-small) var(--ease-out), fill var(--dur-small) var(--ease-out); }
+.radar-icon-art { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-small) var(--ease-out); }
+.radar-icon:focus-visible .radar-hit { stroke: var(--accent); }
+@media (hover: hover) {
+  .radar-icon:hover .radar-hit { fill: rgb(var(--ink) / 0.06); }
+  .radar-icon:hover .radar-icon-art { transform: scale(1.12); }
+}
+.radar-icon:active .radar-icon-art { transform: scale(0.92); transition-duration: 90ms; }
+@media (prefers-reduced-motion: reduce) {
+  .radar-hit, .radar-icon-art { transition: none; }
+  .radar-icon:hover .radar-icon-art, .radar-icon:active .radar-icon-art { transform: none; }
+}
+
 .radar-shape {
   transition: all var(--dur-emphasis) var(--ease-out);
 }

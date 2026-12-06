@@ -136,7 +136,7 @@ export default function TraitsPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <section className="card ascend-trait-profile flex flex-col items-center gap-3 p-4 lg:sticky lg:top-4">
           <CharacterProfile dominantTrait={data.appearance.stops[0]?.trait} />
-          <div className="flex w-full items-start justify-between gap-2">
+          <div className="trait-profile-intro flex w-full items-start justify-between gap-2">
             <div>
               <h2 className="eyebrow">
                 <LocaleText text={"Trait profile"} />

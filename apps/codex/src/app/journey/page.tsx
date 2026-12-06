@@ -178,7 +178,7 @@ export default function JourneyPage() {
             <h2 className="mt-2 text-xl font-semibold">
               {<LocaleText text={stage.title} />}
             </h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="secondary-guidance mt-2 text-sm text-zinc-400">
               {<LocaleText text={stage.hint} />}
             </p>
           </div>
@@ -546,7 +546,7 @@ export default function JourneyPage() {
             <h2 className="eyebrow">
               <LocaleText text={"Evidence of becoming"} />
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="secondary-guidance text-xs text-zinc-400">
               <LocaleText
                 text={
                   "Recorded completions, not aspirational scores. Latest 30 shown."

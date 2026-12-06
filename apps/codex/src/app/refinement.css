@@ -1,0 +1,89 @@
+/* Shared editorial rhythm; functional labels, warnings and progress stay visible. */
+:root { --ui-icon-stroke: 1.7; --motion-fast: 130ms; --motion-settle: 220ms; --motion-ease: cubic-bezier(.2,.75,.25,1); }
+body { font-size: 16px; line-height: 1.55; }
+h1,h2,h3 { text-wrap: balance; }
+button,input,textarea,select { font-family: var(--font-body),sans-serif; }
+.lucide { stroke-width: var(--ui-icon-stroke); flex-shrink: 0; }
+[aria-current="page"] .lucide { stroke-width: 2; }
+html[data-theme] .shell-bar h1 { font-family: var(--font-body),sans-serif; font-size: clamp(17px,4.8vw,22px); font-weight: 600; letter-spacing: -.035em; line-height: 1.2; text-wrap: nowrap; }
+html[data-theme] .shell-bar h1 { overflow: hidden; text-overflow: ellipsis; }
+.shell-bar header { gap: 8px; }
+.shell-bar header > div:last-child { gap: 4px; }
+html[data-theme] .card { box-shadow: 0 4px 20px #14203006; border-radius: 20px; }
+html[data-theme="dark"] .card { box-shadow: none; }
+.eyebrow { font-size: 11px; letter-spacing: .075em; line-height: 1.5; font-weight: 500; }
+.meta { font-size: 12px; line-height: 1.6; letter-spacing: 0; text-transform: none; }
+html[data-theme] :is(.btn,.seg-btn) { font-size: 13px; font-weight: 500; letter-spacing: -.015em; }
+html[data-theme] .btn { min-height: 44px; padding: 11px 16px; gap: 8px; border-radius: 13px; }
+html[data-theme] :is(.icon-btn,.shell-action) { min-width: 44px; min-height: 44px; }
+html[data-theme] .trait-toggle { font-size: 12px; font-weight: 500; }
+html[data-theme] .habit-tile { box-shadow: 0 3px 14px #14203004; }
+html[data-theme] .habit-open { font-weight: 500; }
+html[data-theme] .habit-check { color: var(--ink-accent,var(--accent)); }
+html[data-theme] .habit-check.is-done { color: var(--surface); background: var(--ink-accent,var(--accent)); }
+.task-row-meta { font-size: 12px; line-height: 1.4; }
+.tasks-mobile-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tasks-mobile-toolbar > .tasks-list-action { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 12px; }
+.tasks-mobile-toolbar .tasks-list-action svg { width: 18px; height: 18px; }
+.daily-inspiration { display: flex; align-items: flex-start; gap: 14px; margin: 0; padding: 24px 4px; color: var(--text); font-size: clamp(23px,6vw,32px); font-weight: 500; line-height: 1.4; letter-spacing: -.035em; }
+.daily-inspiration > svg { margin-top: 7px; color: var(--ink-accent,var(--accent)); }
+.daily-inspiration p { max-width: 30ch; overflow-wrap: anywhere; text-wrap: pretty; }
+.daily-inspiration.is-long { font-size: clamp(19px,5vw,25px); }
+html:not(.codex2) .daily-inspiration p { font-family: var(--font-display-face),serif; letter-spacing: -.02em; }
+html:not(.codex2) main { gap: 24px; }
+html:not(.codex2) .ascend-home-hero { gap: 20px; }
+html:not(.codex2) :is(.ascend-welcome,.journey-hero) { padding: clamp(20px,5vw,32px); }
+html:not(.codex2) .ascend-welcome h2 { font-size: clamp(26px,6.6vw,38px); line-height: 1.25; }
+html:not(.codex2) .ascend-level-card { margin: 0 16px; padding: 18px; gap: 16px; }
+html:not(.codex2) .ascend-level-card h3 { font-size: 23px; line-height: 1.3; }
+html:not(.codex2) .ascend-daily-stats { padding: 0 20px; }
+html:not(.codex2) .ascend-start { margin: 0 16px 20px; }
+html:not(.codex2) :is(.journey-panel,.ascend-trait-profile) { padding: clamp(18px,5vw,28px); gap: 20px; }
+html:not(.codex2) .habit-library { gap: 16px; }
+html:not(.codex2) .habit-library-cards .habit-tile { padding: 18px; gap: 14px; }
+html:not(.codex2) .habit-library-grid .habit-tile { padding: 12px; gap: 12px; }
+html:not(.codex2) .habit-library-page { gap: 20px; }
+html:not(.codex2) .habit-toolbar { margin-bottom: 8px; }
+html:not(.codex2) .ascend-focus-quest { padding: 20px; gap: 20px; }
+html:not(.codex2) .ascend-focus-quest > p { font-size: 13px; font-weight: 400; line-height: 1.55; }
+html:not(.codex2) .ascend-focus-ring { margin: 12px auto; }
+html[data-theme] .ascend-trait-profile select { font-size: 12px; padding-inline: 8px; min-height: 44px; }
+/* Minimalism: remove repeated guidance and duplicate XP; retain dates and warnings. */
+.codex2 :is(.secondary-guidance,.trait-profile-intro,.p-task-help,.habit-inline-xp,.p-inline-xp,.task-row-xp,.today-total-xp) { display: none; }
+.codex2 .p-task-summary :is(div > span:last-child):not(.stat-value):not(.eyebrow) { display: none; }
+.codex2 .p-task-summary .eyebrow { text-transform: none; letter-spacing: 0; font-size: 11px; font-weight: 400; line-height: 1.4; }
+.codex2 .p-day-heading h2 { font-size: clamp(25px,6.6vw,34px); line-height: 1.25; font-weight: 500; }
+.codex2 .p-day-heading > div > p { font-size: 12px; margin-bottom: 8px; }
+.codex2 .p-focus-card { padding: 20px; gap: 16px; }
+.codex2 .p-focus-card p { font-size: 12px; font-weight: 400; }
+.codex2 .p-focus-card strong { font-size: 30px; line-height: 1.3; font-weight: 500; letter-spacing: -.04em; }
+.codex2 .p-queue-row { min-height: 60px; padding-block: 8px; }
+.codex2 .p-row-title { font-size: 15px; line-height: 1.5; font-weight: 500; }
+.codex2 .p-section-heading h3 { font-size: 14px; font-weight: 600; letter-spacing: -.02em; }
+.codex2 .daily-inspiration { padding-block: 20px; }
+.codex2 .journey-panel { gap: 18px; }
+.codex2 .journey-panel > div > .eyebrow { display: none; }
+.codex2 .habit-tile-streak { font-size: 12px; }
+.codex2 .habit-library-grid .habit-tile-title { min-height: 0; }
+/* Enter once; a row update does not replay the page. */
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter { animation: refined-enter 220ms var(--motion-ease) both; }
+  .stagger > * { animation-duration: 240ms; }
+  .stagger > *:nth-child(n) { animation-delay: 0ms; }
+  .animate-title { animation-duration: 180ms; }
+  .sheet-up,.drawer { animation-duration: 260ms; }
+  :is(.habit-check,.p-row-check)[aria-pressed="true"] svg { animation: refined-check 180ms var(--motion-ease); }
+  .lift:hover { transform: translateY(-1px); }
+  button:active:not(:disabled) { transform: scale(.985); }
+}
+@keyframes refined-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes refined-check { from { opacity: .3; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+@media (max-width: 359px) {
+  html:not(.codex2) main { gap: 20px; }
+  html:not(.codex2) .ascend-level-card { margin-inline: 12px; padding: 14px; gap: 12px; }
+  .daily-inspiration { gap: 10px; }
+  html[data-theme] .trait-toggle { font-size: 11px; }
+}

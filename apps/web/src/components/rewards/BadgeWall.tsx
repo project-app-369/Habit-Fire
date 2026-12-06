@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { ChevronDown } from "lucide-react";
 import { TRAITS, badgeText, traitShort } from "@habit-fire/core";
 import { Emblem, RANK_COLORS } from "@/components/art/TraitIcon";
 import { useI18n } from "@/lib/i18n";
@@ -20,6 +21,10 @@ export function BadgeWall({ badges }: { badges: Badge[] }) {
     .map((b, i) => ({ b, i }))
     .sort((x, y) => Number(!!y.b.unlockedAt) - Number(!!x.b.unlockedAt) || (x.b.unlockedAt && y.b.unlockedAt ? y.b.unlockedAt.localeCompare(x.b.unlockedAt) : x.i - y.i))
     .map(({ b }) => b);
+  // Show the newest few; the long tail of locked milestones folds away so the profile is not one endless wall.
+  const [showAll, setShowAll] = useState(false);
+  const PREVIEW = 6;
+  const shown = showAll ? milestones : milestones.slice(0, PREVIEW);
   const evolution = badges.filter((b) => b.group === "trait");
   const earned = badges.filter((b) => b.unlockedAt).length;
   return (
@@ -28,7 +33,7 @@ export function BadgeWall({ badges }: { badges: Badge[] }) {
       <div className="flex flex-col gap-2">
         <h3 className="meta">{r.badgesAll}</h3>
         <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {milestones.map((b) => {
+          {shown.map((b) => {
             const text = badgeText(m, b);
             return (
               <li key={b.key} className={`flex items-center gap-3 rounded-lg border border-line p-2.5 ${b.unlockedAt ? "" : "opacity-60"}`}>
@@ -42,6 +47,18 @@ export function BadgeWall({ badges }: { badges: Badge[] }) {
             );
           })}
         </ul>
+        {milestones.length > PREVIEW && (
+          <button
+            type="button"
+            className="btn btn-ghost self-center px-3 py-1.5 text-xs"
+            aria-expanded={showAll}
+            aria-label={r.badgesAll}
+            onClick={() => setShowAll((v) => !v)}
+          >
+            {!showAll && <span className="tabular-nums">+{milestones.length - PREVIEW}</span>}
+            <ChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
+          </button>
+        )}
       </div>
       <div className="flex flex-col gap-2">
         <h3 className="meta">{r.badgesEvolution}</h3>

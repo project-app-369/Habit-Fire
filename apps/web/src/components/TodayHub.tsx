@@ -147,7 +147,9 @@ export function TodayHub() {
     return (
       <AppShell actions={moodButton}>
         <div className="skeleton h-28" />
-        <div className="skeleton h-64" />
+        <div className="skeleton h-16" />
+        <div className="skeleton h-40" />
+        <div className="skeleton h-40" />
       </AppShell>
     );
   }

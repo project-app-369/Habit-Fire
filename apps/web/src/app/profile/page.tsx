@@ -2,10 +2,14 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { TRAITS, badgeText, tierName, traitShort } from "@habit-fire/core";
-import { ChevronRight, Flag, LogOut, Settings, Shield } from "lucide-react";
+import { tierName, traitShort } from "@habit-fire/core";
+import { ChevronRight, Flag, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Emblem, RANK_COLORS, TraitEmblem } from "@/components/art/TraitIcon";
+import { ProfileIdentity } from "@/components/ProfileIdentity";
+import { AccountSyncCard } from "@/components/AccountSyncCard";
+import { TraitEmblem } from "@/components/art/TraitIcon";
+import { BadgeWall } from "@/components/rewards/BadgeWall";
+import { XpRulesCard } from "@/components/rewards/XpRulesCard";
 import { ProfileSilhouette } from "@/components/art/Decoration";
 import { CoinIcon } from "@/components/art/Coin";
 import { CountUp } from "@/components/motion";
@@ -29,11 +33,6 @@ export default function ProfilePage() {
       .catch((e) => toast("error", e.message));
   }, [toast]);
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.href = "/login";
-  }
-
   if (!data) {
     return (
       <AppShell>
@@ -50,23 +49,16 @@ export default function ProfilePage() {
     .filter((t) => t.xp > 0)
     .sort((a, b) => b.xp - a.xp)
     .slice(0, 2);
-  const globalBadges = data.badges.filter((b) => b.group !== "trait");
-  const traitBadges = data.badges.filter((b) => b.group === "trait");
-  const earned = data.badges.filter((b) => b.unlockedAt).length;
 
   return (
-    <AppShell
-      actions={
-        <Link href="/settings" className="shell-action" aria-label={m.nav.settings} title={m.nav.settings}>
-          <Settings className="h-5 w-5" />
-        </Link>
-      }
-    >
+    <AppShell>
+      <ProfileIdentity user={data.user} onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, ...u } } : d))} />
+      <AccountSyncCard email={data.user.email} />
+
       <section className="card relative overflow-hidden p-4 sm:p-5">
         <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />
         <div className="relative flex min-w-0 flex-col gap-2">
-          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="font-display -mt-1 text-2xl font-semibold">{m.common.level(profile.level.level)}</p>
+          <p className="font-display text-2xl font-semibold">{m.common.level(profile.level.level)}</p>
           <p className="-mt-1 text-xs text-zinc-400">
             {strongest.length > 0 ? m.profile.strongestIn(m.common.list(strongest.map((t) => traitShort(m, t.key)))) : m.profile.growHint}
           </p>
@@ -101,7 +93,7 @@ export default function ProfilePage() {
             {data.traits.map((t) => (
               <li key={t.key} className="flex flex-col items-center gap-1 text-center">
                 <TraitEmblem trait={t.key} tier={t.tier} size={52} locked={t.xp === 0} />
-                <span className="text-[11px] font-medium text-zinc-200">{traitShort(m, t.key)}</span>
+                <span className="text-[11px] font-medium" style={{ color: traitColor(t.key) }}>{traitShort(m, t.key)}</span>
                 <span className="-mt-1 text-[10px] text-zinc-500">
                   {m.common.lv(t.level)} · {tierName(m, t.tier)}
                 </span>
@@ -140,47 +132,8 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="card flex flex-col gap-4 p-4">
-        <h2 className="eyebrow">{m.profile.badges(earned, data.badges.length)}</h2>
-        <ul className="stagger grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {globalBadges.map((b) => {
-            const text = badgeText(m, b);
-            return (
-              <li key={b.key} className={`flex items-center gap-3 rounded-lg border border-line p-2.5 ${b.unlockedAt ? "" : "opacity-60"}`}>
-                <Emblem glyph={b.glyph} tier={b.rank} color={RANK_COLORS[b.rank] ?? RANK_COLORS[0]} size={44} locked={!b.unlockedAt} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{text.name}</span>
-                  <span className="block text-xs text-zinc-500">{m.profile.badgeReward(text.description, b.rewardCoins)}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="flex flex-col gap-2">
-          <h3 className="meta">{m.profile.evolutionBadges}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {TRAITS.map((def) => {
-              const mine = traitBadges.filter((b) => b.trait === def.key).sort((a, b) => a.rank - b.rank);
-              return (
-                <li
-                  key={def.key}
-                  className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2"
-                  style={{ "--trait": traitColor(def.key) } as CSSProperties}
-                >
-                  <span className="w-20 shrink-0 text-xs text-zinc-300">{traitShort(m, def.key)}</span>
-                  <span className="flex flex-1 items-center justify-between gap-1">
-                    {mine.map((b) => (
-                      <span key={b.key} title={`${badgeText(m, b).name}${b.unlockedAt ? "" : m.profile.locked}`}>
-                        <Emblem glyph={def.key} tier={b.rank} color={traitColor(def.key)} size={30} locked={!b.unlockedAt} />
-                      </span>
-                    ))}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
+      <BadgeWall badges={data.badges} />
+      <XpRulesCard />
 
       <Link href="/shop" className="card lift flex items-center gap-3 p-4">
         <CoinIcon size={22} />
@@ -191,15 +144,6 @@ export default function ProfilePage() {
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
 
-      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-zinc-200">{data.user.displayName}</p>
-          <p className="truncate text-xs text-zinc-500">{data.user.email}</p>
-        </div>
-        <button type="button" className="btn btn-ghost" onClick={logout}>
-          <LogOut className="h-4 w-4" /> {m.profile.signOut}
-        </button>
-      </section>
     </AppShell>
   );
 }

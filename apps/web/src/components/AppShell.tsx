@@ -47,6 +47,9 @@ const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
   "/profile": { title: "profile", tab: null },
   "/shop": { title: "rewards", tab: null },
   "/settings": { title: "settings", tab: null },
+  // Focus history and the leaderboard sit with Streaks (focus time lives there too).
+  "/focus/history": { title: "streaks", tab: "/streaks" },
+  "/focus/leaderboard": { title: "streaks", tab: "/streaks" },
 };
 
 /** Sub-pages of Settings (/settings/account…) share Settings' title. */
@@ -236,7 +239,7 @@ function SidebarTraits() {
  * labels from 1024px) and the top bar keeps only the title and actions.
  * The title always comes from the tab itself so every tab reads the same way.
  */
-export function AppShell({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+export function AppShell({ children, actions, title: titleOverride }: { children: ReactNode; actions?: ReactNode; title?: ReactNode }) {
   const pathname = usePathname();
   const dir = useDirection(pathname);
   const side = useIndicator("side", pathname);
@@ -246,7 +249,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
   const user = useAccountLocaleSync();
   const m = useT();
   const titleKey = subOf(pathname)?.title ?? NAV[tabIndex(pathname)]?.key;
-  const title = titleKey ? m.nav[titleKey] : "Habit Fire";
+  const title = titleOverride ?? (titleKey ? m.nav[titleKey] : "Habit Fire");
   // The chrome only fades in on the very first load, not on every tab switch.
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
@@ -304,7 +307,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
               <div className="min-w-0">
                 <p className="truncate text-[11px] font-medium uppercase leading-tight tracking-wider text-zinc-500">Habit Fire</p>
                 <h1
-                  key={title}
+                  key={typeof title === "string" ? title : pathname}
                   className="animate-title font-display mt-0.5 truncate text-lg font-bold leading-snug text-zinc-50 min-[380px]:text-xl sm:text-2xl"
                   style={{ ["--dir" as string]: dir }}
                 >
@@ -361,7 +364,7 @@ export function AppShell({ children, actions }: { children: ReactNode; actions?:
                 active ? "text-accent" : "text-zinc-500"
               }`}
             >
-              <Icon className={`h-5 w-5 transition-transform duration-300 ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
+              <Icon className={`h-5 w-5 transition-transform duration-[var(--dur-base)] ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
               {label}
             </Link>
           );

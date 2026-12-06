@@ -1,4 +1,5 @@
-import { Easing, interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
+import { ease } from "../easing";
+import { interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { C } from "../theme";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -27,7 +28,7 @@ export function Rings({ color = C.accent, start = 0, count = 3 }: { color?: stri
               borderRadius: "50%",
               border: `${3 - i * 0.6}px solid ${color}`,
               opacity: interpolate(t, [0, 4, 26], [0, 0.6, 0], clamp),
-              scale: interpolate(t, [0, 26], [0.2, 1], { ...clamp, easing: Easing.bezier(0.16, 1, 0.3, 1) }),
+              scale: interpolate(t, [0, 26], [0.2, 1], { ...clamp, easing: ease("out") }),
             }}
           />
         );
@@ -45,7 +46,7 @@ export function Confetti({ colors, seed, start = 0, count = 28 }: { colors: stri
       {Array.from({ length: count }, (_, i) => {
         const a = random(`${seed}-a-${i}`) * Math.PI * 2;
         const dist = 120 + random(`${seed}-d-${i}`) * width * 0.38;
-        const t = interpolate(frame - start, [0, 30], [0, 1], { ...clamp, easing: Easing.bezier(0.16, 1, 0.3, 1) });
+        const t = interpolate(frame - start, [0, 30], [0, 1], { ...clamp, easing: ease("out") });
         const x = width / 2 + Math.cos(a) * dist * t;
         const y = height * 0.42 + Math.sin(a) * dist * t + (frame - start) * 0.9 * t;
         const s = 6 + random(`${seed}-s-${i}`) * 8;

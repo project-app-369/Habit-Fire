@@ -104,7 +104,7 @@ export function ProgressPill({
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
             />
-            <span className="text-[11px] font-semibold opacity-70">/{habit.targetValue}{habit.unit ? ` ${habit.unit}` : ""}</span>
+            <span className="text-[11px] font-semibold opacity-70">/{habit.targetValue}{habit.trackingType === "counter" && habit.unit ? ` ${habit.unit}` : ""}</span>
             <button type="submit" className="progress-edit-save" disabled={busy || !valid} aria-label={m.common.save} title={m.common.save}>
               <Check className="h-3.5 w-3.5" strokeWidth={3} />
             </button>

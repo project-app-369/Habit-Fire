@@ -7,6 +7,7 @@ import { getTrait, traitShort } from "@habit-fire/core";
 import { CalendarCheck, Clock, Target, Trophy } from "lucide-react";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { AppShell } from "@/components/AppShell";
+import { FocusLinks } from "@/components/focus/FocusLinks";
 import { CountUp } from "@/components/motion";
 import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
 import { StreakCards } from "@/components/streaks/StreakCards";
@@ -64,6 +65,7 @@ export default function StreaksPage() {
           suffix={m.common.min}
         />
       </section>
+      <FocusLinks />
     </AppShell>
   );
 }

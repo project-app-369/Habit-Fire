@@ -13,6 +13,11 @@ import { useSyncExternalStore } from "react";
  * - focusMinutes: length of a free focus block (habits and tasks keep their own length).
  * - countUp: the timer counts up from zero (Reverse Pomodoro) and the break is earned from the time
  *   focused; a session that reaches the focus length counts as one pomodoro.
+ * - autoBreak: the break starts by itself when a focus block ends (off: it waits for play).
+ * - autoNext: on a task or habit with a set number of pomodoros, the next focus block starts by
+ *   itself when the break ends, until that number is reached.
+ * - notifyTimer / notifyTasks: system notifications when a Pomodoro block ends and when a task
+ *   comes due (or its reminder time comes). The in-app toast shows either way.
  */
 export type PomodoroMode = "preset" | "fine";
 
@@ -22,6 +27,10 @@ export interface FocusPrefs {
   mode: PomodoroMode;
   focusMinutes: number;
   countUp: boolean;
+  autoBreak: boolean;
+  autoNext: boolean;
+  notifyTimer: boolean;
+  notifyTasks: boolean;
 }
 
 /** Fixed sets for Preset mode: focus, short break and long break (after every 4th), in minutes. */
@@ -43,7 +52,7 @@ export function matchPreset(focus: number, brk: number, long: number): PomodoroP
 }
 
 const KEY = "hf.focus.prefs";
-const DEFAULTS: FocusPrefs = { background: true, onTop: false, mode: "preset", focusMinutes: 25, countUp: false };
+const DEFAULTS: FocusPrefs = { background: true, onTop: false, mode: "preset", focusMinutes: 25, countUp: false, autoBreak: true, autoNext: true, notifyTimer: true, notifyTasks: true };
 const listeners = new Set<() => void>();
 let cache: FocusPrefs | null = null;
 

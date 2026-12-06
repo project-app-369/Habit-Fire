@@ -26,7 +26,6 @@ import {
 import {
   CLOSED_LISTS,
   addDays,
-  badgeText,
   groupTasksByDay,
   isOpenTask,
   matchesSmartList,
@@ -55,6 +54,7 @@ import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
+import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
@@ -89,6 +89,7 @@ const LIST_STORAGE = "hf.tasks.list";
 export default function TasksPage() {
   const toast = useToast();
   const celebrate = useCelebrate();
+  const announce = useRewardFeedback();
   const focus = useFocus();
   const { m, fmt } = useI18n();
   const formatMinutes = m.common.duration;
@@ -201,7 +202,7 @@ export default function TasksPage() {
       toast("xp", m.toasts.taskDone(res.xpAwarded, gains, res.coinsAwarded));
       if (res.momentumMultiplier > 1) toast("xp", m.toasts.momentum(res.momentumMultiplier));
       for (const q of res.questsCompleted) toast("quest", m.toasts.questCompleteShort(questTitle(m, q)));
-      for (const b of res.badgesUnlocked) toast("achievement", m.toasts.badgeEarned(badgeText(m, b).name, 0));
+      announce(res);
       refreshAppearance();
       celebrationsFromResult(res).forEach(celebrate);
       if (t.repeatRule) toast("info", m.toasts.nextOccurrence);

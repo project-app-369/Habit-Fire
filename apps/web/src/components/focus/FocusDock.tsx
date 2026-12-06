@@ -13,6 +13,8 @@ import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPi
 import { focusSupport, useFocusPrefs } from "@/lib/focusPrefs";
 import { TimerLengths } from "./PomodoroLengths";
 import { FocusNotifyNote, FocusToggles } from "./FocusToggles";
+import { RoundDots } from "./RoundDots";
+import { FocusEffectFrame } from "./effects/FocusEffect";
 import { FocusMusicButton } from "./FocusMusic";
 import { CountUpSwitch } from "./CountUpSwitch";
 import { FocusLinks } from "./FocusLinks";
@@ -535,6 +537,7 @@ export function FocusDock() {
                 <span className={`block font-mono text-lg font-bold tabular-nums ${isBreak ? "text-info" : "text-zinc-100"}`}>{clock(remaining)}</span>
                 <span className="block truncate text-[11px] text-zinc-500">
                   {PHASE_LABEL[timer.phase]}
+                  {f.round && !f.round.complete ? ` · ${f.round.n}/${f.round.of}` : ""}
                   {timer.target ? ` · ${timer.target.title}` : ""}
                 </span>
               </span>
@@ -620,7 +623,8 @@ export function FocusDock() {
               </p>
             )}
 
-            <div className="shrink-0" style={ring ? { width: ring, height: ring } : undefined}>
+            <FocusEffectFrame className="shrink-0" running={running} progress={progress} phase={timer.phase}>
+            <div style={ring ? { width: ring, height: ring } : undefined}>
               <FluidRing fluid={!!ring} progress={progress} phase={timer.phase}>
                 <span className={`font-mono font-bold tabular-nums ${fullscreen ? "text-[clamp(3rem,14vmin,6.5rem)]" : "text-5xl"} ${isBreak ? "text-info" : "text-zinc-50"}`}>
                   {clock(remaining)}
@@ -628,7 +632,9 @@ export function FocusDock() {
                 <span className="mt-1 text-xs text-zinc-500">{running ? m.focus.running : ready ? m.focus.ready : m.focus.paused}</span>
               </FluidRing>
             </div>
+            </FocusEffectFrame>
 
+            <RoundDots className="-mt-2" />
             <CountUpSwitch ready={ready} />
             {!timer.countUp && <TimerLengths minutes={Math.round(timer.plannedSec / 60)} onMinutes={(n) => f.setMinutes(n)} phase={timer.phase} ready={ready} />}
 

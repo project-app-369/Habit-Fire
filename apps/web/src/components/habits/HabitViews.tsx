@@ -29,7 +29,7 @@ export function CheckButton({ done, busy, onClick, label }: { done: boolean; bus
         onClick();
       }}
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition-all active:scale-90 ${
-        done ? "border-accent bg-accent text-base" : "border-zinc-600 text-transparent hover:border-accent hover:text-accent/60"
+        done ? "border-accent bg-accent text-[var(--on-accent)]" : "border-zinc-600 text-transparent hover:border-accent hover:text-accent/60"
       } ${busy ? "opacity-60" : ""}`}
     >
       <Check className="h-4 w-4" strokeWidth={3} />

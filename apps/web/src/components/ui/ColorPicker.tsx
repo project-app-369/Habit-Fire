@@ -5,28 +5,11 @@ import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { themedColor } from "@/lib/palette";
 
-/** 16 colours that look good on both themes, in rainbow order: the quick picks. */
-export const TOP_COLORS = [
-  "#f87171",
-  "#fb923c",
-  "#fbbf24",
-  "#facc15",
-  "#a3e635",
-  "#4ade80",
-  "#34d399",
-  "#2dd4bf",
-  "#22d3ee",
-  "#38bdf8",
-  "#60a5fa",
-  "#818cf8",
-  "#a78bfa",
-  "#c084fc",
-  "#f472b6",
-  "#fb7185",
-] as const;
+/** 10 colours that look good on both themes, in rainbow order: the quick picks, in one row. */
+export const TOP_COLORS = ["#f87171", "#fb923c", "#facc15", "#a3e635", "#4ade80", "#2dd4bf", "#38bdf8", "#818cf8", "#c084fc", "#f472b6"] as const;
 
 /**
- * Colour chooser: the 16 quick picks, then a rainbow swatch that opens the system's full RGB
+ * Colour chooser, one row: the 10 quick picks (or `colors`), then a rainbow swatch that opens the system's full RGB
  * palette (any colour, hex included). An optional first swatch means "built-in colour".
  * A pick reports once: the RGB palette reports when it is closed, not on every drag.
  */
@@ -36,6 +19,8 @@ export function ColorPicker({
   builtIn,
   onBuiltIn,
   label,
+  colors = TOP_COLORS,
+  themed = true,
 }: {
   /** Current colour as #rrggbb, or null when the built-in one is in use. */
   value: string | null;
@@ -44,10 +29,14 @@ export function ColorPicker({
   builtIn?: string;
   onBuiltIn?: () => void;
   label: string;
+  /** Quick picks to offer instead of TOP_COLORS (10, so they fit one row). */
+  colors?: readonly string[];
+  /** Draw the swatches in the shade used on the current theme (TOP_COLORS are tuned for dark). */
+  themed?: boolean;
 }) {
   const t = useT();
   const lower = value?.toLowerCase() ?? null;
-  const isTop = lower !== null && (TOP_COLORS as readonly string[]).includes(lower);
+  const isTop = lower !== null && colors.some((c) => c.toLowerCase() === lower);
   const customOn = lower !== null && !isTop;
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(lower ?? "#8b93ff");
@@ -67,16 +56,16 @@ export function ColorPicker({
   }, []);
 
   return (
-    <div className="grid grid-cols-9 gap-1.5" role="radiogroup" aria-label={label} data-no-swipe>
+    <div className="swatch-row" role="radiogroup" aria-label={label} data-no-swipe>
       {builtIn && onBuiltIn && <Swatch color={builtIn} on={value === null} label={t.settings.builtIn} onClick={onBuiltIn} builtIn />}
-      {TOP_COLORS.map((hex) => (
-        <Swatch key={hex} color={themedColor(hex)} on={lower === hex} label={hex} onClick={() => lower !== hex && onChange(hex)} />
+      {colors.map((hex) => (
+        <Swatch key={hex} color={themed ? themedColor(hex) : hex} on={lower === hex.toLowerCase()} label={hex} onClick={() => lower !== hex.toLowerCase() && onChange(hex)} />
       ))}
       <label
         className="trait-swatch relative"
         data-on={customOn}
         data-rainbow={customOn ? undefined : true}
-        style={{ "--sw": customOn ? themedColor(lower) : "transparent" } as CSSProperties}
+        style={{ "--sw": customOn ? (themed ? themedColor(lower) : lower) : "transparent" } as CSSProperties}
         title={t.settings.customColor}
       >
         {customOn && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { messagesFor, type Locale } from "@habit-fire/core";
 import type { SettingsUser } from "@/components/settings/SettingsShell";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
+import { TimezonePicker } from "@/components/ui/TimezonePicker";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { useToast } from "@/components/Toasts";
 import { api } from "@/lib/api";
@@ -11,11 +11,11 @@ import { setAccountUser, useI18n } from "@/lib/i18n";
 
 const DAY_HOURS = numberOptions(numberRange(0, 23), (h) => `${String(h).padStart(2, "0")}:00`);
 
-/** Language, name, time zone and day start. Shown on Settings → Account. */
+/**
+ * Settings → Language & time: language, time zone and when a new day starts. Each saves on its own.
+ * Name, picture, the signed-in account and sync are on Profile.
+ */
 export function AccountCard({ user, onSaved }: { user: SettingsUser; onSaved?: (u: SettingsUser) => void }) {
-  const [displayName, setDisplayName] = useState(user.displayName);
-  const [timezone, setTimezone] = useState(user.timezone);
-  const [dayResetHour, setDayResetHour] = useState(user.dayResetHour);
   const toast = useToast();
   const { m } = useI18n();
 
@@ -31,37 +31,22 @@ export function AccountCard({ user, onSaved }: { user: SettingsUser; onSaved?: (
   }
 
   const saveLocale = (locale: Locale) => patch({ locale }, messagesFor(locale).profile.languageSaved);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    void patch({ displayName, timezone }, m.common.settingsSaved);
-  };
 
   return (
-    <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="card grid gap-3 p-4 sm:grid-cols-2">
       <div className="flex flex-col gap-1 sm:col-span-2">
         <LanguagePicker onChange={saveLocale} />
         <span className="text-[11px] text-zinc-500">{m.profile.languageHint}</span>
       </div>
-      <div className="flex min-w-0 flex-col gap-1 text-xs text-zinc-400 sm:col-span-2">
+      <TimezonePicker label={m.profile.timezone} value={user.timezone} onChange={(timezone) => void patch({ timezone }, m.profile.timezoneSaved(timezone))} />
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-zinc-400">
         <WheelPicker
           label={m.profile.dayStarts}
-          value={dayResetHour}
+          value={user.dayResetHour}
           options={DAY_HOURS}
-          onChange={(v) => {
-            setDayResetHour(v);
-            void patch({ dayResetHour: v }, m.common.settingsSaved);
-          }}
+          onChange={(v) => void patch({ dayResetHour: v }, m.common.settingsSaved)}
         />
       </div>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400 sm:col-span-1 lg:col-span-2">
-        {m.profile.name}
-        <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-zinc-400 sm:col-span-1 lg:col-span-2">
-        {m.profile.timezone}
-        <input className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Saigon" />
-      </label>
-      <button className="btn btn-primary self-start sm:col-span-2 sm:justify-self-start lg:col-span-4">{m.profile.saveSettings}</button>
-    </form>
+    </section>
   );
 }

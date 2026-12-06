@@ -7,10 +7,12 @@ import { getTrait, traitShort } from "@habit-fire/core";
 import { CalendarCheck, Clock, Target, Trophy } from "lucide-react";
 import { TraitIcon } from "@/components/art/TraitIcon";
 import { AppShell } from "@/components/AppShell";
+import { FocusLinks } from "@/components/focus/FocusLinks";
 import { CountUp } from "@/components/motion";
 import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
 import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
+import { usePeek } from "@/lib/usePeek";
 import { api, type ActivityData } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
@@ -21,6 +23,7 @@ export default function StreaksPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<ActivityData>("/api/activity", setData);
   useEffect(() => {
     api<ActivityData>("/api/activity")
       .then(setData)
@@ -62,6 +65,7 @@ export default function StreaksPage() {
           suffix={m.common.min}
         />
       </section>
+      <FocusLinks />
     </AppShell>
   );
 }
@@ -105,7 +109,7 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate text-zinc-100">{traitShort(m, s.trait)}</span>
+                  <span className="truncate" style={{ color: "var(--trait)" }}>{traitShort(m, s.trait)}</span>
                   <span className="shrink-0 text-xs text-zinc-400">
                     <span className="stat-value text-sm text-zinc-100">{s.current}</span> {m.streaks.wkBest(s.longest)}
                   </span>

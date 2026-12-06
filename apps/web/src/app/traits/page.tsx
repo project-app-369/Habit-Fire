@@ -15,6 +15,7 @@ import { MonthChips, MonthLegend, RadarLegend, TraitDeltas } from "@/components/
 import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
+import { usePeek } from "@/lib/usePeek";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
@@ -40,6 +41,7 @@ export default function TraitsPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<TraitOverview>("/api/traits", setData);
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)
@@ -255,7 +257,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
         <TraitEmblem trait={t.key} tier={t.tier} size={48} locked={t.xp === 0} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium text-zinc-100">
+            <span className="font-medium" style={{ color: "var(--trait)" }}>
               {traitName(m, t.key)}
               {t.inChapter && (
                 <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">{m.traitsPage.chapterFocus}</span>
@@ -339,9 +341,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                   <span className="stat-value">{t.evidence.completions}</span> {m.traitsPage.actionsOn}{" "}
                   <span className="stat-value">{t.evidence.activeDays}</span> {m.traitsPage.daysWord}
                   {t.evidence.returns > 0 && <span className="text-xs text-zinc-500">{m.traitsPage.cameBack(t.evidence.returns)}</span>}
-                  {t.evidence.minimumCompletions > 0 && (
-                    <span className="text-xs text-zinc-500">{m.traitsPage.minimumKept(t.evidence.minimumCompletions)}</span>
-                  )}
                 </p>
                 <ul className="mt-1.5 grid gap-1">
                   {t.evidence.recent.map((r, i) => (
@@ -349,7 +348,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                       <span className="w-16 shrink-0 tabular-nums text-zinc-500">{fmt.dayMonth(r.date)}</span>
                       {r.icon && <ItemIcon icon={r.icon} className="text-sm" />}
                       <span className="min-w-0 flex-1 truncate text-zinc-300">{r.title}</span>
-                      {r.isMinimum && <span className="text-zinc-500">{m.traitsPage.minimum}</span>}
                       <span className="shrink-0 tabular-nums text-[color:var(--trait)]">+{r.xp}</span>
                     </li>
                   ))}

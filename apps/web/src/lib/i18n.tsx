@@ -61,6 +61,8 @@ export function useT(): Messages {
 export interface AccountUser {
   displayName: string;
   locale?: string | null;
+  /** Profile picture picked on Profile; null = initials. */
+  avatarUrl?: string | null;
 }
 
 let account: AccountUser | null = null;

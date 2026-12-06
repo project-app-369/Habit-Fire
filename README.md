@@ -88,13 +88,12 @@ Every tab uses the same few recipes (apps/web/src/app/globals.css, "Design syste
 
 | Mechanic | Rule | Code |
 | --- | --- | --- |
-| XP | Effort sets base XP (Easy 10 / Medium 25 / Hard 50 / Intense 100), multiplied by day rhythm, momentum and the minimum version. Personal level n needs n × 100 more XP | `packages/core/src/rhythm.ts` |
+| XP | Effort sets base XP (Easy 10 / Medium 25 / Hard 50 / Intense 100), multiplied by day rhythm and momentum. Personal level n needs n × 100 more XP | `packages/core/src/rhythm.ts` |
 | Traits | Each habit or task trains up to 3 traits. XP is split: 1 trait 100%, 2 traits 70% each, 3 traits 55% each | `core/src/traits.ts` |
 | Trait level | Level n needs 40 + 20 × (n − 1) XP. Each new level pays coins once | `traits.ts`, `db/src/services/progression.ts` |
 | Evolution | Novice → Developing → Proficient → Advanced → Expert → Master. Each tier needs a minimum level, active days in the last 28 and steady weeks in a row. XP past a closed gate is banked. Tiers never drop | `traits.ts` |
 | Day rhythm | Today's completion ratio: Not started → Started → Steady (≥40%, x1.1) → Strong (≥70%, x1.25) → Complete day (100%, x1.5) | `rhythm.ts` |
 | Momentum | 3rd–4th completion within 60 min x1.25, 5th+ x1.5 | `rhythm.ts` |
-| Minimum version | Do the small version of a habit: half reward, streak still counts | `completions.ts` |
 | Logical day | A day starts at the user's reset hour (default 04:00) in their timezone | `core/src/date.ts` |
 | Streak & shields | Any completion keeps the streak. A missed day with something due burns a shield, otherwise the streak resets. Days with nothing due are rest days. A free shield every 7 streak days, max 3. Trait streaks count weeks with 2+ active days per trait | `core/src/streak.ts`, `db/src/services/day.ts`, `activity.ts` |
 | Quests | 3 daily quests sized to the day, plus a weekly challenge aimed at the trait with the least recent XP | `core/src/quests.ts` |
@@ -104,7 +103,7 @@ Every tab uses the same few recipes (apps/web/src/app/globals.css, "Design syste
 | Badges | 18 milestones (including chapters and comebacks) plus one evolution badge per trait and tier | `catalog.ts` |
 | Growth loop | Inspiration → Aspiration → Motivation → Discipline → Resilience → Persistence → Acceleration → Goal achieved, then the next chapter. The current stage is derived from today's state, never stored | `core/src/loop.ts`, `db/src/services/journey.ts` |
 | Chapters | One active chapter: who you are becoming, 1–3 focus traits, a goal (trait level, evolution tier or completions) and an optional deadline. Reaching it plus a short review pays 150 coins | `loop.ts`, `journey.ts` |
-| Slips & comebacks | 3+ days with no completion, or a broken streak, is a slip: Today offers the minimum version or a planned return. The first completion after it counts as a comeback (once per day) | `loop.ts`, `journey.ts`, `completions.ts` |
+| Slips & comebacks | 3+ days with no completion, or a broken streak, is a slip: Today offers to do it now or plan a return. The first completion after it counts as a comeback (once per day) | `loop.ts`, `journey.ts`, `completions.ts` |
 | Acceleration | A habit done in full on 80%+ of its due days for 21 days gets a level-up offer: measured targets about +25%, binary habits one effort step. Accepting or "not now" waits another 21 days | `loop.ts` |
 | Task hygiene | Scheduled tasks move into Today on their date; tasks untouched 14 days expire (and can be restored) | `day.ts` |
 

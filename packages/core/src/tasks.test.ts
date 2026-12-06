@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMinutes, groupTasksByDay, matchesSmartList, nextRepeatDate, parseQuickAdd, relativeDayLabel, remainingMinutes } from "./tasks.js";
+import { breakMinutesAfter, countUpBreakMinutes, formatMinutes, groupTasksByDay, matchesSmartList, nextRepeatDate, parseQuickAdd, relativeDayLabel, remainingMinutes } from "./tasks.js";
 
 const day = (d: string | Date) => String(d).slice(0, 10);
 const task = (over: Partial<{ status: string; dueAt: string | null; priority: number; estimatedPomodoros: number; completedPomodoros: number }> = {}) => ({
@@ -71,5 +71,26 @@ describe("helpers", () => {
     expect(relativeDayLabel("2026-11-26", TODAY)).toBe("Yesterday");
     expect(relativeDayLabel("2026-11-30", TODAY)).toBe("Mon");
     expect(relativeDayLabel("2026-12-25", TODAY)).toBe("Dec 25");
+  });
+});
+
+describe("breakMinutesAfter", () => {
+  it("uses the chosen break after each pomodoro, default 5", () => {
+    expect(breakMinutesAfter(1)).toEqual({ long: false, minutes: 5 });
+    expect(breakMinutesAfter(2, 8)).toEqual({ long: false, minutes: 8 });
+  });
+  it("makes every 4th break the long break, default 20", () => {
+    expect(breakMinutesAfter(4)).toEqual({ long: true, minutes: 20 });
+    expect(breakMinutesAfter(8, 5, 30)).toEqual({ long: true, minutes: 30 });
+    expect(breakMinutesAfter(5, 5, 30)).toEqual({ long: false, minutes: 5 });
+  });
+});
+
+describe("countUpBreakMinutes", () => {
+  it("earns a fifth of the focus time, between one minute and the long break", () => {
+    expect(countUpBreakMinutes(25 * 60, 20)).toEqual({ long: false, minutes: 5 });
+    expect(countUpBreakMinutes(50 * 60, 20)).toEqual({ long: false, minutes: 10 });
+    expect(countUpBreakMinutes(60, 20)).toEqual({ long: false, minutes: 1 });
+    expect(countUpBreakMinutes(3 * 3600, 20)).toEqual({ long: true, minutes: 20 });
   });
 });

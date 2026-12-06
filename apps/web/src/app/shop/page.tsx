@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { CoinIcon } from "@/components/art/Coin";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
+import { usePeek } from "@/lib/usePeek";
 import { api, type ShopData } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
@@ -20,6 +21,7 @@ export default function ShopPage() {
   const toast = useToast();
   const m = useT();
 
+  usePeek<ShopData>("/api/shop", setShop);
   useEffect(() => {
     api<ShopData>("/api/shop")
       .then(setShop)
@@ -54,7 +56,7 @@ export default function ShopPage() {
             <section key={category} className="flex flex-col gap-2">
               <h2 className="eyebrow">{section.title}</h2>
               {section.hint && <p className="-mt-1 text-xs text-zinc-500">{section.hint}</p>}
-              <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {items.map((item) => (
                   <ShopCard key={item.key} item={item} coins={shop.coins} shields={shop.streakShields} busy={busy === item.key} onAct={act} />
                 ))}

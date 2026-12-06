@@ -38,11 +38,11 @@ async function habitAtT0(userId: string, input: Parameters<typeof createHabit>[2
   return dated!;
 }
 
-function complete(userId: string, entityType: "habit" | "task", entityId: string, now = T0, extra: Partial<{ isMinimum: boolean; idempotencyKey: string }> = {}) {
+function complete(userId: string, entityType: "habit" | "task", entityId: string, now = T0, extra: Partial<{ idempotencyKey: string }> = {}) {
   return recordCompletion(
     db,
     userId,
-    { entityType, entityId, idempotencyKey: extra.idempotencyKey ?? randomUUID(), isMinimum: extra.isMinimum ?? false },
+    { entityType, entityId, idempotencyKey: extra.idempotencyKey ?? randomUUID() },
     now,
   );
 }
@@ -129,7 +129,7 @@ describe("completion loop", () => {
   });
 
   it("auto-completes counter habits at the target", async () => {
-    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, minimumValue: 4, effort: "easy", traits: ["body"], timeBucket: "anytime" });
+    const h = await habitAtT0(userId, { title: "Water", frequencyRule: "daily", trackingType: "counter", targetValue: 8, effort: "easy", traits: ["body"], timeBucket: "anytime" });
     const a = await recordHabitProgress(db, userId, h.id, 5, T0);
     expect(a.completion).toBeNull();
     const b = await recordHabitProgress(db, userId, h.id, 3, hoursLater(1));
@@ -161,13 +161,6 @@ describe("completion loop", () => {
     const done = await recordHabitProgress(db, userId, h.id, 1, hoursLater(1));
     expect(done.value).toBe(2);
     expect(done.completion?.xpAwarded).toBeGreaterThan(0);
-  });
-
-  it("gives half reward for the minimum version", async () => {
-    const h = await habitAtT0(userId, { title: "Deep work", frequencyRule: "daily", trackingType: "counter", targetValue: 50, minimumValue: 10, effort: "intense", traits: ["discipline"], timeBucket: "morning" });
-    const res = await complete(userId, "habit", h.id, T0, { isMinimum: true });
-    // only item → complete day x1.5, minimum x0.5 → 100 * 1.5 * 0.5 = 75
-    expect(res.xpAwarded).toBe(75);
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import {
   EFFORTS,
@@ -34,7 +34,10 @@ export interface FormState {
   icon: string | null;
   days: WeekdayKey[];
   trackingType: (typeof TRACKING)[number];
+  /** The active mode's target. Each mode also keeps its own (below), so switching never mixes them. */
   targetValue: number;
+  counterTarget: number;
+  pomodoroTarget: number;
   /** Counter only: "glasses", "km"… (empty = plain count). */
   unit: string;
   effort: Effort;
@@ -51,6 +54,8 @@ export const EMPTY: FormState = {
   days: [...WEEKDAYS],
   trackingType: "binary",
   targetValue: 1,
+  counterTarget: 1,
+  pomodoroTarget: 4,
   unit: "",
   effort: "medium",
   traits: [],
@@ -67,6 +72,8 @@ export function toForm(h: Habit): FormState {
     days: parseFrequencyRule(h.frequencyRule),
     trackingType: (TRACKING as readonly string[]).includes(h.trackingType) ? (h.trackingType as FormState["trackingType"]) : "counter",
     targetValue: h.targetValue,
+    counterTarget: h.trackingType === "counter" ? h.targetValue : h.counterTarget || 1,
+    pomodoroTarget: h.trackingType === "pomodoro" ? h.targetValue : h.estimatedPomodoros || 4,
     unit: h.unit ?? "",
     effort: h.effort as Effort,
     traits: h.traits as TraitKey[],
@@ -110,14 +117,16 @@ export function HabitForm({
       frequencyRule: form.days.length === 7 ? "daily" : `days:${form.days.join(",")}`,
       trackingType: form.trackingType,
       targetValue: form.trackingType === "binary" ? 1 : Number(form.targetValue),
-      unit: form.trackingType === "counter" ? form.unit.trim() || null : null,
+      // Kept in every mode (shown only for Counter), so switching away and back keeps it.
+      unit: form.unit.trim() || null,
       effort: form.effort,
       traits: form.traits,
       customTraits: form.customTraits,
       timeBucket: form.timeBucket,
       pomodoroMinutes: Number(form.pomodoroMinutes),
       // A pomodoro habit's daily focus goal is its pomodoro count.
-      estimatedPomodoros: form.trackingType === "pomodoro" ? Number(form.targetValue) : 0,
+      // The pomodoro target, kept while the habit is in another mode (the counter one is kept by the server).
+      estimatedPomodoros: form.trackingType === "pomodoro" ? Number(form.targetValue) : Number(form.pomodoroTarget),
     };
     try {
       const res = habitId
@@ -189,8 +198,8 @@ export function HabitForm({
             setForm({
               ...form,
               trackingType: v,
-              // A sensible starting target for each mode.
-              targetValue: v === "binary" ? 1 : v === "pomodoro" ? Math.min(Math.max(form.targetValue, 2), 24) : Math.max(form.targetValue, 1),
+              // Each mode brings back its own target: a counter's 8 glasses never become 8 pomodoros.
+              targetValue: v === "binary" ? 1 : v === "pomodoro" ? form.pomodoroTarget : form.counterTarget,
             })
           }
         />
@@ -221,7 +230,7 @@ export function HabitForm({
               unit={form.unit.trim() || "×"}
               value={form.targetValue}
               options={numberOptions(COUNTER_TARGETS(form.targetValue))}
-              onChange={(v) => setForm({ ...form, targetValue: v })}
+              onChange={(v) => setForm({ ...form, targetValue: v, counterTarget: v })}
             />
             <label className="flex flex-col gap-1">
               <span className="text-xs text-zinc-400">{m.habits.unit}</span>
@@ -243,7 +252,7 @@ export function HabitForm({
               unitLabel={m.tasks.pomodoro}
               value={form.targetValue}
               options={numberOptions(numberRange(1, 24, 1, [form.targetValue]))}
-              onChange={(v) => setForm({ ...form, targetValue: v })}
+              onChange={(v) => setForm({ ...form, targetValue: v, pomodoroTarget: v })}
             />
             <WheelPicker
               label={m.habits.pomodoroLength}
@@ -265,7 +274,9 @@ export function HabitForm({
         )}
         {form.trackingType === "pomodoro" && ` ${m.habits.rewardNote}`}
       </p>
-      <button className="btn btn-primary self-start">{m.habits.saveHabit}</button>
+      <button className="save-icon-btn self-start" aria-label={m.habits.saveHabit} title={m.habits.saveHabit}>
+        <Check className="h-5 w-5" strokeWidth={3} />
+      </button>
     </form>
   );
 }

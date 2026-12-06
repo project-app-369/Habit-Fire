@@ -16,6 +16,7 @@ export function Sheet({
   variant = "dialog",
   children,
   footer,
+  layer = "z-50",
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,6 +24,8 @@ export function Sheet({
   variant?: "dialog" | "drawer";
   children: ReactNode;
   footer?: ReactNode;
+  /** Stacking class; raise it for sheets opened from the Pomodoro sheet (z-60) or full screen (z-70). */
+  layer?: string;
 }) {
   const m = useT();
   useEffect(() => {
@@ -42,7 +45,7 @@ export function Sheet({
   // Portal to <body>: the animated page wrapper has a transform, which would trap `position: fixed`.
   return createPortal(
     <div
-      className={`animate-fade fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-[2px] ${drawer ? "sm:items-stretch sm:justify-end" : "justify-center sm:items-center"}`}
+      className={`animate-fade fixed inset-0 ${layer} flex items-end bg-black/60 backdrop-blur-[2px] ${drawer ? "sm:items-stretch sm:justify-end" : "justify-center sm:items-center"}`}
       onClick={onClose}
       data-no-swipe
     >

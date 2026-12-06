@@ -6,14 +6,14 @@ import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Flame, LayoutGrid, List, Plus, Rows3 } from "lucide-react";
 import { addDays } from "@habit-fire/core";
 import { AppShell } from "@/components/AppShell";
-import { SubNav } from "@/components/SubNav";
 import { Sheet } from "@/components/Sheet";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { TraitChips } from "@/components/traits/TraitPicker";
 import { EMPTY, HabitForm, frequencyLabel } from "@/components/habits/HabitForm";
+import { HabitControls } from "@/components/habits/HabitControls";
 import { ProgressPill, habitHue } from "@/components/habits/HabitProgress";
-import { useHabits } from "@/components/habits/useHabits";
+import { HABITS_PAGE_DAYS, useHabits } from "@/components/habits/useHabits";
 import { localDay } from "@/components/tasks/taskUi";
 import { DotMap } from "@/components/habits/DotMap";
 import { datesBetween, dayKind, periodRange, shiftAnchor, type Period } from "@/lib/history";
@@ -30,7 +30,7 @@ const LAYOUTS: { key: Layout; icon: typeof Rows3 }[] = [
 ];
 const STORE = "hf_habits_view";
 /** Days of history loaded: this year and last, for the year view and its arrows. */
-const HISTORY_DAYS = 800;
+const HISTORY_DAYS = HABITS_PAGE_DAYS;
 
 /** Remembered per browser: a viewing convenience, not account data. */
 function readView(): { layout: Layout; period: Period } {
@@ -56,7 +56,6 @@ export default function HabitsPage() {
   const { habits, today, doneOf, doneToday, streakOf, toggle, change, valueOf, valueOn, setDay, busy, load } = useHabits(HISTORY_DAYS);
   const { m, fmt } = useI18n();
   const [creating, setCreating] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
   const [layout, setLayout] = useState<Layout>("cards");
   const [period, setPeriod] = useState<Period>("week");
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -78,7 +77,8 @@ export default function HabitsPage() {
   }, [today, anchor]);
 
   const range = anchor ? periodRange(period, anchor) : null;
-  const visible = (habits ?? []).filter((h) => h.isArchived === showArchived);
+  // Archived habits live in Settings; this tab shows only the ones in play.
+  const visible = (habits ?? []).filter((h) => !h.isArchived);
   const label = !anchor || !range ? "" : period === "year" ? anchor.slice(0, 4) : period === "month" ? fmt.monthYear(anchor.slice(0, 7)) : `${fmt.dayMonth(range.from)} – ${fmt.dayMonth(range.to)}`;
   const atEnd = !today || !range || range.to >= today;
   const earliest = today ? addDays(today, -(HISTORY_DAYS - 1)) : "";
@@ -124,16 +124,7 @@ export default function HabitsPage() {
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SubNav
-            label={m.habits.status}
-            items={[
-              { key: "active", label: m.habits.active, count: (habits ?? []).filter((h) => !h.isArchived).length },
-              { key: "archived", label: m.habits.archived, count: (habits ?? []).filter((h) => h.isArchived).length },
-            ]}
-            value={showArchived ? "archived" : "active"}
-            onChange={(k) => setShowArchived(k === "archived")}
-          />
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center gap-0.5">
             <button type="button" className="stepper-btn" disabled={atStart} onClick={() => anchor && setAnchor(shiftAnchor(period, anchor, -1))} aria-label={m.habits.prevPeriod}>
               <ChevronLeft className="h-5 w-5" />
@@ -152,8 +143,8 @@ export default function HabitsPage() {
           <div className="skeleton h-48" />
         </div>
       ) : visible.length === 0 ? (
-        <EmptyState glyph={showArchived ? "scroll" : "repeat"} title={showArchived ? m.habits.noArchived : m.habits.startFirst}>
-          {showArchived ? m.habits.noArchivedBody : m.habits.startFirstBody}
+        <EmptyState glyph="repeat" title={m.habits.startFirst}>
+          {m.habits.startFirstBody}
         </EmptyState>
       ) : (
         <ul className={layout === "list" ? "card flex flex-col p-1.5" : layout === "grid" ? "grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3" : "grid gap-3 lg:grid-cols-2"}>
@@ -263,6 +254,7 @@ function CornerCheck({ habit, checked, busy, onCheck, color }: { habit: Habit; c
       type="button"
       className="corner-check"
       data-on={checked}
+      data-tick={habit.trackingType === "binary" || undefined}
       disabled={busy}
       style={{ "--hc": color } as CSSProperties}
       onClick={(e) => {
@@ -274,7 +266,8 @@ function CornerCheck({ habit, checked, busy, onCheck, color }: { habit: Habit; c
       aria-label={label}
       title={label}
     >
-      {checked ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
+      {/* Yes / No habits get a tick box; counters and pomodoros a "+" that adds one. */}
+      {checked || habit.trackingType === "binary" ? <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.6} />}
     </button>
   );
 }
@@ -296,29 +289,28 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
   const { n, due, best, pct } = rangeStats(h, done, range, today);
   const createdOn = createdOnOf(h);
   const kindOf = (d: string) => dayKind({ createdOn, frequencyRule: h.frequencyRule }, done, d, today);
-  const measured = isMeasured(h) && !h.isArchived;
-
+  
   return (
     <li className="min-w-0">
       <section className={`card flex h-full min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
         <div className="flex items-start gap-2.5">
-          <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-            <span className={compact ? "max-sm:hidden" : ""}>
-              <IconDisc habit={h} size={compact ? 32 : 38} />
-            </span>
+          {/* Icon + name drawn the same in the Cards and Grid layouts. */}
+          <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-2.5">
+            <IconDisc habit={h} size={34} />
             <span className="min-w-0">
-              <span className={`block font-semibold leading-tight text-zinc-50 ${compact ? "line-clamp-2 text-sm" : "truncate text-[15px]"}`}>
-                {compact && h.icon && (
-                  <span className="mr-1 sm:hidden">
-                    <ItemIcon icon={h.icon} />
-                  </span>
-                )}
+              <span className="block line-clamp-2 text-[15px] font-semibold leading-tight max-sm:text-sm" style={{ color: "var(--hc)" }}>
                 {h.title}
               </span>
               <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold tabular-nums">
                 <span className="flex items-center gap-0.5" style={{ color: streak > 0 ? "var(--hc-ink)" : "var(--color-zinc-500)" }} title={m.habits.streak(streak)}>
                   <Flame className="h-3 w-3" strokeWidth={2.6} />
                   {streak}
+                </span>
+                {/* % of target met and days done sit next to the streak, not on the bottom row. */}
+                <span className="text-zinc-500" title={`${m.habits.statRate} · ${m.habits.doneOfDue(n, due)}`}>{pct}%</span>
+                <span className="flex items-center gap-0.5" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
+                  <CalendarCheck className="h-3 w-3" strokeWidth={2.4} />
+                  {n}
                 </span>
                 {!compact && (
                   <>
@@ -335,20 +327,26 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
               </span>
             </span>
           </Link>
-          <CornerCheck habit={h} checked={checked} busy={busy} onCheck={onCheck} color={color} />
         </div>
-
-        {measured && (
-          <div className="-mt-1 flex items-center gap-2">
-            <ProgressPill habit={h} value={value} done={checked} busy={busy} color={color} onDelta={onDelta} onSet={onSet} />
-            {!compact && (
-              <span className="truncate text-xs text-zinc-500">{checked ? m.habits.reached : m.habits.left(Math.max(0, h.targetValue - value))}</span>
-            )}
-          </div>
-        )}
 
         <DotMap period={period} range={range} today={today} color="var(--hc-fill)" kindOf={kindOf} picked={picked} onPick={setPicked} />
 
+        {/* Bottom row: the status and the controls. Picking a day swaps in its editor. */}
+        {!h.isArchived && !picked ? (
+          <div className="mt-auto">
+            <HabitControls
+              habit={h}
+              value={value}
+              done={checked}
+              busy={busy}
+              color={color}
+              compact={compact}
+              onTick={onCheck}
+              onDelta={onDelta}
+              onSet={onSet}
+            />
+          </div>
+        ) : (
         <div className="mt-auto flex min-h-7 items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           {picked ? (
             <DayEditor
@@ -364,18 +362,12 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
             />
           ) : (
             <span className="flex min-w-0 items-center gap-2 text-zinc-500">
-              <span title={m.habits.statRate}>{pct}%</span>
-              {!compact && <span className="truncate font-medium">{m.habits.doneOfDue(n, due)}</span>}
+              <span className="truncate font-medium">{m.habits.doneOfDue(n, due)}</span>
               {!compact && best > 1 && <span className="truncate font-medium">· {m.habits.statBest} {best}</span>}
             </span>
           )}
-          {!picked && (
-            <span className="flex shrink-0 items-center gap-1" style={{ color: "var(--hc-ink)" }} title={m.habits.daysDone(n)} aria-label={m.habits.daysDone(n)}>
-              <CalendarCheck className="h-3.5 w-3.5" strokeWidth={2.4} />
-              {n}
-            </span>
-          )}
         </div>
+        )}
       </section>
     </li>
   );
@@ -389,7 +381,7 @@ function HabitRow({ habit: h, color, done, checked, value, streak, busy, range, 
       <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <IconDisc habit={h} size={34} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-zinc-100">{h.title}</span>
+          <span className="block truncate text-sm font-semibold" style={{ color: "var(--hc)" }}>{h.title}</span>
           <span className="block truncate text-xs text-zinc-500">{frequencyLabel(m, h.frequencyRule)}</span>
         </span>
       </Link>

@@ -15,6 +15,7 @@ import { MonthChips, MonthLegend, RadarLegend, TraitDeltas } from "@/components/
 import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
+import { usePeek } from "@/lib/usePeek";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
@@ -40,6 +41,7 @@ export default function TraitsPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<TraitOverview>("/api/traits", setData);
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)
@@ -255,7 +257,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
         <TraitEmblem trait={t.key} tier={t.tier} size={48} locked={t.xp === 0} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium text-zinc-100">
+            <span className="font-medium" style={{ color: "var(--trait)" }}>
               {traitName(m, t.key)}
               {t.inChapter && (
                 <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">{m.traitsPage.chapterFocus}</span>

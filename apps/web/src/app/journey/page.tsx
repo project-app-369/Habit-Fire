@@ -14,8 +14,10 @@ import { ChapterSetup } from "@/components/chapters/ChapterSetup";
 import { ChapterPlanPanel, useChapterTitle } from "@/components/chapters/ChapterPlanPanel";
 import { useToast } from "@/components/Toasts";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
+import { useChapterMetCelebration } from "@/components/celebrate/useRewardFeedback";
 import { refreshAppearance } from "@/components/Appearance";
 import { api, type ChapterCompleteResult, type ChapterData, type InspirationData, type JourneyData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n, useT } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -49,6 +51,7 @@ function Journey() {
     }
   }, [toast]);
 
+  usePeek<JourneyData>("/api/journey", setData);
   useEffect(() => {
     void load();
   }, [load]);
@@ -141,6 +144,8 @@ function ActiveChapter({ chapter: ch, onChanged }: { chapter: ChapterData; onCha
   const color = ch.focusTraits[0] ? traitColor(ch.focusTraits[0]) : undefined;
   const isPlan = ch.goalKind === "criteria";
   const titleOf = useChapterTitle();
+  // Every criterion met: confetti and a congratulation, once per chapter.
+  useChapterMetCelebration(ch);
 
   async function complete(e: FormEvent) {
     e.preventDefault();
@@ -152,8 +157,8 @@ function ActiveChapter({ chapter: ch, onChanged }: { chapter: ChapterData; onCha
         title: ch.title,
         colors: ch.focusTraits.map((t) => getTrait(t)?.color).filter((c): c is string => Boolean(c)),
       });
-      toast("achievement", m.journey.chapterComplete(res.coins));
-      for (const b of res.badgesUnlocked) toast("achievement", m.journey.badgeEarned(badgeText(m, b).name));
+      toast("achievement", m.rewards.chapterPaidCoins(res.xp, res.coins));
+      for (const b of res.badgesUnlocked) toast("achievement", m.rewards.badgeXpCoins(badgeText(m, b).name, b.rewardXp, b.rewardCoins));
       refreshAppearance();
       onChanged();
     } catch (err) {

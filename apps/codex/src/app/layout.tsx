@@ -16,6 +16,7 @@ import "./header-theme.css";
 import "./growth.css";
 import "./habit-alignment.css";
 import "./requirement-sync.css";
+import "./semantic-surfaces.css";
 
 export const metadata: Metadata = {
   title: "ASCEND · Codex Edition",

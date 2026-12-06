@@ -569,6 +569,7 @@ export default function TasksPage() {
             <button
               type="button"
               className="text-left transition-colors hover:bg-base/60"
+              disabled={!focus.ready}
               onClick={() =>
                 focus.timer ? focus.setSheetOpen(true) : focus.start(null, 25)
               }

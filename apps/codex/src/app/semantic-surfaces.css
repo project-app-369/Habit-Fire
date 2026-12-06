@@ -1,0 +1,64 @@
+/* Theme-aware surfaces override the original dark-only ASCEND artwork cards. */
+html[data-theme] .ascend-trait-profile {
+  color: var(--text);
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--accent) 7%, transparent), transparent 65%), var(--surface);
+}
+html[data-theme] .trait-radar { color: var(--text); }
+html[data-theme="light"] { --radar-previous: #5e6d77; }
+html[data-theme="dark"] { --radar-previous: #c4d0db; }
+html[data-theme] .ascend-trait-profile .radar-shape {
+  fill: var(--accent);
+  fill-opacity: .2;
+  stroke: var(--ink-accent, var(--accent));
+}
+html[data-theme="light"] .trait-radar [data-trait-axis] svg {
+  stroke: color-mix(in srgb, var(--radar-trait) 55%, #17332b);
+}
+html[data-theme] :is(.ascend-level-card, .ascend-habit-progress, .ascend-week-progress) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+html[data-theme="light"] :is(.ascend-welcome, .ascend-focus-quest, .ascend-combo-banner, .journey-hero) {
+  color: var(--text);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 96%, transparent), color-mix(in srgb, var(--surface) 88%, transparent)), url("/ascend/valley.webp") center / cover;
+}
+html[data-theme="light"] .ascend-welcome::after { background: linear-gradient(transparent, var(--surface)); }
+html[data-theme="light"] :is(.ascend-welcome, .ascend-focus-quest, .ascend-combo-banner, .journey-hero, .ascend-level-card) :is(h2,h3,p,.ascend-kicker,.ascend-focus-ring) {
+  color: var(--text);
+  text-shadow: none;
+}
+html[data-theme] :is(.journey-step.selected, .ascend-milestone.active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+/* Give compact grid titles their own row, independent of the check control. */
+html[data-theme] .habit-library-grid .habit-tile-heading {
+  align-items: start;
+  min-height: 0;
+  padding: 0;
+}
+html[data-theme] .habit-library-grid .habit-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+html[data-theme] .habit-library-grid .habit-title-stack { display: contents; }
+html[data-theme] .habit-library-grid .habit-tile-title {
+  min-height: 2.5em;
+  font-size: 13px;
+  width: 100%;
+}
+html[data-theme] .habit-library-grid .habit-tile-streak {
+  position: static;
+  font-size: 10px;
+  min-height: 14px;
+  flex-wrap: wrap;
+}
+html[data-theme] .habit-library-grid .habit-check {
+  position: absolute;
+  right: -4px;
+  top: -8px;
+  width: 44px;
+  min-width: 44px;
+}

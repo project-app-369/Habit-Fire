@@ -42,7 +42,6 @@ export function CountUpSwitch({ ready }: { ready: boolean }) {
           },
         ]}
       />
-      {f.countUp && <p className="max-w-xs text-center text-xs leading-snug text-zinc-500">{m.countUp.hint}</p>}
     </div>
   );
 }

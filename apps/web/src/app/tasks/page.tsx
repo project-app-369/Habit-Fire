@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlarmClock,
@@ -56,7 +57,9 @@ import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
-import { TaskDetail } from "@/components/tasks/TaskDetail";
+const loadTaskDetail = () => import("@/components/tasks/TaskDetail");
+const TaskDetail = dynamic(() => loadTaskDetail().then((m) => m.TaskDetail), { ssr: false });
+import { preloadIdle } from "@/lib/idle";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
 import { peek } from "@/lib/cache";
@@ -88,6 +91,7 @@ const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue"];
 const LIST_STORAGE = "hf.tasks.list";
 
 export default function TasksPage() {
+  useEffect(() => preloadIdle(loadTaskDetail), []);
   const toast = useToast();
   const celebrate = useCelebrate();
   const announce = useRewardFeedback();
@@ -361,7 +365,6 @@ export default function TasksPage() {
                     <span className={g.overdue ? "text-red-400" : "text-zinc-400"}>{g.label}</span>
                     <span className="font-normal normal-case tracking-normal text-zinc-600">
                       {g.tasks.length}
-                      {g.minutes > 0 && ` · ${formatMinutes(g.minutes)}`}
                     </span>
                   </button>
                   {!collapsed[g.key] && (
@@ -456,7 +459,6 @@ function ListNav({
         >
           <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-accent" : "text-zinc-500"}>{icon}</span>
           <span className="min-w-0 flex-1 truncate">{label}</span>
-          {!opts.noCount && s.minutes > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{formatMinutes(s.minutes)}</span>}
           {!opts.noCount && s.count > 0 && (
             <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>
           )}

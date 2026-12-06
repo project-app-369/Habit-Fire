@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Archive, ArchiveRestore, CalendarCheck, CalendarRange, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
@@ -18,7 +19,7 @@ import { ColorPicker } from "@/components/ui/ColorPicker";
 import { parseFlatIcon } from "@/components/ui/flatIcons";
 import { HabitControls } from "@/components/habits/HabitControls";
 import { ProgressPill } from "@/components/habits/HabitProgress";
-import { DayEditor } from "@/components/habits/DayEditor";
+const DayEditor = dynamic(() => import("@/components/habits/DayEditor").then((m) => m.DayEditor), { ssr: false });
 import { DatePicker } from "@/components/ui/DatePicker";
 import { setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
 import { HABIT_COLORS, MOOD_COLORS, habitColor, habitTitleColor } from "@/lib/palette";

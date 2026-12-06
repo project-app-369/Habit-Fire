@@ -175,3 +175,34 @@ export function quoteText(quote: Quote, locale: Locale): string {
 export function quotesByTag(tag: QuoteTag): Quote[] {
   return QUOTES.filter((x) => x.tag === tag);
 }
+
+/** Parts of the day that choose which kind of line fits: begin, keep going, wind down, rest. */
+export type DayPart = "morning" | "afternoon" | "evening" | "night";
+
+export function dayPartForHour(hour: number): DayPart {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 5 && h < 11) return "morning";
+  if (h >= 11 && h < 17) return "afternoon";
+  if (h >= 17 && h < 22) return "evening";
+  return "night";
+}
+
+/** Which tags read right at each part of the day (mornings start small, evenings are kind). */
+export const DAY_PART_TAGS: Record<DayPart, readonly QuoteTag[]> = {
+  morning: ["one-thing", "small-steps"],
+  afternoon: ["keep-going", "comeback"],
+  evening: ["keep-going", "be-kind"],
+  night: ["be-kind"],
+};
+
+/**
+ * The quote for a date and hour: still one deterministic line per date and part of the day,
+ * but drawn from the tags that fit that moment. Falls back to the whole pool if a tag set is empty.
+ */
+export function quoteForMoment(isoDate: string, hour: number, options: { salt?: number } = {}): Quote {
+  const part = dayPartForHour(hour);
+  const tags = DAY_PART_TAGS[part];
+  const pool = QUOTES.filter((x) => tags.includes(x.tag));
+  const salt = (options.salt ?? 0) + ["morning", "afternoon", "evening", "night"].indexOf(part) * 7919;
+  return quoteForDate(isoDate, { pool: pool.length > 0 ? pool : QUOTES, salt });
+}

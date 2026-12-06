@@ -147,7 +147,9 @@ export function TodayHub() {
     return (
       <AppShell actions={moodButton}>
         <div className="skeleton h-28" />
-        <div className="skeleton h-64" />
+        <div className="skeleton h-16" />
+        <div className="skeleton h-40" />
+        <div className="skeleton h-40" />
       </AppShell>
     );
   }
@@ -259,11 +261,6 @@ export function TodayHub() {
               maxLength={200}
             />
           </form>
-          {state.inboxCount > 0 && (
-            <Link href="/tasks?list=all" className="px-3 pb-1 text-xs text-zinc-500 hover:text-zinc-300">
-              {m.today.undatedWaiting(state.inboxCount)}
-            </Link>
-          )}
         </section>
       </div>
 

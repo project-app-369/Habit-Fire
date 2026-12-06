@@ -253,7 +253,6 @@ export function FocusMusicLibrary() {
           <Layers className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
           <p className="text-sm font-semibold text-zinc-100">{t.bed}</p>
         </div>
-        <p className="text-xs leading-snug text-zinc-500">{t.bedNote}</p>
         <Segmented<string>
           size="sm"
           ariaLabel={t.bed}
@@ -268,7 +267,6 @@ export function FocusMusicLibrary() {
       <div className="border-t border-line pt-3">
         <Switch on={music.auto} onChange={setMusicAuto} label={t.auto} note={t.autoNote} />
       </div>
-      <p className="text-xs leading-snug text-zinc-500">{t.generated}</p>
     </div>
   );
 }

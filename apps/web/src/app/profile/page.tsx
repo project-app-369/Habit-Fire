@@ -13,7 +13,6 @@ import { useI18n } from "@/lib/i18n";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
 import { SyncCard } from "@/components/settings/SyncCard";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
-import { XpRulesCard } from "@/components/rewards/XpRulesCard";
 
 /**
  * Profile, focus edition: who you are (name, picture, sign-in and sync), a handful of lifetime numbers
@@ -71,7 +70,6 @@ export default function ProfilePage() {
 
       <TraitRadarCard />
       <BadgeWall badges={data.badges} />
-      <XpRulesCard />
     </AppShell>
   );
 }

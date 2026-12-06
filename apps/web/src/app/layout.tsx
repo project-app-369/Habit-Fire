@@ -18,13 +18,13 @@ import "./globals.css";
 // headings, numbers and body text never fall back to another font mid-word.
 // Lexend: geometric display face for titles and big numbers. Be Vietnam Pro: body text.
 const display = Lexend({
-  subsets: ["latin", "latin-ext", "vietnamese"],
+  subsets: ["latin", "vietnamese"],
   weight: ["500", "600", "700"],
   variable: "--font-display-face",
   display: "swap",
 });
 const body = Be_Vietnam_Pro({
-  subsets: ["latin", "latin-ext", "vietnamese"],
+  subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
   display: "swap",

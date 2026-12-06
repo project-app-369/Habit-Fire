@@ -56,7 +56,16 @@ export async function logFocusSession(db: Db, userId: string, input: LogFocusInp
     progress = await recordHabitProgress(db, userId, habit.id, 1, now).catch(() => null);
   }
 
-  return { session: session!, task: task ?? null, progress };
+  // How many pomodoros the target asks for and how many are done now, for "auto next" on the timer.
+  let rounds: { done: number; goal: number } | null = null;
+  if (input.entityType === "task") {
+    const t = task ?? (await db.query.tasks.findFirst({ where: and(eq(tasks.id, input.entityId!), eq(tasks.userId, userId)) }));
+    if (t && t.estimatedPomodoros > 0) rounds = { done: t.completedPomodoros, goal: t.estimatedPomodoros };
+  } else if (habit && habit.trackingType === "pomodoro" && progress && progress.target > 0) {
+    rounds = { done: progress.value, goal: progress.target };
+  }
+
+  return { session: session!, task: task ?? null, progress, rounds };
 }
 
 /** Today's focus totals, overall and per habit/task. */

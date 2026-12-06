@@ -314,7 +314,7 @@ export function TodayHub() {
                     <TrendingUp className="h-3.5 w-3.5" /> {m.today.trainingToday}
                     <ChevronDown className="fold-chevron h-3.5 w-3.5" data-open={traitsOpen} />
                   </button>
-                  <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
+                  <Link href="/profile#traits" className="text-xs text-zinc-400 hover:text-zinc-200">
                     {m.today.allTraits}
                   </Link>
                 </div>

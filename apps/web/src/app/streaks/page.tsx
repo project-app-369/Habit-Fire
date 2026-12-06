@@ -94,7 +94,7 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
     <section className="card flex flex-col gap-3 p-4">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="eyebrow">{m.streaks.traitStreaks}</h2>
-        <Link href="/traits" className="text-xs text-zinc-400 hover:text-zinc-200">
+        <Link href="/profile#traits" className="text-xs text-zinc-400 hover:text-zinc-200">
           {m.streaks.traitsLink}
         </Link>
       </div>

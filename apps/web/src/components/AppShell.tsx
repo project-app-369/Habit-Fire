@@ -2,28 +2,33 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, Compass, LayoutGrid, ListTodo, Radar, Repeat, Settings, UserRound } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { CalendarDays, Compass, LayoutGrid, ListTodo, Repeat, Settings, Timer, UserRound } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { warm } from "@/lib/cache";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
 import { HeaderCoins, ThemeToggle } from "./HeaderExtras";
-import { FocusHeaderButton } from "./focus/FocusDock";
+import { useFocus } from "./focus/FocusProvider";
 import { TraitIcon } from "./art/TraitIcon";
 import { HABITS_PAGE_DAYS } from "./habits/useHabits";
 
-type NavKey = "today" | "habits" | "tasks" | "traits" | "streaks" | "profile" | "rewards" | "journey" | "settings";
+type NavKey = "today" | "habits" | "tasks" | "focus" | "streaks" | "profile" | "rewards" | "journey" | "settings";
 
-/** Sidebar tabs (tablets and up), in number-key order. `phone: false` keeps a tab off the bottom bar. */
-const NAV: { href: string; key: NavKey; icon: typeof LayoutGrid; phone?: false }[] = [
+type NavItem = { href: string | null; key: NavKey; icon: typeof LayoutGrid; phone?: false };
+
+/**
+ * Sidebar tabs (tablets and up), in number-key order. `phone: false` keeps a tab off the bottom bar.
+ * Focus has no page of its own (`href: null`): it opens the timer, like the Pomodoro button used to.
+ */
+const NAV: NavItem[] = [
   { href: "/", key: "today", icon: LayoutGrid },
   { href: "/habits", key: "habits", icon: Repeat },
   { href: "/tasks", key: "tasks", icon: ListTodo },
-  { href: "/traits", key: "traits", icon: Radar },
+  { href: null, key: "focus", icon: Timer },
   { href: "/journey", key: "journey", icon: Compass },
-  // Five tabs fit a 340px phone; Streaks opens from Traits and Profile there.
+  // Five tabs fit a 340px phone; Streaks opens from Profile there.
   { href: "/streaks", key: "streaks", icon: CalendarDays, phone: false },
 ];
 /** What each tab loads first, in tab order; warmed into the cache when the app opens. */
@@ -55,7 +60,8 @@ const SUBPAGES: Record<string, { title: NavKey; tab: string | null }> = {
 /** Sub-pages of Settings (/settings/account…) share Settings' title. */
 const subOf = (pathname: string) => SUBPAGES[pathname] ?? (pathname.startsWith("/settings/") ? SUBPAGES["/settings"] : undefined);
 
-const isActive = (href: string, pathname: string) => {
+const isActive = (href: string | null, pathname: string) => {
+  if (href === null) return false;
   const sub = subOf(pathname);
   if (sub) return href === sub.tab;
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -151,9 +157,11 @@ function useSwipeNav(pathname: string) {
       const dx = t.clientX - s.x;
       const dy = t.clientY - s.y;
       if (Date.now() - s.t > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-      const here = PHONE_NAV.findIndex((n) => isActive(n.href, pathname));
-      const target = here < 0 ? undefined : PHONE_NAV[here + (dx < 0 ? 1 : -1)];
-      if (target) router.push(target.href);
+      // Focus is a button, not a page, so swiping skips over it.
+      const pages = PHONE_NAV.filter((n) => n.href !== null);
+      const here = pages.findIndex((n) => isActive(n.href, pathname));
+      const target = here < 0 ? undefined : pages[here + (dx < 0 ? 1 : -1)];
+      if (target?.href) router.push(target.href);
     },
   };
 }
@@ -193,7 +201,7 @@ export function ShellStat({ children, label }: { children: ReactNode; label?: st
 }
 
 /** Desktop: number keys 1–6 jump straight to a tab (ignored while typing). */
-function useTabHotkeys() {
+function useTabHotkeys(openFocus: () => void) {
   const router = useRouter();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -201,11 +209,14 @@ function useTabHotkeys() {
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= NAV.length) router.push(NAV[n - 1].href);
+      const item = n >= 1 ? NAV[n - 1] : undefined;
+      if (!item) return;
+      if (item.href) router.push(item.href);
+      else openFocus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+  }, [router, openFocus]);
 }
 
 /** App mark: three rising bars, one per stage of growth, in the user's accent colour. */
@@ -219,11 +230,11 @@ export function BrandMark({ className = "" }: { className?: string }) {
   );
 }
 
-/** Foot of the sidebar: the eight traits as a quiet legend that links to the Traits tab. */
+/** Foot of the sidebar: the eight traits as a quiet legend that links to the traits in Profile. */
 function SidebarTraits() {
   const m = useT();
   return (
-    <Link href="/traits" className="sidebar-traits" aria-label={m.nav.yourTraits}>
+    <Link href="/profile#traits" className="sidebar-traits" aria-label={m.nav.yourTraits}>
       {TRAITS.map((t) => (
         <span key={t.key} title={traitName(m, t.key)}>
           <TraitIcon trait={t.key} size={16} />
@@ -245,7 +256,11 @@ export function AppShell({ children, actions, title: titleOverride }: { children
   const side = useIndicator("side", pathname);
   const mobile = useIndicator("mobile", pathname);
   const swipe = useSwipeNav(pathname);
-  useTabHotkeys();
+  const focus = useFocus();
+  const timerOn = !!focus.timer;
+  const { prepare, setSheetOpen } = focus;
+  const openFocus = useCallback(() => (timerOn ? setSheetOpen(true) : prepare(null)), [timerOn, prepare, setSheetOpen]);
+  useTabHotkeys(openFocus);
   const user = useAccountLocaleSync();
   const m = useT();
   const titleKey = subOf(pathname)?.title ?? NAV[tabIndex(pathname)]?.key;
@@ -276,6 +291,22 @@ export function AppShell({ children, actions, title: titleOverride }: { children
           {NAV.map(({ href, key, icon: Icon }, i) => {
             const active = isActive(href, pathname);
             const label = m.nav[key];
+            if (!href)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={openFocus}
+                  data-live={timerOn}
+                  aria-keyshortcuts={String(i + 1)}
+                  title={`${label} (${i + 1})`}
+                  className="side-link"
+                >
+                  <Icon className="side-icon" strokeWidth={timerOn ? 2.4 : 2} />
+                  <span className="sidebar-label-rail">{label}</span>
+                  <kbd className="side-kbd">{i + 1}</kbd>
+                </button>
+              );
             return (
               <Link
                 key={href}
@@ -318,7 +349,6 @@ export function AppShell({ children, actions, title: titleOverride }: { children
             <div className="shell-actions flex shrink-0 items-center gap-1 sm:gap-2">
               {actions}
               <HeaderCoins />
-              <FocusHeaderButton />
               <ThemeToggle />
               <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
               <ProfileAvatar name={user?.displayName} url={user?.avatarUrl} active={pathname === "/profile" || pathname === "/shop"} label={m.nav.openProfile} />
@@ -350,9 +380,16 @@ export function AppShell({ children, actions, title: titleOverride }: { children
           />
         )}
         {PHONE_NAV.map(({ href, key, icon: Icon }) => {
-          // Streaks has no phone tab, so Traits stays lit there.
-          const active = isActive(href, pathname) || (href === "/traits" && pathname.startsWith("/streaks"));
+          const active = isActive(href, pathname);
           const label = m.nav.short[key as keyof typeof m.nav.short];
+          const cls = `relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95`;
+          if (!href)
+            return (
+              <button key={key} type="button" data-live={timerOn} onClick={() => { tapFeedback(); openFocus(); }} className={`${cls} ${timerOn ? "text-accent" : "text-zinc-500"}`}>
+                <Icon className={`h-5 w-5 transition-transform duration-[var(--dur-base)] ${timerOn ? "scale-110" : ""}`} strokeWidth={timerOn ? 2.4 : 2} />
+                {label}
+              </button>
+            );
           return (
             <Link
               key={href}
@@ -360,9 +397,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
               data-active={active}
               aria-current={active ? "page" : undefined}
               onClick={active ? undefined : tapFeedback}
-              className={`relative flex h-[var(--nav-item-h)] flex-col items-center justify-start gap-1 pt-2.5 text-[11px] font-medium transition-colors active:scale-95 ${
-                active ? "text-accent" : "text-zinc-500"
-              }`}
+              className={`${cls} ${active ? "text-accent" : "text-zinc-500"}`}
             >
               <Icon className={`h-5 w-5 transition-transform duration-[var(--dur-base)] ${active ? "scale-110" : ""}`} strokeWidth={active ? 2.4 : 2} />
               {label}

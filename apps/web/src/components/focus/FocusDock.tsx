@@ -712,21 +712,3 @@ function FluidRing({ fluid, progress, phase, children }: { fluid: boolean; progr
     </div>
   );
 }
-
-/** Header button that opens Pomodoro mode: the timer, ready, with a picker for what to focus on. */
-export function FocusHeaderButton() {
-  const f = useFocus();
-  const m = useT();
-  const on = !!f.timer;
-  return (
-    <button
-      type="button"
-      className="shell-action shell-icon focus-entry"
-      onClick={() => (on ? f.setSheetOpen(true) : f.prepare(null))}
-      aria-label={on ? m.focus.openTimer : m.focus.enterMode}
-      title={on ? m.focus.openTimer : m.focus.enterMode}
-    >
-      <Timer className={`h-5 w-5 ${on ? "text-accent" : ""}`} />
-    </button>
-  );
-}

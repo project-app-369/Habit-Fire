@@ -25,6 +25,7 @@ import { keepOrder } from "@/lib/stableOrder";
 import { useI18n, useT } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
 import { itemHue, traitColor } from "@/lib/palette";
+import { ColdStoneCard } from "@/components/ColdStoneCard";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 
@@ -303,6 +304,7 @@ export function TodayHub() {
           {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
           <LoopCard loop={state.loop} queue={state.queue} busy={busyId !== null} onComplete={toggle} onChanged={load} />
           <LevelUpCards items={state.loop.accelerations} onChanged={load} />
+          <ColdStoneCard hideWhenWarm refreshKey={state.queue.filter((q) => q.done).length} />
         </div>
 
         {(traitCards.length > 0 || state.quests.length > 0) && (

@@ -188,6 +188,8 @@ export const tasks = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     subtasks: jsonb("subtasks").$type<Subtask[]>().notNull().default([]),
     lastTouchedAt: timestamp("last_touched_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Times the due day was moved later (feeds the cold-stone procrastination score). */
+    postponedCount: integer("postponed_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("tasks_user_status_idx").on(t.userId, t.status)],

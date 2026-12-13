@@ -6,6 +6,7 @@ import { Check, Flame, Play, Plus, Smile, Timer, Zap } from "lucide-react";
 import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
 import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
+import { ColdStoneCard } from "./ColdStoneCard";
 import { ReasonCard } from "./chapters/ReasonCard";
 import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
@@ -242,6 +243,7 @@ export function TodayHub() {
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
           <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
+          <ColdStoneCard hideWhenWarm refreshKey={state.queue.filter((q) => q.done).length} />
         </div>
 
         <section className="card flex min-w-0 flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>

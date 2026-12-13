@@ -1539,6 +1539,20 @@ export const vi: Messages = {
 
   chapterPlan: chapterPlanVi,
 
+  coldStone: {
+    title: "Đá lạnh",
+    levels: { warm: "Ấm", cool: "Se lạnh", cold: "Lạnh", frozen: "Đóng băng" },
+    score: (n: number) => `${n}/100`,
+    overdue: (n: number) => `${n} trễ hạn`,
+    postponed: (n: number) => `${n} bị dời`,
+    late: (n: number) => `trễ ${n} ngày`,
+    moved: (n: number) => `dời ${n} lần`,
+    idle: (n: number) => `${n} ngày chưa đụng`,
+    warmUp: "Làm nóng lại",
+    warmed: "Đã làm nóng cho hôm nay",
+    allWarm: "Không có gì đang nguội",
+  },
+
   serverErrors: {
     "From chapter 6 on, write your own chapter": "Từ Chương 6, hãy tự viết chương của bạn",
     "Add at least one criterion": "Thêm ít nhất một tiêu chí",

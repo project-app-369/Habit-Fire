@@ -19,3 +19,4 @@ export * from "./services/history.js";
 export * from "./services/customTraits.js";
 export * from "./migrate.js";
 export * from "./services/habitDay.js";
+export * from "./services/coldStone.js";

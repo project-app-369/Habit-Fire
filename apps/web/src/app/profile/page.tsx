@@ -6,6 +6,7 @@ import { tierName, traitShort } from "@habit-fire/core";
 import { ChevronRight, Flag, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProfileIdentity } from "@/components/ProfileIdentity";
+import { ColdStoneCard } from "@/components/ColdStoneCard";
 import { AccountSyncCard } from "@/components/AccountSyncCard";
 import { TraitsOverview } from "@/components/traits/TraitsOverview";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
@@ -79,6 +80,8 @@ export default function ProfilePage() {
           </div>
         </div>
       </section>
+
+      <ColdStoneCard />
 
       <section id="traits" className="flex scroll-mt-24 flex-col gap-3">
         <h2 className="eyebrow">{m.profile.traits}</h2>

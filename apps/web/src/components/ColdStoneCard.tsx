@@ -75,7 +75,7 @@ export function ColdStoneCard({ refreshKey, hideWhenWarm = false }: { refreshKey
                   {t.title}
                 </span>
                 <span className="meta">
-                  {[t.overdueDays > 0 && c.late(t.overdueDays), t.postponedCount > 0 && c.moved(t.postponedCount), t.idleDays > 3 && c.idle(t.idleDays)]
+                  {[t.overdueDays > 0 && c.late(t.overdueDays), t.postponedCount > 0 && c.moved(t.postponedCount), t.idleDays > 3 && t.overdueDays === 0 && c.idle(t.idleDays)]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

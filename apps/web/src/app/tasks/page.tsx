@@ -57,6 +57,7 @@ import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { FOCUS_LOGGED_EVENT, useFocus } from "@/components/focus/FocusProvider";
 import { TaskDetail } from "@/components/tasks/TaskDetail";
+import { TASK_VIEWS, TASK_VIEW_STORAGE, TaskViewSwitch, TaskViews, type TaskView } from "@/components/tasks/views/TaskViews";
 import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type TaskPatch } from "@/components/tasks/taskUi";
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
 import { peek } from "@/lib/cache";
@@ -101,6 +102,25 @@ export default function TasksPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [today, setToday] = useState(todayLocal);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [view, setView] = useState<TaskView>("list");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TASK_VIEW_STORAGE) as TaskView | null;
+      if (saved && TASK_VIEWS.includes(saved)) setView(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const chooseView = (v: TaskView) => {
+    setView(v);
+    try {
+      localStorage.setItem(TASK_VIEW_STORAGE, v);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
 
@@ -379,6 +399,8 @@ export default function TasksPage() {
             </button>
           </section>
 
+          {!isClosedList && <TaskViewSwitch value={view} onChange={chooseView} />}
+
           {!isClosedList && <QuickAdd list={list} today={today} projects={projects} onCreated={(t) => setOpen((o) => [t, ...(o ?? [])])} />}
 
           {(isClosedList ? closed : open) === null ? (
@@ -387,6 +409,16 @@ export default function TasksPage() {
               <div className="skeleton h-14" />
               <div className="skeleton h-14" />
             </div>
+          ) : !isClosedList && view !== "list" ? (
+            <TaskViews
+              view={view}
+              tasks={visible}
+              today={today}
+              projects={projects}
+              onOpen={(t) => setSelectedId(t.id)}
+              onComplete={(t) => void complete(t)}
+              onPatch={(t, p) => void patchTask(t, p)}
+            />
           ) : groups.length === 0 ? (
             <EmptyState glyph={isClosedList ? "scroll" : "check"} title={isClosedList ? m.tasks.nothingHere : m.tasks.allClear}>
               {isClosedList ? m.tasks.closedEmpty : m.tasks.openEmpty}

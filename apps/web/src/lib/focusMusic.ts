@@ -20,6 +20,19 @@ export const MUSIC_TRACKS = [
   { id: "wind", group: "nature" },
   { id: "forest", group: "nature" },
   { id: "night", group: "nature" },
+{ id: "roof", group: "nature" },
+{ id: "tent", group: "nature" },
+{ id: "skylight", group: "nature" },
+{ id: "river", group: "nature" },
+{ id: "waterfall", group: "nature" },
+{ id: "thunder", group: "nature" },
+{ id: "blizzard", group: "nature" },
+{ id: "cave", group: "nature" },
+{ id: "jungle", group: "nature" },
+{ id: "frogs", group: "nature" },
+{ id: "dawn", group: "nature" },
+{ id: "lake", group: "nature" },
+{ id: "cicadas", group: "nature" },
   { id: "white", group: "noise" },
   { id: "pink", group: "noise" },
   { id: "brown", group: "noise" },
@@ -31,6 +44,21 @@ export const MUSIC_TRACKS = [
   { id: "train", group: "places" },
   { id: "cabin", group: "places" },
   { id: "fan", group: "places" },
+{ id: "subway", group: "places" },
+{ id: "restaurant", group: "places" },
+{ id: "bookstore", group: "places" },
+{ id: "rainstreet", group: "places" },
+{ id: "clock", group: "places" },
+{ id: "laundry", group: "places" },
+{ id: "office", group: "places" },
+{ id: "village", group: "places" },
+{ id: "vacuum", group: "places" },
+{ id: "hairdryer", group: "places" },
+{ id: "dishwasher", group: "places" },
+{ id: "shower", group: "places" },
+{ id: "alley", group: "places" },
+{ id: "station", group: "places" },
+{ id: "fridge", group: "places" },
   { id: "pad", group: "music" },
   { id: "keys", group: "music" },
   { id: "chimes", group: "music" },
@@ -392,7 +420,7 @@ function binaural(c: BaseAudioContext, out: AudioNode, base: number, diff: numbe
   return { nodes: [left, right, b.src] };
 }
 
-const BUILD: Record<MusicTrack, Build> = {
+const BUILD: Record<string, Build> = {
   // ---------------------------------------------------------------- nature
   rain: (c, out) => rain(c, out, false),
   storm: (c, out) => {
@@ -897,6 +925,10 @@ const db = (v: number) => Math.pow(10, v / 20);
 export const RECORDED_TRACKS: readonly MusicTrack[] = [
   "rain", "storm", "waves", "stream", "fire", "wind", "forest", "night",
   "cafe", "library", "keyboard", "train", "cabin", "fan",
+  "roof", "tent", "skylight", "river", "waterfall", "thunder", "blizzard", "cave",
+  "jungle", "frogs", "dawn", "lake", "cicadas", "subway", "restaurant", "bookstore",
+  "rainstreet", "clock", "laundry", "office", "village", "vacuum", "hairdryer", "dishwasher",
+  "shower", "alley", "station", "fridge",
 ];
 const SOUND_BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/sounds/focus/`;
 /**
@@ -987,11 +1019,44 @@ function texture(c: BaseAudioContext, out: AudioNode, buf: AudioBuffer, track: M
   });
 }
 
+/** Generated stand-in for a recording while it loads (or offline): the nearest of the first sounds. */
+const STAND_IN: Partial<Record<MusicTrack, MusicTrack>> = {
+  roof: "rain",
+  tent: "rain",
+  skylight: "rain",
+  river: "stream",
+  waterfall: "stream",
+  thunder: "storm",
+  blizzard: "wind",
+  cave: "waves",
+  jungle: "forest",
+  frogs: "night",
+  dawn: "forest",
+  lake: "waves",
+  cicadas: "night",
+  subway: "train",
+  restaurant: "cafe",
+  bookstore: "library",
+  rainstreet: "rain",
+  clock: "library",
+  laundry: "fan",
+  office: "fan",
+  village: "forest",
+  vacuum: "fan",
+  hairdryer: "fan",
+  dishwasher: "fan",
+  shower: "stream",
+  alley: "rain",
+  station: "cafe",
+  fridge: "fan",
+};
+
 /** The generated version of a track, on its own level trim. */
 function synth(c: BaseAudioContext, out: AudioNode, track: MusicTrack) {
-  const trim = gain(c, db(TRIM[track] ?? 0));
+  const base = STAND_IN[track] ?? track;
+  const trim = gain(c, db(TRIM[base] ?? 0));
   trim.connect(out);
-  const built = BUILD[track](c, trim);
+  const built = BUILD[base](c, trim);
   return { nodes: [trim, ...built.nodes], stop: built.stop };
 }
 

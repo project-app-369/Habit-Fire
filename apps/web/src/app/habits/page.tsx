@@ -878,6 +878,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
   return (
     <Sheet
       open={editing !== null}
+      stable
       onClose={onClose}
       title={habit ? m.habits.editHabit : m.lite.newHabit}
       footer={

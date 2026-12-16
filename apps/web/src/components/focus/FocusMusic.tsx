@@ -127,7 +127,7 @@ export function FocusMusicButton() {
         <Music2 aria-hidden />
       </button>
       {/* Above the running Pomodoro sheet (z-60) and full screen (z-70), so the library is never hidden behind the timer. */}
-      <Sheet open={open} onClose={() => setOpen(false)} title={m.focusMusic.title} layer="z-[80]">
+      <Sheet stable open={open} onClose={() => setOpen(false)} title={m.focusMusic.title} layer="z-[80]">
         <FocusMusicLibrary />
       </Sheet>
     </>

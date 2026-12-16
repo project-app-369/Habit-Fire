@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
+import { ConfirmProvider } from "@/components/Confirm";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { FocusProvider } from "@/components/focus/FocusProvider";
 import { CelebrationProvider } from "@/components/celebrate/CelebrationProvider";
@@ -149,9 +150,11 @@ export default async function RootLayout({
         <LocalApi />
         <I18nProvider initialLocale={locale}>
           <ToastProvider>
-            <CelebrationProvider>
-              <FocusProvider>{children}</FocusProvider>
-            </CelebrationProvider>
+            <ConfirmProvider>
+              <CelebrationProvider>
+                <FocusProvider>{children}</FocusProvider>
+              </CelebrationProvider>
+            </ConfirmProvider>
           </ToastProvider>
         </I18nProvider>
         <ServiceWorker />

@@ -53,6 +53,7 @@ import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
+import { useConfirm } from "@/components/Confirm";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
@@ -93,6 +94,7 @@ const LIST_STORAGE = "hf.tasks.list";
 export default function TasksPage() {
   useEffect(() => preloadIdle(loadTaskDetail), []);
   const toast = useToast();
+  const confirm = useConfirm();
   const celebrate = useCelebrate();
   const announce = useRewardFeedback();
   const focus = useFocus();
@@ -219,11 +221,12 @@ export default function TasksPage() {
   }
 
   async function remove(t: Task) {
-    if (!window.confirm(m.tasks.confirmDelete(t.title))) return;
+    if (!(await confirm(m.tasks.confirmDelete(t.title)))) return;
     setSelectedId(null);
     try {
       await api(`/api/tasks/${t.id}`, { method: "DELETE" });
       await refreshAll();
+      toast("info", m.common.deleted);
     } catch (err) {
       toast("error", (err as Error).message);
     }

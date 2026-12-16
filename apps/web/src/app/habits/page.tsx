@@ -11,6 +11,7 @@ import { MoodFace } from "@/components/lite/Mood";
 import { Sheet } from "@/components/Sheet";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { useToast } from "@/components/Toasts";
+import { useConfirm } from "@/components/Confirm";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
@@ -802,6 +803,7 @@ function toForm(h: Habit): FormState {
 function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | null; onClose: () => void; onSaved: () => Promise<void> }) {
   const { m } = useI18n();
   const toast = useToast();
+  const confirm = useConfirm();
   const [form, setForm] = useState<FormState>(EMPTY);
   const habit = editing && editing !== "new" ? editing : null;
   const formHue = form.color ?? (habit ? habitColor({ id: habit.id }) : null);
@@ -852,10 +854,11 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
   }
 
   async function remove() {
-    if (!habit || !window.confirm(m.habits.confirmDelete(habit.title))) return;
+    if (!habit || !(await confirm(m.habits.confirmDelete(habit.title)))) return;
     try {
       await api(`/api/habits/${habit.id}`, { method: "DELETE" });
       await onSaved();
+      toast("info", m.common.deleted);
     } catch (err) {
       toast("error", (err as Error).message);
     }

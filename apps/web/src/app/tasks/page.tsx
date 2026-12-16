@@ -108,6 +108,8 @@ export default function TasksPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [today, setToday] = useState(todayLocal);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Tasks ticked on this visit stay where they were, crossed out, until the page is left (same as Today).
+  const [kept, setKept] = useState<Record<string, { task: Task; list: ListKey; at: number }>>({});
 
   const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
 
@@ -192,6 +194,7 @@ export default function TasksPage() {
 
   async function complete(t: Task) {
     replace({ ...t, status: "completed" });
+    setKept((k) => ({ ...k, [t.id]: { task: t, list, at: Math.max(0, visible.findIndex((v) => v.id === t.id)) } }));
     try {
       const res = await api<CompletionResult>("/api/completions", {
         body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() },
@@ -212,6 +215,10 @@ export default function TasksPage() {
   }
 
   async function undo(t: Task) {
+    setKept((k) => {
+      const { [t.id]: _gone, ...rest } = k;
+      return rest;
+    });
     try {
       await api("/api/completions", { method: "DELETE", body: { entityType: "task", entityId: t.id } });
       await refreshAll();
@@ -261,11 +268,23 @@ export default function TasksPage() {
     [open, inList],
   );
 
-  const visible = useMemo(() => (isClosedList ? (closed ?? []) : (open ?? [])).filter((t) => inList(t, list)), [isClosedList, closed, open, inList, list]);
+  const visible = useMemo(() => {
+    if (isClosedList) return (closed ?? []).filter((t) => inList(t, list));
+    const here = Object.values(kept).filter((k) => k.list === list);
+    const keptHere = new Set(here.map((k) => k.task.id));
+    // Kept rows keep their pre-tick copy so they stay in the same group and slot; the row shows them as done.
+    const rows = (open ?? []).filter((t) => inList(t, list) || keptHere.has(t.id)).map((t) => kept[t.id]?.task ?? t);
+    const have = new Set(rows.map((t) => t.id));
+    // Once the server has refreshed, a completed task is no longer in the open set: bring it back from the kept copy.
+    const out = [...rows];
+    for (const k of here.filter((k) => !have.has(k.task.id)).sort((a, b) => a.at - b.at)) out.splice(Math.min(k.at, out.length), 0, k.task);
+    return out;
+  }, [isClosedList, closed, open, inList, list, kept]);
   const groups = useMemo(() => {
     if (!isClosedList)
       return groupTasksByDay(visible, today, localDay).map((g) => ({
         ...g,
+        tasks: g.tasks.map((t) => (kept[t.id] ? ({ ...t, status: "completed" } as Task) : t)),
         label: taskGroupLabel(m, fmt, g.key, today),
       }));
     // Closed lists: newest first, grouped by the day they were finished.
@@ -282,7 +301,7 @@ export default function TasksPage() {
       tasks,
       minutes: 0,
     }));
-  }, [visible, isClosedList, today, m, fmt]);
+  }, [visible, isClosedList, today, m, fmt, kept]);
 
   const listLabel = (k: ListKey) => {
     if (k.startsWith("project:")) return projects.find((p) => p.id === k.slice(8))?.name ?? m.tasks.project;

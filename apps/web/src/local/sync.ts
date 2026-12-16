@@ -4,12 +4,16 @@
  * Sign-in is Firebase Auth (Google or email + password); the data goes to one Firestore document,
  * `users/{uid}`, as gzip + base64 of the same JSON that sits in localStorage. The browser stays the
  * source of truth: it keeps working offline and pushes a few seconds after each change.
+ * When both sides changed, the two copies are merged row by row (merge.ts) with no question asked.
+ * Whenever data from another device replaces or joins this device's copy, the previous local copy is
+ * kept (UNDO_KEY) so "Undo last sync" can bring it back.
  *
  * The web config below is public by design (it only names the project); access is guarded by the
  * Firestore rules, which let a person read and write only their own document.
  * The Firebase SDK is loaded on demand, and only once someone has signed in on this device.
  */
-import { STORAGE_KEY } from "./backend";
+import { DATA_FORMAT, STORAGE_KEY, type LocalData } from "./backend";
+import { mergeDocs } from "./merge";
 import { api } from "@/lib/api";
 import { setAccountUser, type AccountUser } from "@/lib/i18n";
 
@@ -28,13 +32,21 @@ export const rulesConsoleUrl = `https://console.firebase.google.com/project/${co
 const ON_KEY = "hf.sync.on"; // set once someone signed in here: the SDK loads at start-up only then
 const MARK_KEY = "hf.sync.mark"; // savedAt of the document both sides last agreed on
 const IDENTITY_KEY = "hf.sync.identity"; // uid whose name and picture were copied into the profile
+const UNDO_KEY = "hf.sync.undo"; // {at, kind, local}: this device's copy (gzip + base64) from before the last pull / merge / undo
 const PUSH_DELAY = 4000;
 /** Checks the cloud again when the app comes back to the front, at most this often. */
 const RECHECK_MS = 20_000;
 /** …and every few minutes while it stays open. */
 const POLL_MS = 5 * 60_000;
 
-export type SyncPhase = "off" | "starting" | "signedOut" | "idle" | "syncing" | "conflict" | "error";
+export type SyncPhase = "off" | "starting" | "signedOut" | "idle" | "syncing" | "error";
+
+/** What the last automatic sync did to this device's copy, and the fact that it can be undone. */
+export type SyncKind = "pull" | "merge" | "undo";
+export interface SyncUndo {
+  kind: SyncKind;
+  at: string;
+}
 
 export interface SyncState {
   phase: SyncPhase;
@@ -44,11 +56,11 @@ export interface SyncState {
   photo: string | null;
   lastSync: string | null;
   error: string | null;
-  /** Both sides changed since the last sync: timestamps of each, for the choice screen. */
-  conflict: { local: string; cloud: string } | null;
+  /** The last pull / merge / undo, while its snapshot is still kept. */
+  undo: SyncUndo | null;
 }
 
-let state: SyncState = { phase: "off", email: null, name: null, photo: null, lastSync: null, error: null, conflict: null };
+let state: SyncState = { phase: "off", email: null, name: null, photo: null, lastSync: null, error: null, undo: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<SyncState>) {
   state = { ...state, ...patch };
@@ -137,14 +149,55 @@ async function push(s: Sdk, uid: string) {
   if (data.length > 900_000) throw new Error("TOO_BIG");
   await s.F.setDoc(s.F.doc(s.fs, "users", uid), { data, savedAt: at, updatedAt: s.F.serverTimestamp() });
   safeSet(MARK_KEY, at);
-  set({ phase: "idle", lastSync: new Date().toISOString(), error: null, conflict: null });
+  set({ phase: "idle", lastSync: new Date().toISOString(), error: null });
+}
+
+/** Keeps this device's current copy so the sync that is about to change it can be undone. */
+async function snapshot(kind: SyncKind) {
+  const raw = safeGet(STORAGE_KEY);
+  if (!raw) return;
+  const at = new Date().toISOString();
+  try {
+    localStorage.setItem(UNDO_KEY, JSON.stringify({ at, kind, local: await pack(raw) }));
+    set({ undo: { kind, at } });
+  } catch {
+    /* no room for a snapshot: the sync itself still goes ahead */
+  }
+}
+function readUndo(): { at: string; kind: SyncKind; local: string } | null {
+  try {
+    const x = JSON.parse(safeGet(UNDO_KEY) ?? "null") as { at?: string; kind?: SyncKind; local?: string } | null;
+    return x && typeof x.at === "string" && typeof x.local === "string" && x.kind ? { at: x.at, kind: x.kind, local: x.local } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Replaces the local document with the cloud one and reloads, so the database restarts from it. */
 async function pull(remote: Remote) {
+  await snapshot("pull");
   const text = await unpack(remote.data);
   safeSet(STORAGE_KEY, text);
   safeSet(MARK_KEY, remote.savedAt);
+  window.location.reload();
+}
+
+/** Both sides changed: join the two copies, write the result here and in the cloud, then reload. */
+async function merge(s: Sdk, uid: string, remote: Remote) {
+  const raw = safeGet(STORAGE_KEY);
+  const mineDoc = raw ? (JSON.parse(raw) as LocalData) : null;
+  const theirDoc = JSON.parse(await unpack(remote.data)) as LocalData;
+  if (!mineDoc || mineDoc.format !== DATA_FORMAT || theirDoc.format !== DATA_FORMAT) return void (await pull(remote));
+  await snapshot("merge");
+  // A copy written by an older or newer app version is taken whole (the newer one wins); the rest is joined row by row.
+  const doc =
+    mineDoc.schema === theirDoc.schema
+      ? mergeDocs(mineDoc, theirDoc)
+      : Date.parse(theirDoc.savedAt) > Date.parse(mineDoc.savedAt)
+        ? theirDoc
+        : mineDoc;
+  safeSet(STORAGE_KEY, JSON.stringify(doc));
+  await push(s, uid);
   window.location.reload();
 }
 
@@ -174,7 +227,7 @@ export async function applyAccountIdentity(force = false) {
 
 let lastCheck = 0;
 
-/** Compares both sides and does the obvious thing; asks only when both have changed. */
+/** Compares both sides and does the obvious thing; when both have changed it merges them. */
 async function reconcile(s: Sdk, uid: string) {
   lastCheck = Date.now();
   set({ phase: "syncing", error: null });
@@ -186,13 +239,13 @@ async function reconcile(s: Sdk, uid: string) {
     if (!local) return void (await pull(remote));
     if (remote.savedAt === local) {
       safeSet(MARK_KEY, local);
-      return void set({ phase: "idle", lastSync: new Date().toISOString(), conflict: null });
+      return void set({ phase: "idle", lastSync: new Date().toISOString() });
     }
     const localChanged = mark !== local;
     const remoteChanged = mark !== remote.savedAt;
     if (localChanged && !remoteChanged) return void (await push(s, uid));
     if (remoteChanged && !localChanged) return void (await pull(remote));
-    set({ phase: "conflict", conflict: { local, cloud: remote.savedAt } });
+    await merge(s, uid, remote);
   } catch (err) {
     fail(err);
   }
@@ -205,6 +258,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 export function startSync() {
   if (started || safeGet(ON_KEY) !== "1") return;
   started = true;
+  const u = readUndo();
+  if (u) set({ undo: { kind: u.kind, at: u.at } });
   void boot();
 }
 
@@ -229,19 +284,28 @@ async function boot() {
     };
     document.addEventListener("visibilitychange", recheck);
     setInterval(recheck, POLL_MS);
-    window.addEventListener("hf:saved", () => {
-      if (!s.auth.currentUser || state.phase === "conflict") return;
+    let pending = false;
+    const flush = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        const u = s.auth.currentUser;
-        if (!u || state.phase === "conflict") return;
-        set({ phase: "syncing" });
-        push(s, u.uid).catch(fail);
-      }, PUSH_DELAY);
+      pending = false;
+      const u = s.auth.currentUser;
+      if (!u) return;
+      set({ phase: "syncing" });
+      push(s, u.uid).catch(fail);
+    };
+    window.addEventListener("hf:saved", () => {
+      if (!s.auth.currentUser) return;
+      pending = true;
+      clearTimeout(timer);
+      timer = setTimeout(flush, PUSH_DELAY);
+    });
+    // Leaving the page or switching away: send what is waiting now instead of after the delay.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && pending) flush();
     });
     window.addEventListener("online", () => {
       const u = s.auth.currentUser;
-      if (u && state.phase === "error") void reconcile(s, u.uid);
+      if (u && (state.phase === "error" || state.phase === "idle")) void reconcile(s, u.uid);
     });
   } catch (err) {
     fail(err);
@@ -279,21 +343,28 @@ export async function signOutSync() {
   safeSet(ON_KEY, null);
   safeSet(MARK_KEY, null);
   safeSet(IDENTITY_KEY, null);
-  set({ phase: "off", email: null, name: null, photo: null, lastSync: null, error: null, conflict: null });
+  safeSet(UNDO_KEY, null);
+  set({ phase: "off", email: null, name: null, photo: null, lastSync: null, error: null, undo: null });
 }
 
-/** Settles a conflict: keep this device's data (push) or take the cloud's (pull + reload). */
-export async function resolveConflict(keep: "local" | "cloud") {
+/**
+ * Puts this device's copy from before the last pull / merge back, here and in the cloud, then reloads.
+ * What is replaced is snapshotted first, so a second press undoes the undo.
+ */
+export async function undoLastSync() {
+  const snap = readUndo();
+  if (!snap) return;
   const s = await load();
   const u = s.auth.currentUser;
   if (!u) return;
-  set({ phase: "syncing", conflict: null });
+  set({ phase: "syncing", error: null });
   try {
-    if (keep === "local") await push(s, u.uid);
-    else {
-      const remote = await readRemote(s, u.uid);
-      if (remote) await pull(remote);
-    }
+    const doc = JSON.parse(await unpack(snap.local)) as LocalData;
+    await snapshot("undo");
+    doc.savedAt = new Date().toISOString();
+    safeSet(STORAGE_KEY, JSON.stringify(doc));
+    await push(s, u.uid);
+    window.location.reload();
   } catch (err) {
     fail(err);
   }

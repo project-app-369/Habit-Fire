@@ -62,7 +62,7 @@ export function TraitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="trait-wrap flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
         {label}
         <span className="text-[11px] text-zinc-500">

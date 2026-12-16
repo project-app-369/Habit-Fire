@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Fold } from "./ui/Fold";
 
 export type SubNavItem<K extends string> = { key: K; label: ReactNode; count?: number; danger?: boolean };
 
@@ -23,7 +24,9 @@ export function SubNav<K extends string>({
   className?: string;
 }) {
   const cols = items.length <= 4 ? items.length : Math.ceil(items.length / 2);
+  const current = items.find((it) => it.key === value);
   return (
+    <Fold folded={Boolean(current) && items.length > 1} label={`${label}: ${typeof current?.label === "string" ? current.label : ""}`} chip={current?.label}>
     <div role="tablist" aria-label={label} className={`subnav ${className}`} style={{ ["--subnav-cols" as string]: cols, ["--subnav-all" as string]: items.length }}>
       {items.map((it) => {
         const active = it.key === value;
@@ -42,5 +45,6 @@ export function SubNav<K extends string>({
         );
       })}
     </div>
+    </Fold>
   );
 }

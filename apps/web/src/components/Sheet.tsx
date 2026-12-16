@@ -26,6 +26,7 @@ export function Sheet({
   children,
   footer,
   layer = "z-50",
+  stable = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -35,6 +36,8 @@ export function Sheet({
   footer?: ReactNode;
   /** Stacking class; raise it for sheets opened from the Pomodoro sheet (z-60) or full screen (z-70). */
   layer?: string;
+  /** Desktop dialog keeps one fixed height, so it stays put in the centre when its content grows or shrinks. */
+  stable?: boolean;
 }) {
   const m = useT();
   // Stay mounted while the exit animation plays; keep the last content so it doesn't blank out.
@@ -126,7 +129,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         className={`card flex max-h-[88dvh] w-full flex-col rounded-b-none border-b-0 shadow-2xl ${
-          drawer ? "drawer sm:max-h-none sm:w-[420px] sm:rounded-none sm:border-y-0 sm:border-r-0" : "sheet-up sm:max-w-md sm:rounded-b-xl sm:border-b"
+          drawer ? "drawer sm:max-h-none sm:w-[420px] sm:rounded-none sm:border-y-0 sm:border-r-0" : "sheet-up sm:max-w-md sm:rounded-b-xl sm:border-b" + (stable ? " sm:h-[min(44rem,88dvh)]" : "")
         } ${exiting ? "sheet-closing" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >

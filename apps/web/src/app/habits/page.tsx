@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { Archive, ArchiveRestore, CalendarCheck, CalendarRange, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
 import { WEEKDAYS, addDays, parseFrequencyRule, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
+import { Fold } from "@/components/ui/Fold";
 import { AppShell } from "@/components/AppShell";
 import { HabitDot } from "@/components/TodayHub";
 import { MoodFace } from "@/components/lite/Mood";
@@ -244,10 +245,20 @@ export default function HabitsPage() {
   const mapPeriod: Period = period === "custom" ? "year" : period;
   const moodDates = range ? datesBetween(range.from, range.to).filter((d) => moods.has(d)) : [];
 
+  const periodName = (p: string) => (p === "week" ? m.lite.week : p === "month" ? m.lite.month : m.lite.year);
+  const layoutOptions = [
+    ["cards", Rows3, m.lite.layoutCards],
+    ["grid", LayoutGrid, m.lite.layoutGrid],
+    ["list", List, m.lite.layoutList],
+  ] as const;
+  const curLayout = layoutOptions.find((o) => o[0] === layout) ?? layoutOptions[0];
+  const CurLayoutIcon = curLayout[1];
+
   return (
     <AppShell>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
+          <Fold folded={period !== "custom"} label={periodName(period)} chip={periodName(period)}>
           <div className="flex gap-1" role="tablist">
             {(["week", "month", "year"] as const).map((p) => (
               <button
@@ -262,18 +273,17 @@ export default function HabitsPage() {
                   if (today) setAnchor(today);
                 }}
               >
-                {p === "week" ? m.lite.week : p === "month" ? m.lite.month : m.lite.year}
+                {periodName(p)}
               </button>
             ))}
           </div>
+          </Fold>
+          <Fold
+            label={curLayout[2]}
+            chip={<CurLayoutIcon className="h-4 w-4" />}
+          >
           <div className="layout-tight flex rounded-full bg-surface p-0.5 shadow-[var(--shadow-soft)]" role="radiogroup">
-            {(
-              [
-                ["cards", Rows3, m.lite.layoutCards],
-                ["grid", LayoutGrid, m.lite.layoutGrid],
-                ["list", List, m.lite.layoutList],
-              ] as const
-            ).map(([l, Icon, name]) => (
+            {layoutOptions.map(([l, Icon, name]) => (
               <button
                 key={l}
                 type="button"
@@ -289,6 +299,7 @@ export default function HabitsPage() {
               </button>
             ))}
           </div>
+          </Fold>
         </div>
         {period === "custom" && range && today ? (
           <div className="flex flex-col gap-2">
@@ -867,6 +878,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
   return (
     <Sheet
       open={editing !== null}
+      stable
       onClose={onClose}
       title={habit ? m.habits.editHabit : m.lite.newHabit}
       footer={

@@ -326,8 +326,8 @@ export default function TasksPage() {
   return (
     <AppShell
       actions={
-        <ShellAction className="md:hidden" onClick={() => setListsOpen(true)}>
-          <ListFilter /> {m.tasks.lists}
+        <ShellAction className="md:hidden" label={m.tasks.lists} onClick={() => setListsOpen(true)}>
+          <ListFilter aria-hidden />
         </ShellAction>
       }
     >

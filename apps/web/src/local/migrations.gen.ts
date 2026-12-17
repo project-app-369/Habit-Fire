@@ -228,5 +228,31 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       "-- Focus history tells a count-up (Reverse Pomodoro) session from a regular pomodoro; the leaderboard\n-- only lists accounts that chose to join it.\nALTER TABLE \"focus_sessions\" ADD COLUMN IF NOT EXISTS \"mode\" text DEFAULT 'pomodoro' NOT NULL;",
       "ALTER TABLE \"users\" ADD COLUMN IF NOT EXISTS \"on_leaderboard\" boolean DEFAULT false NOT NULL;"
     ]
+  },
+  {
+    "tag": "0016_sync_row_stamps",
+    "statements": [
+      "-- Cloud sync (Minimalism) merges two copies row by row and needs to know which copy of a task, habit or\n-- project is newer, and which ones were deleted. Every change now stamps updated_at (trigger, so no\n-- service has to remember), and a delete leaves a row in row_tombstones.\nALTER TABLE \"tasks\" ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp with time zone DEFAULT now() NOT NULL;",
+      "ALTER TABLE \"habits\" ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp with time zone DEFAULT now() NOT NULL;",
+      "ALTER TABLE \"projects\" ADD COLUMN IF NOT EXISTS \"updated_at\" timestamp with time zone DEFAULT now() NOT NULL;",
+      "UPDATE \"tasks\" SET \"updated_at\" = coalesce(\"last_touched_at\", \"created_at\");",
+      "UPDATE \"habits\" SET \"updated_at\" = \"created_at\";",
+      "UPDATE \"projects\" SET \"updated_at\" = \"created_at\";",
+      "CREATE TABLE IF NOT EXISTS \"row_tombstones\" (\n\t\"table_name\" text NOT NULL,\n\t\"row_id\" text NOT NULL,\n\t\"deleted_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT \"row_tombstones_table_name_row_id_pk\" PRIMARY KEY(\"table_name\",\"row_id\")\n);",
+      "CREATE OR REPLACE FUNCTION hf_touch_row() RETURNS trigger AS $$\nBEGIN\n  IF NEW.\"updated_at\" IS NOT DISTINCT FROM OLD.\"updated_at\" THEN\n    NEW.\"updated_at\" := clock_timestamp();\n  END IF;\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql;",
+      "CREATE OR REPLACE FUNCTION hf_tombstone_row() RETURNS trigger AS $$\nBEGIN\n  INSERT INTO \"row_tombstones\" (\"table_name\", \"row_id\", \"deleted_at\")\n  VALUES (TG_TABLE_NAME, OLD.\"id\"::text, clock_timestamp())\n  ON CONFLICT (\"table_name\", \"row_id\") DO UPDATE SET \"deleted_at\" = excluded.\"deleted_at\";\n  RETURN OLD;\nEND;\n$$ LANGUAGE plpgsql;",
+      "DROP TRIGGER IF EXISTS \"tasks_touch\" ON \"tasks\";",
+      "CREATE TRIGGER \"tasks_touch\" BEFORE UPDATE ON \"tasks\" FOR EACH ROW EXECUTE FUNCTION hf_touch_row();",
+      "DROP TRIGGER IF EXISTS \"habits_touch\" ON \"habits\";",
+      "CREATE TRIGGER \"habits_touch\" BEFORE UPDATE ON \"habits\" FOR EACH ROW EXECUTE FUNCTION hf_touch_row();",
+      "DROP TRIGGER IF EXISTS \"projects_touch\" ON \"projects\";",
+      "CREATE TRIGGER \"projects_touch\" BEFORE UPDATE ON \"projects\" FOR EACH ROW EXECUTE FUNCTION hf_touch_row();",
+      "DROP TRIGGER IF EXISTS \"tasks_tombstone\" ON \"tasks\";",
+      "CREATE TRIGGER \"tasks_tombstone\" AFTER DELETE ON \"tasks\" FOR EACH ROW EXECUTE FUNCTION hf_tombstone_row();",
+      "DROP TRIGGER IF EXISTS \"habits_tombstone\" ON \"habits\";",
+      "CREATE TRIGGER \"habits_tombstone\" AFTER DELETE ON \"habits\" FOR EACH ROW EXECUTE FUNCTION hf_tombstone_row();",
+      "DROP TRIGGER IF EXISTS \"projects_tombstone\" ON \"projects\";",
+      "CREATE TRIGGER \"projects_tombstone\" AFTER DELETE ON \"projects\" FOR EACH ROW EXECUTE FUNCTION hf_tombstone_row();"
+    ]
   }
 ];

@@ -12,6 +12,7 @@ import { FocusMap, type Lens } from "@/components/streaks/FocusMap";
 import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -21,6 +22,7 @@ export default function StreaksPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<ActivityData>("/api/activity", setData);
   useEffect(() => {
     api<ActivityData>("/api/activity")
       .then(setData)
@@ -94,7 +96,6 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
           {m.streaks.traitsLink}
         </Link>
       </div>
-      <p className="-mt-1 text-[11px] text-zinc-500">{m.streaks.traitStreaksNote(active[0]!.target)}</p>
       <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {active.map((s) => {
           const def = getTrait(s.trait)!;
@@ -105,7 +106,7 @@ function TraitStreaks({ streaks }: { streaks: TraitStreak[] }) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate text-zinc-100">{traitShort(m, s.trait)}</span>
+                  <span className="truncate" style={{ color: "var(--trait)" }}>{traitShort(m, s.trait)}</span>
                   <span className="shrink-0 text-xs text-zinc-400">
                     <span className="stat-value text-sm text-zinc-100">{s.current}</span> {m.streaks.wkBest(s.longest)}
                   </span>

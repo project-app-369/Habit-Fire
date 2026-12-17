@@ -1,4 +1,5 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { ease } from "../easing";
+import { interpolate, useCurrentFrame } from "remotion";
 import { Rings } from "../parts/Burst";
 import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
@@ -55,7 +56,7 @@ function Track({ daysAway, color }: { daysAway: number; color: string }) {
   const step = width / (total - 1);
   const y = 0;
   const dots = Array.from({ length: total }, (_, i) => i);
-  const reveal = interpolate(frame, [0, 36], [0, total], { ...clamp, easing: Easing.inOut(Easing.quad) });
+  const reveal = interpolate(frame, [0, 36], [0, total], { ...clamp, easing: ease("inOut") });
   const todayIndex = before + gap;
   const land = interpolate(frame, [26, 32, 40], [0, 1.5, 1], clamp);
   return (

@@ -1,4 +1,5 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { ease } from "../easing";
+import { interpolate, useCurrentFrame } from "remotion";
 import { Confetti, Rings } from "../parts/Burst";
 import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
@@ -41,7 +42,7 @@ function LevelNumber({ level, color }: { level: number; color: string }) {
     <div style={{ position: "absolute", left: "50%", top: "42%", width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 }}>
       <svg width={size} height={size} viewBox="0 0 100 100" style={{ position: "absolute", inset: 0 }} aria-hidden>
         <circle cx="50" cy="50" r="44" fill={C.surface} stroke={C.line} strokeWidth="2" />
-        <circle cx="50" cy="50" r="44" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={interpolate(frame, [0, 22], [1, 0], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) })} transform="rotate(-90 50 50)" />
+        <circle cx="50" cy="50" r="44" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={interpolate(frame, [0, 22], [1, 0], { extrapolateRight: "clamp", easing: ease("out") })} transform="rotate(-90 50 50)" />
       </svg>
       <div
         style={{
@@ -55,7 +56,7 @@ function LevelNumber({ level, color }: { level: number; color: string }) {
           fontSize: 96,
           color: C.text,
           opacity: interpolate(frame, [12, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }),
-          scale: String(interpolate(frame, [12, 22], [1.8, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.bezier(0.34, 1.56, 0.64, 1) })),
+          scale: String(interpolate(frame, [12, 22], [1.8, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease("spring") })),
         }}
       >
         {level}

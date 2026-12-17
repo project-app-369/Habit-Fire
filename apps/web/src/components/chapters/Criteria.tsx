@@ -129,7 +129,7 @@ export function CriteriaView({ value, onToggleFree, busy }: { value: CriterionIt
               onClick={free ? () => onToggleFree(c.id, !c.done) : undefined}
               aria-label={free ? m.chapterPlan.markDone : undefined}
               aria-pressed={free ? Boolean(c.done) : undefined}
-              className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${met ? "border-accent bg-accent text-white" : "border-line"} ${free ? "cursor-pointer" : "cursor-default"}`}
+              className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${met ? "border-accent bg-accent text-[var(--on-accent)]" : "border-line"} ${free ? "cursor-pointer" : "cursor-default"}`}
             >
               {met && <Check className="h-3 w-3" strokeWidth={3} />}
             </button>

@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, House, ListTodo, Mountain, Timer, UserRound } from "lucide-react";
+import { CalendarDays, House, ListTodo, Mountain, Settings, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
+import { warm } from "@/lib/cache";
+import { useTraitColors } from "@/lib/traitColors";
+import { LOCAL_DB, loadSync } from "@/local/flags";
 import { prefersReducedMotion } from "./motion";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -19,6 +22,20 @@ const NAV: { href: string; key: NavKey; icon: typeof House }[] = [
   { href: "/journey", key: "journey", icon: Mountain },
 ];
 
+/** What each tab loads first, in tab order; warmed into the cache when the app opens. */
+const WARM_PATHS = () => [
+  "/api/state",
+  "/api/mood",
+  "/api/habits?archived=1",
+  `/api/history?year=${new Date().getFullYear()}`,
+  "/api/focus",
+  "/api/tasks?status=inbox,today,scheduled",
+  "/api/projects",
+  "/api/journey",
+  // Profile's trait radar.
+  "/api/traits",
+];
+
 /** Pages outside the tab bar keep no tab lit; their title comes from the general nav labels. */
 const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | "traits"> = {
   "/profile": "profile",
@@ -27,6 +44,8 @@ const SUBPAGES: Record<string, "profile" | "settings" | "rewards" | "streaks" | 
   "/streaks": "streaks",
   "/traits": "traits",
 };
+/** Sub-pages of Settings (/settings/account…) share Settings' title. */
+const subOf = (pathname: string) => SUBPAGES[pathname] ?? (pathname.startsWith("/settings/") ? SUBPAGES["/settings"] : undefined);
 
 const isActive = (href: string, pathname: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 const tabIndex = (pathname: string) => NAV.findIndex((n) => isActive(n.href, pathname));
@@ -190,18 +209,30 @@ export function AppShell({ children, actions, title: titleOverride }: { children
   const swipe = useSwipeNav(pathname);
   useTabHotkeys();
   const user = useAccountLocaleSync();
+  useTraitColors(user?.traitColors);
   const m = useT();
-  const sub = SUBPAGES[pathname];
+  const sub = subOf(pathname);
   const tab = NAV[tabIndex(pathname)];
   const title = titleOverride ?? (sub ? m.nav[sub] : tab ? m.lite.nav[tab.key] : "Habit Fire");
   const [firstMount] = useState(() => !memory.mounted);
   useEffect(() => {
+    // Opening the app: fetch the other tabs' data in the background so switching to them is instant.
+    if (!memory.mounted) warm(WARM_PATHS());
     memory.mounted = true;
+  }, []);
+  useEffect(() => {
+    // Cloud sync only starts on devices that signed in before (the Firebase SDK is not loaded otherwise).
+    if (!LOCAL_DB) return;
+    try {
+      if (localStorage.getItem("hf.sync.on") === "1") void loadSync().then((s) => s.startSync()).catch(() => {});
+    } catch {
+      /* storage blocked: no sync */
+    }
   }, []);
 
   return (
     <div className="app-frame">
-      <div className="shell-x mx-auto flex min-h-dvh w-full max-w-5xl min-w-0 flex-col pb-nav">
+      <div className="shell-x mx-auto flex min-h-dvh w-full max-w-[var(--frame-max)] min-w-0 flex-col pb-nav">
         <div className={`${firstMount ? "animate-fade" : ""} shell-bar sticky top-0 z-30 mb-3 bg-base/85 backdrop-blur-md sm:mb-5`}>
           <header className="flex h-[var(--bar-h)] items-center justify-between gap-3">
             <h1
@@ -214,7 +245,8 @@ export function AppShell({ children, actions, title: titleOverride }: { children
             <div className="flex shrink-0 items-center gap-2">
               {actions}
               <ThemeToggle />
-              <ProfileAvatar name={user?.displayName} active={pathname === "/profile" || pathname === "/settings"} label={m.nav.openProfile} />
+              <SettingsLink active={pathname.startsWith("/settings")} label={m.settings.open} />
+              <ProfileAvatar name={user?.displayName} url={user?.avatarUrl} active={pathname === "/profile"} label={m.nav.openProfile} />
             </div>
           </header>
         </div>
@@ -265,8 +297,24 @@ export function initials(name: string | undefined): string {
   return (words.length > 1 ? first[0]! + last[0]! : first.slice(0, 2).join("")).toLocaleUpperCase();
 }
 
-/** The account's picture in the top bar: the way into Profile and Settings. */
-function ProfileAvatar({ name, active, label }: { name?: string; active: boolean; label: string }) {
+/** Gear in the top bar, on every page: the way into Settings (language, breaks, trait colours, archived habits, data). */
+function SettingsLink({ active, label }: { active: boolean; label: string }) {
+  return (
+    <Link
+      href="/settings"
+      className={`shell-action shell-icon ${active ? "text-accent" : ""}`}
+      data-active={active}
+      aria-current={active ? "page" : undefined}
+      aria-label={label}
+      title={label}
+    >
+      <Settings className="h-5 w-5" strokeWidth={active ? 2.4 : 2} aria-hidden />
+    </Link>
+  );
+}
+
+/** The account's picture in the top bar: the way into Profile. */
+function ProfileAvatar({ name, url, active, label }: { name?: string; url?: string | null; active: boolean; label: string }) {
   const text = initials(name);
   return (
     <Link
@@ -277,7 +325,12 @@ function ProfileAvatar({ name, active, label }: { name?: string; active: boolean
       aria-label={name ? `${label}: ${name}` : label}
       title={name ?? label}
     >
-      {text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />}
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data: URL or an account picture, not a site asset
+        <img src={url} alt="" className="h-full w-full rounded-full object-cover" referrerPolicy="no-referrer" />
+      ) : (
+        text || <UserRound className="h-5 w-5" strokeWidth={2.2} aria-hidden />
+      )}
     </Link>
   );
 }

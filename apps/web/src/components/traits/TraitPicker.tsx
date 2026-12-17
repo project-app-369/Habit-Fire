@@ -8,11 +8,13 @@ import { api, type CustomTrait } from "@/lib/api";
 import { refreshCustomTraits, resolveTraits, useCustomTraits } from "@/lib/customTraits";
 import { themedColor, traitColor } from "@/lib/palette";
 import { useToast } from "../Toasts";
+import { useConfirm } from "../Confirm";
 import { TraitIcon } from "../art/TraitIcon";
-import { FLAT_ICONS, ICON_COLORS } from "../ui/flatIcons";
+import { FLAT_ICONS } from "../ui/flatIcons";
+import { ColorPicker, TOP_COLORS } from "../ui/ColorPicker";
 
 /** Colours a custom type can take: the chromatic flat-icon colours (no white or grey). */
-const CUSTOM_COLORS = ICON_COLORS.slice(1, -1);
+const CUSTOM_COLORS = TOP_COLORS;
 
 /**
  * Pick the trait types a habit or task trains: the eight base traits, the user's own types,
@@ -60,7 +62,7 @@ export function TraitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="trait-wrap flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
         {label}
         <span className="text-[11px] text-zinc-500">
@@ -161,6 +163,7 @@ function CustomTraitPanel({
 }) {
   const m = useT();
   const toast = useToast();
+  const confirm = useConfirm();
   const current = editing === "new" ? null : editing;
   const [name, setName] = useState(current?.name ?? "");
   const [icon, setIcon] = useState(current?.icon ?? "spark");
@@ -191,9 +194,10 @@ function CustomTraitPanel({
   }
 
   async function remove(c: CustomTrait) {
-    if (!window.confirm(m.traitPicker.confirmRemove(c.name))) return;
+    if (!(await confirm(m.traitPicker.confirmRemove(c.name)))) return;
     try {
       await api(`/api/custom-traits/${c.id}`, { method: "DELETE" });
+      toast("info", m.common.deleted);
       refreshCustomTraits();
       if (current?.id === c.id) onEdit("new");
     } catch (err) {
@@ -247,19 +251,7 @@ function CustomTraitPanel({
 
       <div className="flex flex-col gap-1">
         <span className="meta">{m.traitPicker.color}</span>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={m.traitPicker.color}>
-          {CUSTOM_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={color === c}
-              aria-label={c}
-              onClick={() => setColor(c)}
-              className={`h-7 w-7 rounded-full border-2 transition-transform ${color === c ? "scale-110 border-zinc-200" : "border-transparent"}`}
-              style={{ background: themedColor(c) }}
-            />
-          ))}
-        </div>
+        <ColorPicker label={m.traitPicker.color} value={color} onChange={setColor} />
       </div>
 
       <div className="flex flex-col gap-1">
@@ -280,7 +272,6 @@ function CustomTraitPanel({
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-zinc-500">{m.traitPicker.baseHint}</span>
       </div>
 
       <div className="flex items-center gap-2">

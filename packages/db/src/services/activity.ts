@@ -50,7 +50,7 @@ export async function getActivity(db: Db, userId: string, now = new Date()) {
       orderBy: [asc(dailyRecords.logicalDate)],
     }),
     db
-      .select({ habitId: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: sql<number>`(${habitDayProgress.value} * ${habits.pomodoroMinutes})::int` })
+      .select({ habitId: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: sql<number>`(${habitDayProgress.pomodoros} * ${habits.pomodoroMinutes})::int` })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), eq(habits.trackingType, "pomodoro"), gte(habitDayProgress.logicalDate, from))),

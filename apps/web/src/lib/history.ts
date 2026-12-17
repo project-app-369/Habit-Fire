@@ -42,3 +42,24 @@ export function datesBetween(from: string, to: string): string[] {
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/**
+ * Calendar months from `from` to `to`, each as its own Monday-first week columns, so a month holds
+ * exactly its days (28, 29, 30 or 31). `null` = a slot before the month starts or after it ends.
+ */
+export function monthBlocks(from: string, to: string): { month: string; cols: (string | null)[][] }[] {
+  const out: { month: string; cols: (string | null)[][] }[] = [];
+  for (let start = from; start <= to; ) {
+    const y = Number(start.slice(0, 4));
+    const mo = Number(start.slice(5, 7));
+    const last = `${y}-${pad(mo)}-${pad(daysInMonth(y, mo))}`;
+    const end = last < to ? last : to;
+    const cols: (string | null)[][] = [];
+    for (let c = addDays(start, -((new Date(`${start}T00:00:00Z`).getUTCDay() + 6) % 7)); c <= end; c = addDays(c, 7)) {
+      cols.push(Array.from({ length: 7 }, (_, r) => { const d = addDays(c, r); return d < start || d > end ? null : d; }));
+    }
+    out.push({ month: start.slice(0, 7), cols });
+    start = addDays(last, 1);
+  }
+  return out;
+}

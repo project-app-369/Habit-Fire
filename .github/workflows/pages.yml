@@ -1,5 +1,12 @@
 name: Deploy site to GitHub Pages
 
+# One Pages site, two parts:
+#   /            the landing page (site/ on main)
+#   /minimal/    the Minimalism app as a static build, from branch feat/minimal-github-pages
+#                (no server: the API runs in the browser, data is JSON in localStorage)
+#   /minmal/     redirects to /minimal/
+# Deploys run from main only (the github-pages environment rule). After pushing app changes to
+# feat/minimal-github-pages, run this workflow again (Actions → Deploy site → Run workflow).
 on:
   push:
     branches: [main]
@@ -15,17 +22,60 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  APP_BRANCH: feat/minimal-github-pages
+  APP_PATH: minimal
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.APP_BRANCH }}
+          path: app
+      - id: pages
+        uses: actions/configure-pages@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Build the Minimalism app
+        working-directory: app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@habit-fire/web^...
+          pnpm --filter @habit-fire/web build:pages
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}/${{ env.APP_PATH }}
+          # Absolute address for share cards (Open Graph / Twitter) and canonical links.
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}/${{ env.APP_PATH }}
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          cp -r app/apps/web/out _site/${APP_PATH}
+          mkdir -p _site/minmal
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../%s/"><link rel="canonical" href="../%s/"><a href="../%s/">Habit Fire Minimal</a>\n' "$APP_PATH" "$APP_PATH" "$APP_PATH" > _site/minmal/index.html
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  # A separate job: deploy-pages can miss an artifact uploaded seconds earlier in the same job.
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -13,7 +13,26 @@ export function currentTheme(): Theme {
   return isTheme(t) ? t : DEFAULT_THEME;
 }
 
-export function setTheme(theme: Theme) {
+/**
+ * Switches theme. With `from` (the tapped point) and View Transitions support, the new theme
+ * spreads out in a circle from there; otherwise it changes at once.
+ */
+export function setTheme(theme: Theme, from?: { x: number; y: number }) {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (from && doc.startViewTransition && !reduce) {
+    const root = document.documentElement;
+    const r = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y));
+    root.style.setProperty("--vt-x", `${from.x}px`);
+    root.style.setProperty("--vt-y", `${from.y}px`);
+    root.style.setProperty("--vt-r", `${r}px`);
+    doc.startViewTransition(() => applyTheme(theme));
+    return;
+  }
+  applyTheme(theme);
+}
+
+function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme;

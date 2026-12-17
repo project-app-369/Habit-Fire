@@ -1,3 +1,4 @@
+import { dayValue } from "./progressValue.js";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../client.js";
 import { completionLogs, habitDayProgress, habits } from "../schema.js";
@@ -24,7 +25,7 @@ export async function getHabitHistory(db: Db, userId: string, year: number, now 
     getMoods(db, userId, from, to),
     // Counter values / pomodoros done per day, so past days can be shown and edited.
     db
-      .select({ id: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: habitDayProgress.value })
+      .select({ id: habitDayProgress.habitId, date: habitDayProgress.logicalDate, value: dayValue })
       .from(habitDayProgress)
       .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
       .where(and(eq(habits.userId, userId), gte(habitDayProgress.logicalDate, from), lte(habitDayProgress.logicalDate, to))),

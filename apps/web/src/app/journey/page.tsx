@@ -11,14 +11,17 @@ import { useToast } from "@/components/Toasts";
 import { ChapterSetup } from "@/components/chapters/ChapterSetup";
 import { ChapterPlanPanel, useChapterTitle } from "@/components/chapters/ChapterPlanPanel";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
-import { api, type ChapterData, type JourneyData } from "@/lib/api";
+import { badgeText } from "@habit-fire/core";
+import { useChapterMetCelebration } from "@/components/celebrate/useRewardFeedback";
+import { api, type ChapterCompleteResult, type ChapterData, type JourneyData } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
 
 /**
  * Journey, focus edition: the growth loop's seven stages (forward only, one lap per chapter), the
  * chapter you are in (chapters 1-5 prefilled with criteria, your own from 6), what has added up
- * so far, and the chapters behind you. No traits or rewards.
+ * so far, and the chapters behind you. Finishing a chapter pays XP and badges; no traits or coins.
  */
 export default function JourneyPage() {
   const [data, setData] = useState<JourneyData | null>(null);
@@ -33,6 +36,7 @@ export default function JourneyPage() {
     }
   }, [toast]);
 
+  usePeek<JourneyData>("/api/journey", setData);
   useEffect(() => {
     void load();
     // Today's "New chapter" button lands here with ?new=1.
@@ -86,13 +90,16 @@ function Chapter({ chapter: ch, onChanged }: { chapter: ChapterData; onChanged: 
   const [confirmClose, setConfirmClose] = useState(false);
   const pct = Math.round(ch.progress.ratio * 100);
   const titleOf = useChapterTitle();
+  // Every criterion met: confetti and a congratulation, once per chapter.
+  useChapterMetCelebration(ch);
 
   async function finish() {
     setBusy(true);
     try {
-      await api(`/api/chapters/${ch.id}/complete`, { body: {} });
+      const res = await api<ChapterCompleteResult>(`/api/chapters/${ch.id}/complete`, { body: {} });
       celebrate({ kind: "chapter", title: titleOf(ch), colors: ["#3d7bff"] });
-      toast("achievement", j.finished);
+      toast("achievement", m.rewards.chapterPaid(res.xp));
+      for (const b of res.badgesUnlocked) toast("achievement", m.rewards.badgeXp(badgeText(m, b).name, b.rewardXp));
       onChanged();
     } catch (err) {
       toast("error", (err as Error).message);
@@ -164,12 +171,11 @@ function Loop({ data, onChanged }: { data: JourneyData; onChanged: () => void })
       <LoopRing stage={stage} missed={data.comebackNow} size={260} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
       <div className="-mt-2 text-center">
         {shown !== stage && <p className="text-sm font-semibold text-zinc-100">{stageName(m, shown)}</p>}
-        <p className="mt-0.5 text-sm text-zinc-500">{j.stageHint[shown]}</p>
         {shown === stage && next && <p className={`mt-2 text-xs font-medium ${data.comebackNow ? "text-accent" : "text-zinc-300"}`}>{next}</p>}
       </div>
       {stage === "inspiration" && (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
-          <p className="motto">{quote}</p>
+          <blockquote className="motto-hero">{quote}</blockquote>
           <KeepSpark quote={quote} onSaved={onChanged} own />
         </div>
       )}

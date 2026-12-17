@@ -16,6 +16,7 @@ import { MonthBars } from "@/components/traits/MonthBars";
 import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
+import { usePeek } from "@/lib/usePeek";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -40,6 +41,7 @@ export default function TraitsPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  usePeek<TraitOverview>("/api/traits", setData);
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)
@@ -135,9 +137,7 @@ export default function TraitsPage() {
               {m.traitsPage.addHabit}
             </Link>
           }
-        >
-          {m.traitsPage.emptyBody}
-        </EmptyState>
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
           <section className="card flex flex-col items-center gap-3 p-4 lg:sticky lg:top-4">
@@ -255,7 +255,7 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
         <TraitEmblem trait={t.key} tier={t.tier} size={48} locked={t.xp === 0} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium text-zinc-100">
+            <span className="font-medium" style={{ color: "var(--trait)" }}>
               {traitName(m, t.key)}
               {t.inChapter && (
                 <span className="ml-1.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent">{m.traitsPage.chapterFocus}</span>
@@ -276,8 +276,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
 
       {open && (
         <div className="animate-fade grid gap-4 border-t border-line p-3 sm:grid-cols-2 sm:p-4">
-          <p className="text-xs text-zinc-400 sm:col-span-2">{m.traits[t.key as keyof typeof m.traits]?.description}</p>
-
           <div className="flex flex-col gap-2">
             <h3 className="meta">{m.traitsPage.monthByMonth}</h3>
             <MonthBars months={t.months.slice(-CHIP_MONTHS)} color={traitColor(def.key)} />
@@ -322,7 +320,6 @@ function TraitCard({ trait: t, open, onToggle }: { trait: TraitInfo; open: boole
                     have={`${t.nextGate.consistentWeeks.have}`}
                   />
                 </div>
-                {t.gated && <p className="mt-2 text-[11px] text-zinc-500">{m.traitsPage.gatedNote}</p>}
               </div>
             ) : (
               <p className="text-xs text-coin">{m.traitsPage.maxed}</p>

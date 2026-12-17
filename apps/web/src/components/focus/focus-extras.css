@@ -1,0 +1,186 @@
+/* Focus music, count-up, history and leaderboard. Kept apart from globals.css so other Pomodoro work does not collide with it. */
+
+.music-track {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--color-line);
+  color: var(--color-zinc-300);
+  text-align: left;
+  touch-action: manipulation;
+  transition:
+    background-color var(--dur-small) var(--ease-out),
+    border-color var(--dur-small) var(--ease-out),
+    color var(--dur-small) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+.music-track:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--color-line));
+  color: var(--color-zinc-100);
+}
+.music-track:active {
+  transform: scale(0.97);
+}
+.music-track[data-on="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--color-zinc-50);
+}
+.music-track[data-playing="true"] > svg {
+  color: var(--accent);
+  animation: music-pulse 1.6s var(--ease-in-out) infinite;
+}
+@keyframes music-pulse {
+  50% {
+    transform: scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-track[data-playing="true"] > svg {
+    animation: none;
+  }
+}
+
+/* Sound groups: an accordion, one group open at a time. The body animates its height with grid rows. */
+.music-group {
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  transition: border-color var(--dur-small) var(--ease-out), background-color var(--dur-small) var(--ease-out);
+}
+.music-group[data-open="true"] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--color-line));
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.music-group-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 1rem;
+  color: var(--color-zinc-300);
+  touch-action: manipulation;
+}
+.music-group-head:hover,
+.music-group[data-open="true"] .music-group-head {
+  color: var(--color-zinc-100);
+}
+.music-group-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.music-group-chev {
+  transition: transform var(--dur-small) var(--ease-out);
+}
+.music-group[data-open="true"] .music-group-chev {
+  transform: rotate(180deg);
+}
+.music-group-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.music-group-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  padding: 0 0.5rem;
+  transition:
+    grid-template-rows var(--dur-emphasis, 0.3s) var(--ease-in-out),
+    padding var(--dur-emphasis, 0.3s) var(--ease-in-out);
+}
+.music-group[data-open="true"] .music-group-body {
+  grid-template-rows: 1fr;
+  padding-bottom: 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-group-body,
+  .music-group-chev {
+    transition: none;
+  }
+}
+
+.music-volume {
+  accent-color: var(--accent);
+  height: 1.25rem;
+  cursor: pointer;
+}
+
+/* Focus history: bars per day. */
+.fh-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 7rem;
+}
+.fh-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.fh-bar > span {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 1px 1px;
+  background: color-mix(in srgb, var(--color-zinc-400) 22%, transparent);
+  transition: height var(--dur-base) var(--ease-out);
+}
+.fh-bar[data-on="true"] > span {
+  background: var(--accent);
+}
+.fh-bar[data-today="true"] > span {
+  outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 1px;
+}
+
+/* Leaderboard rows. */
+.lb-row {
+  display: grid;
+  grid-template-columns: 2rem 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.875rem;
+}
+.lb-row[data-me="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.lb-rank {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-zinc-400);
+  font-variant-numeric: tabular-nums;
+}
+.lb-rank[data-top="1"] {
+  color: #f5b301;
+}
+.lb-rank[data-top="2"] {
+  color: #a7b0bd;
+}
+.lb-rank[data-top="3"] {
+  color: #d08a4c;
+}
+.lb-avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--color-zinc-100);
+}

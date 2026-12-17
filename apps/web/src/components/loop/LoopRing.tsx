@@ -78,7 +78,7 @@ export function LoopRing({
         strokeWidth={2}
         strokeDasharray={`${(circumference * current) / N} ${circumference}`}
         transform={`rotate(-90 ${cx} ${c})`}
-        style={{ transition: "stroke-dasharray 900ms ease" }}
+        style={{ transition: "stroke-dasharray var(--dur-long) var(--ease-out)" }}
       />
       {LOOP_STAGES.map((s, i) => {
         const p = pos(i);
@@ -141,7 +141,7 @@ export function LoopStrip({ stage, missed = false }: { stage: LoopStage; missed?
       <span className="relative flex flex-1 items-center justify-between" aria-hidden>
         <span className="absolute inset-x-1 top-1/2 h-px -translate-y-1/2 bg-line" />
         <span
-          className="absolute left-1 top-1/2 h-px -translate-y-1/2 bg-accent/60 transition-[width] duration-700"
+          className="absolute left-1 top-1/2 h-px -translate-y-1/2 bg-accent/60 transition-[width] duration-[var(--dur-long)]"
           style={{ width: `calc((100% - 0.5rem) * ${current / (N - 1)})` }}
         />
         {LOOP_STAGES.map((s, i) => (

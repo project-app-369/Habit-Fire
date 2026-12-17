@@ -1,4 +1,5 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { ease } from "../easing";
+import { interpolate, useCurrentFrame } from "remotion";
 import { Confetti, Rings } from "../parts/Burst";
 import { Stage } from "../parts/Stage";
 import { Title } from "../parts/Title";
@@ -38,9 +39,9 @@ function LoopRing({ colors }: { colors: string[] }) {
   const cy = size / 2;
   const circumference = 2 * Math.PI * r;
   // 0 → 1 over the first 28 frames: the ring fills to the final stage.
-  const fill = interpolate(frame, [2, 28], [0, (STAGES - 1) / STAGES], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const fill = interpolate(frame, [2, 28], [0, (STAGES - 1) / STAGES], { ...clamp, easing: ease("inOut") });
   // Then a short "next chapter" sweep closes the circle.
-  const close = interpolate(frame, [44, 60], [0, 1 / STAGES], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const close = interpolate(frame, [44, 60], [0, 1 / STAGES], { ...clamp, easing: ease("out") });
   const land = interpolate(frame, [26, 32, 40], [0, 1.35, 1], clamp);
   const gradientId = "chapter-ring";
   return (

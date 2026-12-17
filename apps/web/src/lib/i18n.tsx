@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { LOCALE_COOKIE, formatters, isLocale, messagesFor, type Formatters, type Locale, type Messages } from "@habit-fire/core";
+import { LOCALE_COOKIE, formatters, isLocale, messagesFor, resolveLocale, type Formatters, type Locale, type Messages } from "@habit-fire/core";
+import { LOCAL_DB } from "@/local/flags";
 
 interface I18n {
   locale: Locale;
@@ -35,6 +36,15 @@ export function I18nProvider({ initialLocale, children }: { initialLocale: Local
     document.documentElement.lang = locale;
   }, [locale]);
 
+  // Static (GitHub Pages) build: pages were prerendered in one language; follow this device's choice.
+  useEffect(() => {
+    if (!LOCAL_DB) return;
+    const saved = document.cookie.match(new RegExp(`(?:^|;\\s*)${LOCALE_COOKIE}=([^;]+)`))?.[1];
+    const l = resolveLocale(saved, navigator.languages?.join(",") || navigator.language);
+    if (l !== initialLocale) setLocaleState(l);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const value = useMemo(
     () => ({
       locale,
@@ -61,6 +71,10 @@ export function useT(): Messages {
 export interface AccountUser {
   displayName: string;
   locale?: string | null;
+  /** Own colour per trait, picked in Settings. */
+  traitColors?: Record<string, string>;
+  /** Profile picture (account picture or one picked on Profile); null = initials. */
+  avatarUrl?: string | null;
 }
 
 let account: AccountUser | null = null;

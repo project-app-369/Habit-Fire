@@ -97,13 +97,14 @@ export interface TraitGain {
  */
 export async function applyTraitXp(tx: Tx, userId: string, today: string, traitXp: TraitXp, now: Date) {
   const entries = (Object.entries(traitXp) as [TraitKey, number][]).filter(([k, v]) => isTraitKey(k) && v);
-  if (entries.length === 0) return { gains: [] as TraitGain[], coins: 0, badges: [] as BadgeDef[] };
+  if (entries.length === 0) return { gains: [] as TraitGain[], coins: 0, badgeXp: 0, badges: [] as BadgeDef[] };
 
   const rows = await loadTraitRows(tx, userId);
   const activity = await loadTraitActivity(tx, userId, today);
   const gains: TraitGain[] = [];
   const newBadges: BadgeDef[] = [];
   let coins = 0;
+  let badgeXp = 0;
 
   for (const [trait, delta] of entries) {
     const row = rows.get(trait);
@@ -130,7 +131,10 @@ export async function applyTraitXp(tx: Tx, userId: string, today: string, traitX
           .returning({ key: badges.key });
         for (const b of inserted) {
           const def = getBadge(b.key);
-          if (def) newBadges.push(def);
+          if (def) {
+            newBadges.push(def);
+            badgeXp += def.rewardXp;
+          }
         }
       }
     }
@@ -154,7 +158,7 @@ export async function applyTraitXp(tx: Tx, userId: string, today: string, traitX
       gated: status.gated,
     });
   }
-  return { gains, coins, badges: newBadges };
+  return { gains, coins, badgeXp, badges: newBadges };
 }
 
 export async function playerStats(db: Executor, profile: ProfileRow) {
@@ -180,6 +184,7 @@ export async function playerStats(db: Executor, profile: ProfileRow) {
   ]);
   return {
     level: profile.level,
+    totalXp: profile.totalXp,
     longestStreak: profile.longestStreak,
     totalTasksCompleted: Number(byType.find((r) => r.entityType === "task")?.n ?? 0),
     totalHabitCompletions: Number(byType.find((r) => r.entityType === "habit")?.n ?? 0),
@@ -206,6 +211,7 @@ export async function unlockBadges(tx: Tx, profile: ProfileRow, now: Date) {
     .values(fresh.map((a) => ({ userId: profile.userId, key: a.key, unlockedAt: now })))
     .onConflictDoNothing();
   const coins = fresh.reduce((sum, a) => sum + a.rewardCoins, 0);
-  const result = await applyRewards(tx, profile, { xp: 0, coins });
+  const xp = fresh.reduce((sum, a) => sum + a.rewardXp, 0);
+  const result = await applyRewards(tx, profile, { xp, coins });
   return { profile: result.profile, unlocked: fresh };
 }

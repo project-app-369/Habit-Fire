@@ -13,10 +13,11 @@ import { habitDayProgress, habits, projects, tasks, users } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { isValidTimeZone, toPublicUser } from "./auth.js";
 import { loadUser, logicalToday } from "./day.js";
+import { dayValue, rememberTargets } from "./progressValue.js";
 
 // ---------- Habits ----------
 
-/** The user's habits, each with `todayValue`: today's counter value or pomodoros done (0 for binary). */
+/** The user's habits, each with `todayValue`: today's counter count, or pomodoros done for a pomodoro habit (0 for binary). */
 export async function listHabits(db: Db, userId: string, opts: { includeArchived?: boolean; now?: Date } = {}) {
   const user = await loadUser(db, userId);
   const today = logicalToday(user, opts.now ?? new Date());
@@ -27,8 +28,9 @@ export async function listHabits(db: Db, userId: string, opts: { includeArchived
   const ids = rows.map((r) => r.id);
   const progress = ids.length
     ? await db
-        .select({ id: habitDayProgress.habitId, value: habitDayProgress.value })
+        .select({ id: habitDayProgress.habitId, value: dayValue })
         .from(habitDayProgress)
+        .innerJoin(habits, eq(habits.id, habitDayProgress.habitId))
         .where(and(inArray(habitDayProgress.habitId, ids), eq(habitDayProgress.logicalDate, today)))
     : [];
   const byId = new Map(progress.map((p) => [p.id, p.value]));
@@ -47,16 +49,21 @@ export async function createHabit(db: Db, userId: string, input: NewHabitInput) 
   }
   const [row] = await db
     .insert(habits)
-    .values({ ...input, icon: input.icon ?? null, unit: input.unit ?? null, color, minimumValue: input.minimumValue ?? null, userId })
+    .values({ ...rememberTargets(input, input.trackingType), icon: input.icon ?? null, unit: input.unit ?? null, color, minimumValue: input.minimumValue ?? null, userId })
     .returning();
   return row!;
 }
 
 export async function updateHabit(db: Db, userId: string, id: string, input: UpdateHabitInput) {
   if (Object.keys(input).length === 0) throw new ServiceError("bad_request", "Nothing to update");
+  // A new target is also kept as that mode's own target (counter / pomodoro), see rememberTargets.
+  let mode: string | undefined = input.trackingType;
+  if (input.targetValue !== undefined && !mode) {
+    mode = (await db.query.habits.findFirst({ where: and(eq(habits.id, id), eq(habits.userId, userId)), columns: { trackingType: true } }))?.trackingType;
+  }
   const [row] = await db
     .update(habits)
-    .set(input)
+    .set(rememberTargets(input, mode))
     .where(and(eq(habits.id, id), eq(habits.userId, userId)))
     .returning();
   if (!row) throw new ServiceError("not_found", "Habit not found");
@@ -161,10 +168,17 @@ export async function updateTask(db: Db, userId: string, id: string, input: Upda
     throw new ServiceError("bad_request", "Scheduled tasks need a due date");
   }
   const { dueAt: _ignored, reminderAt, status: _status, ...rest } = input;
+  // Moving an open task's due day later counts as postponing it (the cold-stone score reads this).
+  let postponed = false;
+  if (open && input.dueAt !== undefined && current.dueAt && dueAt) {
+    const user = await loadUser(db, userId);
+    postponed = resolveLogicalDate(dueAt, user.timezone, user.dayResetHour) > resolveLogicalDate(current.dueAt, user.timezone, user.dayResetHour);
+  }
   const [row] = await db
     .update(tasks)
     .set({
       ...rest,
+      ...(postponed ? { postponedCount: sql`${tasks.postponedCount} + 1` } : {}),
       ...(status ? { status } : {}),
       ...(reminderAt !== undefined ? { reminderAt: reminderAt ? new Date(reminderAt) : null } : {}),
       dueAt,
@@ -183,6 +197,24 @@ export async function rekindleTask(db: Db, userId: string, id: string, now = new
     .returning();
   if (!row) throw new ServiceError("not_found", "No extinguished task with that id");
   return row;
+}
+
+/**
+ * Warms a cold task up again: it lands on Today with a clean slate (no postponing counted), and a
+ * past due day moves to now so it stops showing as late.
+ */
+export async function warmTask(db: Db, userId: string, id: string, now = new Date()) {
+  const current = await db.query.tasks.findFirst({ where: and(eq(tasks.id, id), eq(tasks.userId, userId)) });
+  const open = current && (current.status === "inbox" || current.status === "today" || current.status === "scheduled");
+  if (!current || !open) throw new ServiceError("not_found", "No open task with that id");
+  const user = await loadUser(db, userId);
+  const late = current.dueAt && resolveLogicalDate(current.dueAt, user.timezone, user.dayResetHour) < logicalToday(user, now);
+  const [row] = await db
+    .update(tasks)
+    .set({ status: "today", postponedCount: 0, lastTouchedAt: now, ...(late ? { dueAt: now } : {}) })
+    .where(eq(tasks.id, id))
+    .returning();
+  return row!;
 }
 
 export async function deleteTask(db: Db, userId: string, id: string) {

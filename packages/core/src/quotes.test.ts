@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "./i18n/index.js";
-import { QUOTES, QUOTE_TAGS, quoteForDate, quoteText, quotesByTag } from "./quotes.js";
+import { DAY_PART_TAGS, QUOTES, QUOTE_TAGS, dayPartForHour, quoteForDate, quoteForMoment, quoteText, quotesByTag } from "./quotes.js";
 
 function isoDays(start: string, count: number): string[] {
   const t0 = Date.parse(`${start}T00:00:00Z`);
@@ -65,5 +65,21 @@ describe("quoteForDate", () => {
     const pool = QUOTES.slice(0, 2);
     const ids = isoDays("2026-05-01", 20).map((d) => quoteForDate(d, { pool }).id);
     for (let i = 1; i < ids.length; i++) expect(ids[i]).not.toBe(ids[i - 1]);
+  });
+});
+
+describe("quoteForMoment", () => {
+  it("maps hours to parts of the day", () => {
+    expect([4, 5, 10, 11, 16, 17, 21, 22, 23, 0].map(dayPartForHour)).toEqual([
+      "night", "morning", "morning", "afternoon", "afternoon", "evening", "evening", "night", "night", "night",
+    ]);
+  });
+
+  it("draws from tags that fit the hour and is stable for a date and part", () => {
+    for (const [hour, part] of [[8, "morning"], [14, "afternoon"], [19, "evening"], [23, "night"]] as const) {
+      const q = quoteForMoment("2026-12-06", hour);
+      expect(DAY_PART_TAGS[part]).toContain(q.tag);
+      expect(quoteForMoment("2026-12-06", hour).id).toBe(q.id);
+    }
   });
 });

@@ -192,6 +192,8 @@ export const tasks = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     subtasks: jsonb("subtasks").$type<Subtask[]>().notNull().default([]),
     lastTouchedAt: timestamp("last_touched_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Times the due day was moved later (feeds the cold-stone procrastination score). */
+    postponedCount: integer("postponed_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     /** Bumped by a trigger on every change (migration 0016); cloud sync keeps the newer row. */
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

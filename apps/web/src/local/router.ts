@@ -84,6 +84,8 @@ const ROUTES: Partial<Record<string, Handler>> = {
   "PATCH /api/tasks/:id": async (c) => ({ task: await s.updateTask(c.db, c.uid, c.id, parse(updateTaskSchema, c.body)) }),
   "DELETE /api/tasks/:id": (c) => s.deleteTask(c.db, c.uid, c.id),
   "POST /api/tasks/:id/rekindle": async (c) => ({ task: await s.rekindleTask(c.db, c.uid, c.id) }),
+  "POST /api/tasks/:id/warm": async (c) => ({ task: await s.warmTask(c.db, c.uid, c.id) }),
+  "GET /api/cold-stone": (c) => s.getColdStone(c.db, c.uid),
 
   "GET /api/projects": async (c) => ({ projects: await s.listProjects(c.db, c.uid) }),
   "POST /api/projects": async (c) => ({ project: await s.createProject(c.db, c.uid, parse(createProjectSchema, c.body)) }),

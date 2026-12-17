@@ -254,5 +254,11 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       "DROP TRIGGER IF EXISTS \"projects_tombstone\" ON \"projects\";",
       "CREATE TRIGGER \"projects_tombstone\" AFTER DELETE ON \"projects\" FOR EACH ROW EXECUTE FUNCTION hf_tombstone_row();"
     ]
+  },
+  {
+    "tag": "0017_task_postponed_count",
+    "statements": [
+      "-- How often a task's due day was moved later: feeds the cold-stone procrastination score.\nALTER TABLE \"tasks\" ADD COLUMN IF NOT EXISTS \"postponed_count\" integer DEFAULT 0 NOT NULL;"
+    ]
   }
 ];

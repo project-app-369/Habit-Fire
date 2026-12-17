@@ -1554,6 +1554,20 @@ export const en = {
     server: (url: string) => `Server: ${url}`,
   },
 
+  coldStone: {
+    title: "Cold stone",
+    levels: { warm: "Warm", cool: "Cooling", cold: "Cold", frozen: "Frozen" },
+    score: (n: number) => `${n}/100`,
+    overdue: (n: number) => `${n} late`,
+    postponed: (n: number) => `${n} moved`,
+    late: (n: number) => `${n}d late`,
+    moved: (n: number) => `moved ${n}×`,
+    idle: (n: number) => `untouched ${n}d`,
+    warmUp: "Warm up",
+    warmed: "Warmed up for today",
+    allWarm: "Nothing is cooling",
+  },
+
   /** Errors the server writes in English, keyed by that English text. Missing keys show as written. */
   chapterPlan: chapterPlanEn,
 

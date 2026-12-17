@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ColdStone } from "@habit-fire/core";
 import { Flame } from "lucide-react";
 import { StoneIcon } from "@/components/StoneIcon";
+import { ItemIcon } from "@/components/ui/IconPicker";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/components/Toasts";
@@ -71,9 +72,9 @@ export function ColdStoneCard({ refreshKey, hideWhenWarm = false }: { refreshKey
           {data.coldest.map((t) => (
             <li key={t.id} className="flex items-center gap-3">
               <Link href={`/tasks?task=${t.id}`} className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {t.icon ? `${t.icon} ` : ""}
-                  {t.title}
+                <span className="flex items-center gap-1.5 truncate text-sm font-medium">
+                  {t.icon ? <ItemIcon icon={t.icon} className="shrink-0 text-base" /> : null}
+                  <span className="truncate">{t.title}</span>
                 </span>
                 <span className="meta">
                   {[t.overdueDays > 0 && c.late(t.overdueDays), t.postponedCount > 0 && c.moved(t.postponedCount), t.idleDays > 3 && t.overdueDays === 0 && c.idle(t.idleDays)]

@@ -211,7 +211,7 @@ export function TaskDetail({
             </span>
           </div>
           {/* Length per pomodoro only matters once the task is planned in pomodoros. */}
-          <div className={`mt-3 grid gap-3 ${t.estimatedPomodoros > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+          <div className="mt-3 grid grid-cols-2 gap-3">
             <WheelPicker
               label={m.tasks.estimate}
               rows={3}
@@ -231,13 +231,11 @@ export function TaskDetail({
               onChange={(v) => patch({ pomodoroMinutes: v })}
             />
             )}
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} max={12} size="md" />
-            {!closed && (
+            {t.estimatedPomodoros === 0 && !closed && (
+              <div className="flex items-end">
               <button
                 type="button"
-                className="btn btn-primary ml-auto"
+                className="btn btn-primary w-full"
                 onClick={() => {
                   onClose();
                   if (timerOnThis) focus.setSheetOpen(true);
@@ -246,26 +244,37 @@ export function TaskDetail({
               >
                 <Play className="h-4 w-4" /> {timerOnThis ? m.tasks.openTimer : m.tasks.startFocus}
               </button>
+              </div>
             )}
           </div>
-        </section>
-
-        {/* Planning rows */}
-        <section className="flex flex-col divide-y divide-line rounded-xl border border-line">
-          <Row icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label={m.tasks.due}>
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              {dueDay && <span className={`text-xs ${overdue ? "font-semibold text-red-400" : "text-zinc-400"}`}>{relativeDay(m, fmt, dueDay, today)}</span>}
-              <DatePicker className="w-[11.5rem]" label={m.tasks.dueDate} value={dueDay} today={today} clearable align="right" onChange={(d) => setDue(d || null)} />
-            </div>
-          </Row>
-          {dueDay && (
-            <div className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="text-sm text-zinc-400">{m.tasks.dueTime}</span>
-              <TimeWheel value={time} onChange={(v) => setDue(dueDay, v)} name={m.tasks.dueTime} />
+          {t.estimatedPomodoros > 0 && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} max={12} size="md" />
+              {!closed && (
+                <button
+                  type="button"
+                  className="btn btn-primary ml-auto"
+                  onClick={() => {
+                    onClose();
+                    if (timerOnThis) focus.setSheetOpen(true);
+                    else focus.start({ kind: "task", id: t.id, title: t.title }, t.pomodoroMinutes);
+                  }}
+                >
+                  <Play className="h-4 w-4" /> {timerOnThis ? m.tasks.openTimer : m.tasks.startFocus}
+                </button>
+              )}
             </div>
           )}
-          <div className="px-3 py-2">
+        </section>
+
+        {/* Planning: compact cells, two per row; selectors float over the content instead of pushing it down. */}
+        <section className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border border-line p-3">
+          <Cell icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label={m.tasks.due} hint={dueDay ? relativeDay(m, fmt, dueDay, today) : undefined} hintClass={overdue ? "font-semibold text-red-400" : ""}>
+            <DatePicker className="w-full" label={m.tasks.dueDate} value={dueDay} today={today} clearable align="left" onChange={(d) => setDue(d || null)} />
+          </Cell>
+          <Cell icon={<CalendarDays className="h-4 w-4" />} label={m.tasks.quickDue}>
             <Segmented
+              float
               ariaLabel={m.tasks.quickDue}
               size="sm"
               value={dueDay === today ? "today" : dueDay === addDays(today, 1) ? "tomorrow" : dueDay === addDays(today, 7) ? "week" : dueDay ? "other" : "none"}
@@ -274,12 +283,19 @@ export function TaskDetail({
                 { value: "tomorrow", label: m.tasks.tomorrow },
                 { value: "week", label: m.tasks.nextWeek },
                 { value: "none", label: m.tasks.noDate },
+                ...(dueDay && dueDay !== today && dueDay !== addDays(today, 1) && dueDay !== addDays(today, 7) ? [{ value: "other", label: fmt.weekdayDate(dueDay) }] : []),
               ]}
-              onChange={(v) => setDue(v === "today" ? today : v === "tomorrow" ? addDays(today, 1) : v === "week" ? addDays(today, 7) : null)}
+              onChange={(v) => v !== "other" && setDue(v === "today" ? today : v === "tomorrow" ? addDays(today, 1) : v === "week" ? addDays(today, 7) : null)}
             />
-          </div>
-          <Stack icon={<Flag className={`h-4 w-4 ${PRIORITY_STYLE[t.priority]?.flag}`} />} label={m.tasks.priority}>
+          </Cell>
+          {dueDay && (
+            <Cell icon={<Timer className="h-4 w-4" />} label={m.tasks.dueTime}>
+              <TimeWheel value={time} onChange={(v) => setDue(dueDay, v)} name={m.tasks.dueTime} />
+            </Cell>
+          )}
+          <Cell icon={<Flag className={`h-4 w-4 ${PRIORITY_STYLE[t.priority]?.flag}`} />} label={m.tasks.priority}>
             <Segmented
+              float
               ariaLabel={m.tasks.priority}
               size="sm"
               value={t.priority}
@@ -294,12 +310,25 @@ export function TaskDetail({
               }))}
               onChange={(p) => patch({ priority: p })}
             />
-          </Stack>
-          <Stack icon={<Bell className="h-4 w-4" />} label={t.dueAt ? m.tasks.reminderBefore : m.tasks.reminder}>
+          </Cell>
+          <Cell icon={<Gauge className="h-4 w-4" />} label={m.tasks.effort}>
             <Segmented
+              float
+              ariaLabel={m.tasks.effort}
+              size="sm"
+              value={t.effort}
+              options={EFFORTS.map((x) => ({
+                value: x as string,
+                label: m.effort[x],
+              }))}
+              onChange={(v) => patch({ effort: v })}
+            />
+          </Cell>
+          <Cell icon={<Bell className="h-4 w-4" />} label={t.dueAt ? m.tasks.reminderBefore : m.tasks.reminder}>
+            <Segmented
+              float
               ariaLabel={m.tasks.reminder}
               size="sm"
-              maxPerRowWide={4}
               value={reminderKey}
               options={[
                 { value: "none", label: m.common.none },
@@ -318,28 +347,12 @@ export function TaskDetail({
                 if (t.dueAt) patch({ reminderAt: new Date(new Date(t.dueAt).getTime() - off.min * 60000).toISOString() });
               }}
             />
-            {reminderKey === "custom" && t.reminderAt && (
-              <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-                <DatePicker
-                  className="w-[11.5rem]"
-                  label={m.tasks.reminderDate}
-                  value={localDay(t.reminderAt)}
-                  today={today}
-                  onChange={(d) => d && patch({ reminderAt: dayToIso(d, localTime(t.reminderAt!)) })}
-                />
-                <TimeWheel
-                  value={localTime(t.reminderAt)}
-                  onChange={(v) => patch({ reminderAt: dayToIso(localDay(t.reminderAt!), v) })}
-                  name={m.tasks.reminderTime}
-                />
-              </div>
-            )}
-          </Stack>
-          <Stack icon={<Repeat className="h-4 w-4" />} label={m.tasks.repeat}>
+          </Cell>
+          <Cell icon={<Repeat className="h-4 w-4" />} label={m.tasks.repeat}>
             <Segmented
+              float
               ariaLabel={m.tasks.repeat}
               size="sm"
-              maxPerRow={3}
               value={t.repeatRule ?? ""}
               options={[
                 { value: "", label: m.tasks.never },
@@ -350,13 +363,28 @@ export function TaskDetail({
               ]}
               onChange={(v) => patch({ repeatRule: (v || null) as Task["repeatRule"] })}
             />
-          </Stack>
-          <Stack icon={<Folder className="h-4 w-4" />} label={m.tasks.project}>
+          </Cell>
+          {reminderKey === "custom" && t.reminderAt && (
+            <div className="col-span-2 grid grid-cols-2 items-end gap-3">
+              <DatePicker
+                className="w-full"
+                label={m.tasks.reminderDate}
+                value={localDay(t.reminderAt)}
+                today={today}
+                onChange={(d) => d && patch({ reminderAt: dayToIso(d, localTime(t.reminderAt!)) })}
+              />
+              <TimeWheel
+                value={localTime(t.reminderAt)}
+                onChange={(v) => patch({ reminderAt: dayToIso(localDay(t.reminderAt!), v) })}
+                name={m.tasks.reminderTime}
+              />
+            </div>
+          )}
+          <Cell icon={<Folder className="h-4 w-4" />} label={m.tasks.project}>
             <Segmented
+              float
               ariaLabel={m.tasks.project}
               size="sm"
-              maxPerRow={3}
-              maxPerRowWide={4}
               value={t.projectId ?? ""}
               options={[
                 { value: "", label: m.tasks.inbox },
@@ -373,31 +401,20 @@ export function TaskDetail({
               ]}
               onChange={(v) => patch({ projectId: v || null })}
             />
-          </Stack>
-          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-coin text-coin" : ""}`} />} label={m.tasks.mostImportant}>
+          </Cell>
+          <Cell icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-coin text-coin" : ""}`} />} label={m.tasks.mostImportant}>
             <button
               type="button"
               role="switch"
               aria-checked={t.isMit}
+              aria-label={m.tasks.mostImportant}
               onClick={() => patch({ isMit: !t.isMit })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${t.isMit ? "bg-coin" : "bg-line"}`}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${t.isMit ? "bg-coin" : "bg-line"}`}
             >
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-zinc-100 transition-all ${t.isMit ? "left-[22px]" : "left-0.5"}`} />
             </button>
-          </Row>
-          <Stack icon={<Gauge className="h-4 w-4" />} label={m.tasks.effort}>
-            <Segmented
-              ariaLabel={m.tasks.effort}
-              size="sm"
-              value={t.effort}
-              options={EFFORTS.map((x) => ({
-                value: x as string,
-                label: m.effort[x],
-              }))}
-              onChange={(v) => patch({ effort: v })}
-            />
-          </Stack>
-          <div className="px-1 py-2">
+          </Cell>
+          <div className="col-span-2 border-t border-line pt-2">
             <TraitPicker value={t.traits} customValue={t.customTraits} onChange={(traits, customTraits) => patch({ traits, customTraits })} />
           </div>
         </section>
@@ -500,25 +517,15 @@ export function TaskDetail({
   );
 }
 
-function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+/** A compact planning cell: small label (with icon) above its control; two cells share one row. */
+function Cell({ icon, label, hint, hintClass = "", children }: { icon: React.ReactNode; label: string; hint?: string; hintClass?: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
-      <span className="flex shrink-0 items-center gap-2 text-sm text-zinc-400">
-        {icon} {label}
+    <div className="flex min-w-0 flex-col items-start gap-1.5">
+      <span className="flex max-w-full items-center gap-1.5 text-xs text-zinc-400">
+        {icon} <span className="truncate">{label}</span>
+        {hint && <span className={`truncate text-zinc-500 ${hintClass}`}>· {hint}</span>}
       </span>
-      {children}
-    </div>
-  );
-}
-
-/** A planning row whose control needs the full width (selector buttons): label on top, control below. */
-function Stack({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 px-3 py-2.5">
-      <span className="flex items-center gap-2 text-sm text-zinc-400">
-        {icon} {label}
-      </span>
-      {children}
+      <div className="w-full min-w-0">{children}</div>
     </div>
   );
 }

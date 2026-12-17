@@ -1158,6 +1158,15 @@ body[data-focus-dock] main {
   flex: none;
   opacity: 0.7;
 }
+.seg-float {
+  position: absolute;
+  z-index: 40;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(22rem, calc(100vw - 2rem));
+  background: var(--surface, var(--bg));
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
 .seg-open {
   animation: seg-unfold var(--dur-base) var(--ease-out);
   transform-origin: top left;

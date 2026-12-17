@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 export interface SegOption<T extends string | number> {
@@ -29,6 +29,7 @@ export function Segmented<T extends string | number>({
   maxPerRowWide = 8,
   className = "",
   collapse = true,
+  float = false,
 }: {
   value: T;
   options: readonly SegOption<T>[];
@@ -42,6 +43,8 @@ export function Segmented<T extends string | number>({
   className?: string;
   /** Show only the chosen option until it is tapped (default). */
   collapse?: boolean;
+  /** Open the options as a floating menu under the chip instead of unfolding in place, so nothing below moves. */
+  float?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -54,6 +57,17 @@ export function Segmented<T extends string | number>({
   const selected = options.findIndex((o) => o.value === value);
 
   const folded = collapse && selected >= 0 && n > 1 && !open;
+  const floating = float && collapse && selected >= 0 && n > 1;
+  const menu = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ up: false, right: false });
+
+  // Floating menu: open upwards / right-aligned when it would run off the screen.
+  useLayoutEffect(() => {
+    if (!floating || !open || !menu.current || !chip.current) return;
+    const r = menu.current.getBoundingClientRect();
+    const c = chip.current.getBoundingClientRect();
+    setPos({ up: c.bottom + r.height + 8 > window.innerHeight && c.top > r.height + 8, right: c.left + r.width > window.innerWidth - 8 });
+  }, [floating, open]);
 
   // While open: Escape and a tap outside fold it back; focus moves to the chosen option, then back to the chip.
   useEffect(() => {
@@ -97,7 +111,54 @@ export function Segmented<T extends string | number>({
   }
 
   const current = options[selected];
-  const group = folded && current ? (
+  const group = floating && current ? (
+    <div className="relative inline-block max-w-full">
+      <button
+        ref={chip}
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label={[typeof label === "string" ? label : ariaLabel, current.title].filter(Boolean).join(": ") || undefined}
+        title={current.title}
+        onClick={() => setOpen((o) => !o)}
+        className={`seg-chip ${size === "sm" ? "seg-chip-sm" : ""} ${current.onClass ?? ""} ${className}`}
+        data-no-swipe
+      >
+        <span className="seg-chip-label">{current.label}</span>
+        <ChevronDown className="seg-chip-caret" aria-hidden />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          role="radiogroup"
+          aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
+          className={`seg seg-sm seg-open seg-float ${pos.up ? "bottom-full mb-1" : "top-full mt-1"} ${pos.right ? "right-0" : "left-0"}`}
+          style={{ "--seg-cols": Math.min(n, 3), "--seg-cols-wide": Math.min(n, 3) } as CSSProperties}
+          data-no-swipe
+        >
+          {options.map((o, i) => (
+            <button
+              key={String(o.value)}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={i === selected}
+              aria-label={o.title}
+              title={o.title}
+              tabIndex={i === selected ? 0 : -1}
+              onClick={() => pick(o.value)}
+              onKeyDown={(e) => onKey(e, i)}
+              className={`seg-btn ${i === selected ? `seg-on ${o.onClass ?? ""}` : ""}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  ) : folded && current ? (
     <button
       ref={chip}
       type="button"
@@ -145,7 +206,7 @@ export function Segmented<T extends string | number>({
     </div>
   );
 
-  if (!label) return <div ref={wrap}>{group}</div>;
+  if (!label) return <div ref={wrap} className={floating ? "min-w-0" : undefined}>{group}</div>;
   return (
     <div ref={wrap} className="flex flex-col gap-1">
       <span id={id} className="text-xs text-zinc-400">

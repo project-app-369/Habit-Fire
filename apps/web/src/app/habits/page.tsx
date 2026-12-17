@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { habitHref } from "@/local/flags";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -300,7 +301,7 @@ function HabitCard({ habit: h, color, done, checked, value, streak, busy, range,
       <section className={`card flex h-full min-w-0 flex-col gap-3 ${compact ? "p-3" : "p-3.5"} sm:p-4 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
         <div className="flex items-start gap-2.5">
           {/* Icon + name drawn the same in the Cards and Grid layouts. */}
-          <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-2.5">
+          <Link href={habitHref(h.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-2.5">
             <IconDisc habit={h} size={34} />
             <span className="min-w-0">
               <span className="block line-clamp-2 text-[15px] font-semibold leading-tight max-sm:text-sm" style={{ color: "var(--hc)" }}>
@@ -383,7 +384,7 @@ function HabitRow({ habit: h, color, done, checked, value, streak, busy, range, 
   const { n } = rangeStats(h, done, range, today);
   return (
     <li className={`flex items-center gap-2.5 rounded-2xl px-2 py-2 ${h.isArchived ? "opacity-70" : ""}`} style={{ "--hc": color } as CSSProperties}>
-      <Link href={`/habits/${h.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      <Link href={habitHref(h.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <IconDisc habit={h} size={34} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold" style={{ color: "var(--hc)" }}>{h.title}</span>

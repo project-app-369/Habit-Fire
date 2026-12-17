@@ -1,0 +1,81 @@
+{
+  "id": "/Habit-Fire/full/",
+  "lang": "vi",
+  "dir": "ltr",
+  "name": "Habit Fire",
+  "short_name": "Habit Fire",
+  "description": "Rèn những phẩm chất bạn muốn, từng thói quen một.",
+  "start_url": "/Habit-Fire/full/",
+  "scope": "/Habit-Fire/full/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
+  "categories": [
+    "productivity",
+    "lifestyle",
+    "health"
+  ],
+  "icons": [
+    {
+      "src": "/Habit-Fire/full/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Habit-Fire/full/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Habit-Fire/full/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/Habit-Fire/full/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Thói quen",
+      "url": "/Habit-Fire/full/habits/",
+      "icons": [
+        {
+          "src": "/Habit-Fire/full/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Việc cần làm",
+      "url": "/Habit-Fire/full/tasks/",
+      "icons": [
+        {
+          "src": "/Habit-Fire/full/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Hành trình",
+      "url": "/Habit-Fire/full/journey/",
+      "icons": [
+        {
+          "src": "/Habit-Fire/full/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

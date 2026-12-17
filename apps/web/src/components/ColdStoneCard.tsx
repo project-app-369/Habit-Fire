@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { ColdStone } from "@habit-fire/core";
-import { Flame, Snowflake } from "lucide-react";
+import { Flame } from "lucide-react";
+import { StoneIcon } from "@/components/StoneIcon";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/components/Toasts";
@@ -46,7 +47,7 @@ export function ColdStoneCard({ refreshKey, hideWhenWarm = false }: { refreshKey
     <section className="card flex flex-col gap-3 p-4" data-level={data.level}>
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-info/10 text-info">
-          {data.level === "warm" ? <Flame className="h-5 w-5 text-accent" /> : <Snowflake className="h-5 w-5" />}
+          {data.level === "warm" ? <Flame className="h-5 w-5 text-accent" /> : <StoneIcon className="h-5 w-5" />}
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="eyebrow">{c.title}</h2>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Cloud, CloudOff, LogOut, RefreshCw } from "lucide-react";
+import { Cloud, CloudOff, LogOut, RefreshCw, Undo2 } from "lucide-react";
 import { useToast } from "@/components/Toasts";
 import { useI18n } from "@/lib/i18n";
 import { loadSync } from "@/local/flags";
@@ -156,22 +156,18 @@ export function SyncCard() {
             </a>
           )}
 
-          {st.phase === "conflict" && st.conflict && (
-            <div className="flex flex-col gap-2 rounded-xl border border-amber-500/40 p-3">
-              <p className="text-sm font-semibold text-zinc-100">{t.conflictTitle}</p>
-              <p className="text-xs text-zinc-500">{t.conflictBody(fmt(st.conflict.local), fmt(st.conflict.cloud))}</p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" onClick={() => run(() => sync.resolveConflict("local"))}>
-                  {t.keepLocal}
-                </button>
-                <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => run(() => sync.resolveConflict("cloud"))}>
-                  {t.keepCloud}
-                </button>
-              </div>
-            </div>
+          {st.undo && (
+            <p className="text-xs text-zinc-500">
+              {st.undo.kind === "pull" ? t.didPull(fmt(st.undo.at)) : st.undo.kind === "merge" ? t.didMerge(fmt(st.undo.at)) : t.didUndo(fmt(st.undo.at))}
+            </p>
           )}
 
           <div className="flex flex-wrap gap-2">
+            {st.undo && (
+              <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy || st.phase === "syncing"} onClick={() => run(sync.undoLastSync)}>
+                <Undo2 className="h-4 w-4" /> {t.undo}
+              </button>
+            )}
             <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => run(sync.signOutSync)}>
               <LogOut className="h-4 w-4" /> {t.signOut}
             </button>

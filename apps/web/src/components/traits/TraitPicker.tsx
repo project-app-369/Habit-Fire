@@ -8,6 +8,7 @@ import { api, type CustomTrait } from "@/lib/api";
 import { refreshCustomTraits, resolveTraits, useCustomTraits } from "@/lib/customTraits";
 import { themedColor, traitColor } from "@/lib/palette";
 import { useToast } from "../Toasts";
+import { useConfirm } from "../Confirm";
 import { TraitIcon } from "../art/TraitIcon";
 import { FLAT_ICONS } from "../ui/flatIcons";
 import { ColorPicker, TOP_COLORS } from "../ui/ColorPicker";
@@ -61,7 +62,7 @@ export function TraitPicker({
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="trait-wrap flex flex-col gap-1">
       <span className="flex items-baseline justify-between gap-2 text-xs text-zinc-400">
         {label}
         <span className="text-[11px] text-zinc-500">
@@ -162,6 +163,7 @@ function CustomTraitPanel({
 }) {
   const m = useT();
   const toast = useToast();
+  const confirm = useConfirm();
   const current = editing === "new" ? null : editing;
   const [name, setName] = useState(current?.name ?? "");
   const [icon, setIcon] = useState(current?.icon ?? "spark");
@@ -192,9 +194,10 @@ function CustomTraitPanel({
   }
 
   async function remove(c: CustomTrait) {
-    if (!window.confirm(m.traitPicker.confirmRemove(c.name))) return;
+    if (!(await confirm(m.traitPicker.confirmRemove(c.name)))) return;
     try {
       await api(`/api/custom-traits/${c.id}`, { method: "DELETE" });
+      toast("info", m.common.deleted);
       refreshCustomTraits();
       if (current?.id === c.id) onEdit("new");
     } catch (err) {

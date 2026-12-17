@@ -5,12 +5,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { Archive, ArchiveRestore, CalendarCheck, CalendarRange, Check, ChevronLeft, ChevronRight, Flame, LayoutGrid, List, Plus, Rows3, Trash2 } from "lucide-react";
 import { WEEKDAYS, addDays, parseFrequencyRule, type Effort, type TraitKey, type WeekdayKey } from "@habit-fire/core";
+import { Fold } from "@/components/ui/Fold";
 import { AppShell } from "@/components/AppShell";
 import { HabitDot } from "@/components/TodayHub";
 import { MoodFace } from "@/components/lite/Mood";
 import { Sheet } from "@/components/Sheet";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { useToast } from "@/components/Toasts";
+import { useConfirm } from "@/components/Confirm";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { Segmented } from "@/components/ui/Segmented";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
@@ -243,10 +245,20 @@ export default function HabitsPage() {
   const mapPeriod: Period = period === "custom" ? "year" : period;
   const moodDates = range ? datesBetween(range.from, range.to).filter((d) => moods.has(d)) : [];
 
+  const periodName = (p: string) => (p === "week" ? m.lite.week : p === "month" ? m.lite.month : m.lite.year);
+  const layoutOptions = [
+    ["cards", Rows3, m.lite.layoutCards],
+    ["grid", LayoutGrid, m.lite.layoutGrid],
+    ["list", List, m.lite.layoutList],
+  ] as const;
+  const curLayout = layoutOptions.find((o) => o[0] === layout) ?? layoutOptions[0];
+  const CurLayoutIcon = curLayout[1];
+
   return (
     <AppShell>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
+          <Fold folded={period !== "custom"} label={periodName(period)} chip={periodName(period)}>
           <div className="flex gap-1" role="tablist">
             {(["week", "month", "year"] as const).map((p) => (
               <button
@@ -261,18 +273,17 @@ export default function HabitsPage() {
                   if (today) setAnchor(today);
                 }}
               >
-                {p === "week" ? m.lite.week : p === "month" ? m.lite.month : m.lite.year}
+                {periodName(p)}
               </button>
             ))}
           </div>
+          </Fold>
+          <Fold
+            label={curLayout[2]}
+            chip={<CurLayoutIcon className="h-4 w-4" />}
+          >
           <div className="layout-tight flex rounded-full bg-surface p-0.5 shadow-[var(--shadow-soft)]" role="radiogroup">
-            {(
-              [
-                ["cards", Rows3, m.lite.layoutCards],
-                ["grid", LayoutGrid, m.lite.layoutGrid],
-                ["list", List, m.lite.layoutList],
-              ] as const
-            ).map(([l, Icon, name]) => (
+            {layoutOptions.map(([l, Icon, name]) => (
               <button
                 key={l}
                 type="button"
@@ -288,6 +299,7 @@ export default function HabitsPage() {
               </button>
             ))}
           </div>
+          </Fold>
         </div>
         {period === "custom" && range && today ? (
           <div className="flex flex-col gap-2">
@@ -802,6 +814,7 @@ function toForm(h: Habit): FormState {
 function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | null; onClose: () => void; onSaved: () => Promise<void> }) {
   const { m } = useI18n();
   const toast = useToast();
+  const confirm = useConfirm();
   const [form, setForm] = useState<FormState>(EMPTY);
   const habit = editing && editing !== "new" ? editing : null;
   const formHue = form.color ?? (habit ? habitColor({ id: habit.id }) : null);
@@ -852,10 +865,11 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
   }
 
   async function remove() {
-    if (!habit || !window.confirm(m.habits.confirmDelete(habit.title))) return;
+    if (!habit || !(await confirm(m.habits.confirmDelete(habit.title)))) return;
     try {
       await api(`/api/habits/${habit.id}`, { method: "DELETE" });
       await onSaved();
+      toast("info", m.common.deleted);
     } catch (err) {
       toast("error", (err as Error).message);
     }
@@ -864,6 +878,7 @@ function HabitSheet({ editing, onClose, onSaved }: { editing: Habit | "new" | nu
   return (
     <Sheet
       open={editing !== null}
+      stable
       onClose={onClose}
       title={habit ? m.habits.editHabit : m.lite.newHabit}
       footer={

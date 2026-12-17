@@ -85,6 +85,8 @@ export const projects = pgTable("projects", {
   name: text("name").notNull(),
   colorHex: text("color_hex").notNull().default("#8B93FF"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  /** Bumped by a trigger on every change (migration 0016); cloud sync keeps the newer row. */
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const habits = pgTable(
@@ -127,6 +129,8 @@ export const habits = pgTable(
     /** Logical date the habit's challenge was last raised (Acceleration). */
     leveledUpOn: date("leveled_up_on"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Bumped by a trigger on every change (migration 0016); cloud sync keeps the newer row. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("habits_user_idx").on(t.userId)],
 );
@@ -191,6 +195,8 @@ export const tasks = pgTable(
     /** Times the due day was moved later (feeds the cold-stone procrastination score). */
     postponedCount: integer("postponed_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Bumped by a trigger on every change (migration 0016); cloud sync keeps the newer row. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("tasks_user_status_idx").on(t.userId, t.status)],
 );
@@ -433,4 +439,18 @@ export const moodCheckins = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.logicalDate] })],
+);
+
+/**
+ * Which tasks, habits and projects were deleted and when (filled by a trigger, migration 0016), so a
+ * cloud sync can remove them on the other device instead of bringing them back.
+ */
+export const rowTombstones = pgTable(
+  "row_tombstones",
+  {
+    tableName: text("table_name").notNull(),
+    rowId: text("row_id").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tableName, t.rowId] })],
 );

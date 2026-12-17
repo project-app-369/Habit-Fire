@@ -53,6 +53,7 @@ import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
+import { useConfirm } from "@/components/Confirm";
 import { useCelebrate } from "@/components/celebrate/CelebrationProvider";
 import { celebrationsFromResult } from "@/components/celebrate/fromResult";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
@@ -93,6 +94,7 @@ const LIST_STORAGE = "hf.tasks.list";
 export default function TasksPage() {
   useEffect(() => preloadIdle(loadTaskDetail), []);
   const toast = useToast();
+  const confirm = useConfirm();
   const celebrate = useCelebrate();
   const announce = useRewardFeedback();
   const focus = useFocus();
@@ -106,6 +108,8 @@ export default function TasksPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [today, setToday] = useState(todayLocal);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Tasks ticked on this visit stay where they were, crossed out, until the page is left (same as Today).
+  const [kept, setKept] = useState<Record<string, { task: Task; list: ListKey; at: number }>>({});
 
   const isClosedList = (CLOSED_LISTS as readonly string[]).includes(list);
 
@@ -190,6 +194,7 @@ export default function TasksPage() {
 
   async function complete(t: Task) {
     replace({ ...t, status: "completed" });
+    setKept((k) => ({ ...k, [t.id]: { task: t, list, at: Math.max(0, visible.findIndex((v) => v.id === t.id)) } }));
     try {
       const res = await api<CompletionResult>("/api/completions", {
         body: { entityType: "task", entityId: t.id, idempotencyKey: newKey() },
@@ -210,6 +215,10 @@ export default function TasksPage() {
   }
 
   async function undo(t: Task) {
+    setKept((k) => {
+      const { [t.id]: _gone, ...rest } = k;
+      return rest;
+    });
     try {
       await api("/api/completions", { method: "DELETE", body: { entityType: "task", entityId: t.id } });
       await refreshAll();
@@ -219,11 +228,12 @@ export default function TasksPage() {
   }
 
   async function remove(t: Task) {
-    if (!window.confirm(m.tasks.confirmDelete(t.title))) return;
+    if (!(await confirm(m.tasks.confirmDelete(t.title)))) return;
     setSelectedId(null);
     try {
       await api(`/api/tasks/${t.id}`, { method: "DELETE" });
       await refreshAll();
+      toast("info", m.common.deleted);
     } catch (err) {
       toast("error", (err as Error).message);
     }
@@ -258,11 +268,23 @@ export default function TasksPage() {
     [open, inList],
   );
 
-  const visible = useMemo(() => (isClosedList ? (closed ?? []) : (open ?? [])).filter((t) => inList(t, list)), [isClosedList, closed, open, inList, list]);
+  const visible = useMemo(() => {
+    if (isClosedList) return (closed ?? []).filter((t) => inList(t, list));
+    const here = Object.values(kept).filter((k) => k.list === list);
+    const keptHere = new Set(here.map((k) => k.task.id));
+    // Kept rows keep their pre-tick copy so they stay in the same group and slot; the row shows them as done.
+    const rows = (open ?? []).filter((t) => inList(t, list) || keptHere.has(t.id)).map((t) => kept[t.id]?.task ?? t);
+    const have = new Set(rows.map((t) => t.id));
+    // Once the server has refreshed, a completed task is no longer in the open set: bring it back from the kept copy.
+    const out = [...rows];
+    for (const k of here.filter((k) => !have.has(k.task.id)).sort((a, b) => a.at - b.at)) out.splice(Math.min(k.at, out.length), 0, k.task);
+    return out;
+  }, [isClosedList, closed, open, inList, list, kept]);
   const groups = useMemo(() => {
     if (!isClosedList)
       return groupTasksByDay(visible, today, localDay).map((g) => ({
         ...g,
+        tasks: g.tasks.map((t) => (kept[t.id] ? ({ ...t, status: "completed" } as Task) : t)),
         label: taskGroupLabel(m, fmt, g.key, today),
       }));
     // Closed lists: newest first, grouped by the day they were finished.
@@ -279,7 +301,7 @@ export default function TasksPage() {
       tasks,
       minutes: 0,
     }));
-  }, [visible, isClosedList, today, m, fmt]);
+  }, [visible, isClosedList, today, m, fmt, kept]);
 
   const listLabel = (k: ListKey) => {
     if (k.startsWith("project:")) return projects.find((p) => p.id === k.slice(8))?.name ?? m.tasks.project;
@@ -304,8 +326,8 @@ export default function TasksPage() {
   return (
     <AppShell
       actions={
-        <ShellAction className="md:hidden" onClick={() => setListsOpen(true)}>
-          <ListFilter /> {m.tasks.lists}
+        <ShellAction className="md:hidden" label={m.tasks.lists} onClick={() => setListsOpen(true)}>
+          <ListFilter aria-hidden />
         </ShellAction>
       }
     >
@@ -352,20 +374,23 @@ export default function TasksPage() {
               {isClosedList ? m.tasks.closedEmpty : m.tasks.openEmpty}
             </EmptyState>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-5">
               {groups.map((g) => (
-                <section key={g.key} className="flex flex-col gap-1.5">
+                <section key={g.key} className="flex flex-col gap-2">
                   <button
                     type="button"
                     onClick={() => setCollapsed((c) => ({ ...c, [g.key]: !c[g.key] }))}
-                    className="eyebrow px-1 text-left"
+                    className="eyebrow flex w-full items-center gap-1.5 border-b border-line/60 px-1 pb-1 text-left"
                     aria-expanded={!collapsed[g.key]}
                   >
-                    <ChevronDown className={`h-3.5 w-3.5 text-zinc-500 transition-transform ${collapsed[g.key] ? "-rotate-90" : ""}`} />
-                    <span className={g.overdue ? "text-red-400" : "text-zinc-400"}>{g.label}</span>
-                    <span className="font-normal normal-case tracking-normal text-zinc-600">
+                    <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform ${collapsed[g.key] ? "-rotate-90" : ""}`} />
+                    <span className={`min-w-0 truncate ${g.overdue ? "text-red-400" : "text-zinc-400"}`}>{g.label}</span>
+                    <span className="rounded-full bg-surface px-1.5 text-[10px] font-medium normal-case tracking-normal tabular-nums text-zinc-400">
                       {g.tasks.length}
                     </span>
+                    {g.minutes > 0 && (
+                      <span className="ml-auto shrink-0 font-normal normal-case tracking-normal tabular-nums text-zinc-600">{m.common.duration(g.minutes)}</span>
+                    )}
                   </button>
                   {!collapsed[g.key] && (
                     <ul className="stagger flex flex-col gap-1.5">
@@ -584,8 +609,8 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
         </div>
       </IconField>
       {(expanded || title) && (
-        <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2" data-no-swipe>
-          <div className="flex w-full items-center gap-2">
+        <div className="animate-fade grid grid-cols-1 items-center gap-x-4 gap-y-2 border-t border-line pt-2 sm:grid-cols-2" data-no-swipe>
+          <div className="flex w-full min-w-0 items-center gap-2">
             <span className="shrink-0 text-xs text-zinc-400">{m.tasks.estimate}</span>
             <WheelPicker
               orientation="horizontal"
@@ -599,7 +624,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
               onChange={setEstimate}
             />
           </div>
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-sm">
+          <div className="flex min-w-0 items-center gap-1.5">
             <Segmented
               ariaLabel={m.tasks.dueDate}
               size="sm"
@@ -632,9 +657,9 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
               <Flag className={`h-4 w-4 ${ps.flag}`} />
             </button>
           </div>
-          {!!effectiveDay && !quickDays.includes(effectiveDay) && <p className="w-full text-[11px] text-zinc-500">{m.tasks.dueOn(fmt.weekdayDate(effectiveDay))}</p>}
-          {estimate > 0 && <p className="w-full text-[11px] text-zinc-500">{m.tasks.estimateLine(estimate, formatMinutes(estimate * 25))}</p>}
-          <div className="w-full">
+          {!!effectiveDay && !quickDays.includes(effectiveDay) && <p className="text-[11px] text-zinc-500 sm:col-start-2">{m.tasks.dueOn(fmt.weekdayDate(effectiveDay))}</p>}
+          {estimate > 0 && <p className="text-[11px] text-zinc-500 sm:col-start-1 sm:row-start-2">{m.tasks.estimateLine(estimate, formatMinutes(estimate * 25))}</p>}
+          <div className="w-full sm:col-span-2">
             <TraitPicker
               value={traits}
               customValue={customTraits}
@@ -693,7 +718,7 @@ function TaskRow({
           {done && <Check className="animate-check h-3.5 w-3.5 text-base" />}
         </span>
       </button>
-      <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2 text-left">
+      <button type="button" onClick={onOpen} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 text-left">
         <span
           className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}
           style={done ? undefined : { color: itemHue(t) }}
@@ -702,7 +727,7 @@ function TaskRow({
           {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-coin text-coin" />}
           <span className="truncate">{t.title}</span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-500">
           <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} />
           {dueDay && <span className={overdue ? "font-semibold text-red-400" : ""}>{relativeDay(m, fmt, dueDay, today)}</span>}
           {t.repeatRule && <Repeat className="h-3 w-3" aria-label={m.tasks.repeats} />}
@@ -712,12 +737,14 @@ function TaskRow({
               <ListChecks className="h-3 w-3" /> {subDone}/{subtasks.length}
             </span>
           )}
-          {project && <span style={{ color: project.colorHex }}>{project.name}</span>}
-          {t.tags.slice(0, 3).map((tag) => (
-            <span key={tag} className="text-zinc-400">
-              #{tag}
+          {project && (
+            <span className="max-w-[40%] truncate" style={{ color: project.colorHex }}>
+              {project.name}
             </span>
-          ))}
+          )}
+          {t.tags.length > 0 && (
+            <span className="min-w-0 max-w-[40%] truncate text-zinc-400">{t.tags.slice(0, 2).map((tag) => `#${tag}`).join(" ")}{t.tags.length > 2 ? ` +${t.tags.length - 2}` : ""}</span>
+          )}
         </span>
       </button>
       {!done && !burnt && (

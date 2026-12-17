@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import { useToast } from "@/components/Toasts";
+import { useConfirm } from "@/components/Confirm";
 import { clearCache } from "@/lib/cache";
 import { useI18n } from "@/lib/i18n";
 import { loadLocalBackend } from "@/local/flags";
@@ -12,7 +13,7 @@ export function LocalDataCard() {
   const { m } = useI18n();
   const toast = useToast();
   const file = useRef<HTMLInputElement>(null);
-  const [armed, setArmed] = useState(false);
+  const confirm = useConfirm();
 
   async function download() {
     try {
@@ -36,22 +37,23 @@ export function LocalDataCard() {
       importData(await f.text());
       clearCache();
       toast("info", m.profile.localLoaded);
-      window.location.reload();
+      setTimeout(() => window.location.reload(), 700);
     } catch {
       toast("error", m.profile.localBadFile);
     }
   }
 
   async function erase() {
-    if (!armed) {
-      setArmed(true);
-      setTimeout(() => setArmed(false), 4000);
-      return;
+    if (!(await confirm(m.profile.localEraseBody, { confirmLabel: m.profile.localErase }))) return;
+    try {
+      const { clearData } = await loadLocalBackend();
+      clearData();
+      clearCache();
+      toast("info", m.profile.localErased);
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) {
+      toast("error", (err as Error).message);
     }
-    const { clearData } = await loadLocalBackend();
-    clearData();
-    clearCache();
-    window.location.reload();
   }
 
   return (
@@ -64,8 +66,8 @@ export function LocalDataCard() {
         <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => file.current?.click()}>
           <Upload className="h-4 w-4" /> {m.profile.localLoad}
         </button>
-        <button type="button" className={`btn btn-ghost px-3 py-1.5 text-xs ${armed ? "text-red-500" : ""}`} onClick={erase}>
-          <Trash2 className="h-4 w-4" /> {armed ? m.profile.localEraseConfirm : m.profile.localErase}
+        <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs text-red-500" onClick={erase}>
+          <Trash2 className="h-4 w-4" /> {m.profile.localErase}
         </button>
       </div>
       <input

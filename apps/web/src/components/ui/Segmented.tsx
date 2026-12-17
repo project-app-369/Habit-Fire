@@ -112,7 +112,7 @@ export function Segmented<T extends string | number>({
 
   const current = options[selected];
   const group = floating && current ? (
-    <div className="relative inline-block max-w-full">
+    <div className="relative block w-full max-w-full">
       <button
         ref={chip}
         type="button"
@@ -121,7 +121,7 @@ export function Segmented<T extends string | number>({
         aria-label={[typeof label === "string" ? label : ariaLabel, current.title].filter(Boolean).join(": ") || undefined}
         title={current.title}
         onClick={() => setOpen((o) => !o)}
-        className={`seg-chip ${size === "sm" ? "seg-chip-sm" : ""} ${current.onClass ?? ""} ${className}`}
+        className={`seg-chip seg-chip-fill ${size === "sm" ? "seg-chip-sm" : ""} ${current.onClass ?? ""} ${className}`}
         data-no-swipe
       >
         <span className="seg-chip-label">{current.label}</span>

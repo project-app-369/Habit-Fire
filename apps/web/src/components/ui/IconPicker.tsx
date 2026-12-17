@@ -41,6 +41,8 @@ export function ItemIcon({ icon, className = "", tone }: { icon?: string | null;
       </span>
     );
   }
+  // A flat icon name this build does not know: show nothing rather than the raw "i:name:n" text.
+  if (icon.startsWith("i:")) return null;
   return (
     <span className={`item-icon ${className}`} aria-hidden>
       {icon}

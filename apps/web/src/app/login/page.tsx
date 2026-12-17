@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { LOCAL_DB } from "@/local/flags";
 import { TRAIT_KEYS } from "@habit-fire/core";
 import { OrbitDecoration } from "@/components/art/Decoration";
 import { LanguagePicker } from "@/components/LanguagePicker";
@@ -15,6 +16,11 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Static (GitHub Pages) build: no accounts, the data lives on this device, so there is nothing to sign in to.
+  useEffect(() => {
+    if (LOCAL_DB) window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`);
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

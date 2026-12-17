@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { habitHref } from "@/local/flags";
 import Link from "next/link";
 import { ArchiveRestore, ChevronRight } from "lucide-react";
 import { ItemIcon } from "@/components/ui/IconPicker";
@@ -60,7 +61,7 @@ export function ArchivedHabitsCard() {
         <ul className="-mx-1.5 flex flex-col">
           {archived.map((h) => (
             <li key={h.id} className="flex items-center gap-2 rounded-xl px-1.5 py-1">
-              <Link href={`/habits/${h.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
+              <Link href={habitHref(h.id)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
                 <ItemIcon icon={h.icon} className="text-lg" />
                 <span className="truncate text-sm font-medium" style={{ color: itemHue(h) }}>
                   {h.title}

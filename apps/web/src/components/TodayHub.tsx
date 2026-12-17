@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { habitHref } from "@/local/flags";
 import Link from "next/link";
 import { effortLabel, getTrait, questTitle, rhythmLabel, tierName, traitName, traitShort, type QuestMetric } from "@habit-fire/core";
 import { Check, ChevronDown, Flag, Flame, Minus, Play, Plus, Shield, Star, Timer, TrendingUp, Zap } from "lucide-react";
@@ -555,7 +556,7 @@ function QueueRow({
         </span>
       </button>
       <Link
-        href={item.kind === "habit" ? `/habits/${item.id}` : `/tasks?task=${item.id}`}
+        href={item.kind === "habit" ? habitHref(item.id) : `/tasks?task=${item.id}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-0.5 pr-1 text-left"
       >
         <ItemIcon icon={item.icon} className="text-xl" />

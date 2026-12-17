@@ -7,6 +7,9 @@ import { ChevronRight, Flag, Shield } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProfileIdentity } from "@/components/ProfileIdentity";
 import { ColdStoneCard } from "@/components/ColdStoneCard";
+import { LOCAL_DB } from "@/local/flags";
+import { InstallApp } from "@/components/InstallApp";
+import { LocalDataCard } from "@/components/LocalDataCard";
 import { AccountSyncCard } from "@/components/AccountSyncCard";
 import { TraitsOverview } from "@/components/traits/TraitsOverview";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
@@ -53,7 +56,14 @@ export default function ProfilePage() {
   return (
     <AppShell>
       <ProfileIdentity user={data.user} onSaved={(u) => setData((d) => (d ? { ...d, user: { ...d.user, ...u } } : d))} />
-      <AccountSyncCard email={data.user.email} />
+      {LOCAL_DB ? (
+        <>
+          <InstallApp />
+          <LocalDataCard />
+        </>
+      ) : (
+        <AccountSyncCard email={data.user.email} />
+      )}
 
       <section className="card relative overflow-hidden p-4 sm:p-5">
         <ProfileSilhouette values={data.traits.map((t) => t.level / maxLevel)} className="absolute -right-6 -top-4 h-44 w-44 sm:h-52 sm:w-52" />

@@ -9,7 +9,9 @@ import { messagesFor } from "@habit-fire/core";
 import { I18nProvider } from "@/lib/i18n";
 import { requestLocale } from "@/server/locale";
 import { requestTheme } from "@/server/theme";
-import { THEME_COLOR } from "@/lib/theme";
+import { DEFAULT_THEME, THEME_COLOR, THEME_COOKIE } from "@/lib/theme";
+import { LocalApi } from "@/components/LocalApi";
+import { DEFAULT_LOCALE_STATIC, LOCAL_DB } from "@/local/flags";
 import "./globals.css";
 
 // Both faces ship the full Vietnamese set (ă â ê ô ơ ư đ and every stacked tone mark), so
@@ -53,9 +55,25 @@ const digitsBody = localFont({
   adjustFontFallback: false,
 });
 
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+// The GitHub Pages build is static: no request, so no cookies. The saved theme and language are
+// applied in the browser instead (script below and I18nProvider).
+const pageLocale = () => (LOCAL_DB ? Promise.resolve(DEFAULT_LOCALE_STATIC) : requestLocale());
+const pageTheme = () => (LOCAL_DB ? Promise.resolve(DEFAULT_THEME) : requestTheme());
+
+/** Sets the saved theme before first paint on the static build. */
+const THEME_SCRIPT = `try{var t=document.cookie.match(/(?:^|; *)${THEME_COOKIE}=(dark|light)/);if(t){var r=document.documentElement;r.dataset.theme=t[1];r.style.colorScheme=t[1];}}catch(e){}`;
+
+/** Public address of the static build (e.g. https://project-app-369.github.io/Habit-Fire/full), for share cards. */
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "";
+
 export async function generateMetadata(): Promise<Metadata> {
-  const m = messagesFor(await requestLocale());
+  const locale = await pageLocale();
+  const m = messagesFor(locale);
+  const ogImage = { url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: `Habit Fire, ${m.common.tagline}` };
   return {
+    ...(LOCAL_DB && SITE_URL && { metadataBase: new URL(`${SITE_URL}/`) }),
     title: "Habit Fire",
     description: m.common.tagline,
     applicationName: "Habit Fire",
@@ -64,13 +82,33 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "Habit Fire",
       statusBarStyle: "black-translucent",
     },
-    icons: { icon: "/icon.svg", apple: "/icon.svg" },
+    icons: LOCAL_DB
+      ? {
+          icon: [
+            { url: `${BASE}/favicon.ico`, sizes: "48x48" },
+            { url: `${BASE}/icons/icon-16.png`, sizes: "16x16", type: "image/png" },
+            { url: `${BASE}/icons/icon-32.png`, sizes: "32x32", type: "image/png" },
+            { url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" },
+            { url: `${BASE}/icon.svg`, type: "image/svg+xml" },
+          ],
+          apple: { url: `${BASE}/icons/apple-touch-icon.png`, sizes: "180x180" },
+        }
+      : { icon: "/icon.svg", apple: "/icon.svg" },
+    ...(LOCAL_DB && {
+      // The static build writes its own manifest (scripts/build-pages.mjs) in place of app/manifest.ts.
+      manifest: `${BASE}/manifest.webmanifest`,
+      ...(SITE_URL && {
+        alternates: { canonical: "./" },
+        openGraph: { type: "website", url: "./", siteName: "Habit Fire", title: "Habit Fire", description: m.common.tagline, images: [ogImage] },
+        twitter: { card: "summary_large_image", title: "Habit Fire", description: m.common.tagline, images: [ogImage] },
+      }),
+    }),
   };
 }
 
 export async function generateViewport(): Promise<Viewport> {
   return {
-    themeColor: THEME_COLOR[await requestTheme()],
+    themeColor: THEME_COLOR[await pageTheme()],
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
@@ -82,10 +120,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [locale, theme] = await Promise.all([requestLocale(), requestTheme()]);
+  const [locale, theme] = await Promise.all([pageLocale(), pageTheme()]);
   return (
     <html lang={locale} data-theme={theme} style={{ colorScheme: theme }} className={`${display.variable} ${body.variable} ${digitsDisplay.variable} ${digitsBody.variable}`}>
+      {LOCAL_DB && (
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        </head>
+      )}
       <body className="min-h-screen antialiased">
+        <LocalApi />
         <I18nProvider initialLocale={locale}>
           <ToastProvider>
             <CelebrationProvider>

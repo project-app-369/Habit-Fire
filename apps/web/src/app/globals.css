@@ -1136,6 +1136,17 @@ body[data-focus-dock] main {
     background-color var(--dur-small) var(--ease-out),
     transform var(--dur-small) var(--ease-spring);
 }
+/* Chip that fills its cell, same height and corners as .input / the date and dial fields beside it. */
+.seg-chip-fill {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+}
+.seg-chip-fill.seg-chip-sm {
+  min-height: 2.75rem;
+}
 .seg-chip-sm {
   min-height: 2.25rem;
   font-size: 0.75rem;

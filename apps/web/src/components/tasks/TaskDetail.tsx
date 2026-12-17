@@ -84,7 +84,7 @@ export function TaskDetail({
 
   if (!task)
     return (
-      <Sheet open={false} onClose={onClose}>
+      <Sheet open={false} onClose={onClose} variant="drawer">
         {null}
       </Sheet>
     );
@@ -288,7 +288,7 @@ export function TaskDetail({
                 label: (
                   <>
                     <span className={`h-2 w-2 shrink-0 rounded-full ${PRIORITY_DOT[p]}`} />
-                    <span className={p > 0 ? PRIORITY_STYLE[p]!.text : ""}>{m.priority[p]}</span>
+                    <span>{m.priority[p]}</span>
                   </>
                 ),
               }))}
@@ -374,13 +374,13 @@ export function TaskDetail({
               onChange={(v) => patch({ projectId: v || null })}
             />
           </Stack>
-          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-coin text-coin" : ""}`} />} label={m.tasks.mostImportant}>
+          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-accent text-accent" : ""}`} />} label={m.tasks.mostImportant}>
             <button
               type="button"
               role="switch"
               aria-checked={t.isMit}
               onClick={() => patch({ isMit: !t.isMit })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${t.isMit ? "bg-coin" : "bg-line"}`}
+              className={`relative h-6 w-11 rounded-full transition-colors ${t.isMit ? "bg-accent" : "bg-line"}`}
             >
               <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-zinc-100 transition-all ${t.isMit ? "left-[22px]" : "left-0.5"}`} />
             </button>

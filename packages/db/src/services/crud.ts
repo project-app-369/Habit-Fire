@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { resolveLogicalDate } from "@habit-fire/core";
 import type {
   CreateHabitInput,
   CreateProjectInput,
@@ -11,6 +12,7 @@ import type { Db } from "../client.js";
 import { habits, projects, tasks, users } from "../schema.js";
 import { ServiceError } from "./errors.js";
 import { isValidTimeZone, toPublicUser } from "./auth.js";
+import { loadUser, logicalToday } from "./day.js";
 
 // ---------- Habits ----------
 
@@ -22,7 +24,10 @@ export async function listHabits(db: Db, userId: string, opts: { includeArchived
   return rows;
 }
 
-export async function createHabit(db: Db, userId: string, input: CreateHabitInput) {
+export type NewHabitInput = Omit<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros"> &
+  Partial<Pick<CreateHabitInput, "pomodoroMinutes" | "estimatedPomodoros">>;
+
+export async function createHabit(db: Db, userId: string, input: NewHabitInput) {
   const [row] = await db
     .insert(habits)
     .values({ ...input, stokeValue: input.stokeValue ?? null, userId })
@@ -75,23 +80,43 @@ async function assertProject(db: Db, userId: string, projectId: string | null | 
   if (!p) throw new ServiceError("bad_request", "Unknown project");
 }
 
-export async function createTask(db: Db, userId: string, input: CreateTaskInput) {
+type PlanKey = "priority" | "estimatedPomodoros" | "pomodoroMinutes" | "reminderAt" | "repeatRule" | "tags" | "subtasks";
+/** Planning fields are optional for internal callers; the API schema fills their defaults. */
+export type NewTaskInput = Omit<CreateTaskInput, PlanKey> & Partial<Pick<CreateTaskInput, PlanKey>>;
+
+/** Today or Scheduled, depending on whether the due date's logical day has arrived. */
+async function statusForDue(db: Db, userId: string, dueAt: Date, now: Date): Promise<"today" | "scheduled"> {
+  const user = await loadUser(db, userId);
+  return resolveLogicalDate(dueAt, user.timezone, user.dayResetHour) <= logicalToday(user, now) ? "today" : "scheduled";
+}
+
+export async function createTask(db: Db, userId: string, input: NewTaskInput, now = new Date()) {
   await assertProject(db, userId, input.projectId);
   if (input.status === "scheduled" && !input.dueAt) {
     throw new ServiceError("bad_request", "Scheduled tasks need a due date");
   }
+  const dueAt = input.dueAt ? new Date(input.dueAt) : null;
+  // An inbox task that gets a date lands in Today or Scheduled automatically.
+  const status = dueAt && input.status === "inbox" ? await statusForDue(db, userId, dueAt, now) : input.status;
   const [row] = await db
     .insert(tasks)
     .values({
       userId,
       title: input.title,
       notes: input.notes,
-      status: input.status,
+      status,
       difficultyTier: input.difficultyTier,
       attributeTag: input.attributeTag,
       isMit: input.isMit,
-      dueAt: input.dueAt ? new Date(input.dueAt) : null,
+      dueAt,
       projectId: input.projectId ?? null,
+      priority: input.priority ?? 0,
+      estimatedPomodoros: input.estimatedPomodoros ?? 0,
+      pomodoroMinutes: input.pomodoroMinutes ?? 25,
+      reminderAt: input.reminderAt ? new Date(input.reminderAt) : null,
+      repeatRule: input.repeatRule ?? null,
+      tags: input.tags ?? [],
+      subtasks: input.subtasks ?? [],
     })
     .returning();
   return row!;
@@ -106,13 +131,26 @@ export async function updateTask(db: Db, userId: string, id: string, input: Upda
     throw new ServiceError("conflict", "Undo the completion before moving this task");
   }
   const dueAt = input.dueAt === undefined ? current.dueAt : input.dueAt ? new Date(input.dueAt) : null;
-  if ((input.status ?? current.status) === "scheduled" && !dueAt) {
+  let status = input.status;
+  // Changing only the date re-files an open task: dated → Today/Scheduled, undated scheduled → Inbox.
+  const open = current.status === "inbox" || current.status === "today" || current.status === "scheduled";
+  if (input.dueAt !== undefined && status === undefined && open) {
+    if (dueAt) status = await statusForDue(db, userId, dueAt, now);
+    else if (current.status === "scheduled") status = "inbox";
+  }
+  if ((status ?? current.status) === "scheduled" && !dueAt) {
     throw new ServiceError("bad_request", "Scheduled tasks need a due date");
   }
-  const { dueAt: _ignored, ...rest } = input;
+  const { dueAt: _ignored, reminderAt, status: _status, ...rest } = input;
   const [row] = await db
     .update(tasks)
-    .set({ ...rest, dueAt, lastTouchedAt: now })
+    .set({
+      ...rest,
+      ...(status ? { status } : {}),
+      ...(reminderAt !== undefined ? { reminderAt: reminderAt ? new Date(reminderAt) : null } : {}),
+      dueAt,
+      lastTouchedAt: now,
+    })
     .where(eq(tasks.id, id))
     .returning();
   return row!;

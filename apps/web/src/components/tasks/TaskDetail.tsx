@@ -1,0 +1,443 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Bell, CalendarDays, Check, Flag, Flame, Folder, Hash, ListChecks, Minus, Play, Plus, Repeat, RotateCcw, Star, StickyNote, Timer, Trash2, X } from "lucide-react";
+import { REPEAT_LABELS, REPEAT_RULES, addDays, formatMinutes, relativeDayLabel, remainingMinutes, type Subtask } from "@habit-fire/core";
+import { Sheet } from "@/components/Sheet";
+import { useFocus } from "@/components/focus/FocusProvider";
+import { FOCUS_LENGTHS } from "@/components/focus/FocusDock";
+import type { Project, Task } from "@/lib/api";
+import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, localTime, toLocalInput, todayLocal, type TaskPatch } from "./taskUi";
+
+const REMINDER_OFFSETS = [
+  { key: "0", label: "At due time", min: 0 },
+  { key: "10", label: "10 min before", min: 10 },
+  { key: "30", label: "30 min before", min: 30 },
+  { key: "60", label: "1 hour before", min: 60 },
+  { key: "1440", label: "1 day before", min: 1440 },
+];
+
+const TIERS = ["spark", "ember", "flame", "inferno"] as const;
+const ATTRS = ["vitality", "focus", "craft", "mind"] as const;
+
+function newId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2);
+}
+
+export function TaskDetail({
+  task,
+  projects,
+  onClose,
+  onPatch,
+  onComplete,
+  onUndo,
+  onDelete,
+  onRekindle,
+}: {
+  task: Task | null;
+  projects: Project[];
+  onClose: () => void;
+  onPatch: (t: Task, patch: TaskPatch) => void;
+  onComplete: (t: Task) => void;
+  onUndo: (t: Task) => void;
+  onDelete: (t: Task) => void;
+  onRekindle: (t: Task) => void;
+}) {
+  const focus = useFocus();
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [newSub, setNewSub] = useState("");
+  const [newTag, setNewTag] = useState("");
+
+  useEffect(() => {
+    setTitle(task?.title ?? "");
+    setNotes(task?.notes ?? "");
+    setNewSub("");
+    setNewTag("");
+  }, [task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!task) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
+
+  const t = task;
+  const patch = (p: TaskPatch) => onPatch(t, p);
+  const closed = t.status === "completed" || t.status === "extinguished";
+  const today = todayLocal();
+  const dueDay = t.dueAt ? localDay(t.dueAt) : "";
+  const overdue = !closed && dueDay !== "" && dueDay < today;
+  const time = t.dueAt ? localTime(t.dueAt) : "09:00";
+  const subtasks = t.subtasks as Subtask[];
+  const doneSubs = subtasks.filter((s) => s.done).length;
+  const timerOnThis = focus.timer?.target?.id === t.id;
+
+  const setDue = (day: string | null, at = time) => {
+    const dueAt = day ? dayToIso(day, at) : null;
+    // Keep a relative reminder in step with the new due time.
+    let reminderAt = t.reminderAt;
+    if (t.reminderAt && t.dueAt && dueAt) reminderAt = new Date(new Date(dueAt).getTime() - (new Date(t.dueAt).getTime() - new Date(t.reminderAt).getTime())).toISOString();
+    if (!dueAt) reminderAt = t.reminderAt;
+    patch({ dueAt, reminderAt });
+  };
+
+  const reminderKey = (() => {
+    if (!t.reminderAt) return "none";
+    if (!t.dueAt) return "custom";
+    const diff = Math.round((new Date(t.dueAt).getTime() - new Date(t.reminderAt).getTime()) / 60000);
+    return REMINDER_OFFSETS.find((r) => r.min === diff)?.key ?? "custom";
+  })();
+
+  const saveTitle = () => {
+    const v = title.trim();
+    if (v && v !== t.title) patch({ title: v });
+    else setTitle(t.title);
+  };
+
+  const addSub = () => {
+    const v = newSub.trim();
+    if (!v) return;
+    patch({ subtasks: [...subtasks, { id: newId(), title: v, done: false }] });
+    setNewSub("");
+  };
+
+  const addTag = () => {
+    const v = newTag.trim().replace(/^#/, "").toLowerCase();
+    if (!v || t.tags.includes(v)) return setNewTag("");
+    patch({ tags: [...t.tags, v].slice(0, 10) });
+    setNewTag("");
+  };
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      variant="drawer"
+      title={
+        <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
+          {t.status === "completed" ? "Completed" : t.status === "extinguished" ? "Burnt out" : t.status === "inbox" ? "Inbox" : t.status === "today" ? "Today" : "Scheduled"}
+          {t.repeatRule && <Repeat className="h-3.5 w-3.5" />}
+        </span>
+      }
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" className="btn btn-ghost text-red-300" onClick={() => onDelete(t)}>
+            <Trash2 className="h-4 w-4" /> Delete
+          </button>
+          <div className="flex gap-2">
+            {t.status === "extinguished" && (
+              <button type="button" className="btn btn-ghost" onClick={() => onRekindle(t)}>
+                <Flame className="h-4 w-4 text-ember" /> Rekindle
+              </button>
+            )}
+            {t.status === "completed" && t.completedOn && (
+              <button type="button" className="btn btn-ghost" onClick={() => onUndo(t)}>
+                <RotateCcw className="h-4 w-4" /> Undo
+              </button>
+            )}
+            {!closed && (
+              <button type="button" className="btn btn-primary" onClick={() => onComplete(t)}>
+                <Check className="h-4 w-4" /> Complete
+              </button>
+            )}
+          </div>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            disabled={closed}
+            onClick={() => onComplete(t)}
+            aria-label="Complete task"
+            className={`mt-2.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${PRIORITY_STYLE[t.priority]?.ring} ${t.status === "completed" ? "bg-ember" : ""}`}
+          >
+            {t.status === "completed" && <Check className="h-3.5 w-3.5 text-obsidian" />}
+          </button>
+          <textarea
+            className={`min-h-[2.75rem] w-full resize-none bg-transparent py-2 text-lg font-semibold leading-snug text-zinc-100 outline-none ${t.status === "completed" ? "text-zinc-500 line-through" : ""}`}
+            value={title}
+            rows={Math.min(4, Math.max(1, Math.ceil(title.length / 32)))}
+            maxLength={200}
+            onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
+            onBlur={saveTitle}
+            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), (e.target as HTMLTextAreaElement).blur())}
+            aria-label="Title"
+          />
+        </div>
+
+        {/* Pomodoro block */}
+        <section className="rounded-xl border border-slag bg-obsidian/60 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
+              <Timer className="h-4 w-4 text-ember" /> Pomodoro
+            </div>
+            <span className="text-xs text-zinc-500">
+              {t.completedPomodoros}/{t.estimatedPomodoros} done · {formatMinutes(remainingMinutes(t))} left
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="tap rounded-md border border-slag p-1.5 text-zinc-300"
+                onClick={() => patch({ estimatedPomodoros: Math.max(0, t.estimatedPomodoros - 1) })}
+                aria-label="Fewer pomodoros"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <div className="min-w-16 text-center">
+                <p className="text-lg font-bold tabular-nums text-zinc-100">{t.estimatedPomodoros}</p>
+                <p className="text-[10px] uppercase tracking-wider text-zinc-500">estimate</p>
+              </div>
+              <button
+                type="button"
+                className="tap rounded-md border border-slag p-1.5 text-zinc-300"
+                onClick={() => patch({ estimatedPomodoros: Math.min(50, t.estimatedPomodoros + 1) })}
+                aria-label="More pomodoros"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+            <select
+              className="input w-auto"
+              value={t.pomodoroMinutes}
+              onChange={(e) => patch({ pomodoroMinutes: Number(e.target.value) })}
+              aria-label="Pomodoro length"
+            >
+              {Array.from(new Set([...FOCUS_LENGTHS, t.pomodoroMinutes]))
+                .sort((a, b) => a - b)
+                .map((m) => (
+                  <option key={m} value={m}>
+                    {m} min each
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} max={12} size="md" />
+            {!closed && (
+              <button
+                type="button"
+                className="btn btn-primary ml-auto"
+                onClick={() => {
+                  onClose();
+                  if (timerOnThis) focus.setSheetOpen(true);
+                  else focus.start({ kind: "task", id: t.id, title: t.title }, t.pomodoroMinutes);
+                }}
+              >
+                <Play className="h-4 w-4" /> {timerOnThis ? "Open timer" : "Start focus"}
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Planning rows */}
+        <section className="flex flex-col divide-y divide-slag rounded-xl border border-slag">
+          <Row icon={<CalendarDays className={`h-4 w-4 ${overdue ? "text-red-400" : ""}`} />} label="Due">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {dueDay && <span className={`text-xs ${overdue ? "font-semibold text-red-400" : "text-zinc-400"}`}>{relativeDayLabel(dueDay, today)}</span>}
+              <input type="date" className="input w-auto py-1" value={dueDay} onChange={(e) => setDue(e.target.value || null)} aria-label="Due date" />
+              {dueDay && <input type="time" className="input w-auto py-1" value={time} onChange={(e) => setDue(dueDay, e.target.value || "09:00")} aria-label="Due time" />}
+            </div>
+          </Row>
+          <div className="flex flex-wrap gap-1.5 px-3 py-2" data-no-swipe>
+            {[
+              { label: "Today", day: today },
+              { label: "Tomorrow", day: addDays(today, 1) },
+              { label: "Next week", day: addDays(today, 7) },
+            ].map((q) => (
+              <button key={q.label} type="button" onClick={() => setDue(q.day)} className={`tap-chip rounded-full border px-3 text-xs ${dueDay === q.day ? "border-ember text-ember" : "border-slag text-zinc-400"}`}>
+                {q.label}
+              </button>
+            ))}
+            {dueDay && (
+              <button type="button" onClick={() => setDue(null)} className="tap-chip rounded-full border border-slag px-3 text-xs text-zinc-500">
+                No date
+              </button>
+            )}
+          </div>
+          <Row icon={<Flag className={`h-4 w-4 ${PRIORITY_STYLE[t.priority]?.flag}`} />} label="Priority">
+            <div className="flex gap-1" data-no-swipe>
+              {[3, 2, 1, 0].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => patch({ priority: p })}
+                  className={`tap-chip rounded-md border px-2 text-xs ${t.priority === p ? `${PRIORITY_STYLE[p]!.ring} ${PRIORITY_STYLE[p]!.text} bg-obsidian` : "border-slag text-zinc-500"}`}
+                >
+                  {PRIORITY_STYLE[p]!.label}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row icon={<Bell className="h-4 w-4" />} label="Reminder">
+            <div className="flex flex-col items-end gap-1.5">
+              <select
+                className="input w-auto py-1"
+                value={reminderKey}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "none") return patch({ reminderAt: null });
+                  if (v === "custom") return patch({ reminderAt: t.reminderAt ?? new Date(Date.now() + 3600_000).toISOString() });
+                  const off = REMINDER_OFFSETS.find((r) => r.key === v)!;
+                  if (t.dueAt) patch({ reminderAt: new Date(new Date(t.dueAt).getTime() - off.min * 60000).toISOString() });
+                }}
+                aria-label="Reminder"
+              >
+                <option value="none">None</option>
+                {t.dueAt &&
+                  REMINDER_OFFSETS.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.label}
+                    </option>
+                  ))}
+                <option value="custom">Custom time…</option>
+              </select>
+              {reminderKey === "custom" && (
+                <input
+                  type="datetime-local"
+                  className="input w-auto py-1"
+                  value={toLocalInput(t.reminderAt)}
+                  onChange={(e) => e.target.value && patch({ reminderAt: new Date(e.target.value).toISOString() })}
+                  aria-label="Reminder time"
+                />
+              )}
+            </div>
+          </Row>
+          <Row icon={<Repeat className="h-4 w-4" />} label="Repeat">
+            <select className="input w-auto py-1" value={t.repeatRule ?? ""} onChange={(e) => patch({ repeatRule: (e.target.value || null) as Task["repeatRule"] })} aria-label="Repeat">
+              <option value="">Never</option>
+              {REPEAT_RULES.map((r) => (
+                <option key={r} value={r}>
+                  {REPEAT_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row icon={<Folder className="h-4 w-4" />} label="Project">
+            <select className="input w-auto py-1" value={t.projectId ?? ""} onChange={(e) => patch({ projectId: e.target.value || null })} aria-label="Project">
+              <option value="">Inbox</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row icon={<Star className={`h-4 w-4 ${t.isMit ? "fill-gold text-gold" : ""}`} />} label="Most important">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={t.isMit}
+              onClick={() => patch({ isMit: !t.isMit })}
+              className={`relative h-6 w-11 rounded-full transition-colors ${t.isMit ? "bg-gold" : "bg-slag"}`}
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-zinc-100 transition-all ${t.isMit ? "left-[22px]" : "left-0.5"}`} />
+            </button>
+          </Row>
+          <Row icon={<Flame className="h-4 w-4" />} label="Reward">
+            <div className="flex gap-1.5">
+              <select className="input w-auto py-1 capitalize" value={t.difficultyTier} onChange={(e) => patch({ difficultyTier: e.target.value })} aria-label="Difficulty">
+                {TIERS.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <select className="input w-auto py-1 capitalize" value={t.attributeTag} onChange={(e) => patch({ attributeTag: e.target.value })} aria-label="Attribute">
+                {ATTRS.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </div>
+          </Row>
+        </section>
+
+        {/* Subtasks */}
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <ListChecks className="h-4 w-4" /> Subtasks {subtasks.length > 0 && <span className="normal-case tracking-normal">{doneSubs}/{subtasks.length}</span>}
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {subtasks.map((s) => (
+              <li key={s.id} className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-obsidian">
+                <button
+                  type="button"
+                  onClick={() => patch({ subtasks: subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })}
+                  className={`tap flex h-4 w-4 shrink-0 items-center justify-center rounded border ${s.done ? "border-ember bg-ember" : "border-zinc-600"}`}
+                  aria-label={s.done ? "Untick subtask" : "Tick subtask"}
+                >
+                  {s.done && <Check className="h-3 w-3 text-obsidian" />}
+                </button>
+                <span className={`flex-1 text-sm ${s.done ? "text-zinc-500 line-through" : "text-zinc-200"}`}>{s.title}</span>
+                <button
+                  type="button"
+                  onClick={() => patch({ subtasks: subtasks.filter((x) => x.id !== s.id) })}
+                  className="tap rounded p-1 text-zinc-600 hover:text-zinc-300 sm:opacity-0 sm:group-hover:opacity-100"
+                  aria-label="Remove subtask"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-1 flex gap-2">
+            <input className="input" placeholder="Add a subtask" value={newSub} maxLength={200} onChange={(e) => setNewSub(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSub()} />
+            <button type="button" className="btn btn-ghost shrink-0" onClick={addSub} aria-label="Add subtask">
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </section>
+
+        {/* Notes */}
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <StickyNote className="h-4 w-4" /> Notes
+          </h3>
+          <textarea
+            className="input min-h-24 resize-y"
+            placeholder="Details, links, ideas…"
+            value={notes}
+            maxLength={5000}
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => notes !== (t.notes ?? "") && patch({ notes: notes || null })}
+          />
+        </section>
+
+        {/* Tags */}
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <Hash className="h-4 w-4" /> Tags
+          </h3>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {t.tags.map((tag) => (
+              <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-slag px-2.5 py-1 text-xs text-zinc-300">
+                #{tag}
+                <button type="button" onClick={() => patch({ tags: t.tags.filter((x) => x !== tag) })} aria-label={`Remove ${tag}`} className="text-zinc-500 hover:text-zinc-200">
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+            <input
+              className="input w-36 py-1"
+              placeholder="Add tag"
+              value={newTag}
+              maxLength={30}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === ",") && (e.preventDefault(), addTag())}
+              onBlur={addTag}
+            />
+          </div>
+        </section>
+      </div>
+    </Sheet>
+  );
+}
+
+function Row({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
+      <span className="flex shrink-0 items-center gap-2 text-sm text-zinc-400">
+        {icon} {label}
+      </span>
+      {children}
+    </div>
+  );
+}

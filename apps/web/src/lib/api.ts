@@ -1,4 +1,5 @@
 import type {
+  getActivity,
   getProfile,
   getShop,
   getTodayState,
@@ -21,6 +22,8 @@ type Jsonify<T> = T extends Date
 export type TodayState = Jsonify<Awaited<ReturnType<typeof getTodayState>>>;
 export type QueueItem = TodayState["queue"][number];
 export type ProfileData = Jsonify<Awaited<ReturnType<typeof getProfile>>>;
+export type ActivityData = Jsonify<Awaited<ReturnType<typeof getActivity>>>;
+export type ActivityDay = ActivityData["days"][number];
 export type ShopData = Jsonify<Awaited<ReturnType<typeof getShop>>>;
 export type CompletionResult = Jsonify<Awaited<ReturnType<typeof recordCompletion>>>;
 export type ProgressResult = Jsonify<Awaited<ReturnType<typeof recordHabitProgress>>>;

@@ -106,8 +106,8 @@ export function IgnitionHub() {
   if (!state) {
     return (
       <AppShell title="Today">
-        <div className="card h-40 animate-pulse" />
-        <div className="card h-64 animate-pulse" />
+        <div className="skeleton h-40" />
+        <div className="skeleton h-64" />
       </AppShell>
     );
   }
@@ -145,7 +145,7 @@ export function IgnitionHub() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <p className="text-xs uppercase tracking-wider text-zinc-500">Flame stage</p>
-                <p className={`text-lg font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
+                <p className={`font-display text-xl font-bold ${flame.stage === "inferno" ? "text-inferno" : "text-ember"}`}>{flame.label}</p>
               </div>
               <p className="text-xs text-zinc-400">
                 {flame.completedCount}/{flame.dueCount} · {Math.round(flame.ratio * 100)}% ignited
@@ -163,7 +163,7 @@ export function IgnitionHub() {
               </div>
               <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-obsidian">
                 <div
-                  className="h-full bg-gradient-to-r from-ember to-gold transition-all duration-700"
+                  className="bar-fill h-full bg-gradient-to-r from-ember to-gold"
                   style={{ width: `${Math.round(profile.level.progress * 100)}%` }}
                 />
               </div>
@@ -196,7 +196,7 @@ export function IgnitionHub() {
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-obsidian">
                 <div
-                  className={`h-full transition-all ${q.questType === "weekly_boss" ? "bg-red-500" : "bg-gold"}`}
+                  className={`bar-fill h-full ${q.questType === "weekly_boss" ? "bg-red-500" : "bg-gold"}`}
                   style={{ width: `${(q.progressCount / q.targetCount) * 100}%` }}
                 />
               </div>
@@ -212,20 +212,26 @@ export function IgnitionHub() {
       )}
 
       {habitsByBucket.map((bucket) => (
-        <section key={bucket.key} className="flex flex-col gap-2">
+        <section key={bucket.key} className="stagger flex flex-col gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{bucket.label}</h2>
-          {bucket.items.map((item) => (
-            <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
-          ))}
+          <div className="grid gap-2 lg:grid-cols-2">
+            {bucket.items.map((item) => (
+              <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
+            ))}
+          </div>
         </section>
       ))}
 
-      <section className="flex flex-col gap-2">
+      <section className="stagger flex flex-col gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Tasks</h2>
-        {taskItems.map((item) => (
-          <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
-        ))}
-        <form onSubmit={quickAdd} className="flex gap-2">
+        {taskItems.length > 0 && (
+          <div className="grid gap-2 lg:grid-cols-2">
+            {taskItems.map((item) => (
+              <QueueRow key={item.id} item={item} minimal={minimal} busy={busyId === item.id} floater={floaters.find((f) => f.itemId === item.id)?.text} onToggle={toggle} onProgress={progress} />
+            ))}
+          </div>
+        )}
+        <form onSubmit={quickAdd} className="flex gap-2 lg:max-w-[calc(50%-0.25rem)]">
           <input className="input" placeholder="Add a task for today…" value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)} maxLength={200} />
           <button className="btn btn-ghost" aria-label="Add task">
             <Plus className="h-4 w-4" />
@@ -272,7 +278,7 @@ function QueueRow({
 
   return (
     <div
-      className={`relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border px-4 py-3 transition ${
+      className={`lift relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border px-4 py-3 ${
         item.done ? "border-slag/60 bg-forge/40 text-zinc-500" : "border-slag bg-forge text-zinc-100"
       }`}
     >
@@ -285,14 +291,14 @@ function QueueRow({
         aria-label={item.done ? `Undo ${item.title}` : `Complete ${item.title}`}
       >
         <span
-          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
-            item.done ? "border-ember bg-ember text-black" : "border-zinc-600 bg-obsidian"
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-200 ${
+            item.done ? "animate-check border-ember bg-ember text-black" : "border-zinc-600 bg-obsidian"
           }`}
         >
           {item.done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
         </span>
         <span className="min-w-0">
-          <span className={`block truncate text-sm font-medium ${item.done ? "line-through" : ""}`}>
+          <span className={`block truncate text-sm font-medium transition-colors duration-300 ${item.done ? "line-through" : ""}`}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-gold text-gold" />}
             {item.title}
           </span>
@@ -305,7 +311,7 @@ function QueueRow({
           {measured && (
             <span className="mt-1.5 block h-1 w-40 max-w-full overflow-hidden rounded-full bg-obsidian">
               <span
-                className="block h-full bg-ember"
+                className="bar-fill block h-full bg-ember"
                 style={{ width: `${Math.min(100, (item.progressValue / item.targetValue) * 100)}%` }}
               />
             </span>

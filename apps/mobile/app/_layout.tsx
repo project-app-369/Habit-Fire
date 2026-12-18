@@ -1,9 +1,28 @@
 import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { ActivityIndicator, Text, View } from "react-native";
+import { Tabs, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as Haptics from "expo-haptics";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { colors } from "../lib/theme";
+
+function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
+  return (
+    <View
+      style={{
+        width: 52,
+        height: 30,
+        borderRadius: 15,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: focused ? "rgba(255,107,44,0.15)" : "transparent",
+        transform: [{ scale: focused ? 1.08 : 1 }],
+      }}
+    >
+      <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.6 }}>{glyph}</Text>
+    </View>
+  );
+}
 
 function Gate() {
   const { ready, signedIn } = useAuth();
@@ -26,17 +45,33 @@ function Gate() {
   }
 
   return (
-    <Stack
+    <Tabs
       screenOptions={{
+        // Screens slide and fade sideways when switching tabs (react-navigation bottom-tabs v7).
+        animation: "shift",
         headerStyle: { backgroundColor: colors.obsidian },
         headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.obsidian },
+        headerShadowVisible: false,
+        sceneStyle: { backgroundColor: colors.obsidian },
+        tabBarStyle: { backgroundColor: colors.obsidian, borderTopColor: colors.slag, height: undefined, paddingTop: 6 },
+        tabBarActiveTintColor: colors.ember,
+        tabBarInactiveTintColor: colors.dim,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+      }}
+      screenListeners={{
+        tabPress: () => void Haptics.selectionAsync(),
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Today" }} />
-      <Stack.Screen name="profile" options={{ title: "Profile" }} />
-      <Stack.Screen name="login" options={{ headerShown: false }} />
-    </Stack>
+      <Tabs.Screen
+        name="index"
+        options={{ title: "Today", tabBarIcon: ({ focused }) => <TabIcon glyph="🔥" focused={focused} /> }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{ title: "Profile", tabBarIcon: ({ focused }) => <TabIcon glyph="👤" focused={focused} /> }}
+      />
+      <Tabs.Screen name="login" options={{ href: null, headerShown: false, tabBarStyle: { display: "none" } }} />
+    </Tabs>
   );
 }
 

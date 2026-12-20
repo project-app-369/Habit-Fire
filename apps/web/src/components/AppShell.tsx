@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, House, ListTodo, Mountain, Settings, Timer, UserRound } from "lucide-react";
+import { CalendarDays, House, ListTodo, Mountain, Settings, Target, Timer, UserRound } from "lucide-react";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { warm } from "@/lib/cache";
 import { useTraitColors } from "@/lib/traitColors";
@@ -11,15 +11,16 @@ import { LOCAL_DB, loadSync } from "@/local/flags";
 import { prefersReducedMotion } from "./motion";
 import { ThemeToggle } from "./ThemeToggle";
 
-type NavKey = "today" | "habits" | "focus" | "tasks" | "journey";
+type NavKey = "today" | "habits" | "focus" | "tasks" | "journey" | "goal";
 
-/** The five tabs, on every screen size: a floating pill at the bottom, icons only. */
+/** The six tabs, on every screen size: a floating pill at the bottom, icons only. */
 const NAV: { href: string; key: NavKey; icon: typeof House }[] = [
   { href: "/", key: "today", icon: House },
   { href: "/habits", key: "habits", icon: CalendarDays },
   { href: "/focus", key: "focus", icon: Timer },
   { href: "/tasks", key: "tasks", icon: ListTodo },
   { href: "/journey", key: "journey", icon: Mountain },
+  { href: "/goal", key: "goal", icon: Target },
 ];
 
 /** What each tab loads first, in tab order; warmed into the cache when the app opens. */
@@ -171,7 +172,7 @@ export function ShellStat({ children, label }: { children: ReactNode; label?: st
   );
 }
 
-/** Desktop: number keys 1–5 jump straight to a tab (ignored while typing). */
+/** Desktop: number keys 1–6 jump straight to a tab (ignored while typing). */
 function useTabHotkeys() {
   const router = useRouter();
   useEffect(() => {

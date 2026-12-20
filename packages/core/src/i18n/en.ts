@@ -4,6 +4,7 @@
  */
 
 import { chapterPlanEn } from "./chapterPlan.en.js";
+import { goalPlanEn } from "./goalPlan.en.js";
 
 const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -63,7 +64,7 @@ export const en = {
 
   lite: {
     motto: "No need to be perfect. Just keep going every day.",
-    nav: { today: "Today", focus: "Focus", tasks: "Tasks", habits: "Habits", journey: "Journey" },
+    nav: { today: "Today", focus: "Focus", tasks: "Tasks", habits: "Habits", journey: "Journey", goal: "Goal" },
     moodTitle: "How do you feel now?",
     moodOpen: "Check in your mood",
     moods: ["Awful", "Bad", "Low", "Okay", "Good", "Great", "Amazing"],
@@ -165,6 +166,7 @@ export const en = {
     profile: "Profile",
     rewards: "Rewards",
     journey: "Journey",
+    goal: "Goal",
     settings: "Settings",
     sidebar: "Sidebar",
     main: "Main",
@@ -182,6 +184,7 @@ export const en = {
       streaks: "Streaks",
       profile: "Profile",
       journey: "Journey",
+      goal: "Goal",
     },
   },
 
@@ -1570,6 +1573,7 @@ export const en = {
 
   /** Errors the server writes in English, keyed by that English text. Missing keys show as written. */
   chapterPlan: chapterPlanEn,
+  goal: goalPlanEn,
 
   serverErrors: {} as Record<string, string>,
   /** Server errors that carry numbers: a pattern on the English text and the replacement. */

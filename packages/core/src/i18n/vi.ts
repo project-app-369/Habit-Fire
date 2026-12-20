@@ -1,5 +1,6 @@
 import type { Messages } from "./en.js";
 import { chapterPlanVi } from "./chapterPlan.vi.js";
+import { goalPlanVi } from "./goalPlan.vi.js";
 
 /** Giao diện tiếng Việt. Cấu trúc phải khớp en.ts (trình biên dịch sẽ báo chỗ thiếu). */
 export const vi: Messages = {
@@ -61,6 +62,7 @@ export const vi: Messages = {
     profile: "Hồ sơ",
     rewards: "Phần thưởng",
     journey: "Hành trình",
+    goal: "Mục tiêu",
     settings: "Cài đặt",
     sidebar: "Thanh bên",
     main: "Điều hướng chính",
@@ -78,6 +80,7 @@ export const vi: Messages = {
       streaks: "Chuỗi",
       profile: "Hồ sơ",
       journey: "Hành trình",
+      goal: "Mục tiêu",
       focus: "Tập trung",
     },
   },
@@ -1456,6 +1459,7 @@ export const vi: Messages = {
   },
 
   chapterPlan: chapterPlanVi,
+  goal: goalPlanVi,
 
   coldStone: {
     title: "Đá lạnh",

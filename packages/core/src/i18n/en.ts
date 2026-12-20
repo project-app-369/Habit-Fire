@@ -4,6 +4,7 @@
  */
 
 import { chapterPlanEn } from "./chapterPlan.en.js";
+import { goalPlanEn } from "./goalPlan.en.js";
 
 const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -67,6 +68,7 @@ export const en = {
     profile: "Profile",
     rewards: "Rewards",
     journey: "Journey",
+    goal: "Goal",
     settings: "Settings",
     sidebar: "Sidebar",
     main: "Main",
@@ -85,6 +87,7 @@ export const en = {
       streaks: "Streaks",
       profile: "Profile",
       journey: "Journey",
+      goal: "Goal",
       focus: "Focus",
     },
   },
@@ -1484,6 +1487,7 @@ export const en = {
 
   /** Errors the server writes in English, keyed by that English text. Missing keys show as written. */
   chapterPlan: chapterPlanEn,
+  goal: goalPlanEn,
 
   serverErrors: {} as Record<string, string>,
   /** Server errors that carry numbers: a pattern on the English text and the replacement. */

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { MAX_GOALS_PER_YEAR } from "@habit-fire/core";
 import { useI18n } from "@/lib/i18n";
 import { addGoal, goalsOfYear, usePlanner } from "@/lib/goalStore";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Countdown } from "./Countdown";
 import { GoalSetup } from "./GoalSetup";
 import { GoalView } from "./GoalView";
@@ -26,6 +27,7 @@ export function GoalPlanner() {
   const [tab, setTab] = useState<Tab>("year");
   const [picked, setPicked] = useState("");
   const [adding, setAdding] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   if (!ready) return <div className="card h-48 animate-pulse" aria-hidden />;
 
@@ -46,21 +48,31 @@ export function GoalPlanner() {
     </div>
   );
 
-  if (goals.length === 0 || adding) {
+  const setup = (
+    <GoalSetup
+      open={adding || (goals.length === 0 && !dismissed)}
+      year={data.year}
+      count={goals.length}
+      onClose={() => {
+        setAdding(false);
+        setDismissed(true);
+      }}
+      onSave={(g) => {
+        update((d) => addGoal(d, g));
+        setAdding(false);
+        setTab(goals.length === 0 ? "year" : "goal");
+      }}
+    />
+  );
+
+  if (goals.length === 0) {
     return (
       <>
-        {goals.length === 0 && yearBar}
-        <GoalSetup
-          key={`${data.year}-${goals.length}`}
-          year={data.year}
-          count={goals.length}
-          onCancel={goals.length > 0 ? () => setAdding(false) : undefined}
-          onSave={(g) => {
-            update((d) => addGoal(d, g));
-            setAdding(false);
-            setTab(goals.length === 0 ? "year" : "goal");
-          }}
-        />
+        {yearBar}
+        <EmptyState glyph="radar" title={m.goal.setup.intro(data.year)} action={<button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>{m.goal.setup.open}</button>}>
+          {m.goal.setup.emptyHint}
+        </EmptyState>
+        {setup}
       </>
     );
   }
@@ -85,6 +97,7 @@ export function GoalPlanner() {
         {tab === "journey" && <JourneyView data={data} goals={goals} update={update} />}
       </div>
       <p className="meta text-center">{m.goal.storageNote}</p>
+      {setup}
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Flag } from "lucide-react";
-import { currentValue, daysLeftInYear, progressOf, remaining, todayLocal, type PlannerGoal, type PlannerLog } from "@habit-fire/core";
+import { currentValue, daysToTarget, goalEndDate, progressOf, remaining, todayLocal, type PlannerGoal, type PlannerLog } from "@habit-fire/core";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -20,7 +20,7 @@ export function Countdown({ goals, logs }: { goals: PlannerGoal[]; logs: Planner
         const left = remaining(g, now);
         const done = left === 0;
         const pct = Math.round(progressOf(g, now) * 100);
-        const days = daysLeftInYear(g.year, today);
+        const days = daysToTarget(g, today);
         return (
           <article key={g.id} className={`card flex min-w-0 flex-col gap-2 p-4 ${solo ? "sm:p-5" : ""}`}>
             <p className="eyebrow min-w-0">
@@ -49,7 +49,7 @@ export function Countdown({ goals, logs }: { goals: PlannerGoal[]; logs: Planner
               <span className="meter-fill" style={{ width: `${pct}%` }} />
             </div>
             <p className="meta">
-              {m.goal.countdown.ofTarget(pct)} · {fmt.number(g.start)} → {fmt.number(g.target)} {g.unit}
+              {m.goal.countdown.ofTarget(pct)} · {fmt.number(g.start)} → {fmt.number(g.target)} {g.unit} · {m.goal.by(fmt.dayMonth(goalEndDate(g)))}
             </p>
           </article>
         );

@@ -5,7 +5,8 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   MAX_GOALS_PER_YEAR,
   currentValue,
-  monthTargets,
+  goalEndDate,
+  goalMonthTargets,
   parseNumber,
   plannedOn,
   progressOf,
@@ -73,7 +74,8 @@ export function GoalView({
     toast("info", t.logSaved);
   }
 
-  const targets = monthTargets(goal.start, goal.target);
+  const targets = goalMonthTargets(goal);
+  const endDate = goalEndDate(goal);
   const monthLogged = (mo: number) => {
     const end = ymdOf(year, mo, 31);
     const inMonth = data.logs.filter((l) => l.goalId === goal.id && l.date.startsWith(`${year}-${String(mo + 1).padStart(2, "0")}`) && l.date <= end).sort((a, b) => b.date.localeCompare(a.date));
@@ -108,13 +110,14 @@ export function GoalView({
         {[
           { label: t.start, v: goal.start, tone: "text-zinc-50" },
           { label: t.now, v: now, tone: "text-accent" },
-          { label: t.target, v: goal.target, tone: "text-zinc-50" },
+          { label: t.target, v: goal.target, tone: "text-zinc-50", note: m.goal.by(fmt.dayMonth(endDate)) },
         ].map((s) => (
           <div key={s.label} className="min-w-0">
             <p className={`stat-value truncate text-3xl sm:text-5xl ${s.tone}`}>{fmt.number(s.v)}</p>
             <p className="meta mt-1 justify-center">
               {s.label} · {goal.unit}
             </p>
+            {"note" in s && s.note && <p className="meta justify-center">{s.note}</p>}
           </div>
         ))}
         <div className="col-span-3 mt-2 flex flex-col gap-1.5 text-left">
@@ -237,6 +240,7 @@ function EditGoalSheet({ goal, onSave, onDelete, onClose }: { goal: PlannerGoal 
   const [unit, setUnit] = useState("");
   const [start, setStart] = useState("");
   const [target, setTarget] = useState("");
+  const [date, setDate] = useState("");
   const [sure, setSure] = useState(false);
   useEffect(() => {
     if (!goal) return;
@@ -244,6 +248,7 @@ function EditGoalSheet({ goal, onSave, onDelete, onClose }: { goal: PlannerGoal 
     setUnit(goal.unit);
     setStart(String(goal.start));
     setTarget(String(goal.target));
+    setDate(goalEndDate(goal));
     setSure(false);
   }, [goal]);
   const s = parseNumber(start);
@@ -260,7 +265,7 @@ function EditGoalSheet({ goal, onSave, onDelete, onClose }: { goal: PlannerGoal 
             <Trash2 className="h-4 w-4" aria-hidden />
             {sure ? t.deleteAgain : t.delete}
           </button>
-          <button type="button" className="btn btn-primary" disabled={!ok} onClick={() => goal && ok && onSave({ ...goal, title: title.trim(), unit: unit.trim(), start: s!, target: e! })}>
+          <button type="button" className="btn btn-primary" disabled={!ok} onClick={() => goal && ok && onSave({ ...goal, title: title.trim(), unit: unit.trim(), start: s!, target: e!, targetDate: date })}>
             {t.save}
           </button>
         </div>
@@ -268,6 +273,10 @@ function EditGoalSheet({ goal, onSave, onDelete, onClose }: { goal: PlannerGoal 
     >
       <div className="flex flex-col gap-4">
         <TextField id="edit-title" label={t.title} value={title} onChange={setTitle} />
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-zinc-400">{m.goal.setup.fieldDate}</span>
+          <DatePicker label={m.goal.setup.fieldDate} value={date || (goal ? goalEndDate(goal) : "")} min={goal ? ymdOf(goal.year, 0, 1) : undefined} max={goal ? ymdOf(goal.year, 11, 31) : undefined} onChange={setDate} />
+        </div>
         <TextField id="edit-unit" label={t.unit} value={unit} onChange={setUnit} maxLength={16} />
         <div className="grid grid-cols-2 gap-3">
           <NumberField id="edit-start" label={t.start} value={start} onChange={setStart} error={start !== "" && s === null ? m.goal.setup.notANumber : null} />

@@ -13,6 +13,7 @@ import { StreakCards } from "@/components/streaks/StreakCards";
 import { useToast } from "@/components/Toasts";
 import { api, type ActivityData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataRev } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -22,12 +23,13 @@ export default function StreaksPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  const rev = useDataRev();
   usePeek<ActivityData>("/api/activity", setData);
   useEffect(() => {
     api<ActivityData>("/api/activity")
       .then(setData)
       .catch((e) => toast("error", e.message));
-  }, [toast]);
+  }, [toast, rev]);
 
   if (!data) {
     return (

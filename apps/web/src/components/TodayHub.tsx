@@ -6,6 +6,7 @@ import { Check, Flame, Play, Plus, Smile, Timer, Zap } from "lucide-react";
 import { stageName, type LoopStage } from "@habit-fire/core";
 import { AppShell } from "./AppShell";
 import { TodayJourney, stageIndex } from "./lite/JourneyLoop";
+import { ColdStoneCard } from "./ColdStoneCard";
 import { ReasonCard } from "./chapters/ReasonCard";
 import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
@@ -14,6 +15,7 @@ import { prefersReducedMotion } from "./motion";
 import { habitColor, habitTitleColor, itemHue } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
@@ -66,6 +68,9 @@ export function TodayHub() {
     lastXp.current ??= cached.profile.totalXp;
   });
   usePeek<{ mood: number | null }>("/api/mood", (r) => setMood((cur) => cur ?? r.mood));
+
+  // Sync or pull-to-refresh changed the data: re-read in place (same objects for unchanged items).
+  useDataChanged(() => void load());
 
   useEffect(() => {
     void load();
@@ -242,6 +247,7 @@ export function TodayHub() {
         <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           {state.loop.reason && <ReasonCard reason={state.loop.reason} />}
           <TodayJourney loop={state.loop} quote={quote} onChanged={load} />
+          <ColdStoneCard hideWhenWarm refreshKey={state.queue.filter((q) => q.done).length} />
         </div>
 
         <section className="card flex min-w-0 flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>

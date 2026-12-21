@@ -15,6 +15,7 @@ import { badgeText } from "@habit-fire/core";
 import { useChapterMetCelebration } from "@/components/celebrate/useRewardFeedback";
 import { api, type ChapterCompleteResult, type ChapterData, type JourneyData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
 
@@ -36,6 +37,7 @@ export default function JourneyPage() {
     }
   }, [toast]);
 
+  useDataChanged(() => void load());
   usePeek<JourneyData>("/api/journey", setData);
   useEffect(() => {
     void load();

@@ -15,6 +15,8 @@
  *   next tab opens with the new state rather than the one from before the change.
  */
 
+import { devCache } from "./devStats";
+
 const PREFIX = "hf:c:";
 const VERSION = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 /** Skip storing very large payloads; localStorage is ~5 MB per origin and shared with settings. */
@@ -60,13 +62,51 @@ function read(path: string): Entry | undefined {
 
 /** The cached response for a GET path, if one from today and this build exists. */
 export function peek<T>(path: string): T | undefined {
-  return read(path)?.data as T | undefined;
+  const hit = read(path)?.data as T | undefined;
+  devCache(hit !== undefined);
+  return hit;
 }
 
 /** How old the cached copy is, in ms (Infinity when there is none). */
 export function ageOf(path: string): number {
   const e = read(path);
   return e ? Date.now() - e.t : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * Gives back `next` with every part that equals the previous response for this path replaced by
+ * the previous object itself. A refetch after a sync then hands the page the same references for
+ * everything that did not change, so only the rows that really changed re-render.
+ */
+export function shareRefs<T>(path: string, next: T): T {
+  const prev = memory.get(path)?.data;
+  return prev === undefined ? next : (replaceEqualDeep(prev, next) as T);
+}
+
+function replaceEqualDeep(a: unknown, b: unknown): unknown {
+  if (a === b) return a;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    let same = a.length === b.length;
+    const out = b.map((v, i) => {
+      const r = replaceEqualDeep(a[i], v);
+      if (r !== a[i]) same = false;
+      return r;
+    });
+    return same ? a : out;
+  }
+  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
+    const ak = Object.keys(a as object);
+    const bk = Object.keys(b as object);
+    let same = ak.length === bk.length;
+    const out: Record<string, unknown> = {};
+    for (const k of bk) {
+      const r = replaceEqualDeep((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]);
+      out[k] = r;
+      if (r !== (a as Record<string, unknown>)[k] || !(k in (a as object))) same = false;
+    }
+    return same ? a : out;
+  }
+  return b;
 }
 
 /** Store a fresh GET response. Called by api() for every successful GET. */

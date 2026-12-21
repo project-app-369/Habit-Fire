@@ -33,6 +33,31 @@ import {
   Volume2,
   Waves,
   Wind,
+  Briefcase,
+  Brush,
+  Bug,
+  Clock,
+  CloudDrizzle,
+  Droplet,
+  Hotel,
+  House,
+  Lamp,
+  Library,
+  Mountain,
+  Refrigerator,
+  Sailboat,
+  Shell,
+  ShowerHead,
+  Snowflake,
+  Sun,
+  Sunrise,
+  Tent,
+  TramFront,
+  TreePalm,
+  Umbrella,
+  Utensils,
+  WashingMachine,
+  Wheat,
 } from "lucide-react";
 import { Sheet } from "@/components/Sheet";
 import { Segmented } from "@/components/ui/Segmented";
@@ -85,6 +110,34 @@ const ICONS: Record<MusicTrack, typeof Music2> = {
   drone: Orbit,
   binaural: Headphones,
   alpha: Brain,
+  roof: House,
+  tent: Tent,
+  skylight: CloudDrizzle,
+  river: Mountain,
+  waterfall: Droplet,
+  thunder: CloudLightning,
+  blizzard: Snowflake,
+  cave: Shell,
+  jungle: TreePalm,
+  frogs: Bug,
+  dawn: Sunrise,
+  lake: Sailboat,
+  cicadas: Sun,
+  subway: TramFront,
+  restaurant: Utensils,
+  bookstore: Library,
+  rainstreet: Umbrella,
+  clock: Clock,
+  laundry: WashingMachine,
+  office: Briefcase,
+  village: Wheat,
+  vacuum: Brush,
+  hairdryer: Wind,
+  dishwasher: Droplets,
+  shower: ShowerHead,
+  alley: Lamp,
+  station: Hotel,
+  fridge: Refrigerator,
 };
 
 /**
@@ -127,7 +180,7 @@ export function FocusMusicButton() {
         <Music2 aria-hidden />
       </button>
       {/* Above the running Pomodoro sheet (z-60) and full screen (z-70), so the library is never hidden behind the timer. */}
-      <Sheet open={open} onClose={() => setOpen(false)} title={m.focusMusic.title} layer="z-[80]">
+      <Sheet stable open={open} onClose={() => setOpen(false)} title={m.focusMusic.title} layer="z-[80]">
         <FocusMusicLibrary />
       </Sheet>
     </>

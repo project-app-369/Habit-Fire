@@ -9,9 +9,12 @@ import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { api, type ProfileData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataRev } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
+import { ColdStoneCard } from "@/components/ColdStoneCard";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
 import { SyncCard } from "@/components/settings/SyncCard";
+import { DevCard } from "@/components/settings/DevCard";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
 
 /**
@@ -23,12 +26,13 @@ export default function ProfilePage() {
   const toast = useToast();
   const { m } = useI18n();
 
+  const rev = useDataRev();
   usePeek<ProfileData>("/api/profile", setData);
   useEffect(() => {
     api<ProfileData>("/api/profile")
       .then(setData)
       .catch((e) => toast("error", e.message));
-  }, [toast]);
+  }, [toast, rev]);
 
   // Old Settings → Sync links arrive as /profile#sync: scroll there once the page has drawn.
   const ready = !!data;
@@ -68,8 +72,10 @@ export default function ProfilePage() {
         <Metric icon={<CalendarCheck className="h-5 w-5" />} color="#a86bff" label={m.profile.metrics.completeDays} value={stats.completeDays} />
       </section>
 
+      <ColdStoneCard />
       <TraitRadarCard />
       <BadgeWall badges={data.badges} />
+      <DevCard />
     </AppShell>
   );
 }

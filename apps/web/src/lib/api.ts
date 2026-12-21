@@ -19,7 +19,8 @@ import type {
   tasks,
   customTraits,
 } from "@habit-fire/db";
-import { clearCache, remember, scheduleRefresh, setFetcher } from "./cache";
+import { clearCache, remember, scheduleRefresh, setFetcher, shareRefs } from "./cache";
+import { devDeduped, devRequest } from "./devStats";
 
 /** Shape of a value after a JSON round-trip (Dates become strings). */
 type Jsonify<T> = T extends Date
@@ -81,7 +82,10 @@ export function api<T>(path: string, init: { method?: string; body?: unknown } =
     return request<T>(path, method, init.body);
   }
   const pending = inflight.get(path);
-  if (pending) return pending as Promise<T>;
+  if (pending) {
+    devDeduped();
+    return pending as Promise<T>;
+  }
   const p = request<T>(path, method, undefined).finally(() => {
     if (inflight.get(path) === p) inflight.delete(path);
   });
@@ -99,6 +103,7 @@ async function request<T>(path: string, method: string, body: unknown): Promise<
     cache: "no-store",
   });
   const data = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string } };
+  devRequest(method, path, Date.now() - startedAt, res.ok);
   if (!res.ok) {
     if (res.status === 401 && typeof window !== "undefined") {
       clearCache();
@@ -107,8 +112,13 @@ async function request<T>(path: string, method: string, body: unknown): Promise<
     }
     throw new ApiError(res.status, data.error?.code ?? "error", data.error?.message ?? res.statusText);
   }
-  if (method === "GET") remember(path, data, startedAt);
-  else scheduleRefresh();
+  if (method === "GET") {
+    // Parts equal to the last answer keep their old object, so a refetch re-renders only what changed.
+    const shared = shareRefs(path, data);
+    remember(path, shared, startedAt);
+    return shared as T;
+  }
+  scheduleRefresh();
   return data as T;
 }
 

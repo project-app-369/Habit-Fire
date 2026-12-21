@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toasts";
+import { ConfirmProvider } from "@/components/Confirm";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { FocusProvider } from "@/components/focus/FocusProvider";
 import { CelebrationProvider } from "@/components/celebrate/CelebrationProvider";
@@ -10,6 +11,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { requestLocale } from "@/server/locale";
 import { requestTheme } from "@/server/theme";
 import { DEFAULT_THEME, THEME_COLOR, THEME_COOKIE } from "@/lib/theme";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { LocalApi } from "@/components/LocalApi";
 import { DEFAULT_LOCALE_STATIC, LOCAL_DB } from "@/local/flags";
 import "./globals.css";
@@ -149,9 +151,13 @@ export default async function RootLayout({
         <LocalApi />
         <I18nProvider initialLocale={locale}>
           <ToastProvider>
-            <CelebrationProvider>
-              <FocusProvider>{children}</FocusProvider>
-            </CelebrationProvider>
+            <ConfirmProvider>
+              <CelebrationProvider>
+                <FocusProvider>
+                  <PullToRefresh>{children}</PullToRefresh>
+                </FocusProvider>
+              </CelebrationProvider>
+            </ConfirmProvider>
           </ToastProvider>
         </I18nProvider>
         <ServiceWorker />

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { patternSvg } from "@habit-fire/core";
+import { DATA_CHANGED_EVENT } from "@/lib/dataEvents";
 import { api, type AppearanceData } from "@/lib/api";
 
 const CACHE_KEY = "hf.appearance";
@@ -59,9 +60,11 @@ export function AppearanceSync() {
         .catch(() => {});
     void load();
     window.addEventListener(APPEARANCE_REFRESH_EVENT, load);
+    window.addEventListener(DATA_CHANGED_EVENT, load);
     return () => {
       alive = false;
       window.removeEventListener(APPEARANCE_REFRESH_EVENT, load);
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
     };
   }, []);
   return null;

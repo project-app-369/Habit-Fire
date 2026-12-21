@@ -222,7 +222,7 @@ export function AppShell({ children, actions, title: titleOverride }: { children
     memory.mounted = true;
   }, []);
   useEffect(() => {
-    // Cloud sync only starts on devices that signed in before (the Firebase SDK is not loaded otherwise).
+    // Cloud sync only starts on devices that signed in before (the cloud SDK is not loaded otherwise).
     if (!LOCAL_DB) return;
     try {
       if (localStorage.getItem("hf.sync.on") === "1") void loadSync().then((s) => s.startSync()).catch(() => {});

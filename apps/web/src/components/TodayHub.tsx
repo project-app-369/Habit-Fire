@@ -15,6 +15,7 @@ import { prefersReducedMotion } from "./motion";
 import { habitColor, habitTitleColor, itemHue } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { useDailyQuote } from "@/lib/quote";
@@ -67,6 +68,9 @@ export function TodayHub() {
     lastXp.current ??= cached.profile.totalXp;
   });
   usePeek<{ mood: number | null }>("/api/mood", (r) => setMood((cur) => cur ?? r.mood));
+
+  // Sync or pull-to-refresh changed the data: re-read in place (same objects for unchanged items).
+  useDataChanged(() => void load());
 
   useEffect(() => {
     void load();

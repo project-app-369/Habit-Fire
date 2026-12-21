@@ -19,7 +19,7 @@ import type {
   tasks,
   customTraits,
 } from "@habit-fire/db";
-import { clearCache, remember, scheduleRefresh, setFetcher } from "./cache";
+import { clearCache, remember, scheduleRefresh, setFetcher, shareRefs } from "./cache";
 
 /** Shape of a value after a JSON round-trip (Dates become strings). */
 type Jsonify<T> = T extends Date
@@ -107,8 +107,13 @@ async function request<T>(path: string, method: string, body: unknown): Promise<
     }
     throw new ApiError(res.status, data.error?.code ?? "error", data.error?.message ?? res.statusText);
   }
-  if (method === "GET") remember(path, data, startedAt);
-  else scheduleRefresh();
+  if (method === "GET") {
+    // Parts equal to the last answer keep their old object, so a refetch re-renders only what changed.
+    const shared = shareRefs(path, data);
+    remember(path, shared, startedAt);
+    return shared as T;
+  }
+  scheduleRefresh();
   return data as T;
 }
 

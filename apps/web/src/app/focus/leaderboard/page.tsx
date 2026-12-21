@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/Toasts";
 import { api, type FocusHistory, type Leaderboard } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { LOCAL_DB, loadSync } from "@/local/flags";
 import "@/components/focus/focus-extras.css";
@@ -48,7 +49,7 @@ function rank(rows: Omit<Row, "rank">[]): Row[] {
 
 /**
  * Leaderboard by focus time. Server builds rank the accounts on that server that joined. The
- * Pages build keeps data in the browser, so it ranks through Firebase: a signed-in person who joins
+ * Pages build keeps data in the browser, so it ranks through the cloud (Supabase): a signed-in person who joins
  * publishes their focus totals (per day for 30 days, plus all time) and reads everyone else's.
  */
 export default function LeaderboardPage() {
@@ -139,6 +140,7 @@ export default function LeaderboardPage() {
   useEffect(() => {
     load().catch((e: Error) => toast("error", e.message));
   }, [load, toast]);
+  useDataChanged(() => void load().catch(() => {}));
 
   async function setJoined(on: boolean) {
     setBusy(true);

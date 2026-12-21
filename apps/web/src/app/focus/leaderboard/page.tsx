@@ -49,7 +49,7 @@ function rank(rows: Omit<Row, "rank">[]): Row[] {
 
 /**
  * Leaderboard by focus time. Server builds rank the accounts on that server that joined. The
- * Pages build keeps data in the browser, so it ranks through the cloud (Supabase): a signed-in person who joins
+ * Pages build keeps data in the browser, so it ranks through the cloud (Firebase): a signed-in person who joins
  * publishes their focus totals (per day for 30 days, plus all time) and reads everyone else's.
  */
 export default function LeaderboardPage() {

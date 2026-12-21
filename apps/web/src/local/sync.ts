@@ -1,8 +1,8 @@
 /**
  * Optional cloud copy of the local JSON document (static builds only: GitHub Pages and the mobile install).
  *
- * Sign-in and storage go through a `Cloud` backend (cloud.ts): Supabase by default (Auth + one row per
- * account in `hf_user_docs`), Firebase when the build sets NEXT_PUBLIC_CLOUD=firebase. Either way the data is
+ * Sign-in and storage go through a `Cloud` backend (cloud.ts): Firebase by default (Auth + one Firestore document
+ * `users/{uid}`), Supabase when the build sets NEXT_PUBLIC_CLOUD=supabase (one hf_user_docs row). Either way the data is
  * the gzip + base64 of the same JSON that sits in localStorage. The browser stays the source of truth: it
  * keeps working offline and pushes a few seconds after each change.
  * When both sides changed, the two copies are merged row by row (merge.ts) with no question asked.
@@ -366,7 +366,7 @@ async function entered() {
 
 export async function signInGoogle() {
   const s = await load();
-  // Google goes through a redirect on Supabase: mark this device as signed in before the page leaves.
+  // Google may go through a redirect (Supabase): mark this device as signed in before the page leaves.
   safeSet(ON_KEY, "1");
   try {
     await s.signInGoogle();

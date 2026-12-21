@@ -1,6 +1,6 @@
 /**
- * The earlier cloud copy on Firebase (Auth + one Firestore document `users/{uid}`), kept as a fallback
- * behind NEXT_PUBLIC_CLOUD=firebase until Supabase has proven itself. Same document format as Supabase.
+ * The default cloud copy on Firebase (Auth + one Firestore document `users/{uid}`); Supabase stays
+ * available behind NEXT_PUBLIC_CLOUD=supabase. Same document format as Supabase.
  * The web config is public by design; access is guarded by the Firestore rules.
  */
 import type { Cloud, CloudBoardEntry, CloudUser } from "./cloud";

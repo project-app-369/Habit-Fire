@@ -29,7 +29,7 @@ function useSync() {
   return mod;
 }
 
-/** Sign in with Google or email and keep a copy of the data in the cloud (Supabase). */
+/** Sign in with Google or email and keep a copy of the data in the cloud (Firebase). */
 export function SyncCard() {
   const { m, locale } = useI18n();
   const t = m.settings.sync;

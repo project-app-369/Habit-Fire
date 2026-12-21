@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Gauge, RotateCcw } from "lucide-react";
 import { Switch } from "@/components/ui/Switch";
 import { useI18n } from "@/lib/i18n";
-import { LOCAL_DB, loadSync } from "@/local/flags";
+import { LOCAL_DB } from "@/local/flags";
 import { devCounters, devEnabled, readSnapshot, resetDev, setDevEnabled, subscribeDev, type DevSnapshot } from "@/lib/devStats";
 
 const bytes = (n: number | null) => {
@@ -22,7 +22,6 @@ export function DevCard() {
   const [on, setOn] = useState(false);
   const [, bump] = useState(0);
   const [snap, setSnap] = useState<DevSnapshot | null>(null);
-  const [sync, setSync] = useState<{ phase: string; last: string | null } | null>(null);
 
   useEffect(() => setOn(devEnabled()), []);
   useEffect(() => {
@@ -32,23 +31,9 @@ export function DevCard() {
     const read = () => void readSnapshot().then((s) => live && setSnap(s));
     read();
     const id = setInterval(read, 1500);
-    let offSync = () => {};
-    try {
-      if (LOCAL_DB && localStorage.getItem("hf.sync.on") === "1") {
-        void loadSync().then((s) => {
-          if (!live) return;
-          const pull = () => setSync({ phase: s.getSyncState().phase, last: s.getSyncState().lastSync ?? null });
-          pull();
-          offSync = s.subscribeSync(pull);
-        });
-      }
-    } catch {
-      /* ignore */
-    }
     return () => {
       live = false;
       off();
-      offSync();
       clearInterval(id);
     };
   }, [on]);
@@ -68,9 +53,8 @@ export function DevCard() {
     [t.slowest, c.slowestMs ? `${Math.round(c.slowestMs)} ms` : "–", c.slowestPath],
     [t.last, c.lastPath ? clock(c.lastAt) : "–", c.lastPath],
     [t.cache, cacheTotal ? `${Math.round((c.cacheHit / cacheTotal) * 100)}%` : "–", `${c.cacheHit} ${t.cacheHit} · ${c.cacheMiss} ${t.cacheMiss}`],
-    [t.refresh, String(c.pullRefresh), `${c.pullRefresh} ${t.pulls} · ${c.remounts} ${t.remounts} · ${c.syncRuns} ${t.syncRuns}${c.lastRefreshAt ? ` · ${clock(c.lastRefreshAt)}` : ""}`],
+    [t.refresh, String(c.pullRefresh), `${c.pullRefresh} ${t.pulls} · ${c.remounts} ${t.remounts}${c.lastRefreshAt ? ` · ${clock(c.lastRefreshAt)}` : ""}`],
   ];
-  if (LOCAL_DB && sync) rows.push([t.syncState, sync.phase, `${t.lastSync}: ${sync.last ? new Date(sync.last).toLocaleTimeString() : t.never}`]);
   if (snap) {
     rows.push(
       [t.ram, snap.heapUsed === null ? "–" : bytes(snap.heapUsed), snap.heapUsed === null ? t.ramNone : `${bytes(snap.heapTotal)} / ${bytes(snap.heapLimit)}`],

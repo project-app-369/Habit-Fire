@@ -8,6 +8,8 @@
  *  - a row on both sides: the one with the newer `updated_at` wins; without it, the newer document wins;
  *  - the single account row and the player profile follow the same rule, and the cloud copy's account id
  *    is rewritten to this device's so every foreign key still points at an existing row.
+ *  - un-ticking deletes a completion_logs row (migration 0018 leaves a tombstone), so a tick undone on one device
+ *    stays undone after a merge; a tick made again later is a new row, newer than the tombstone, and survives.
  *  - tasks, habits and projects carry an `updated_at` (trigger, migration 0016) and leave a row in
  *    `row_tombstones` when deleted: a delete removes the row on the other device too, unless that
  *    row was changed after the delete. Tombstones are forgotten after 180 days.
@@ -108,7 +110,7 @@ function applyTombstones(tables: LocalData["tables"]) {
     const rows = tables[String(t.table_name)];
     if (!rows) continue;
     const gone = stamp(t.deleted_at);
-    const kept = rows.filter((r) => String(r.id) !== String(t.row_id) || stamp(r.updated_at) > gone);
+    const kept = rows.filter((r) => String(r.id) !== String(t.row_id) || stamp(r.updated_at ?? r.created_at) > gone);
     if (kept.length) tables[String(t.table_name)] = kept;
     else delete tables[String(t.table_name)];
   }

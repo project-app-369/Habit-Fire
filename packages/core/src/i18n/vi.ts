@@ -1,5 +1,6 @@
 import type { Messages } from "./en.js";
 import { chapterPlanVi } from "./chapterPlan.vi.js";
+import { goalPlanVi } from "./goalPlan.vi.js";
 
 /** Giao diện tiếng Việt. Cấu trúc phải khớp en.ts (trình biên dịch sẽ báo chỗ thiếu). */
 export const vi: Messages = {
@@ -57,7 +58,7 @@ export const vi: Messages = {
 
   lite: {
     motto: "Không cần hoàn hảo. Chỉ cần bước tiếp mỗi ngày.",
-    nav: { today: "Hôm nay", focus: "Tập trung", tasks: "Việc", habits: "Thói quen", journey: "Hành trình" },
+    nav: { today: "Hôm nay", focus: "Tập trung", tasks: "Việc", habits: "Thói quen", journey: "Hành trình", goal: "Mục tiêu" },
     moodTitle: "Bạn thấy thế nào lúc này?",
     moodOpen: "Ghi lại tâm trạng",
     moods: ["Rất tệ", "Tệ", "Buồn", "Bình thường", "Ổn", "Vui", "Tuyệt vời"],
@@ -159,6 +160,7 @@ export const vi: Messages = {
     profile: "Hồ sơ",
     rewards: "Phần thưởng",
     journey: "Hành trình",
+    goal: "Mục tiêu",
     settings: "Cài đặt",
     sidebar: "Thanh bên",
     main: "Điều hướng chính",
@@ -175,6 +177,7 @@ export const vi: Messages = {
       streaks: "Chuỗi",
       profile: "Hồ sơ",
       journey: "Hành trình",
+      goal: "Mục tiêu",
     },
   },
 
@@ -1542,6 +1545,7 @@ export const vi: Messages = {
   },
 
   chapterPlan: chapterPlanVi,
+  goal: goalPlanVi,
 
   coldStone: {
     title: "Đá lạnh",

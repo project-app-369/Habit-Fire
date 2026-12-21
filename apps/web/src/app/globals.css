@@ -2132,7 +2132,8 @@ html[data-theme="dark"] [style*="--hc"] {
   background: conic-gradient(#ff8a3d, #f5b014, #34c27a, #3d9bff, #a86bff, #ff6fa8, #ff8a3d);
 }
 .pill-link {
-  width: 3.75rem;
+  /* Six tabs: shrink on narrow phones so the pill never runs past the screen edge. */
+  width: min(3.75rem, calc((100vw - 2.5rem) / 6 - 0.25rem));
 }
 @media (min-width: 640px) {
   .pill-link {

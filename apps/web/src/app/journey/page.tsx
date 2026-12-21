@@ -18,6 +18,7 @@ import { useChapterMetCelebration } from "@/components/celebrate/useRewardFeedba
 import { refreshAppearance } from "@/components/Appearance";
 import { api, type ChapterCompleteResult, type ChapterData, type InspirationData, type JourneyData } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged, useDataRev } from "@/lib/dataEvents";
 import { useI18n, useT } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -51,6 +52,7 @@ function Journey() {
     }
   }, [toast]);
 
+  useDataChanged(() => void load());
   usePeek<JourneyData>("/api/journey", setData);
   useEffect(() => {
     void load();

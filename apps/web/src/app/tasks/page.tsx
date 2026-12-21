@@ -64,6 +64,7 @@ import { PRIORITY_STYLE, PomodoroDots, dayToIso, localDay, todayLocal, type Task
 import { api, newKey, type CompletionResult, type Project, type Task } from "@/lib/api";
 import { peek } from "@/lib/cache";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged, useDataRev } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 
 type ListKey = SmartListKey | `project:${string}` | `tag:${string}`;
@@ -173,6 +174,11 @@ export default function TasksPage() {
     window.addEventListener(FOCUS_LOGGED_EVENT, onLogged);
     return () => window.removeEventListener(FOCUS_LOGGED_EVENT, onLogged);
   }, [loadOpen]);
+
+  useDataChanged(() => {
+    void loadOpen().catch(() => {});
+    if (isClosedList) void loadClosed(list).catch(() => {});
+  });
 
   const all = useMemo(() => [...(open ?? []), ...(closed ?? [])], [open, closed]);
   const selected = all.find((t) => t.id === selectedId) ?? null;

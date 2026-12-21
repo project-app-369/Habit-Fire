@@ -6,6 +6,7 @@ import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { api, type Habit } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { changeProgress, setHabitDay, tickHabit, type DayChange } from "@/lib/habitActions";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { useI18n } from "@/lib/i18n";
@@ -46,6 +47,8 @@ export function useHabits(historyDays = 120) {
   useEffect(() => {
     load().catch((e: Error) => toast("error", e.message));
   }, [load, toast]);
+
+  useDataChanged(() => void load().catch(() => {}));
 
   // A full pomodoro on a pomodoro habit counts toward it; refresh so streaks and progress stay current.
   useEffect(() => {

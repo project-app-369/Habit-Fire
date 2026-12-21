@@ -7,6 +7,7 @@ import { Flame } from "lucide-react";
 import { StoneIcon } from "@/components/StoneIcon";
 import { ItemIcon } from "@/components/ui/IconPicker";
 import { api } from "@/lib/api";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/components/Toasts";
 
@@ -27,6 +28,7 @@ export function ColdStoneCard({ refreshKey, hideWhenWarm = false }: { refreshKey
       .catch(() => {});
   }, []);
   useEffect(load, [load, refreshKey]);
+  useDataChanged(load);
 
   const warm = async (id: string) => {
     setBusy(id);

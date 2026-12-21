@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/Toasts";
 import { api, type Leaderboard } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged, useDataRev } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import "@/components/focus/focus-extras.css";
 
@@ -87,6 +88,7 @@ export default function LeaderboardPage() {
   useEffect(() => {
     load().catch((e: Error) => toast("error", e.message));
   }, [load, toast]);
+  useDataChanged(() => void load().catch(() => {}));
 
   async function setJoined(on: boolean) {
     setBusy(true);

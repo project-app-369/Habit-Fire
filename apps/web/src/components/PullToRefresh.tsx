@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
-import { clearCache } from "@/lib/cache";
+import { notifyDataChanged } from "@/lib/dataEvents";
+import { LOCAL_DB, loadSync } from "@/local/flags";
 import { useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 
@@ -32,7 +33,6 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
   const m = useT();
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [epoch, setEpoch] = useState(0);
   const start = useRef<{ y: number; x: number } | null>(null);
   const live = useRef(0);
   const working = useRef(false);
@@ -43,12 +43,14 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
     setBusy(true);
     const minimum = new Promise((r) => setTimeout(r, 500));
     try {
-      clearCache();
+      // Static build signed in to the cloud: compare both sides now (in place, no reload).
+      if (LOCAL_DB && localStorage.getItem("hf.sync.on") === "1") await (await loadSync()).syncNow();
     } catch {
-      /* storage blocked: the page still reloads */
+      /* offline or sync error: the page still re-reads what is here */
     }
     await minimum;
-    setEpoch((n) => n + 1);
+    // No remount: pages re-read in place and only rows that differ re-render.
+    notifyDataChanged();
     setBusy(false);
     setPull(0);
     working.current = false;
@@ -115,7 +117,7 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
           aria-hidden
         />
       </div>
-      <div key={epoch} className="contents">
+      <div className="contents">
         {children}
       </div>
     </>

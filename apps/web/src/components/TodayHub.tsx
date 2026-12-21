@@ -22,6 +22,7 @@ import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { keepOrder } from "@/lib/stableOrder";
 import { useI18n, useT } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
@@ -84,6 +85,9 @@ export function TodayHub() {
     stateRef.current = shown;
     setState(shown);
   });
+
+  // Sync or pull-to-refresh changed the data: re-read in place (same objects for unchanged items).
+  useDataChanged(() => void load());
 
   useEffect(() => {
     void load();

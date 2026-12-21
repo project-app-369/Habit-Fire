@@ -10,6 +10,7 @@ import { useToast } from "@/components/Toasts";
 import { FOCUS_LOGGED_EVENT } from "@/components/focus/FocusProvider";
 import { api, type FocusHistory, type FocusHistorySession } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged, useDataRev } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import "@/components/focus/focus-extras.css";
 
@@ -27,6 +28,7 @@ export default function FocusHistoryPage() {
   const [shown, setShown] = useState(PAGE);
   const path = `/api/focus/history?days=${range}`;
 
+  const rev = useDataRev();
   usePeek<FocusHistory>(path, setData);
   useEffect(() => {
     let live = true;
@@ -40,7 +42,7 @@ export default function FocusHistoryPage() {
       live = false;
       window.removeEventListener(FOCUS_LOGGED_EVENT, load);
     };
-  }, [path, toast]);
+  }, [path, toast, rev]);
   useEffect(() => setShown(PAGE), [range]);
 
   const min = (sec: number) => Math.round(sec / 60);

@@ -181,6 +181,71 @@ export async function refreshUser(b: Backend) {
   return b.user;
 }
 
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as object).sort(([p], [q]) => (p < q ? -1 : 1))) : x));
+
+/**
+ * Brings the open database to a synced document without restarting it: per table, rows that are gone are
+ * deleted and rows that are new or different are written (matched by primary key); rows that are the same are
+ * not touched. Returns the tables that changed, or null when the document needs a restart (another schema).
+ * The caller writes the document to localStorage itself, so no extra "saved" round trip starts.
+ */
+export async function applyDocument(doc: LocalData): Promise<string[] | null> {
+  const b = await backend();
+  await saving;
+  const changed = await applyDocumentTo(b.pg, doc);
+  // The response cache stays: pages re-read next, and the cache hands back the old objects for rows that did not change.
+  if (changed?.length) await refreshUser(b);
+  return changed;
+}
+
+/** The database part of applyDocument (separate so it can be tested on a bare PGlite). */
+export async function applyDocumentTo(pg: PGlite, doc: LocalData): Promise<string[] | null> {
+  if (doc.format !== DATA_FORMAT || !doc.tables || doc.schema !== MIGRATIONS[MIGRATIONS.length - 1]!.tag) return null;
+  const cur = await dump(pg);
+  const changed: string[] = [];
+  await pg.transaction(async (tx) => {
+    await tx.exec("SET LOCAL session_replication_role = replica");
+    for (const table of TABLES) {
+      if (table === "sessions") continue;
+      const before = cur.tables[table] ?? [];
+      const after = doc.tables[table] ?? [];
+      if (stable(before) === stable(after)) continue;
+      const { rows: pk } = await tx.query<{ attname: string }>(
+        "SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) WHERE i.indrelid = $1::regclass AND i.indisprimary",
+        [`"${table}"`],
+      );
+      const keys = pk.map((r) => r.attname);
+      const { rows: cols } = await tx.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1", [table]);
+      const known = new Set(cols.map((c) => c.column_name));
+      if (!keys.length) {
+        await tx.exec(`DELETE FROM "${table}"`);
+        before.length = 0;
+      }
+      const id = (r: Record<string, unknown>) => stable(keys.map((k) => r[k]));
+      const old = new Map(before.map((r) => [id(r), stable(r)]));
+      const next = new Map(after.map((r) => [id(r), r]));
+      const gone = before.filter((r) => !next.has(id(r)));
+      const write = after.filter((r) => old.get(id(r)) !== stable(r));
+      if (gone.length) {
+        const list = keys.map((k) => `"${k}"`).join(", ");
+        await tx.query(`DELETE FROM "${table}" WHERE (${list}) IN (SELECT ${list} FROM json_populate_recordset(NULL::"${table}", $1::json))`, [JSON.stringify(gone)]);
+      }
+      if (write.length) {
+        const present = [...new Set(write.flatMap((r) => Object.keys(r)))].filter((c) => known.has(c));
+        const list = present.map((c) => `"${c}"`).join(", ");
+        const rest = present.filter((c) => !keys.includes(c));
+        const conflict = keys.length
+          ? ` ON CONFLICT (${keys.map((k) => `"${k}"`).join(", ")}) ` + (rest.length ? `DO UPDATE SET ${rest.map((c) => `"${c}" = EXCLUDED."${c}"`).join(", ")}` : "DO NOTHING")
+          : "";
+        await tx.query(`INSERT INTO "${table}" (${list}) SELECT ${list} FROM json_populate_recordset(NULL::"${table}", $1::json)${conflict}`, [JSON.stringify(write)]);
+      }
+      changed.push(table);
+    }
+  });
+  return changed;
+}
+
 /** The whole JSON document, for "Download data". */
 export async function exportData(): Promise<LocalData> {
   const b = await backend();

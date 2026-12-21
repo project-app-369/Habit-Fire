@@ -26,6 +26,8 @@ concurrency:
 env:
   MINIMAL_BRANCH: feat/minimal-github-pages
   FULL_BRANCH: feat/full-github-pages
+  # Cloud sync backend for both apps: firebase (default) or supabase.
+  NEXT_PUBLIC_CLOUD: firebase
   TURBO_TELEMETRY_DISABLED: 1
   NEXT_TELEMETRY_DISABLED: 1
 

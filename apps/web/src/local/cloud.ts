@@ -1,6 +1,6 @@
 /**
  * What cloud sync needs from a backend. sync.ts only talks to this interface, so the same
- * merge / undo / auto-sync logic is independent of the provider.
+ * merge / undo / auto-sync logic runs on Supabase (default) and on the older Firebase copy.
  */
 export interface CloudUser {
   uid: string;
@@ -48,7 +48,8 @@ export interface Cloud {
   board(uid: string, mine: Omit<CloudBoardEntry, "uid"> | null): Promise<CloudBoardEntry[]>;
 }
 
-/** The cloud backend (Supabase). */
+/** Firebase unless the build sets NEXT_PUBLIC_CLOUD=supabase. Spelled out so the unused SDK is not bundled. */
 export function loadCloud(): Promise<Cloud> {
-  return import("./cloudSupabase").then((m) => m.supabaseCloud());
+  if (process.env.NEXT_PUBLIC_CLOUD === "supabase") return import("./cloudSupabase").then((m) => m.supabaseCloud());
+  return import("./cloudFirebase").then((m) => m.firebaseCloud());
 }

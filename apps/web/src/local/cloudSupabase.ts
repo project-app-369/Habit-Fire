@@ -9,8 +9,8 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { Cloud, CloudBoardEntry, CloudRow, CloudUser } from "./cloud";
 
-const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://dulzdonvhjkvqmthsezh.supabase.co";
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_Zhptxoy9rwumvKrTpKbOuA_mJZCenIa";
+const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://hzuubakuicibbsyfuzzu.supabase.co";
+const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_WmyixkLxQ_6UD2KxPP6uWw_Y-3HjWtO";
 const PROJECT = URL_.match(/^https:\/\/([^.]+)\./)?.[1] ?? "";
 
 const toUser = (u: User): CloudUser => {

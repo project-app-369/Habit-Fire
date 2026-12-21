@@ -48,8 +48,8 @@ export interface Cloud {
   board(uid: string, mine: Omit<CloudBoardEntry, "uid"> | null): Promise<CloudBoardEntry[]>;
 }
 
-/** Supabase unless the build sets NEXT_PUBLIC_CLOUD=firebase. Spelled out so the unused SDK is not bundled. */
+/** Firebase unless the build sets NEXT_PUBLIC_CLOUD=supabase. Spelled out so the unused SDK is not bundled. */
 export function loadCloud(): Promise<Cloud> {
-  if (process.env.NEXT_PUBLIC_CLOUD === "firebase") return import("./cloudFirebase").then((m) => m.firebaseCloud());
-  return import("./cloudSupabase").then((m) => m.supabaseCloud());
+  if (process.env.NEXT_PUBLIC_CLOUD === "supabase") return import("./cloudSupabase").then((m) => m.supabaseCloud());
+  return import("./cloudFirebase").then((m) => m.firebaseCloud());
 }

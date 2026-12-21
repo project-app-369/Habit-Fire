@@ -10,6 +10,7 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export const en = {
   common: {
+    refreshing: "Refreshing…",
     appName: "Habit Fire",
     tagline: "Build the traits you want, one habit at a time.",
     save: "Save",

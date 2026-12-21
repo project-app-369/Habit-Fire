@@ -5,6 +5,7 @@ import { goalPlanVi } from "./goalPlan.vi.js";
 /** Giao diện tiếng Việt. Cấu trúc phải khớp en.ts (trình biên dịch sẽ báo chỗ thiếu). */
 export const vi: Messages = {
   common: {
+    refreshing: "Đang làm mới…",
     appName: "Habit Fire",
     tagline: "Rèn những phẩm chất bạn muốn, từng thói quen một.",
     save: "Lưu",

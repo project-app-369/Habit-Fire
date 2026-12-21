@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
+import { devPull, devSyncRun } from "@/lib/devStats";
 import { useT } from "@/lib/i18n";
 import { notifyDataChanged } from "@/lib/dataEvents";
 import { LOCAL_DB, loadSync } from "@/local/flags";
@@ -43,8 +44,12 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
     working.current = true;
     setBusy(true);
     const minimum = new Promise((r) => setTimeout(r, 500));
+    devPull();
     try {
-      if (LOCAL_DB && localStorage.getItem("hf.sync.on") === "1") await (await loadSync()).syncNow();
+      if (LOCAL_DB && localStorage.getItem("hf.sync.on") === "1") {
+        devSyncRun();
+        await (await loadSync()).syncNow();
+      }
     } catch {
       /* offline or sync error: the page still reloads from what is here */
     }

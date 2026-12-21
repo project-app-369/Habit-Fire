@@ -260,5 +260,11 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
     "statements": [
       "-- How often a task's due day was moved later: feeds the cold-stone procrastination score.\nALTER TABLE \"tasks\" ADD COLUMN IF NOT EXISTS \"postponed_count\" integer DEFAULT 0 NOT NULL;"
     ]
+  },
+  {
+    "tag": "0018_sync_completion_tombstones",
+    "statements": [
+      "-- Cloud sync: un-ticking a habit or task deletes its completion_logs row. Leave a tombstone (like tasks/habits/projects\n-- in 0016) so merging with another device's copy does not bring the tick back.\nCREATE TRIGGER \"completion_logs_tombstone\" AFTER DELETE ON \"completion_logs\" FOR EACH ROW EXECUTE FUNCTION hf_tombstone_row();"
+    ]
   }
 ];

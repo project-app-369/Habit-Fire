@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { daysInYear, diffDays, monthTargets, tidy, ymdOf, type PlannerGoal, type PlannerLog } from "@habit-fire/core";
+import { daysInYear, diffDays, goalEndDate, goalLastMonth, goalMonthTargets, tidy, ymdOf, type PlannerGoal, type PlannerLog } from "@habit-fire/core";
 import { useI18n } from "@/lib/i18n";
 
 const H = 260;
@@ -25,7 +25,9 @@ export function GoalChart({ goal, logs }: { goal: PlannerGoal; logs: PlannerLog[
   const total = daysInYear(goal.year);
   const first = ymdOf(goal.year, 0, 1);
   const mine = logs.filter((l) => l.goalId === goal.id && l.date.startsWith(String(goal.year))).sort((a, b) => a.date.localeCompare(b.date));
-  const targets = monthTargets(goal.start, goal.target);
+  const targets = goalMonthTargets(goal);
+  const last = goalLastMonth(goal);
+  const endOfGoal = diffDays(first, goalEndDate(goal)) + 1;
 
   const values = [goal.start, goal.target, ...mine.map((l) => l.value)];
   let lo = Math.min(...values);
@@ -40,7 +42,8 @@ export function GoalChart({ goal, logs }: { goal: PlannerGoal; logs: PlannerLog[
 
   // Month m ends on the day before month m+1 starts; December ends on the last day.
   const endDay = (mo: number) => (mo === 11 ? total : diffDays(first, ymdOf(goal.year, mo + 1, 1)));
-  const planned = [[0, goal.start] as const, ...targets.map((t, mo) => [endDay(mo), t] as const)];
+  // The line runs to the target date; after it there is nothing left to plan.
+  const planned = [[0, goal.start] as const, ...targets.slice(0, last + 1).map((t, mo) => [mo === last ? endOfGoal : endDay(mo), t] as const)];
   const plannedPath = planned.map(([d, v], i) => `${i === 0 ? "M" : "L"}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   const loggedPoints = mine.map((l) => ({ ...l, px: x(diffDays(first, l.date) + 0.5), py: y(l.value) }));
   const loggedPath = loggedPoints.map((p, i) => `${i === 0 ? "M" : "L"}${p.px.toFixed(1)} ${p.py.toFixed(1)}`).join(" ");

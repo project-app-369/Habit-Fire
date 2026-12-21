@@ -17,6 +17,8 @@ export const goalPlanEn = {
     fieldGoal: "Goal",
     fieldStart: "Where I am today",
     fieldTarget: "Where I want to be by the end of the year",
+    fieldDate: "Target date",
+    dateHint: "Default: the end of the year. Pick an earlier day if you aim to reach it sooner.",
     fieldUnit: "Counted in",
     open: "Set up a goal",
     emptyHint: "Your goal, in a few words",
@@ -42,6 +44,7 @@ export const goalPlanEn = {
     maxReached: (n: number) => `${n} goals is the limit for one year. Fewer goals, more focus.`,
     cancel: "Cancel",
   },
+  by: (date: string) => `by ${date}`,
   limit: (n: number, max: number) => `${n} of ${max} goals`,
   countdown: {
     title: "Countdown",

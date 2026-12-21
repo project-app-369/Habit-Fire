@@ -31,9 +31,14 @@ export interface PlannerData {
   logs: PlannerLog[];
   /** Back to front: the last item is on top. */
   board: BoardItem[];
+  /** When this copy was last changed (ISO); cloud sync compares it between devices. */
+  at?: string;
+  /** Ids removed on purpose, with when, so a merge does not bring them back. */
+  gone?: Record<string, string>;
 }
 
-const KEY = "habitfire:goal-planner";
+export const PLANNER_KEY = "habitfire:goal-planner";
+const KEY = PLANNER_KEY;
 
 const emptyData = (): PlannerData => ({ v: 1, year: defaultPlanYear(), goals: [], plans: [], logs: [], board: [] });
 
@@ -52,6 +57,8 @@ function read(): PlannerData {
       plans: Array.isArray(d.plans) ? d.plans : [],
       logs: Array.isArray(d.logs) ? d.logs : [],
       board: Array.isArray(d.board) ? d.board : [],
+      at: typeof d.at === "string" ? d.at : undefined,
+      gone: d.gone && typeof d.gone === "object" ? d.gone : undefined,
     };
   } catch {
     return emptyData();
@@ -68,7 +75,16 @@ function snapshot(): PlannerData {
 
 /** Applies a change, saves it on this device and tells every screen that shows it. */
 export function updatePlanner(change: (d: PlannerData) => PlannerData) {
-  current = change(snapshot());
+  const before = snapshot();
+  const next = change(before);
+  const at = new Date().toISOString();
+  // Anything that disappeared from a list is remembered as removed, so merging with another device keeps it gone.
+  const gone = { ...(next.gone ?? {}) };
+  for (const k of ["goals", "plans", "logs", "board"] as const) {
+    const keep = new Set((next[k] as { id: string }[]).map((x) => x.id));
+    for (const x of before[k] as { id: string }[]) if (!keep.has(x.id)) gone[x.id] = at;
+  }
+  current = { ...next, at, gone };
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
     failed = false;
@@ -76,6 +92,47 @@ export function updatePlanner(change: (d: PlannerData) => PlannerData) {
     failed = true;
   }
   listeners.forEach((l) => l());
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("hf:goal-saved"));
+}
+
+/** Puts a planner document that came from the cloud (already merged) in place and refreshes every screen. */
+export function replacePlanner(d: PlannerData) {
+  current = d;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(d));
+  } catch {
+    /* no room: the screens still show it for this visit */
+  }
+  listeners.forEach((l) => l());
+}
+
+export const readPlanner = (): PlannerData => snapshot();
+
+/**
+ * Joins two copies of the planner (two devices). Rows are matched by id: the copy that changed last
+ * wins a row both have, rows only one has are kept, and ids removed on either side stay removed. The year shown is the newer copy's.
+ */
+export function mergePlanner(a: PlannerData, b: PlannerData): PlannerData {
+  const t = (x?: string) => (x ? Date.parse(x) || 0 : 0);
+  const [older, newer] = t(a.at) <= t(b.at) ? [a, b] : [b, a];
+  const gone: Record<string, string> = { ...(older.gone ?? {}) };
+  for (const [id, at] of Object.entries(newer.gone ?? {})) if (!gone[id] || t(at) > t(gone[id])) gone[id] = at;
+  const join = <T extends { id: string }>(x: T[], y: T[]): T[] => {
+    const ids = new Set(y.map((r) => r.id));
+    const rows = [...x.filter((r) => !ids.has(r.id)), ...y];
+    // Ids are never reused, so a removed id stays removed.
+    return rows.filter((r) => !gone[r.id]);
+  };
+  return {
+    v: 1,
+    year: newer.year,
+    goals: join(older.goals, newer.goals),
+    plans: join(older.plans, newer.plans),
+    logs: join(older.logs, newer.logs),
+    board: join(older.board, newer.board),
+    at: newer.at,
+    gone,
+  };
 }
 
 /** The planner's data. `ready` is false for the first render, so the server's empty page never flashes a setup screen. */

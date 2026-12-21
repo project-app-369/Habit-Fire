@@ -14,6 +14,7 @@
  */
 import { DATA_FORMAT, STORAGE_KEY, type LocalData } from "./backend";
 import { mergeDocs } from "./merge";
+import { PLANNER_KEY, mergePlanner, readPlanner, replacePlanner, type PlannerData } from "@/lib/goalStore";
 import { api } from "@/lib/api";
 import { setAccountUser, type AccountUser } from "@/lib/i18n";
 
@@ -132,13 +133,39 @@ async function unpack(b64: string): Promise<string> {
 interface Remote {
   data: string;
   savedAt: string;
+  /** The goal planner (plain JSON, small; its pictures stay on the device). */
+  goal?: string;
 }
 
 async function readRemote(s: Sdk, uid: string): Promise<Remote | null> {
   const snap = await s.F.getDoc(s.F.doc(s.fs, "users", uid));
   if (!snap.exists()) return null;
   const d = snap.data() as Partial<Remote>;
-  return typeof d.data === "string" && typeof d.savedAt === "string" ? { data: d.data, savedAt: d.savedAt } : null;
+  return typeof d.data === "string" && typeof d.savedAt === "string" ? { data: d.data, savedAt: d.savedAt, goal: typeof d.goal === "string" ? d.goal : undefined } : null;
+}
+
+const parsePlanner = (text?: string | null): PlannerData | null => {
+  try {
+    const d = text ? (JSON.parse(text) as PlannerData) : null;
+    return d && d.v === 1 && Array.isArray(d.goals) ? d : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Goal planner: stored next to the main document as its own field (merge write, so neither side
+ * overwrites the other). Two-way and silent: merged by id, and the merged copy goes both ways.
+ */
+async function syncGoal(s: Sdk, uid: string, remoteText?: string) {
+  const mine = safeGet(PLANNER_KEY) ? readPlanner() : null;
+  const theirs = parsePlanner(remoteText);
+  const next = mine && theirs ? mergePlanner(mine, theirs) : (theirs ?? mine);
+  if (!next) return;
+  const text = JSON.stringify(next);
+  if (text.length > 400_000) throw new Error("TOO_BIG");
+  if (!mine || text !== JSON.stringify(mine)) replacePlanner(next);
+  if (text !== remoteText) await s.F.setDoc(s.F.doc(s.fs, "users", uid), { goal: text, updatedAt: s.F.serverTimestamp() }, { merge: true });
 }
 
 async function push(s: Sdk, uid: string) {
@@ -147,7 +174,8 @@ async function push(s: Sdk, uid: string) {
   if (!raw || !at) return;
   const data = await pack(raw);
   if (data.length > 900_000) throw new Error("TOO_BIG");
-  await s.F.setDoc(s.F.doc(s.fs, "users", uid), { data, savedAt: at, updatedAt: s.F.serverTimestamp() });
+  // merge: true keeps the goal planner field that lives in the same document
+  await s.F.setDoc(s.F.doc(s.fs, "users", uid), { data, savedAt: at, updatedAt: s.F.serverTimestamp() }, { merge: true });
   safeSet(MARK_KEY, at);
   set({ phase: "idle", lastSync: new Date().toISOString(), error: null });
 }
@@ -233,6 +261,7 @@ async function reconcile(s: Sdk, uid: string) {
   set({ phase: "syncing", error: null });
   try {
     const remote = await readRemote(s, uid);
+    await syncGoal(s, uid, remote?.goal);
     const local = localSavedAt();
     const mark = safeGet(MARK_KEY);
     if (!remote) return void (await push(s, uid));
@@ -302,6 +331,17 @@ async function boot() {
     // Leaving the page or switching away: send what is waiting now instead of after the delay.
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden" && pending) flush();
+    });
+    let goalTimer: ReturnType<typeof setTimeout> | undefined;
+    window.addEventListener("hf:goal-saved", () => {
+      const u = s.auth.currentUser;
+      if (!u) return;
+      clearTimeout(goalTimer);
+      goalTimer = setTimeout(() => {
+        readRemote(s, u.uid)
+          .then((r) => syncGoal(s, u.uid, r?.goal))
+          .catch(fail);
+      }, PUSH_DELAY);
     });
     window.addEventListener("online", () => {
       const u = s.auth.currentUser;

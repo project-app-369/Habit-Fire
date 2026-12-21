@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Check, Flag } from "lucide-react";
-import { MAX_GOALS_PER_YEAR, parseNumber } from "@habit-fire/core";
+import { MAX_GOALS_PER_YEAR, parseNumber, ymdOf } from "@habit-fire/core";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { Sheet } from "@/components/Sheet";
 import { useI18n } from "@/lib/i18n";
 import { NumberField, TextField } from "./shared";
@@ -12,6 +13,7 @@ export interface NewGoal {
   start: number;
   target: number;
   unit: string;
+  targetDate: string;
 }
 
 /**
@@ -26,6 +28,11 @@ export function GoalSetup({ open, year, count, onSave, onClose }: { open: boolea
   const [target, setTarget] = useState("");
   const [unit, setUnit] = useState("");
   const [tried, setTried] = useState(false);
+  /** "" = not touched: the end of the year. */
+  const [date, setDate] = useState("");
+  const yearStart = ymdOf(year, 0, 1);
+  const yearEnd = ymdOf(year, 11, 31);
+  const targetDate = date || yearEnd;
 
   const s = parseNumber(start);
   const e = parseNumber(target);
@@ -36,7 +43,8 @@ export function GoalSetup({ open, year, count, onSave, onClose }: { open: boolea
   function save() {
     setTried(true);
     if (!ok) return;
-    onSave({ title: title.trim(), start: s!, target: e!, unit: unit.trim() });
+    onSave({ title: title.trim(), start: s!, target: e!, unit: unit.trim(), targetDate });
+    setDate("");
     setTitle("");
     setStart("");
     setTarget("");
@@ -74,6 +82,11 @@ export function GoalSetup({ open, year, count, onSave, onClose }: { open: boolea
         <TextField id="goal-title" label={t.fieldGoal} hint={t.qGoal} placeholder={t.qGoalPlaceholder} value={title} onChange={setTitle} autoFocus />
         <NumberField id="goal-start" label={t.fieldStart} placeholder={t.numberPlaceholder} value={start} onChange={setStart} error={startErr} />
         <NumberField id="goal-target" label={t.fieldTarget} placeholder={t.numberPlaceholder} value={target} onChange={setTarget} error={targetErr} />
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-zinc-400">{t.fieldDate}</span>
+          <DatePicker label={t.fieldDate} value={targetDate} min={yearStart} max={yearEnd} onChange={setDate} />
+          <span className="text-xs text-zinc-500">{t.dateHint}</span>
+        </div>
         <div className="flex flex-col gap-2">
           <TextField id="goal-unit" label={t.fieldUnit} hint={t.qUnitHint} placeholder={t.qUnitPlaceholder} value={unit} onChange={setUnit} maxLength={16} />
           <div className="flex flex-wrap gap-2" role="group" aria-label={t.fieldUnit}>

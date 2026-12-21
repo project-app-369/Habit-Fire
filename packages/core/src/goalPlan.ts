@@ -16,8 +16,10 @@ export interface PlannerGoal {
   unit: string;
   /** The number at the start of the year. */
   start: number;
-  /** The number to reach by 31 December. */
+  /** The number to reach by the target date. */
   target: number;
+  /** "YYYY-MM-DD" inside `year` the goal should be reached by; missing or invalid = 31 December. */
+  targetDate?: string;
   /** How the person sees themselves once the goal is done. */
   vision: string;
 }
@@ -67,18 +69,34 @@ export function planTouchesMonth(p: Pick<PlannerPlan, "start" | "end">, year: nu
 export const tidy = (n: number) => Math.round(n * 100) / 100;
 
 /**
- * The even split: the gap between start and target is cut into 12 equal steps, so month 1 ends
- * at start + gap/12 and December ends exactly on the target.
+ * The even split: the gap between start and target is cut into one equal step per month up to the
+ * month the goal is due (`lastMonth`, 0 to 11, December by default). The due month ends exactly on
+ * the target and the months after it stay on the target.
  */
-export function monthTargets(start: number, target: number): number[] {
+export function monthTargets(start: number, target: number, lastMonth = 11): number[] {
   const gap = target - start;
-  return Array.from({ length: 12 }, (_, m) => (m === 11 ? target : tidy(start + (gap * (m + 1)) / 12)));
+  const n = lastMonth + 1;
+  return Array.from({ length: 12 }, (_, m) => (m >= lastMonth ? target : tidy(start + (gap * (m + 1)) / n)));
 }
 
 /** Where the plan says the person should be at the start of a month (month 0 = the start number). */
-export function monthOpening(start: number, target: number, month: number): number {
-  return month <= 0 ? start : monthTargets(start, target)[month - 1]!;
+export function monthOpening(start: number, target: number, month: number, lastMonth = 11): number {
+  return month <= 0 ? start : monthTargets(start, target, lastMonth)[month - 1]!;
 }
+
+/** The day the goal is due: its target date when it is a real day of the goal's year, else 31 December. */
+export function goalEndDate(goal: Pick<PlannerGoal, "year" | "targetDate">): string {
+  const end = ymdOf(goal.year, 11, 31);
+  const d = goal.targetDate;
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return end;
+  return d >= ymdOf(goal.year, 0, 1) && d <= end && daysInMonth(goal.year, Number(d.slice(5, 7)) - 1) >= Number(d.slice(8, 10)) ? d : end;
+}
+
+/** The month (0 to 11) the goal is due in. */
+export const goalLastMonth = (goal: Pick<PlannerGoal, "year" | "targetDate">) => Number(goalEndDate(goal).slice(5, 7)) - 1;
+
+/** The 12 monthly targets of a goal, split evenly up to its due month. */
+export const goalMonthTargets = (goal: Pick<PlannerGoal, "start" | "target" | "year" | "targetDate">) => monthTargets(goal.start, goal.target, goalLastMonth(goal));
 
 /** The newest result on or before `day` (latest date wins, then the later entry); null when none. */
 export function latestLog(logs: readonly PlannerLog[], goalId: string, day?: string): PlannerLog | null {
@@ -114,16 +132,23 @@ export function daysLeftInYear(year: number, today: string): number {
   return Math.max(0, diffDays(today, ymdOf(year, 11, 31)));
 }
 
-/** The planned number on a day: steps up at the end of each month, like the monthly targets. */
-export function plannedOn(goal: Pick<PlannerGoal, "start" | "target" | "year">, day: string): number {
+/** Whole days from `today` to the goal's target date (0 on the day itself and after it). */
+export function daysToTarget(goal: Pick<PlannerGoal, "year" | "targetDate">, today: string): number {
+  return Math.max(0, diffDays(today, goalEndDate(goal)));
+}
+
+export function plannedOn(goal: Pick<PlannerGoal, "start" | "target" | "year" | "targetDate">, day: string): number {
+  const end = goalEndDate(goal);
   if (day < ymdOf(goal.year, 0, 1)) return goal.start;
-  if (day >= ymdOf(goal.year, 11, 31)) return goal.target;
+  if (day >= end) return goal.target;
+  const last = goalLastMonth(goal);
   const month = Number(day.slice(5, 7)) - 1;
   // Inside a month the line runs straight from the previous target to this month's target.
-  const from = monthOpening(goal.start, goal.target, month);
-  const to = monthTargets(goal.start, goal.target)[month]!;
-  const dim = daysInMonth(goal.year, month);
-  return tidy(from + ((to - from) * Number(day.slice(8, 10))) / dim);
+  const from = monthOpening(goal.start, goal.target, month, last);
+  const to = monthTargets(goal.start, goal.target, last)[month]!;
+  // The due month is only as long as the days up to the target date.
+  const span = month === last ? Number(end.slice(8, 10)) : daysInMonth(goal.year, month);
+  return tidy(from + ((to - from) * Number(day.slice(8, 10))) / span);
 }
 
 /** Parses what the person typed ("12,5", " 1 000.5 "); null when it is not a number. */

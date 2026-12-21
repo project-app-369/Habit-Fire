@@ -16,6 +16,8 @@ export const goalPlanVi: GoalPlanMessages = {
     fieldGoal: "Mục tiêu",
     fieldStart: "Con số hôm nay",
     fieldTarget: "Con số muốn đạt cuối năm",
+    fieldDate: "Ngày đạt mục tiêu",
+    dateHint: "Mặc định: cuối năm. Chọn ngày sớm hơn nếu bạn muốn đạt sớm hơn.",
     fieldUnit: "Đơn vị đo",
     open: "Đặt mục tiêu",
     emptyHint: "Mục tiêu của bạn, vài từ",
@@ -41,6 +43,7 @@ export const goalPlanVi: GoalPlanMessages = {
     maxReached: (n: number) => `Một năm tối đa ${n} mục tiêu. Ít mục tiêu hơn, tập trung hơn.`,
     cancel: "Huỷ",
   },
+  by: (date: string) => `trước ${date}`,
   limit: (n: number, max: number) => `${n}/${max} mục tiêu`,
   countdown: {
     title: "Đếm ngược",

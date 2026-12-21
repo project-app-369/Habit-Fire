@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./calendar.js";
 import {
   currentValue,
+  daysToTarget,
+  goalEndDate,
+  goalMonthTargets,
   daysLeftInYear,
   defaultPlanYear,
   monthTargets,
@@ -77,5 +80,25 @@ describe("goal planner", () => {
   it("plans for next year once December starts", () => {
     expect(defaultPlanYear(new Date(2026, 11, 20))).toBe(2027);
     expect(defaultPlanYear(new Date(2026, 5, 1))).toBe(2026);
+  });
+
+  it("ends the goal on its target date instead of 31 December", () => {
+    const mid: PlannerGoal = { ...goal, targetDate: "2027-06-30" };
+    expect(goalEndDate(goal)).toBe("2027-12-31");
+    expect(goalEndDate(mid)).toBe("2027-06-30");
+    expect(goalEndDate({ ...goal, targetDate: "2026-06-30" })).toBe("2027-12-31");
+    expect(goalEndDate({ ...goal, targetDate: "2027-02-31" })).toBe("2027-12-31");
+    const t = goalMonthTargets(mid);
+    expect(t[0]).toBe(78);
+    expect(t[5]).toBe(68);
+    expect(t[6]).toBe(68);
+    expect(t[11]).toBe(68);
+    expect(plannedOn(mid, "2027-03-31")).toBe(74);
+    expect(plannedOn(mid, "2027-06-15")).toBe(69);
+    expect(plannedOn(mid, "2027-06-30")).toBe(68);
+    expect(plannedOn(mid, "2027-09-01")).toBe(68);
+    expect(daysToTarget(mid, "2027-06-20")).toBe(10);
+    expect(daysToTarget(mid, "2027-07-20")).toBe(0);
+    expect(daysToTarget(goal, "2027-12-30")).toBe(1);
   });
 });

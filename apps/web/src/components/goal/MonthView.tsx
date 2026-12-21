@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { currentValue, daysInMonth, diffDays, latestLog, monthOpening, monthTargets, planTouchesMonth, todayLocal, ymdOf, type PlannerGoal, type PlannerPlan } from "@habit-fire/core";
+import { currentValue, daysInMonth, diffDays, latestLog, goalLastMonth, goalMonthTargets, monthOpening, planTouchesMonth, todayLocal, ymdOf, type PlannerGoal, type PlannerPlan } from "@habit-fire/core";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/components/Toasts";
 import { newId, type PlannerData } from "@/lib/goalStore";
@@ -91,8 +91,8 @@ export function MonthView({ data, goals, update }: { data: PlannerData; goals: P
         <section className="card flex flex-col gap-4 p-4 sm:p-5" aria-label={m.goal.month.byGoal}>
           {goals.length === 0 && <p className="meta">{m.goal.month.noGoal}</p>}
           {goals.map((g) => {
-            const target = monthTargets(g.start, g.target)[month]!;
-            const opening = monthOpening(g.start, g.target, month);
+            const target = goalMonthTargets(g)[month]!;
+            const opening = monthOpening(g.start, g.target, month, goalLastMonth(g));
             const logged = latestLog(data.logs, g.id, monthEnd);
             return (
               <div key={g.id} className="flex flex-col gap-1">

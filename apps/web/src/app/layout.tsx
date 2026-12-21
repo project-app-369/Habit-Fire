@@ -11,6 +11,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { requestLocale } from "@/server/locale";
 import { requestTheme } from "@/server/theme";
 import { DEFAULT_THEME, THEME_COLOR, THEME_COOKIE } from "@/lib/theme";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { LocalApi } from "@/components/LocalApi";
 import { DEFAULT_LOCALE_STATIC, LOCAL_DB } from "@/local/flags";
 import "./globals.css";
@@ -152,7 +153,9 @@ export default async function RootLayout({
           <ToastProvider>
             <ConfirmProvider>
               <CelebrationProvider>
-                <FocusProvider>{children}</FocusProvider>
+                <FocusProvider>
+                  <PullToRefresh>{children}</PullToRefresh>
+                </FocusProvider>
               </CelebrationProvider>
             </ConfirmProvider>
           </ToastProvider>

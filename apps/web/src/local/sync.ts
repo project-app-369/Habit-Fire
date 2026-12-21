@@ -255,6 +255,15 @@ export async function applyAccountIdentity(force = false) {
 
 let lastCheck = 0;
 
+/** Pull to refresh: compare both sides right now (no-op when this device is not signed in to cloud sync). */
+export async function syncNow() {
+  if (safeGet(ON_KEY) !== "1") return;
+  const s = await load();
+  await s.auth.authStateReady();
+  const u = s.auth.currentUser;
+  if (u) await reconcile(s, u.uid);
+}
+
 /** Compares both sides and does the obvious thing; when both have changed it merges them. */
 async function reconcile(s: Sdk, uid: string) {
   lastCheck = Date.now();

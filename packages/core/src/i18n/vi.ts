@@ -57,6 +57,7 @@ export const vi: Messages = {
   },
 
   lite: {
+    refreshing: "Đang làm mới…",
     motto: "Không cần hoàn hảo. Chỉ cần bước tiếp mỗi ngày.",
     nav: { today: "Hôm nay", focus: "Tập trung", tasks: "Việc", habits: "Thói quen", journey: "Hành trình", goal: "Mục tiêu" },
     moodTitle: "Bạn thấy thế nào lúc này?",

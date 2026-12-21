@@ -10,6 +10,7 @@ import { ColdStoneCard } from "@/components/ColdStoneCard";
 import { LOCAL_DB } from "@/local/flags";
 import { InstallApp } from "@/components/InstallApp";
 import { LocalDataCard } from "@/components/LocalDataCard";
+import { SyncCard } from "@/components/settings/SyncCard";
 import { AccountSyncCard } from "@/components/AccountSyncCard";
 import { TraitsOverview } from "@/components/traits/TraitsOverview";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
@@ -19,6 +20,7 @@ import { CoinIcon } from "@/components/art/Coin";
 import { CountUp } from "@/components/motion";
 import { useToast } from "@/components/Toasts";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged, useDataRev } from "@/lib/dataEvents";
 import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { DayHistory } from "@/components/DayHistory";
@@ -30,12 +32,13 @@ export default function ProfilePage() {
   const toast = useToast();
   const { m } = useI18n();
 
+  const rev = useDataRev();
   usePeek<ProfileData>("/api/profile", setData);
   useEffect(() => {
     api<ProfileData>("/api/profile")
       .then(setData)
       .catch((e) => toast("error", e.message));
-  }, [toast]);
+  }, [toast, rev]);
 
   if (!data) {
     return (
@@ -60,6 +63,7 @@ export default function ProfilePage() {
       {LOCAL_DB ? (
         <>
           <InstallApp />
+          <SyncCard />
           <LocalDataCard />
         </>
       ) : (

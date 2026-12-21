@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { CalendarDays, Compass, LayoutGrid, ListTodo, Repeat, Settings, Target, Timer, UserRound } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { warm } from "@/lib/cache";
+import { LOCAL_DB, loadSync } from "@/local/flags";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 import { AppearanceSync } from "./Appearance";
@@ -272,6 +273,15 @@ export function AppShell({ children, actions, title: titleOverride }: { children
     // Opening the app: fetch the other tabs' data in the background so switching to them is instant.
     if (!memory.mounted) warm(WARM_PATHS);
     memory.mounted = true;
+  }, []);
+  useEffect(() => {
+    // Cloud sync only starts on static-build devices that signed in before (the cloud SDK is not loaded otherwise).
+    if (!LOCAL_DB) return;
+    try {
+      if (localStorage.getItem("hf.sync.on") === "1") void loadSync().then((s) => s.startSync()).catch(() => {});
+    } catch {
+      /* storage blocked: no sync */
+    }
   }, []);
 
   const glide = (on: boolean) => (on ? "nav-glide" : "");

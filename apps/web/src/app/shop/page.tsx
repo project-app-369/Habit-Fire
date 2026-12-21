@@ -8,6 +8,7 @@ import { CoinIcon } from "@/components/art/Coin";
 import { refreshAppearance } from "@/components/Appearance";
 import { useToast } from "@/components/Toasts";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged, useDataRev } from "@/lib/dataEvents";
 import { api, type ShopData } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
@@ -21,12 +22,13 @@ export default function ShopPage() {
   const toast = useToast();
   const m = useT();
 
+  const rev = useDataRev();
   usePeek<ShopData>("/api/shop", setShop);
   useEffect(() => {
     api<ShopData>("/api/shop")
       .then(setShop)
       .catch((e) => toast("error", e.message));
-  }, [toast]);
+  }, [toast, rev]);
 
   async function act(path: string, item: Item, success: string) {
     setBusy(item.key);

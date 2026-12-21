@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { TRAIT_KEYS, patternSvg } from "@habit-fire/core";
+import { DATA_CHANGED_EVENT } from "@/lib/dataEvents";
 import { api, type AppearanceData } from "@/lib/api";
 import { THEME_COLOR, THEME_EVENT, currentTheme } from "@/lib/theme";
 import { themedColor } from "@/lib/palette";
@@ -93,10 +94,12 @@ export function AppearanceSync() {
     const retint = () => last && applyAppearance(last);
     void load();
     window.addEventListener(APPEARANCE_REFRESH_EVENT, load);
+    window.addEventListener(DATA_CHANGED_EVENT, load);
     window.addEventListener(THEME_EVENT, retint);
     return () => {
       alive = false;
       window.removeEventListener(APPEARANCE_REFRESH_EVENT, load);
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
       window.removeEventListener(THEME_EVENT, retint);
     };
   }, []);

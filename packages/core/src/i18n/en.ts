@@ -63,6 +63,7 @@ export const en = {
   },
 
   lite: {
+    refreshing: "Refreshing…",
     motto: "No need to be perfect. Just keep going every day.",
     nav: { today: "Today", focus: "Focus", tasks: "Tasks", habits: "Habits", journey: "Journey", goal: "Goal" },
     moodTitle: "How do you feel now?",

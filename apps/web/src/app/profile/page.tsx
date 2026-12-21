@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { ColdStoneCard } from "@/components/ColdStoneCard";
 import { TraitRadarCard } from "@/components/traits/TraitRadarCard";
 import { SyncCard } from "@/components/settings/SyncCard";
+import { DevCard } from "@/components/settings/DevCard";
 import { BadgeWall } from "@/components/rewards/BadgeWall";
 
 /**
@@ -72,6 +73,7 @@ export default function ProfilePage() {
       <ColdStoneCard />
       <TraitRadarCard />
       <BadgeWall badges={data.badges} />
+      <DevCard />
     </AppShell>
   );
 }

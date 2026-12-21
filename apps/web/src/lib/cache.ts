@@ -15,6 +15,8 @@
  *   next tab opens with the new state rather than the one from before the change.
  */
 
+import { devCache } from "./devStats";
+
 const PREFIX = "hf:c:";
 const VERSION = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 /** Skip storing very large payloads; localStorage is ~5 MB per origin and shared with settings. */
@@ -60,7 +62,9 @@ function read(path: string): Entry | undefined {
 
 /** The cached response for a GET path, if one from today and this build exists. */
 export function peek<T>(path: string): T | undefined {
-  return read(path)?.data as T | undefined;
+  const hit = read(path)?.data as T | undefined;
+  devCache(hit !== undefined);
+  return hit;
 }
 
 /** How old the cached copy is, in ms (Infinity when there is none). */

@@ -23,6 +23,7 @@ import { api, type ProfileData } from "@/lib/api";
 import { RHYTHM_COLOR } from "@/lib/palette";
 import { DayHistory } from "@/components/DayHistory";
 import { useI18n } from "@/lib/i18n";
+import { DevCard } from "@/components/settings/DevCard";
 
 export default function ProfilePage() {
   const [data, setData] = useState<ProfileData | null>(null);
@@ -140,6 +141,7 @@ export default function ProfilePage() {
         <ChevronRight className="h-4 w-4 text-zinc-500" />
       </Link>
 
+      <DevCard />
     </AppShell>
   );
 }

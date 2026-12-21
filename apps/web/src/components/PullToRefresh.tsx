@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { clearCache } from "@/lib/cache";
+import { devPull, devRemount } from "@/lib/devStats";
 import { useT } from "@/lib/i18n";
 import { prefersReducedMotion } from "./motion";
 
@@ -42,12 +43,14 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
     working.current = true;
     setBusy(true);
     const minimum = new Promise((r) => setTimeout(r, 500));
+    devPull();
     try {
       clearCache();
     } catch {
       /* storage blocked: the page still reloads */
     }
     await minimum;
+    devRemount();
     setEpoch((n) => n + 1);
     setBusy(false);
     setPull(0);

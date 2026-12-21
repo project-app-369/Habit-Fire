@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import { CalendarDays, Compass, LayoutGrid, ListTodo, Repeat, Settings, Timer, UserRound } from "lucide-react";
+import { CalendarDays, Compass, LayoutGrid, ListTodo, Repeat, Settings, Target, Timer, UserRound } from "lucide-react";
 import { TRAITS, traitName } from "@habit-fire/core";
 import { warm } from "@/lib/cache";
 import { useAccountLocaleSync, useT } from "@/lib/i18n";
@@ -14,7 +14,7 @@ import { useFocus } from "./focus/FocusProvider";
 import { TraitIcon } from "./art/TraitIcon";
 import { HABITS_PAGE_DAYS } from "./habits/useHabits";
 
-type NavKey = "today" | "habits" | "tasks" | "focus" | "streaks" | "profile" | "rewards" | "journey" | "settings";
+type NavKey = "today" | "habits" | "tasks" | "focus" | "streaks" | "profile" | "rewards" | "journey" | "goal" | "settings";
 
 type NavItem = { href: string | null; key: NavKey; icon: typeof LayoutGrid; phone?: false };
 
@@ -28,7 +28,8 @@ const NAV: NavItem[] = [
   { href: "/tasks", key: "tasks", icon: ListTodo },
   { href: null, key: "focus", icon: Timer },
   { href: "/journey", key: "journey", icon: Compass },
-  // Five tabs fit a 340px phone; Streaks opens from Profile there.
+  { href: "/goal", key: "goal", icon: Target },
+  // Six tabs fit a 340px phone (about 56px each); Streaks opens from Profile there.
   { href: "/streaks", key: "streaks", icon: CalendarDays, phone: false },
 ];
 /** What each tab loads first, in tab order; warmed into the cache when the app opens. */

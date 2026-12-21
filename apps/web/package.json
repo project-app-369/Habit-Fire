@@ -15,6 +15,7 @@
     "@habit-fire/db": "workspace:^",
     "@habit-fire/motion": "workspace:*",
     "@remotion/player": "4.0.547",
+    "@supabase/supabase-js": "^2.121.0",
     "drizzle-orm": "^0.40.0",
     "firebase": "11",
     "lucide-react": "^0.483.0",

@@ -29,6 +29,7 @@ import { datesBetween, dayKind, monthBlocks, periodRange, shiftAnchor, type DayK
 import { api, newKey, type CompletionResult, type Habit, type HistoryData, type QueueItem, type TodayState } from "@/lib/api";
 import { useRewardFeedback } from "@/components/celebrate/useRewardFeedback";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 
 type Layout = "cards" | "grid" | "list";
@@ -129,6 +130,7 @@ export default function HabitsPage() {
   const thisYear = new Date().getFullYear();
   usePeek<HistoryData>(`/api/history?year=${thisYear}`, (d) => setHistory((h) => (h[thisYear] ? h : { ...h, [thisYear]: d })));
 
+  useDataChanged(() => void refresh());
   useEffect(() => {
     loadAll().catch((e) => toast("error", (e as Error).message));
   }, [loadAll, toast]);

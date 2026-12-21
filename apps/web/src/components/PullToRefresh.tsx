@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
-import { clearCache } from "@/lib/cache";
-import { devPull, devRemount, devSyncRun } from "@/lib/devStats";
+import { devPull, devSyncRun } from "@/lib/devStats";
 import { useT } from "@/lib/i18n";
+import { notifyDataChanged } from "@/lib/dataEvents";
 import { LOCAL_DB, loadSync } from "@/local/flags";
 import { prefersReducedMotion } from "./motion";
 
@@ -35,7 +35,6 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
   const m = useT();
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [epoch, setEpoch] = useState(0);
   const start = useRef<{ y: number; x: number } | null>(null);
   const live = useRef(0);
   const working = useRef(false);
@@ -47,7 +46,6 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
     const minimum = new Promise((r) => setTimeout(r, 500));
     devPull();
     try {
-      clearCache();
       if (LOCAL_DB && localStorage.getItem("hf.sync.on") === "1") {
         devSyncRun();
         await (await loadSync()).syncNow();
@@ -56,8 +54,8 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
       /* offline or sync error: the page still reloads from what is here */
     }
     await minimum;
-    devRemount();
-    setEpoch((n) => n + 1);
+    // No remount: pages re-read in place and only rows that differ re-render.
+    notifyDataChanged();
     setBusy(false);
     setPull(0);
     working.current = false;
@@ -124,7 +122,7 @@ export function PullToRefresh({ children }: { children: ReactNode }) {
           aria-hidden
         />
       </div>
-      <div key={epoch} className="contents">
+      <div className="contents">
         {children}
       </div>
     </>

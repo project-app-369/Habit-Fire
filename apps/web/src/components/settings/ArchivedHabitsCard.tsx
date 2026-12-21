@@ -6,6 +6,7 @@ import { HabitDot } from "@/components/TodayHub";
 import { useToast } from "@/components/Toasts";
 import { api, type Habit } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { habitColor, habitTitleColor } from "@/lib/palette";
 import { useI18n } from "@/lib/i18n";
 
@@ -23,6 +24,7 @@ export function ArchivedHabitsCard() {
   useEffect(() => {
     load().catch((e: Error) => toast("error", e.message));
   }, [load, toast]);
+  useDataChanged(() => void load().catch(() => {}));
 
   async function restore(h: Habit) {
     setBusy(h.id);

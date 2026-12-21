@@ -17,6 +17,7 @@ import { TrendBadge } from "@/components/traits/TrendBadge";
 import { useToast } from "@/components/Toasts";
 import { api, type TraitInfo, type TraitOverview } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataRev } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
 import { traitColor } from "@/lib/palette";
 
@@ -41,12 +42,13 @@ export default function TraitsPage() {
   const toast = useToast();
   const { m, fmt } = useI18n();
 
+  const rev = useDataRev();
   usePeek<TraitOverview>("/api/traits", setData);
   useEffect(() => {
     api<TraitOverview>("/api/traits")
       .then(setData)
       .catch((err: Error) => toast("error", err.message));
-  }, [toast]);
+  }, [toast, rev]);
 
   const allMonths = data?.months ?? [];
   const months = useMemo(() => allMonths.slice(-CHIP_MONTHS), [allMonths]);

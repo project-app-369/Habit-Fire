@@ -29,7 +29,7 @@ function useSync() {
   return mod;
 }
 
-/** Sign in with Google or email and keep a copy of the data in the cloud (Firebase). */
+/** Sign in with Google or email and keep a copy of the data in the cloud (Supabase). */
 export function SyncCard() {
   const { m, locale } = useI18n();
   const t = m.settings.sync;
@@ -39,6 +39,7 @@ export function SyncCard() {
   const [password, setPassword] = useState("");
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
 
   const st = sync?.getSyncState();
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale === "vi" ? "vi-VN" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -55,6 +56,8 @@ export function SyncCard() {
       "auth/network-request-failed": t.errNetwork,
       "auth/unauthorized-domain": t.errDomain,
       "auth/operation-not-allowed": t.errDisabled,
+      "auth/confirm-email": t.errConfirm,
+      "auth/too-many-requests": t.errMany,
       "permission-denied": t.errRules,
       "not-found": t.errNoDb,
       unavailable: t.errNetwork,
@@ -78,6 +81,15 @@ export function SyncCard() {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (sync) void run(() => sync.signInEmail(email.trim(), password, create));
+  }
+
+  function submitNew(e: FormEvent) {
+    e.preventDefault();
+    if (sync) void run(async () => {
+      await sync.setNewPassword(newPassword);
+      setNewPassword("");
+      toast("info", t.passwordSet);
+    });
   }
 
   if (!sync || !st) return <section className="card p-4 text-xs text-zinc-500">…</section>;
@@ -150,8 +162,17 @@ export function SyncCard() {
             {st.phase === "idle" && (st.lastSync ? t.synced(fmt(st.lastSync)) : t.synced(""))}
             {st.phase === "error" && st.error && errText(st.error)}
           </p>
-          {st.phase === "error" && st.error === "permission-denied" && (
-            <a className="text-xs text-accent underline" href={sync.rulesConsoleUrl} target="_blank" rel="noreferrer">
+          {st.recovery && (
+            <form className="flex flex-col gap-2" onSubmit={submitNew}>
+              <p className="text-xs text-zinc-400">{t.newPasswordHint}</p>
+              <input className="input" type="password" autoComplete="new-password" required minLength={6} placeholder={t.password} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              <button type="submit" className="btn btn-primary px-3 py-1.5 text-xs" disabled={busy}>
+                {t.setPassword}
+              </button>
+            </form>
+          )}
+          {st.phase === "error" && st.error === "permission-denied" && st.rulesUrl && (
+            <a className="text-xs text-accent underline" href={st.rulesUrl} target="_blank" rel="noreferrer">
               {t.openRules}
             </a>
           )}

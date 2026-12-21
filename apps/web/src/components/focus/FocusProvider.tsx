@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { COUNT_UP_MAX_SEC, DEFAULT_BREAK_MINUTES, DEFAULT_LONG_BREAK_MINUTES, breakMinutesAfter, countUpBreakMinutes } from "@habit-fire/core";
 import { api, type FocusLogResult, type FocusSummary, type Habit, type Task } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
+import { useDataChanged } from "@/lib/dataEvents";
 import { useToast } from "@/components/Toasts";
 import { FocusDock } from "./FocusDock";
 import { getFocusPrefs, setFocusPrefs, startWorkerClock, useFocusPrefs } from "@/lib/focusPrefs";
@@ -226,6 +227,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 
   usePeek<FocusSummary>(signedOut ? null : "/api/focus", setSummary);
   useEffect(refreshSummary, [refreshSummary]);
+  useDataChanged(refreshSummary);
 
   const running = !!timer?.endsAt;
   const prefs = useFocusPrefs();

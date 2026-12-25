@@ -45,6 +45,14 @@ jobs:
         with:
           name: HabitFire-Setup
           path: apps/desktop/dist/*.exe
+      - name: Keep the newest build in a private draft release
+        if: github.ref_type == 'branch'
+        shell: bash
+        run: |
+          gh release view desktop-latest >/dev/null 2>&1 || gh release create desktop-latest --draft --title "Habit Fire desktop (latest build)" --notes "Latest installer from CI. Draft: only repo writers see it."
+          gh release upload desktop-latest apps/desktop/dist/*.exe --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Attach to the release (tag builds)
         if: startsWith(github.ref, 'refs/tags/desktop-v')
         uses: softprops/action-gh-release@v2

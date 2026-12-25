@@ -65,7 +65,7 @@ export const en = {
   lite: {
     refreshing: "Refreshing…",
     motto: "No need to be perfect. Just keep going every day.",
-    nav: { today: "Today", focus: "Focus", tasks: "Tasks", habits: "Habits", journey: "Journey", goal: "Goal" },
+    nav: { today: "Today", focus: "Focus", tasks: "Tasks", habits: "Habits", journey: "Journey", goal: "Goal", widget: "Widget" },
     moodTitle: "How do you feel now?",
     moodOpen: "Check in your mood",
     moods: ["Awful", "Bad", "Low", "Okay", "Good", "Great", "Amazing"],

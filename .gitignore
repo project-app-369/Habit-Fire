@@ -23,3 +23,8 @@ Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Windows desktop shell (apps/desktop)
+apps/desktop/node_modules/
+apps/desktop/app/
+apps/desktop/dist/

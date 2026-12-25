@@ -1,0 +1,52 @@
+name: Build Windows desktop app
+
+# Builds the Habit Fire installer (NSIS .exe) on a Windows runner and attaches it to the run as an
+# artifact. Run it from Actions → Build Windows desktop app → Run workflow; no deploy involved.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+    paths: ["apps/desktop/**"]
+
+permissions:
+  contents: write
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build the static app (empty base path)
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@habit-fire/web^...
+          pnpm --filter @habit-fire/web build:pages
+        env:
+          NEXT_PUBLIC_BASE_PATH: ""
+      - name: Build the installer
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HabitFire-Setup
+          path: apps/desktop/dist/*.exe
+      - name: Attach to the release (tag builds)
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apps/desktop/dist/*.exe

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ChartGantt, Kanban as KanbanIcon, LayoutGrid, List, CalendarDays, Star } from "lucide-react";
 import { addDays, diffDays, weekdayOf, type WeekdayKey } from "@habit-fire/core";
 import { Segmented } from "@/components/ui/Segmented";
 import { ItemIcon } from "@/components/ui/IconPicker";
@@ -13,6 +13,13 @@ import { useI18n } from "@/lib/i18n";
 export type TaskView = "list" | "kanban" | "matrix" | "calendar" | "gantt";
 export const TASK_VIEWS: TaskView[] = ["list", "kanban", "matrix", "calendar", "gantt"];
 export const TASK_VIEW_STORAGE = "hf.tasks.view";
+const VIEW_ICON: Record<TaskView, React.ComponentType<{ className?: string }>> = {
+  list: List,
+  kanban: KanbanIcon,
+  matrix: LayoutGrid,
+  calendar: CalendarDays,
+  gantt: ChartGantt,
+};
 
 /** Segmented switch between the five ways to look at tasks. */
 export function TaskViewSwitch({ value, onChange }: { value: TaskView; onChange: (v: TaskView) => void }) {
@@ -25,7 +32,10 @@ export function TaskViewSwitch({ value, onChange }: { value: TaskView; onChange:
       ariaLabel={v.label}
       size="sm"
       maxPerRow={5}
-      options={TASK_VIEWS.map((k) => ({ value: k, label: v[k] }))}
+      options={TASK_VIEWS.map((k) => {
+        const Icon = VIEW_ICON[k];
+        return { value: k, title: v[k], label: <Icon className="mx-auto h-4 w-4" aria-hidden /> };
+      })}
     />
   );
 }

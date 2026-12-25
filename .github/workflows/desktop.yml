@@ -5,8 +5,8 @@ name: Build Windows desktop app
 on:
   workflow_dispatch:
   push:
+    branches: [feat/windows-desktop-app]
     tags: ["desktop-v*"]
-    paths: ["apps/desktop/**"]
 
 permissions:
   contents: write

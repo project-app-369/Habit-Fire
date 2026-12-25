@@ -32,7 +32,6 @@ export function TaskViewSwitch({ value, onChange }: { value: TaskView; onChange:
       ariaLabel={v.label}
       size="sm"
       maxPerRow={5}
-      collapse={false}
       options={TASK_VIEWS.map((k) => {
         const Icon = VIEW_ICON[k];
         return { value: k, title: v[k], label: <Icon className="mx-auto h-4 w-4" aria-hidden /> };

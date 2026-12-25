@@ -16,17 +16,20 @@ export function SubNav<K extends string>({
   onChange,
   label,
   className = "",
+  fold = true,
 }: {
   items: SubNavItem<K>[];
   value: K | null;
   onChange: (key: K) => void;
   label: string;
   className?: string;
+  /** Collapse to the chosen chip (default). Tasks keeps every chip in one row. */
+  fold?: boolean;
 }) {
   const cols = items.length <= 4 ? items.length : Math.ceil(items.length / 2);
   const current = items.find((it) => it.key === value);
   return (
-    <Fold folded={Boolean(current) && items.length > 1} label={`${label}: ${typeof current?.label === "string" ? current.label : ""}`} chip={current?.label}>
+    <Fold folded={fold && Boolean(current) && items.length > 1} label={`${label}: ${typeof current?.label === "string" ? current.label : ""}`} chip={current?.label}>
     <div role="tablist" aria-label={label} className={`subnav ${className}`} style={{ ["--subnav-cols" as string]: cols, ["--subnav-all" as string]: items.length }}>
       {items.map((it) => {
         const active = it.key === value;

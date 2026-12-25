@@ -3178,3 +3178,15 @@ body {
     animation-duration: 2s;
   }
 }
+
+/* Compact widget view (/widget): small window or home-screen shortcut, no header or tab bar. */
+.widget { margin: 0 auto; display: flex; max-width: 26rem; flex-direction: column; gap: 0.75rem; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
+.widget-head { display: flex; align-items: center; gap: 1rem; padding: 0.875rem 1rem; }
+.widget-ring { position: relative; display: grid; flex-shrink: 0; place-items: center; }
+.widget-ring-num { position: absolute; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.widget-stats { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.25rem; }
+.widget-stat { display: flex; align-items: center; gap: 0.375rem; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.widget-habits { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; padding: 0.25rem 0; }
+.widget-habit { display: grid; place-items: center; border-radius: 9999px; padding: 4px; -webkit-tap-highlight-color: transparent; }
+.widget-task { display: flex; min-height: 2.75rem; align-items: center; gap: 0.75rem; border-radius: 0.75rem; padding: 0 0.625rem; }
+.widget-open { align-self: center; font-size: 0.75rem; color: var(--muted, #8b93a1); text-decoration: underline; padding: 0.25rem 0.5rem; }

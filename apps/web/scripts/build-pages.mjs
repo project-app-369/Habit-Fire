@@ -63,6 +63,7 @@ async function writeManifestAsync() {
       ["habits", m.lite.nav.habits],
       ["focus", m.lite.nav.focus],
       ["tasks", m.lite.nav.tasks],
+      ["widget", m.lite.nav.widget],
     ].map(([path, name]) => ({ name, url: `${base}/${path}/`, icons: [{ src: `${base}/icons/icon-192.png`, sizes: "192x192" }] })),
   };
   writeFileSync(join(web, "out/manifest.webmanifest"), JSON.stringify(manifest, null, 2));

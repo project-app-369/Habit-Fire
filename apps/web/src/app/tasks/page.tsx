@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   AlarmClock,
   Bell,
@@ -90,6 +90,9 @@ const LIST_ICON: Partial<Record<SmartListKey, React.ComponentType<{ className?: 
 /** Lists shown as chips on phones (one calm row); the rest live in the Lists sheet. */
 const CHIP_LISTS: SmartListKey[] = ["today", "tomorrow", "next7", "overdue"];
 const LIST_STORAGE = "hf.tasks.list";
+
+const importance = (t: Task) => (t.isMit ? 10 : 0) + t.priority;
+const byImportance = (a: Task, b: Task) => importance(b) - importance(a);
 
 export default function TasksPage() {
   useEffect(() => preloadIdle(loadTaskDetail), []);
@@ -297,6 +300,8 @@ export default function TasksPage() {
     if (!isClosedList)
       return groupTasksByDay(visible, today, localDay).map((g) => ({
         ...g,
+        // Most important first: starred (MIT), then higher priority; the sort is stable so everything else keeps its order.
+        tasks: [...g.tasks].sort(byImportance),
         label: taskGroupLabel(m, fmt, g.key, today),
       }));
     // Closed lists: newest first, grouped by the day they were finished.
@@ -613,6 +618,19 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const [day, setDay] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The details show only while the add box is in use: tapping anywhere else hides them (pickers float in portals, so they count as inside).
+  useEffect(() => {
+    if (!expanded) return;
+    const away = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (formRef.current?.contains(el) || el?.closest(".date-pop, [role=dialog], [data-keep-add]")) return;
+      setExpanded(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [expanded]);
 
   // The date defaults from the list being viewed (Today → today, Tomorrow → tomorrow).
   const defaultDay = list === "today" || list === "next7" || list === "week" ? today : list === "tomorrow" ? addDays(today, 1) : "";
@@ -662,7 +680,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
   const ps = PRIORITY_STYLE[shownPriority]!;
 
   return (
-    <form onSubmit={submit} className="card flex flex-col gap-2 p-2.5 sm:p-3">
+    <form ref={formRef} onSubmit={submit} className="card flex flex-col gap-2 p-2.5 sm:p-3">
       <IconField value={icon} onChange={setIcon} compact>
         <div className="flex items-center gap-2">
           <input
@@ -679,7 +697,7 @@ function QuickAdd({ list, today, projects, onCreated }: { list: ListKey; today: 
           </button>
         </div>
       </IconField>
-      {(expanded || title) && (
+      {expanded && (
         <div className="animate-fade flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2" data-no-swipe>
           <div className="flex w-full items-center gap-2">
             <span className="shrink-0 text-xs text-zinc-400">{m.tasks.estimate}</span>

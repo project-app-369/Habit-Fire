@@ -20,18 +20,19 @@ import { LevelUpCards, LoopCard } from "./loop/LoopCard";
 import { ReasonCard } from "./chapters/ReasonCard";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { RHYTHM_COLOR } from "@/lib/palette";
-import { api, newKey, type CompletionResult, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
+import { api, newKey, type CompletionResult, type Project, type ProgressResult, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useDataChanged } from "@/lib/dataEvents";
 import { keepOrder } from "@/lib/stableOrder";
 import { useI18n, useT } from "@/lib/i18n";
 import { useDailyQuote } from "@/lib/quote";
-import { itemHue, traitColor } from "@/lib/palette";
+import { itemHue, taskHue, traitColor } from "@/lib/palette";
 import { ColdStoneCard } from "@/components/ColdStoneCard";
 
 const BUCKETS = ["morning", "afternoon", "evening", "anytime"] as const;
 
 export function TodayHub() {
+  const [projects, setProjects] = useState<Project[]>([]);
   const [state, setState] = useState<TodayState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [floaters, setFloaters] = useState<{ id: number; itemId: string; text: string }[]>([]);
@@ -86,11 +87,16 @@ export function TodayHub() {
     setState(shown);
   });
 
+  usePeek<{ projects: Project[] }>("/api/projects", (r) => setProjects((cur) => (cur.length ? cur : r.projects)));
+
   // Sync or pull-to-refresh changed the data: re-read in place (same objects for unchanged items).
   useDataChanged(() => void load());
 
   useEffect(() => {
     void load();
+    api<{ projects: Project[] }>("/api/projects")
+      .then((r) => setProjects(r.projects))
+      .catch(() => {});
     const onFocus = () => void load();
     window.addEventListener("focus", onFocus);
     // Focus on a duration habit adds minutes (and can complete it).
@@ -453,6 +459,7 @@ export function TodayHub() {
                   <QueueRow
                     key={item.id}
                     item={item}
+                    projectColor={projects.find((p) => p.id === item.projectId)?.colorHex}
                     busy={busyId === item.id}
                     floater={floaters.find((f) => f.itemId === item.id)?.text}
                     onToggle={toggle}
@@ -513,12 +520,14 @@ function RhythmRing({ ratio, color }: { ratio: number; color: string }) {
 
 function QueueRow({
   item,
+  projectColor,
   busy,
   floater,
   onToggle,
   onProgress,
 }: {
   item: QueueItem;
+  projectColor?: string;
   busy: boolean;
   floater?: string;
   onToggle: (item: QueueItem) => void;
@@ -565,7 +574,7 @@ function QueueRow({
       >
         <ItemIcon icon={item.icon} className="text-xl" />
         <span className="min-w-0">
-          <span className={`block truncate text-sm font-medium transition-colors duration-[var(--dur-base)] ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
+          <span className={`block truncate text-sm font-medium transition-colors duration-[var(--dur-base)] ${item.done ? "line-through" : ""}`} style={{ color: item.kind === "task" ? (item.done ? undefined : taskHue(item, projectColor)) : itemHue(item) }}>
             {item.isMit && <Star className="mr-1 inline h-3.5 w-3.5 fill-coin text-coin" />}
             {item.title}
           </span>

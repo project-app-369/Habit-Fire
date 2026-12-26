@@ -12,8 +12,8 @@ import { MoodCheckIn, MoodFace } from "./lite/Mood";
 import { useToast } from "./Toasts";
 import { FOCUS_LOGGED_EVENT, useFocus } from "./focus/FocusProvider";
 import { prefersReducedMotion } from "./motion";
-import { habitColor, habitTitleColor, itemHue } from "@/lib/palette";
-import { api, newKey, type CompletionResult, type QueueItem, type TodayState } from "@/lib/api";
+import { habitColor, habitTitleColor, taskHue } from "@/lib/palette";
+import { api, newKey, type CompletionResult, type Project, type QueueItem, type TodayState } from "@/lib/api";
 import { usePeek } from "@/lib/usePeek";
 import { useDataChanged } from "@/lib/dataEvents";
 import { useI18n } from "@/lib/i18n";
@@ -67,6 +67,8 @@ export function TodayHub() {
     lastStage.current ??= cached.loop.stage as LoopStage;
     lastXp.current ??= cached.profile.totalXp;
   });
+  const [projects, setProjects] = useState<Project[]>([]);
+  usePeek<{ projects: Project[] }>("/api/projects", (r) => setProjects((cur) => (cur.length ? cur : r.projects)));
   usePeek<{ mood: number | null }>("/api/mood", (r) => setMood((cur) => cur ?? r.mood));
 
   // Sync or pull-to-refresh changed the data: re-read in place (same objects for unchanged items).
@@ -74,6 +76,9 @@ export function TodayHub() {
 
   useEffect(() => {
     void load();
+    api<{ projects: Project[] }>("/api/projects")
+      .then((r) => setProjects(r.projects))
+      .catch(() => {});
     api<{ mood: number | null }>("/api/mood")
       .then((r) => setMood(r.mood))
       .catch(() => {});
@@ -252,7 +257,7 @@ export function TodayHub() {
 
         <section className="card flex min-w-0 flex-col p-2 sm:p-3" aria-label={m.lite.tasks}>
           {tasks.map((item) => (
-            <TaskRow key={item.id} item={item} busy={busyId === item.id} onToggle={toggle} />
+            <TaskRow key={item.id} item={item} projectColor={projects.find((p) => p.id === item.projectId)?.colorHex} busy={busyId === item.id} onToggle={toggle} />
           ))}
           <form onSubmit={quickAdd} className="flex items-center gap-3 px-2 py-1.5">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center text-zinc-500">
@@ -346,7 +351,7 @@ function HabitTile({ item, busy, onTap }: { item: QueueItem; busy: boolean; onTa
   );
 }
 
-function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onToggle: (item: QueueItem) => void }) {
+function TaskRow({ item, busy, onToggle, projectColor }: { item: QueueItem; busy: boolean; projectColor?: string; onToggle: (item: QueueItem) => void }) {
   const focus = useFocus();
   const { m } = useI18n();
   const running = focus.timer?.target?.id === item.id;
@@ -362,7 +367,7 @@ function TaskRow({ item, busy, onToggle }: { item: QueueItem; busy: boolean; onT
       >
         {item.done && <Check className="h-3.5 w-3.5" strokeWidth={3.2} />}
       </button>
-      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`} style={{ color: itemHue(item) }}>
+      <span className={`min-w-0 flex-1 truncate py-2 text-[15px] text-zinc-100 sm:text-sm ${item.done ? "line-through" : ""}`} style={{ color: item.done ? undefined : taskHue(item, projectColor) }}>
         {item.icon && <ItemIcon icon={item.icon} className="mr-1.5" />}
         {item.title}
       </span>

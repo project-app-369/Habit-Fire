@@ -1,13 +1,13 @@
 /** Flat, bright habit colours for the light theme. New habits take the next one in order. */
 export const HABIT_COLORS = [
-  "#ff8a3d", // orange
-  "#3d9bff", // blue
-  "#34c27a", // green
-  "#a86bff", // violet
-  "#f5b014", // sun
-  "#ff6fa8", // pink
-  "#1fb8b0", // teal
-  "#6c6cff", // indigo
-  "#ff5d5d", // coral
-  "#8bbf2f", // lime
+  "#e68f56", // orange
+  "#569ce6", // blue
+  "#46b07a", // green
+  "#ab7eec", // violet
+  "#d8a531", // sun
+  "#ec82ac", // pink
+  "#33a49e", // teal
+  "#7f7fec", // indigo
+  "#ea7272", // coral
+  "#86ac42", // lime
 ] as const;

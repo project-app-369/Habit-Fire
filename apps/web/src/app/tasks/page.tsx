@@ -46,7 +46,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { WheelPicker, numberOptions, numberRange } from "@/components/ui/WheelPicker";
 import { IconField, ItemIcon } from "@/components/ui/IconPicker";
-import { itemHue } from "@/lib/palette";
+import { taskHue, themedColor } from "@/lib/palette";
 import { Sheet } from "@/components/Sheet";
 import { TraitPicker } from "@/components/traits/TraitPicker";
 import { PomodoroIcon } from "@/components/ui/PomodoroIcon";
@@ -427,7 +427,7 @@ export default function TasksPage() {
                     aria-expanded={!collapsed[g.key]}
                   >
                     <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform ${collapsed[g.key] ? "-rotate-90" : ""}`} />
-                    <span className={`min-w-0 truncate ${g.overdue ? "text-red-400" : "text-zinc-400"}`}>{g.label}</span>
+                    <span className={`min-w-0 truncate ${g.overdue ? "text-rose-400" : "text-zinc-400"}`}>{g.label}</span>
                     <span className="rounded-full bg-surface px-1.5 text-[10px] font-medium normal-case tracking-normal tabular-nums text-zinc-400">
                       {g.tasks.length}
                     </span>
@@ -525,10 +525,10 @@ function ListNav({
             active ? "bg-surface text-accent" : "text-zinc-300 hover:bg-surface/60"
           }`}
         >
-          <span className={opts.danger && s.count > 0 ? "text-red-400" : active ? "text-accent" : "text-zinc-500"}>{icon}</span>
+          <span className={opts.danger && s.count > 0 ? "text-rose-400" : active ? "text-accent" : "text-zinc-500"}>{icon}</span>
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {!opts.noCount && s.count > 0 && (
-            <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-red-400" : "text-zinc-500"}`}>{s.count}</span>
+            <span className={`min-w-5 text-right text-xs tabular-nums ${opts.danger ? "text-rose-400" : "text-zinc-500"}`}>{s.count}</span>
           )}
         </button>
       </li>
@@ -777,7 +777,7 @@ function TaskRow({
       <button type="button" onClick={onOpen} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 text-left">
         <span
           className={`flex min-w-0 items-center gap-1.5 truncate text-sm font-medium ${done ? "text-zinc-500 line-through" : "text-zinc-100"}`}
-          style={done ? undefined : { color: itemHue(t) }}
+          style={done ? undefined : { color: taskHue(t, project?.colorHex, today) }}
         >
           <ItemIcon icon={t.icon} className="text-[1rem]" />
           {t.isMit && <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-coin text-coin" />}
@@ -785,7 +785,7 @@ function TaskRow({
         </span>
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-500">
           <PomodoroDots done={t.completedPomodoros} estimate={t.estimatedPomodoros} />
-          {dueDay && <span className={overdue ? "font-semibold text-red-400" : ""}>{relativeDay(m, fmt, dueDay, today)}</span>}
+          {dueDay && <span className={overdue ? "font-semibold text-rose-400" : ""}>{relativeDay(m, fmt, dueDay, today)}</span>}
           {t.repeatRule && <Repeat className="h-3 w-3" aria-label={m.tasks.repeats} />}
           {t.reminderAt && <Bell className="h-3 w-3" aria-label={m.tasks.hasReminder} />}
           {subtasks.length > 0 && (
@@ -794,7 +794,7 @@ function TaskRow({
             </span>
           )}
           {project && (
-            <span className="max-w-[40%] truncate" style={{ color: project.colorHex }}>
+            <span className="max-w-[40%] truncate" style={{ color: themedColor(project.colorHex) }}>
               {project.name}
             </span>
           )}

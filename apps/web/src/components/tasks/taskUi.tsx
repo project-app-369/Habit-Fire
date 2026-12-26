@@ -33,9 +33,9 @@ export function toLocalInput(d: string | null): string {
 /** Colours per priority; the words come from the message catalog (`m.priority`). */
 export const PRIORITY_STYLE: Record<number, { ring: string; text: string; flag: string }> = {
   3: {
-    ring: "border-red-500",
-    text: "text-red-400",
-    flag: "fill-red-500 text-red-500",
+    ring: "border-rose-400/70",
+    text: "text-rose-300",
+    flag: "fill-rose-300 text-rose-300",
   },
   2: { ring: "border-coin", text: "text-coin", flag: "fill-coin text-coin" },
   1: { ring: "border-info", text: "text-info", flag: "fill-info text-info" },

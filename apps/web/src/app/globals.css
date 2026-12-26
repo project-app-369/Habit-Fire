@@ -2291,15 +2291,15 @@ html[data-theme="dark"] {
   --accent: #5b92ff;
   --on-accent: #0e1116; /* 6.3:1 on the accent */
   --info: #7dd3fc;
-  --t-body: #4ade80;
-  --t-career: #facc15;
-  --t-intellect: #a78bfa;
-  --t-discipline: #fb923c;
-  --t-mind: #60a5fa;
-  --t-healthy: #2dd4bf;
-  --t-connection: #fb7185;
-  --t-creativity: #e879f9;
-  --t-neutral: #8b93ff;
+  --t-body: #5dcb85;
+  --t-career: #dcba33;
+  --t-intellect: #a690ea;
+  --t-discipline: #e29455;
+  --t-mind: #74a7e6;
+  --t-healthy: #43beaf;
+  --t-connection: #e98392;
+  --t-creativity: #dc8ae8;
+  --t-neutral: #8c92ee;
   --rank-0: #94a3b8;
   --rank-1: #7dd3fc;
   --rank-2: #c4b5fd;

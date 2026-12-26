@@ -11,15 +11,15 @@
   --info: #7dd3fc;
   --accent: #8b93ff; /* dominant trait colour */
   /* Trait colours per theme (packages/core traits.ts: color / light). All reach 4.5:1 on the surface. */
-  --t-body: #4ade80;
-  --t-mind: #60a5fa;
-  --t-intellect: #a78bfa;
-  --t-creativity: #e879f9;
-  --t-connection: #fb7185;
-  --t-discipline: #fb923c;
-  --t-healthy: #2dd4bf;
-  --t-career: #facc15;
-  --t-neutral: #8b93ff;
+  --t-body: #5dcb85;
+  --t-career: #dcba33;
+  --t-intellect: #a690ea;
+  --t-discipline: #e29455;
+  --t-mind: #74a7e6;
+  --t-healthy: #43beaf;
+  --t-connection: #e98392;
+  --t-creativity: #dc8ae8;
+  --t-neutral: #8c92ee;
   --on-accent: #0e1116; /* text and icons drawn on a filled accent */
   --rank-0: #94a3b8; /* non-trait badge ranks */
   --rank-1: #7dd3fc;

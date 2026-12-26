@@ -5,7 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { addDays, diffDays, weekdayOf, type WeekdayKey } from "@habit-fire/core";
 import { Segmented } from "@/components/ui/Segmented";
 import { ItemIcon } from "@/components/ui/IconPicker";
-import { itemHue } from "@/lib/palette";
+import { taskHue } from "@/lib/palette";
 import { PRIORITY_STYLE, dayToIso, localDay, localTime, type TaskPatch } from "@/components/tasks/taskUi";
 import type { Project, Task } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -82,9 +82,13 @@ function useDrag() {
   return { dragId, over, drag, drop };
 }
 
+/** A task's title colour: most important, urgent, project, icon. */
+const hueOf = (t: Task, projects: Project[], today: string) => taskHue(t, projects.find((p) => p.id === t.projectId)?.colorHex, today);
+
 function MiniCard({
   task: t,
   today,
+  projects,
   onOpen,
   onComplete,
   extra,
@@ -93,6 +97,7 @@ function MiniCard({
 }: {
   task: Task;
   today: string;
+  projects: Project[];
   onOpen: () => void;
   onComplete: () => void;
   extra?: ReactNode;
@@ -114,14 +119,14 @@ function MiniCard({
         </span>
       </button>
       <button type="button" onClick={onOpen} className="flex min-h-9 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pr-1 text-left">
-        <span className="flex min-w-0 items-center gap-1 text-sm font-medium" style={{ color: itemHue(t) }}>
+        <span className="flex min-w-0 items-center gap-1 text-sm font-medium" style={{ color: hueOf(t, projects, today) }}>
           <ItemIcon icon={t.icon} className="text-[0.95rem]" />
           {t.isMit && <Star className="h-3 w-3 shrink-0 fill-coin text-coin" />}
           <span className="truncate">{t.title}</span>
         </span>
         {(day || extra) && (
           <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-zinc-500">
-            {day && <span className={overdue ? "font-semibold text-red-400" : ""}>{fmt.dayMonth(day)}</span>}
+            {day && <span className={overdue ? "font-semibold text-rose-400" : ""}>{fmt.dayMonth(day)}</span>}
             {extra}
           </span>
         )}
@@ -166,7 +171,7 @@ function Column({
 
 const KANBAN: Array<"inbox" | "today" | "scheduled"> = ["inbox", "today", "scheduled"];
 
-function Kanban({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
+function Kanban({ tasks, today, projects, onOpen, onComplete, onPatch }: ViewProps) {
   const { m } = useI18n();
   const v = m.taskViews;
   const { dragId, over, drag, drop } = useDrag();
@@ -192,6 +197,7 @@ function Kanban({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
                 key={t.id}
                 task={t}
                 today={today}
+                projects={projects}
                 onOpen={() => onOpen(t)}
                 onComplete={() => onComplete(t)}
                 dragProps={drag(t.id)}
@@ -212,12 +218,12 @@ function Kanban({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
 const isUrgent = (t: Task, today: string) => !!t.dueAt && localDay(t.dueAt) <= addDays(today, 1);
 const isImportant = (t: Task) => t.priority >= 2 || t.isMit;
 
-function Matrix({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
+function Matrix({ tasks, today, projects, onOpen, onComplete, onPatch }: ViewProps) {
   const { m } = useI18n();
   const v = m.taskViews;
   const { dragId, over, drag, drop } = useDrag();
   const cells = [
-    { key: "do", urgent: true, important: true, title: v.qDo, hint: v.qDoHint, tone: "text-red-400" },
+    { key: "do", urgent: true, important: true, title: v.qDo, hint: v.qDoHint, tone: "text-rose-400" },
     { key: "plan", urgent: false, important: true, title: v.qPlan, hint: v.qPlanHint, tone: "text-accent" },
     { key: "quick", urgent: true, important: false, title: v.qQuick, hint: v.qQuickHint, tone: "text-coin" },
     { key: "drop", urgent: false, important: false, title: v.qDrop, hint: v.qDropHint, tone: "text-zinc-400" },
@@ -263,6 +269,7 @@ function Matrix({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
                   key={t.id}
                   task={t}
                   today={today}
+                  projects={projects}
                   onOpen={() => onOpen(t)}
                   onComplete={() => onComplete(t)}
                   dragProps={drag(t.id)}
@@ -282,7 +289,7 @@ function Matrix({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
 
 const WEEK: WeekdayKey[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-function CalendarView({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) {
+function CalendarView({ tasks, today, projects, onOpen, onComplete, onPatch }: ViewProps) {
   const { m, fmt } = useI18n();
   const v = m.taskViews;
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -361,7 +368,7 @@ function CalendarView({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) 
               </span>
               <div className="flex flex-wrap gap-0.5 md:hidden">
                 {items.slice(0, 4).map((t) => (
-                  <span key={t.id} className="h-1.5 w-1.5 rounded-full" style={{ background: itemHue(t) }} />
+                  <span key={t.id} className="h-1.5 w-1.5 rounded-full" style={{ background: hueOf(t, projects, today) }} />
                 ))}
               </div>
               <ul className="hidden min-w-0 flex-col gap-0.5 md:flex">
@@ -374,7 +381,7 @@ function CalendarView({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) 
                       onOpen(t);
                     }}
                     className={`cursor-grab truncate rounded px-1 text-[11px] leading-5 ${dragId === t.id ? "opacity-40" : ""}`}
-                    style={{ color: itemHue(t), background: "color-mix(in srgb, currentColor 14%, transparent)" }}
+                    style={{ color: hueOf(t, projects, today), background: "color-mix(in srgb, currentColor 14%, transparent)" }}
                   >
                     {t.title}
                   </li>
@@ -390,7 +397,7 @@ function CalendarView({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) 
         <h3 className="eyebrow px-1 text-zinc-300">{fmt.weekdayDate(selected)}</h3>
         <ul className="flex flex-col gap-1.5">
           {(byDay.get(selected) ?? []).map((t) => (
-            <MiniCard key={t.id} task={t} today={today} onOpen={() => onOpen(t)} onComplete={() => onComplete(t)} dragProps={drag(t.id)} dragging={dragId === t.id} />
+            <MiniCard projects={projects} key={t.id} task={t} today={today} onOpen={() => onOpen(t)} onComplete={() => onComplete(t)} dragProps={drag(t.id)} dragging={dragId === t.id} />
           ))}
           {(byDay.get(selected) ?? []).length === 0 && <li className="px-1 py-2 text-xs text-zinc-600">{v.emptyDay}</li>}
         </ul>
@@ -403,7 +410,7 @@ function CalendarView({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) 
           </h3>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {undated.map((t) => (
-              <MiniCard key={t.id} task={t} today={today} onOpen={() => onOpen(t)} onComplete={() => onComplete(t)} dragProps={drag(t.id)} dragging={dragId === t.id} />
+              <MiniCard projects={projects} key={t.id} task={t} today={today} onOpen={() => onOpen(t)} onComplete={() => onComplete(t)} dragProps={drag(t.id)} dragging={dragId === t.id} />
             ))}
           </ul>
         </section>
@@ -416,7 +423,7 @@ function CalendarView({ tasks, today, onOpen, onComplete, onPatch }: ViewProps) 
 
 const DAY_W = 34;
 
-function Gantt({ tasks, today, onOpen, onPatch }: ViewProps) {
+function Gantt({ tasks, today, projects, onOpen, onPatch }: ViewProps) {
   const { m, fmt } = useI18n();
   const v = m.taskViews;
   const dated = useMemo(
@@ -483,13 +490,13 @@ function Gantt({ tasks, today, onOpen, onPatch }: ViewProps) {
                     type="button"
                     onClick={() => onOpen(t)}
                     className="absolute top-1.5 h-7 max-w-[60vw] truncate text-xs font-medium"
-                    style={{ color: itemHue(t), ...(labelLeft ? { right: span * DAY_W - left + 6 } : { left: left + width + 6 }) }}
+                    style={{ color: hueOf(t, projects, today), ...(labelLeft ? { right: span * DAY_W - left + 6 } : { left: left + width + 6 }) }}
                   >
                     {t.title}
                   </button>
                   <div
                     className="absolute top-1.5 flex h-7 items-center justify-end rounded-md"
-                    style={{ left, width, background: "color-mix(in srgb, currentColor 30%, transparent)", color: itemHue(t) }}
+                    style={{ left, width, background: "color-mix(in srgb, currentColor 30%, transparent)", color: hueOf(t, projects, today) }}
                   >
                     <span
                       role="slider"

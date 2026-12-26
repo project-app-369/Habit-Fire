@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { themedColor } from "@/lib/palette";
 
 /** 10 colours that look good on both themes, in rainbow order: the quick picks, in one row. */
-export const TOP_COLORS = ["#f87171", "#fb923c", "#facc15", "#a3e635", "#4ade80", "#2dd4bf", "#38bdf8", "#818cf8", "#c084fc", "#f472b6"] as const;
+export const TOP_COLORS = ["#d99090", "#d09667", "#c6ad49", "#99be5d", "#6bbd89", "#53aea3", "#63accd", "#9ca2dd", "#bd9adf", "#d78fb4"] as const;
 
 /**
  * Colour chooser, one row: the 10 quick picks (or `colors`), then a rainbow swatch that opens the system's full RGB

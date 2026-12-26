@@ -114,6 +114,9 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         estimatedPomodoros: h.estimatedPomodoros,
         completedPomodoros: 0,
         isMit: false,
+        priority: 0,
+        projectId: null as string | null,
+        dueAt: null as string | Date | null,
         done: Boolean(log),
         xpAwarded: log?.xpAwarded ?? null,
       };
@@ -138,7 +141,9 @@ export async function getTodayState(db: Db, userId: string, now = new Date()) {
         estimatedPomodoros: t.estimatedPomodoros,
         completedPomodoros: t.completedPomodoros,
         isMit: t.isMit,
-        dueAt: t.dueAt,
+        priority: t.priority,
+        projectId: t.projectId as string | null,
+        dueAt: t.dueAt as string | Date | null,
         done: t.status === "completed",
         xpAwarded: log?.xpAwarded ?? null,
       };

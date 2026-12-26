@@ -49,7 +49,8 @@ export function traitColor(key: string | null | undefined): string {
  * Uses CSS light-dark(), which follows the color-scheme the theme switch sets on <html>.
  */
 export function themedColor(hex: string): string {
-  return `light-dark(color-mix(in srgb, ${hex} 55%, #000), ${hex})`;
+  // 15% towards neutral grey on both themes so even a loud saved colour reads mild.
+  return `light-dark(color-mix(in srgb, color-mix(in srgb, ${hex} 55%, #000) 86%, #6b7280), color-mix(in srgb, ${hex} 86%, #9ca3af))`;
 }
 
 /**
@@ -64,16 +65,44 @@ export function itemHue(item: { icon?: string | null; traits?: readonly string[]
   return first && getTrait(first) ? traitColor(first) : undefined;
 }
 
+/** Task title colours that outrank the project and icon colours; soft, never pure red or yellow. */
+export const MOST_IMPORTANT_HUE = "light-dark(#a8660f, #e3b567)";
+export const URGENT_HUE = "light-dark(#b0463f, #e49c95)";
+
+/**
+ * One colour for a task's title (and its dot / bar in the calendar and Gantt), in this priority:
+ * 1. Most important (starred) 2. Urgent (priority High, or due today / overdue)
+ * 3. its Project's colour 4. its Icon's colour (then its first trait's). Undefined: normal text colour.
+ */
+export function taskHue(
+  t: { isMit?: boolean; priority?: number | null; dueAt?: string | null; icon?: string | null; traits?: readonly string[] | null },
+  projectColor?: string | null,
+  today?: string,
+): string | undefined {
+  if (t.isMit) return MOST_IMPORTANT_HUE;
+  if ((t.priority ?? 0) >= 3) return URGENT_HUE;
+  if (t.dueAt) {
+    const d = new Date(t.dueAt);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const now = new Date();
+    const t0 = today ?? `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    if (day <= t0) return URGENT_HUE;
+  }
+  if (projectColor) return themedColor(projectColor);
+  return itemHue(t);
+}
+
 /** Built-in trait colours (dark, light), the same values as --t-<key> in globals.css. Shown as the "built-in" swatch in Settings. */
 export const TRAIT_BUILTIN: Record<string, readonly [dark: string, light: string]> = {
-  body: ["#4ade80", "#166534"],
-  mind: ["#60a5fa", "#1d4ed8"],
-  intellect: ["#a78bfa", "#6d28d9"],
-  creativity: ["#e879f9", "#a21caf"],
-  connection: ["#fb7185", "#be123c"],
-  discipline: ["#fb923c", "#9a3412"],
-  healthy: ["#2dd4bf", "#115e59"],
-  career: ["#facc15", "#854d0e"],
+  body: ["#5dcb85", "#166534"],
+  mind: ["#74a7e6", "#1d4ed8"],
+  intellect: ["#a690ea", "#6d28d9"],
+  creativity: ["#dc8ae8", "#a21caf"],
+  connection: ["#e98392", "#be123c"],
+  discipline: ["#e29455", "#9a3412"],
+  healthy: ["#43beaf", "#115e59"],
+  career: ["#dcba33", "#854d0e"],
 };
 
 /** A trait's built-in colour for the current theme, ignoring the user's own pick. */

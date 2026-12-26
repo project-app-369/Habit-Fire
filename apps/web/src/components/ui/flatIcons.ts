@@ -94,16 +94,16 @@ export const FLAT_ICONS: Record<string, LucideIcon> = {
 /** Colours a flat icon can take (index stored in the icon string). */
 export const ICON_COLORS = [
   "#f5f5f4",
-  "#f87171",
-  "#fb923c",
-  "#facc15",
-  "#a3e635",
-  "#4ade80",
-  "#2dd4bf",
-  "#38bdf8",
-  "#818cf8",
-  "#c084fc",
-  "#f472b6",
+  "#d99090",
+  "#d09667",
+  "#c6ad49",
+  "#99be5d",
+  "#6bbd89",
+  "#53aea3",
+  "#63accd",
+  "#9ca2dd",
+  "#bd9adf",
+  "#d78fb4",
   "#a8a29e",
 ] as const;
 
